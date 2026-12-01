@@ -637,6 +637,29 @@ export default function Sidebar({
               Address points
             </label>
           </div>
+          <details className={`mt-3 border-t pt-1 text-sm ${isDark ? "border-slate-700" : "border-slate-200"}`}>
+            <summary className="cursor-pointer rounded-sm py-1 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">
+              How to read address and roof evidence
+            </summary>
+            <dl className="mt-2 space-y-2 leading-snug">
+              <div>
+                <dt className="font-semibold">Address point</dt>
+                <dd>The Geocoded National Address File (G-NAF) records a position for an address. Several addresses can share one building.</dd>
+              </div>
+              <div>
+                <dt className="font-semibold">Land parcel</dt>
+                <dd>Parcel boundaries show how land is divided. One parcel can contain several buildings.</dd>
+              </div>
+              <div>
+                <dt className="font-semibold">Building footprint</dt>
+                <dd>A footprint outlines a building from above. Check dated imagery to tell a house from a nearby shed.</dd>
+              </div>
+              <div>
+                <dt className="font-semibold">Roof area</dt>
+                <dd>A scaled roof outline gives the top-down area in square metres (m²). To estimate sloped surface area, use the projected area and pitch of each roof face.</dd>
+              </div>
+            </dl>
+          </details>
         </section>
 
         {/* Nearby places */}

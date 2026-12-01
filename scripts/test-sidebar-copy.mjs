@@ -70,6 +70,14 @@ const render = (props = {}) => renderToStaticMarkup(React.createElement(sidebar.
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 const count = (html, re) => (html.match(re) || []).length;
 
+const noSelection = render({ selectedLocation: null, reverseResult: null });
+const guide = noSelection.match(/<details\b[^>]*><summary\b[^>]*>How to read address and roof evidence<\/summary>([\s\S]*?)<\/details>/)?.[1];
+assert.ok(guide, 'the map evidence guide renders as a native disclosure without a selection or lookup');
+const terms = [...guide.matchAll(/<dt\b[^>]*>([^<]+)<\/dt>/g)].map(match => match[1]);
+assert.deepEqual(terms, ['Address point', 'Land parcel', 'Building footprint', 'Roof area']);
+assert.match(text(guide), /top-down area in square metres \(m²\)/);
+assert.match(text(guide), /sloped surface area.*projected area and pitch of each roof face/);
+
 let html = render();
 let plain = text(html);
 assert(html.includes('<nav aria-label="Workspaces" class="workbench-nav workbench-nav-light">'), 'light-tone workspace nav in the sidebar header');
