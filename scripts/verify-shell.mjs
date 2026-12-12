@@ -13,10 +13,10 @@ import puppeteer from "puppeteer-core";
 const base = process.env.APP_URL || "http://localhost:3008";
 const chrome = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const pages = [
-  { path: "/reviews", workspace: "Training", title: /^Roof review/, ready: "h1", map: "/", headerText: "Roof review" },
+  { path: "/reviews", workspace: "Training", title: /^Roof review/, ready: "h1", map: "/map", headerText: "Roof review" },
   { path: "/scenes/training", workspace: "Training", title: /^Training coverage/, ready: ".training-metrics, .training-empty, .training-feedback [role=alert]" },
   { path: "/scenes/candidates", workspace: "Training", title: /^Model candidates/, ready: ".candidate-filters, .training-empty, .review-notice" },
-  { path: "/scenes/new", workspace: "Scene review", title: /^Scene review/, ready: ".scene-capture form", map: /^\/\?lat=-?[\d.]+&lon=-?[\d.]+$/ },
+  { path: "/scenes/new", workspace: "Scene review", title: /^Scene review/, ready: ".scene-capture form", map: /^\/map\?lat=-?[\d.]+&lon=-?[\d.]+$/ },
   { path: "/scenes/imagery?scene=mooroolbark-50011498-17-118441-80414", workspace: "Scene review", title: /^Imagery dates/, ready: ".temporal-heading h1", h1: "Imagery dates" },
 ];
 

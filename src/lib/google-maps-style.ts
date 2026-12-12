@@ -152,12 +152,12 @@ export function createGoogleMapsStyle(
         tileSize: 256,
         attribution:
           satelliteVintage === "esri-recent"
-            ? "&copy; Esri, Maxar, Earthstar (Recent Satellite ~2024)"
+            ? "&copy; Esri, Maxar, Earthstar"
             : satelliteVintage === "esri-wayback"
-            ? "&copy; Esri Wayback Archive (Historical Flight Epoch)"
+            ? "&copy; Esri Wayback"
             : satelliteVintage === "google-hybrid"
             ? "&copy; Google Hybrid (Aerial + Roads/Labels)"
-            : "&copy; Google Earth Ultra-HD Aerial (~2022)",
+            : "&copy; Google",
         maxzoom: satelliteVintage === "esri-recent" || satelliteVintage === "esri-wayback" ? 19 : 21,
       },
       "topo-raster": {
@@ -310,16 +310,16 @@ export function createGoogleMapsStyle(
         "source-layer": "tree",
         minzoom: 14,
         layout: {
-          visibility: enableTrees ? "visible" : "none",
+          visibility: enable3D && enableTrees ? "visible" : "none",
         },
         paint: {
           "fill-extrusion-color": [
             "interpolate",
             ["linear"],
             ["coalesce", ["get", "height"], 8],
-            3, "#5aa85c",
-            9, "#2f7d3f",
-            18, "#1f5c31",
+            3, "#89be86",
+            9, "#61a377",
+            18, "#47805b",
           ],
           "fill-extrusion-height": [
             "coalesce",
@@ -333,7 +333,7 @@ export function createGoogleMapsStyle(
             ["get", "min_height"],
             2,
           ],
-          "fill-extrusion-opacity": 0.85,
+          "fill-extrusion-opacity": isSatellite ? 0.38 : 0.58,
           "fill-extrusion-vertical-gradient": true,
         },
       },

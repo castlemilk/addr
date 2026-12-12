@@ -21,7 +21,11 @@ export async function GET(request: NextRequest) {
     source = await readFile(path.join(process.cwd(), ENRICHMENT_ROOT, `${addressId}.json`), "utf8");
   } catch (error) {
     const code = (error as { code?: string } | null)?.code;
-    if (code === "ENOENT" || code === "ENOTDIR") return NextResponse.json({ error: "No enrichment has been computed for this address." }, { status: 404, headers: NO_STORE });
+    if (code === "ENOENT" || code === "ENOTDIR") {
+      // The map probes for optional coverage on every selection. Direct document reads keep their 404.
+      if (request.nextUrl.searchParams.get("optional") === "1") return NextResponse.json(null, { headers: NO_STORE });
+      return NextResponse.json({ error: "No enrichment has been computed for this address." }, { status: 404, headers: NO_STORE });
+    }
     return NextResponse.json({ error: "The address enrichment could not be read. Saved reviews are unchanged." }, { status: 500, headers: NO_STORE });
   }
   const document = parseEnrichment(source);

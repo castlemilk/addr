@@ -394,3 +394,30 @@ test("a handle released where it was picked up is not an outline edit", () => {
   assert.equal(nearlySameGeometry(geometry, moved), false);
   assert.equal(nearlySameGeometry(undefined, geometry), false);
 });
+
+test("image edge motion is perpendicular in pixels and stops at the source boundary", () => {
+  const line = { type: "LineString", coordinates: [[.2, .2], [.4, .6]] };
+  const dimensions = [1000, 500];
+  const moved = vertices(moveEdge(line, 0, [.2, 0], dimensions));
+  assert(Math.abs((moved[0][0] - .2) * 1000 + (moved[0][1] - .2) * 500) < 1e-7);
+  const limited = vertices(moveEdge(line, 0, [2, -2], dimensions));
+  assert.equal(limited[0][1], 0);
+  assert(Math.abs(limited[1][1] - .4) < 1e-7);
+  const long = insertVertex(line, 0, [.3, .3]);
+  assert.deepEqual(removeVertex(long, 1), line);
+  assert.equal(removeVertex(line, 0), line);
+});
+
+test("zoom keeps the pointer's image pixel fixed and focus frames the outer vertices", () => {
+  const { zoomAt, focusView, keepVisible } = load("src/lib/annotations/viewport.ts");
+  const crop = { x: 200, y: 50, width: 800, height: 400 };
+  const anchor = [430, 125];
+  const zoomed = zoomAt(crop, .5, crop, anchor);
+  assert.deepEqual(zoomed, { x: 315, y: 87.5, width: 400, height: 200 });
+  assert.deepEqual(zoomAt(zoomed, 2, crop, anchor), crop);
+  const frame = focusView([[300, 100], [500, 200]], crop);
+  assert.deepEqual(frame, { x: 250, y: 75, width: 300, height: 150 });
+  assert(focusView([[375, 100]], crop).width > 0);
+  assert(keepVisible({ ...frame, x: -900 }, crop).x + frame.width > crop.x);
+  assert(keepVisible({ ...frame, y: 1300 }, crop).y < crop.y + crop.height);
+});

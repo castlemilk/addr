@@ -1,1297 +1,493 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from "react";
-import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import {
-  generateDeep3DHeightmap,
-  loadSatelliteImageOrFallback,
-  latLonToTile,
-  Deep3DModelOutput,
-  Deep3DBuildingData,
-  Deep3DFootprint,
-  Deep3DTerrain,
-} from "@/lib/deep-3d-model";
-import { SatelliteVintage } from "@/lib/google-maps-style";
-import {
-  buildRoofSections,
-  buildRooflineMesh,
-  buildWallStrip,
-  roofColorFor,
-} from "@/lib/roof-geometry";
-import { findAddressRoof, loadAddressRoofs } from "@/lib/address-roofs";
-import {
-  X,
-  Box,
-  Sparkles,
-  RotateCcw,
-  RotateCw,
-  Play,
-  Pause,
-  Download,
-  Sliders,
-  Flame,
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Box, Check, ChevronDown, Download, Focus, Map, Minus, Mountain, Pause, Play, Plus, RotateCcw, RotateCw, ScanLine, X } from "lucide-react";
+import { isDistrictAddress } from "@/lib/explorer/street";
+import { loadAddressRoofs } from "@/lib/address-roofs";
+import { addressLabel, readAddress } from "@/lib/location-lookup";
+import { siteMeshes, siteObjects } from "@/lib/map-estimates/site";
+import { DEFAULT_DISPLAY, type LayerDisplay, type MapKind, type Neighbourhood } from "@/lib/map-estimates/types";
+import { CLASS_NAMES } from "@/lib/scene-types";
+import { TreeHeights } from "./property/TreeHeights";
+import { RELIEF_COLOURS, type Deep3DBuildingData, type Deep3DModelOutput } from "@/lib/deep-3d-model";
+import type { SatelliteVintage } from "@/lib/google-maps-style";
+import { downhill, ELEVATION_SOURCE } from "@/lib/elevation";
+import { DEFAULT_RELIEF, DEFAULT_SUN, GRID_SIZE, studioFrame, type Site } from "@/lib/studio-site";
+import { buildingSurface, planArea, previewBuilding, replacementTest } from "@/lib/roof-surface";
+import { aerialName, propertyRoof } from "@/lib/property-roof";
+import { createViewport, type RenderMode } from "./studio/viewport";
+import type { ModelSelection } from "./studio/exportModel";
+import { useSurface } from "./studio/useSurface";
+import "./studio/studio.css";
 
-export type Deep3DRenderMode = "textured" | "heatmap" | "wireframe" | "clay" | "hybrid";
-type Deep3DRoofType = "hipped" | "gabled" | "executive" | "flat";
+type Viewport = ReturnType<typeof createViewport>;
+type Preview = Pick<Deep3DBuildingData, "roofType" | "eaveHeight" | "ridgeHeight">;
+type MapContext = { neighbourhood?: Neighbourhood | null; mapDisplay?: LayerDisplay };
+type StudioProps = MapContext & { site: Site | null; initialVintage: SatelliteVintage; onClose: () => void };
 
-interface Deep3DStudioProps {
-  isOpen: boolean;
-  onClose: () => void;
-  targetLat?: number;
-  targetLon?: number;
-  addressTitle?: string;
-  initialVintage?: SatelliteVintage;
-  building?: Deep3DBuildingData | null;
-}
-
-const TILE_ZOOM = 18;
-const CANVAS_SIZE = 512;
-
-interface BuildingPlacement {
-  footprint: Deep3DFootprint;
-  metersPerWidth: number;
-  metersPerHeight: number;
-  offsetEast: number;
-  offsetNorth: number;
-}
-
-function buildingPlacement(building: Deep3DBuildingData): BuildingPlacement {
-  const cosLat = Math.cos((building.centroid.lat * Math.PI) / 180);
-  // With centered aerial canvas of size CANVAS_SIZE (512px) at TILE_ZOOM (18):
-  // 512px / 256px = 2 tile spans wide (approx 241.6m in Melbourne)
-  const metersPerTile = (40075016.686 * cosLat) / 2 ** TILE_ZOOM;
-  const metersPerWidth = metersPerTile * (CANVAS_SIZE / 256);
-  const metersPerHeight = metersPerWidth;
-
-  // Since aerial imagery is centered directly on the building centroid,
-  // the building sits at the exact center (u=0.5, v=0.5) with generous terrain margin on all sides.
-  const offsetEast = 0;
-  const offsetNorth = 0;
-
-  const ring = building.ringMeters.map(
-    ([mx, my]) =>
-      [
-        0.5 + mx / metersPerWidth,
-        0.5 - my / metersPerHeight,
-      ] as [number, number]
-  );
-
-  return {
-    footprint: {
-      ring,
-      ridgeAngleDeg: building.ridgeAngle,
-      widthMeters: building.widthMeters,
-      depthMeters: building.depthMeters,
-      areaM2: building.areaM2,
-    },
-    metersPerWidth,
-    metersPerHeight,
-    offsetEast,
-    offsetNorth,
-  };
-}
-
-function sceneScaleFor(placement: BuildingPlacement): number {
-  return 32 / Math.max(1, placement.metersPerWidth);
-}
-
-function verticalScaleFor(placement: BuildingPlacement, depthScale: number): number {
-  return sceneScaleFor(placement) * depthScale * 1.5;
-}
-
-const PROPERTY_PRESETS = [{
-    id: "active",
-    name: "Active Location",
-    desc: "Currently selected map address",
-    lat: -37.79044,
-    lon: 145.31252,
-    roofType: "hipped" as const,
-    eave: 5.5,
-    ridge: 8.0,
-  },
-  {
-    id: "cambridge",
-    name: "27 Cambridge Rd",
-    desc: "Mooroolbark Suburban Parcel",
-    lat: -37.79044,
-    lon: 145.31252,
-    roofType: "hipped" as const,
-    eave: 5.5,
-    ridge: 8.0,
-  },
-  {
-    id: "cbd",
-    name: "Melbourne CBD",
-    desc: "High-Rise Commercial Envelope",
-    lat: -37.8136,
-    lon: 144.9631,
-    roofType: "executive" as const,
-    eave: 12.0,
-    ridge: 24.0,
-  },
-  {
-    id: "hawthorn",
-    name: "Hawthorn Heritage Villa",
-    desc: "Victorian Pitched Gable Residence",
-    lat: -37.8228,
-    lon: 145.0345,
-    roofType: "gabled" as const,
-    eave: 5.5,
-    ridge: 9.0,
-  },
+const ramp = `linear-gradient(90deg, ${RELIEF_COLOURS.map(rgb => `rgb(${rgb.join(" ")})`).join(", ")})`;
+const MODES: { id: RenderMode; name: string }[] = [
+  { id: "textured", name: "Aerial" }, { id: "clay", name: "Clay" }, { id: "wireframe", name: "Wireframe" },
+  { id: "hybrid", name: "Overlay" }, { id: "heatmap", name: "Relief" },
 ];
 
-export default function Deep3DStudio({
-  isOpen,
-  onClose,
-  targetLat = -37.79044,
-  targetLon = 145.31252,
-  addressTitle = "27 Cambridge Road, Mooroolbark VIC 3138",
-  initialVintage = "google-latest",
-  building = null,
-}: Deep3DStudioProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  // WebGL scene references
-  const sceneRef = useRef<THREE.Scene | null>(null);
-  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
-  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-  const controlsRef = useRef<OrbitControls | null>(null);
-  const meshRef = useRef<THREE.Mesh | null>(null);
-  const terrainGroundRef = useRef(0);
-  const terrainReliefRef = useRef(0);
-  const wireframeMeshRef = useRef<THREE.Mesh | null>(null);
-  const geometryRef = useRef<THREE.PlaneGeometry | null>(null);
-  const texturesRef = useRef<{
-    satellite: THREE.Texture | null;
-    heatmap: THREE.Texture | null;
-  }>({ satellite: null, heatmap: null });
-  const animFrameIdRef = useRef<number | null>(null);
-
-  // 3D Engine States
-  const [depthScale, setDepthScale] = useState<number>(1.25);
-  const depthScaleRef = useRef<number>(1.25);
-  const [renderMode, setRenderMode] = useState<Deep3DRenderMode>("textured");
-  const [roofType, setRoofType] = useState<Deep3DRoofType>("hipped");
-  const [eaveHeight, setEaveHeight] = useState<number>(5.5);
-  const [ridgeHeight, setRidgeHeight] = useState<number>(8.0);
-  const [vintage, setVintage] = useState<SatelliteVintage>(initialVintage);
-  const [autoRotate, setAutoRotate] = useState<boolean>(false);
-
-  const [activeLat, setActiveLat] = useState<number>(targetLat);
-  const [activeLon, setActiveLon] = useState<number>(targetLon);
-  const [activePreset, setActivePreset] = useState<string>("active");
-  const [activeBuilding, setActiveBuilding] = useState<Deep3DBuildingData | null>(building);
-
-  const placementRef = useRef<BuildingPlacement | null>(null);
-  const runIdRef = useRef<number>(0);
-  const groundRefs = useRef<{ base: THREE.Mesh | null; grid: THREE.GridHelper | null }>({
-    base: null,
-    grid: null,
-  });
-  const buildingMeshRef = useRef<THREE.Group | null>(null);
-  const buildingMaterialsRef = useRef<{
-    wall: THREE.MeshStandardMaterial;
-    roof: THREE.MeshStandardMaterial;
-  } | null>(null);
-
-  const [isProcessing, setIsProcessing] = useState<boolean>(true);
-  const [modelOutput, setModelOutput] = useState<Deep3DModelOutput | null>(null);
-  const [crossSectionData, setCrossSectionData] = useState<number[]>([]);
-  const [footprintNotice, setFootprintNotice] = useState<string | null>(null);
-
-  // Update target when props change
+export default function Deep3DStudio({ site, initialVintage, onClose, neighbourhood, mapDisplay }: StudioProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [activeView, setActiveView] = useState<Viewport | null>(null);
+  const [samples, setSamples] = useState<Site[]>([]);
+  const [sample, setSample] = useState("");
+  const current = samples.find(s => s.title === sample) ?? site;
   useEffect(() => {
-    setActiveLat(targetLat);
-    setActiveLon(targetLon);
-  }, [targetLat, targetLon]);
-
-  // Adopt the real building footprint when the map selection provides one
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
   useEffect(() => {
-    setActiveBuilding(building ?? null);
-    if (building) {
-      setRoofType(building.roofType);
-      setEaveHeight(building.eaveHeight);
-      setRidgeHeight(building.ridgeHeight);
-      setFootprintNotice(null);
+    const request = new AbortController();
+    void loadAddressRoofs().then(async records => {
+      if (request.signal.aborted) return;
+      const examples: Site[] = [];
+      for (const id of [29790, 25138, 30286, 30296]) {
+        const record = records.find(r => r.address_id === id);
+        if (record?.full_address === site?.title || request.signal.aborted) continue;
+        const example = await readAddress(id, undefined, request.signal).catch(() => null);
+        if (!example || example.address.full_address === site?.title) continue;
+        const { address, mapping } = example;
+        const match = propertyRoof(address, records, mapping?.aerialRoof, mapping?.outlines);
+        if (match) examples.push({ lat: address.lat, lon: address.lon, title: address.full_address,
+          ...match, outlines: mapping?.outlines });
+      }
+      if (!request.signal.aborted) setSamples(examples);
+    });
+    return () => request.abort();
+  }, [site]);
+
+  return <dialog ref={dialog} className="studio" aria-labelledby="studio-title" onCancel={event => {
+    event.preventDefault();
+    onClose();
+  }}>
+    <header className="studio-header">
+      <Box aria-hidden="true" size={24} />
+      <div>
+        <span>Deep 3D Satellite Studio</span>
+        <h2 id="studio-title" title={current?.title}>{current ? addressLabel(current.title) : "Opening the site…"}</h2>
+      </div>
+      {!!samples.length && <select aria-label="Studio property" value={sample} onChange={event => setSample(event.target.value)}>
+        <option value="">Selected property</option>
+        <optgroup label="Example properties">
+          {samples.map(s => <option key={s.title} value={s.title}>{s.title.split(",")[0]}</option>)}
+        </optgroup>
+      </select>}
+      <button type="button" className="studio-download" title="Download 3D Snapshot" aria-label="Download 3D snapshot"
+        disabled={!activeView} onClick={() => activeView?.snapshot()}>
+        <Download size={17} /><span>Snapshot</span>
+      </button>
+      <button className="studio-close" title="Close Deep 3D Studio" aria-label="Close Deep 3D Studio" onClick={onClose}><X size={21} /></button>
+    </header>
+    {current ? <SiteView key={current.title + "/" + current.lat + "/" + current.lon}
+      site={current} initialVintage={initialVintage} onViewport={setActiveView}
+      neighbourhood={current === site ? neighbourhood : null} mapDisplay={mapDisplay} />
+      : <p className="studio-wait" role="status">Looking for a matching building footprint…</p>}
+  </dialog>;
+}
+
+function SiteView({ site: selected, initialVintage, onViewport, neighbourhood, mapDisplay = DEFAULT_DISPLAY }: MapContext & {
+  site: Site; initialVintage: SatelliteVintage; onViewport: (value: Viewport | null) => void;
+}) {
+  const viewport = useRef<Viewport | null>(null);
+  const [useOutline, setUseOutline] = useState(!!selected.aerial && selected.building === selected.aerial.building);
+  const site = useMemo(() => {
+    const { aerial, correction } = selected;
+    if (!aerial || !correction) return selected;
+    return { ...selected, building: useOutline ? aerial.building : correction,
+      source: useOutline ? aerialName(aerial) : "Saved correction" };
+  }, [selected, useOutline]);
+  const [plan, setPlan] = useState(!!selected.inspectPhoto);
+  const [trace, setTrace] = useState(true);
+  const [projectPhoto, setProjectPhoto] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [mode, setMode] = useState<RenderMode>("textured");
+  const [orbit, setOrbit] = useState(false);
+  const [showBuilding, setShowBuilding] = useState(true);
+  const [showParcel, setShowParcel] = useState(true);
+  const [contours, setContours] = useState(true);
+  const [showCrowns, setShowCrowns] = useState(site.showCrowns ?? false);
+  const [layers, setLayers] = useState<LayerDisplay>(() => ({
+    ...mapDisplay, kinds: selected.showCrowns && mapDisplay.kinds.includes("tree") ? ["tree"] : [],
+    texture: false, fadeForeground: false,
+  }));
+  const [sun, setSun] = useState(DEFAULT_SUN);
+  const [edges, setEdges] = useState(true);
+  const [vegetation, setVegetation] = useState(false);
+  const [terrainMode, setTerrainMode] = useState<"ground"|"depth"|"flat">(site.elevation ? "ground" : "flat");
+  const depth=terrainMode==="depth";
+  const mapped=terrainMode==="ground";
+  const [gain, setGain] = useState(1);
+  const [vintage, setVintage] = useState<SatelliteVintage | "source">(site.aerial ? "source" : initialVintage);
+  const [expanded, setExpanded] = useState(false);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const frame = useMemo(() => studioFrame(site), [site]);
+  const separate = useMemo(() => {
+    const [other, ...holes] = frame.comparison;
+    const building = site.building;
+    return !!(other && building && !replacementTest(building.ringMeters, building.holesMeters ?? [])(other, holes));
+  }, [frame, site.building]);
+  const [compare, setCompare] = useState(separate);
+  const bld = useMemo(() => site.building && preview
+    ? previewBuilding(site.building, preview) : site.building, [site, preview]);
+  const { aerial, loading, missing, partial, relief, ground, waitingForGround, groundUnavailable, waitingForDepth, depthUnavailable, retryImage, retryGround } =
+    useSurface(frame, vintage, depth, vegetation,mapped ? site.elevation?.version : undefined,bld?.eaveHeight);
+  const drop = 1 + (relief?.metrics.groundReliefMeters ?? 0);
+  const sections = useMemo(() => bld ? buildingSurface(bld, drop) : null, [bld, drop]);
+  const objects = useMemo(() => siteObjects(frame, site.outlines, neighbourhood), [frame, site.outlines, neighbourhood]);
+  const models = useMemo(() => siteMeshes(frame, objects, bld, sections,ground), [frame, objects, bld, sections,ground]);
+  const kinds = (Object.keys(models?.counts ?? {}) as MapKind[]).sort((a,b) =>
+    Number(b === "tree") - Number(a === "tree") || a.localeCompare(b));
+  const showing = !depth && !vegetation && kinds.some(kind => layers.kinds.includes(kind));
+  const massing = useOutline && !preview && !bld?.rooflineParts?.length;
+  const otherName = useOutline ? "saved correction" : "aerial outline";
+  const difference = sections && frame.comparison.length
+    ? sections.measurements.plan - planArea(frame.comparison[0], frame.comparison.slice(1)) : 0;
+
+  const attach = useCallback((canvas: HTMLCanvasElement | null) => {
+    if (!canvas) return;
+    let view: Viewport;
+    try {
+      view = createViewport(canvas, frame, site.building?.ridgeHeight ?? 0);
+    } catch {
+      setFailed(true);
+      return;
     }
-  }, [building]);
+    viewport.current = view;
+    onViewport(view);
+    return () => {
+      view.dispose();
+      viewport.current = null;
+      onViewport(null);
+    };
+  }, [frame, site, onViewport]);
 
-  // If the map could not resolve a footprint, fall back to the nearest
-  // per-address record so the studio always shows a real roof when one exists
   useEffect(() => {
-    if (!isOpen || building) return;
-    let cancelled = false;
-    loadAddressRoofs().then((records) => {
-      if (cancelled) return;
-      const match = findAddressRoof(records, targetLon, targetLat, 45);
-      if (!match) {
-        setFootprintNotice("none");
+    viewport.current?.update(bld, { aerial, relief, sections }, gain * DEFAULT_RELIEF);
+  }, [bld, aerial, relief, sections, gain, frame]);
+  useEffect(() => {
+    viewport.current?.display({ mode, building: showBuilding, parcel: showParcel, crowns: showCrowns, edges, orbit, plan, trace, compare, projectPhoto, contours });
+  }, [mode, showBuilding, showParcel, showCrowns, edges, orbit, plan, trace, compare, projectPhoto, contours, frame]);
+  useEffect(() => {
+    viewport.current?.light(sun);
+  }, [sun, frame]);
+  useEffect(() => {
+    viewport.current?.siteLayers(models, showing ? layers : { ...layers, kinds: [] });
+  }, [frame, models, layers, showing]);
+
+  const slope=ground && site.elevation?.bearing;
+  function view(overhead: boolean, bearing?:number) {
+    setOrbit(false);
+    viewport.current?.reset(overhead,bearing);
+  }
+  const crownOutlines = !!frame.crowns.length && <>
+    <label><input type="checkbox" checked={showCrowns} onChange={event => setShowCrowns(event.target.checked)} />Tree crown outlines</label>
+    {showCrowns && <p>Green outlines show crowns that overlap the lot. Some trees may be rooted outside it.</p>}
+  </>;
+  const sitePanel = !plan && !!kinds.length && <section className="studio-site-layers" aria-label="Site estimates">
+    <h3>3D site layers</h3>
+    {kinds.map(kind => {
+      const name = kind === "roof_fixture" ? "Possible roof fixtures" : kind === "vegetation" ? "Low vegetation" : CLASS_NAMES[kind];
+      const checked = layers.kinds.includes(kind);
+      return <label key={kind}>
+        <input type="checkbox" aria-label={name} disabled={depth || vegetation} checked={checked}
+          onChange={() => setLayers({ ...layers, kinds: checked ? layers.kinds.filter(k => k !== kind) : [...layers.kinds, kind] })}/>
+        {name}<span>{models?.counts[kind]}</span>
+      </label>;
+    })}
+    {crownOutlines}
+    {vegetation || depth ? <p>Turn off vegetation relief and surface depth to see these models.</p> : <>
+      <p>Estimates from the map. The GLB includes only the building.</p>
+      {layers.kinds.includes("tree") && !!models?.counts.tree && <>
+        <label><input type="checkbox" checked={layers.treePhotos} disabled={!aerial || (mode !== "textured" && mode !== "hybrid")}
+          onChange={event => setLayers({ ...layers, treePhotos: event.target.checked })}/>Project photo onto crowns</label>
+        <Slider title="Crown opacity" value={layers.canopyOpacity} min={15} max={100} step={1} unit="%"
+          set={canopyOpacity => setLayers({ ...layers, canopyOpacity })}/>
+        <TreeHeights matched={objects.filter(o => o.vicmap).length} checked={layers.historicalHeights}
+          onChange={historicalHeights => setLayers({ ...layers, historicalHeights })}/>
+      </>}
+    </>}
+  </section>;
+  const summary = sections ? `${format(sections.measurements.plan)} m² footprint · ${massing ? "Outline only" : format(sections.measurements.peak) + " m high"}` : "Imagery and site details";
+  const attribution = vintage === "source" ? frame.photo?.provider : vintage.startsWith("esri") ? "esri" : "google";
+  return <div className="studio-layout" data-expanded={expanded}>
+    <div className="studio-view" data-compare={plan} data-ground={ground ? "mapped" : depth ? "depth" : "level"} aria-busy={!failed && (loading || waitingForDepth || waitingForGround)}>
+      <canvas ref={attach} aria-label={plan ? "Roof outline on the overhead photograph. Drag to pan or scroll to zoom."
+        : "3D property model. Drag to orbit, right-drag to pan or scroll to zoom."} />
+      {failed ? <div className="studio-failure" role="alert">The 3D view needs WebGL. Check hardware acceleration or return to the property map.</div>
+        : <>
+          {bld && <div className="studio-switch" role="group" aria-label="Inspect roof alignment">
+            <button aria-pressed={!plan} onClick={() => setPlan(false)}><Box size={16}/>3D model</button>
+            <button aria-pressed={plan} onClick={() => { setOrbit(false); setPlan(true); }}><ScanLine size={16}/>Photo check</button>
+          </div>}
+          <div className="studio-status" role="status">
+            {site.notice && <span>{site.notice}</span>}
+            {preview && <span>Local preview. The saved roof is unchanged.</span>}
+            {loading && <span>Loading aerial imagery…</span>}
+            {(missing || partial) && <span>{partial ? "Some imagery tiles are missing." : "Aerial imagery is unavailable."}
+              <button onClick={retryImage}>Retry</button></span>}
+            {!plan && waitingForGround && <span>Loading ground elevation…</span>}
+            {!plan && groundUnavailable && <span>Incomplete terrain. Showing level ground.
+              <button onClick={retryGround}>Retry</button></span>}
+            {waitingForDepth && <span>Estimating surface relief…</span>}
+            {depthUnavailable && <span>Depth is unavailable for this site.</span>}
+          </div>
+          {!plan && ground && site.elevation && <div className="studio-key studio-terrain">
+            <Mountain size={16} aria-hidden/>
+            {site.elevation.grade.toFixed(1)}% slope{downhill(site.elevation.bearing) && " down "+downhill(site.elevation.bearing)}
+            {gain!==1 && " · "+gain+"× vertical"}
+          </div>}
+          {plan && trace && <div className="studio-key">
+            <span>{compare ? useOutline ? "Aerial" : "Saved" : "Outline"}</span>
+            {!massing && <span className="studio-folds">Roof edges</span>}
+            {compare && <span className="studio-other">{useOutline ? "Saved" : "Aerial"}</span>}
+          </div>}
+          <div className="studio-camera" role="group" aria-label="Camera controls">
+            <button aria-label="Zoom out" title="Zoom out" onClick={() => viewport.current?.move(0, 1.22)}><Minus size={17}/></button>
+            <button aria-label="Zoom in" title="Zoom in" onClick={() => viewport.current?.move(0, .82)}><Plus size={17}/></button>
+            {plan ? <>
+              <button className="studio-trace" aria-pressed={trace} onClick={() => setTrace(!trace)}>{trace ? "Hide lines" : "Show lines"}</button>
+              <button aria-label="Reset photo" title="Reset photo" onClick={() => viewport.current?.resetPlan()}><Focus size={17}/><span>Reset</span></button>
+            </> : <>
+            <button aria-label="Rotate left" title="Orbit 45° counter-clockwise" onClick={() => viewport.current?.move(Math.PI / 4)}><RotateCcw size={17}/></button>
+            <button aria-label="Rotate right" title="Orbit 45° clockwise" onClick={() => viewport.current?.move(-Math.PI / 4)}><RotateCw size={17}/></button>
+            <button aria-label="Auto-orbit" aria-pressed={orbit} title="Auto-orbit" onClick={() => setOrbit(!orbit)}>
+              {orbit ? <Pause size={17}/> : <Play size={17}/>}<span>Orbit</span>
+            </button>
+            {slope!=null && <button aria-label="Slope view" title="View from the side with downhill to the right"
+              onClick={() => view(false,slope)}><Mountain size={17}/><span>Slope</span></button>}
+            <button aria-label="Top view" title="Top view" onClick={() => view(true)}><Map size={17}/><span>Top</span></button>
+            <button aria-label="Reset camera" title="Reset camera" onClick={() => view(false)}><Focus size={17}/><span>Reset</span></button>
+            </>}
+          </div>
+          <div className="studio-attribution">
+            {!plan && ground && <a href={ELEVATION_SOURCE} target="_blank" rel="noreferrer">Vicmap Elevation · 1970s–80s</a>}
+            {aerial && (plan || mode === "textured" || mode === "hybrid") &&
+              <>{vintage === "source" && "Source photo · "}{attribution === "esri" ? "© Esri, Maxar, Earthstar" : attribution === "google" ? "© Google" : "Saved aerial"}</>}
+          </div>
+        </>}
+    </div>
+
+    <aside className="studio-inspector" aria-label="3D model settings">
+      <button aria-expanded={expanded} aria-controls="studio-controls" className="studio-handle" onClick={() => setExpanded(!expanded)}>
+        <span><strong>{preview ? "Preview" : site.source}</strong><small>{summary}</small></span>
+        <span>{expanded ? "Collapse" : "Controls"}<ChevronDown size={16}/></span>
+      </button>
+      <div className="studio-controls" id="studio-controls">
+        {selected.showCrowns && sitePanel}
+        <section>
+          <div className="studio-heading"><h3>{preview ? "Preview dimensions" : site.source}</h3>{bld && <span>{preview ? "Local only" : "Estimates"}</span>}</div>
+          {site.correction && site.aerial && <label className="studio-select">Roof outline
+            <select aria-label="Roof outline" value={useOutline ? "aerial" : "correction"} onChange={event => {
+              setPreview(null); setUseOutline(event.target.value === "aerial");
+            }}>
+              <option value="correction">Saved correction</option>
+              <option value="aerial">{aerialName(site.aerial)}</option>
+            </select>
+          </label>}
+          {separate && <p className="studio-warning">
+            {site.mappedSupport
+              ? `The mapped building covers ${Math.round(site.mappedSupport.aerial * 100)}% of the aerial trace and ${Math.round(site.mappedSupport.correction * 100)}% of the saved correction.`
+              : "Less than half of the smaller outline overlaps the other."} Check which roof belongs to this address.
+          </p>}
+          {plan && !!frame.comparison.length && <>
+            <label className="studio-compare"><input type="checkbox" checked={compare && trace} onChange={event => {
+              setTrace(true); setCompare(event.target.checked);
+            }} />Compare with {otherName}</label>
+            {compare && trace && <p className="studio-difference" role="status">
+              {Math.abs(difference) < .05 ? "Both footprints have the same area to 0.1 m²."
+                : `This footprint covers ${format(Math.abs(difference))} m² ${difference > 0 ? "more" : "less"} than the ${otherName}.`}
+            </p>}
+          </>}
+          {bld && sections ? <>
+            <dl className="studio-metrics">
+              <div><dt>Footprint</dt><dd>{format(sections.measurements.plan)} m²</dd></div>
+              <div><dt>Roof shape</dt><dd>{massing ? "Unknown" : bld.roofType.charAt(0).toUpperCase() + bld.roofType.slice(1)}</dd></div>
+              <div><dt>Eave height</dt><dd>{format(bld.eaveHeight)} m</dd></div>
+              <div><dt>Peak height</dt><dd>{massing ? "Unknown" : format(sections.measurements.peak) + " m"}</dd></div>
+              {!massing && <>
+                <div><dt>Roof surface</dt><dd>{format(sections.measurements.surface)} m²</dd></div>
+                <div><dt>Mean pitch</dt><dd>{format(sections.measurements.pitch)}°</dd></div>
+              </>}
+            </dl>
+            <p>{massing ? "The photo supports an outline only. A level cap shows the estimated wall height."
+              : sections.registered ? `${bld.rooflineParts?.length} roof faces on the ${useOutline ? "2D aerial" : "saved"} outline.`
+              : bld.rooflineParts?.length ? "The source faces did not fit. This shape is estimated from the outline."
+              : "A fitted shape follows the outline."}
+              {useOutline && site.aerial?.reconciledSeam && !preview && " This view joins two overlapping faces where their slopes meet."}
+              {!massing && useOutline && site.aerial?.uncertain && !preview && " Roof form is uncertain."}
+              {!preview && useOutline && site.aerial?.heightSource === "class-prior"
+                ? ` Eaves use a ${format(bld.eaveHeight)} m default.${massing ? "" : " Pitch and peak height are estimates."}`
+                : !massing && " Heights and pitch are estimates."}</p>
+            <div className="studio-model-actions">
+              <ModelDownload building={bld} address={site.title} source={site.source} outlineOnly={massing}
+                preview={!!preview} defaultEaves={useOutline && site.aerial?.heightSource === "class-prior" && bld.eaveHeight === site.building?.eaveHeight}
+                joined={useOutline && !!site.aerial?.reconciledSeam} />
+              {useOutline && site.aerial && <a className="studio-source-link" href={`/scenes?scene=${encodeURIComponent(site.aerial.photo.scene)}&object=${encodeURIComponent(site.aerial.objectId)}${isDistrictAddress(site.aerial.addressUuid) ? "" : "&address=" + site.aerial.addressId}&kind=building&status=all&layer=model`}>Inspect the 2D source</a>}
+            </div>
+          </> : <p>Building estimates require a matching roof model. You can still inspect the available aerial imagery.</p>}
+        </section>
+
+        <section>
+          <h3>{plan ? "Photo check" : "View"}</h3>
+          {!plan && <div className="studio-modes" role="group" aria-label="Render mode">
+            {MODES.map(({ id, name }) => <button key={id} aria-pressed={mode === id} onClick={() => {
+              setPlan(false);
+              if (id === "heatmap" && !depth && !mapped && bld && aerial) setVegetation(true);
+              setMode(id);
+            }}>
+              {mode === id && <Check size={14}/>}{name}
+            </button>)}
+          </div>}
+          {!plan && mode === "heatmap" && (relief && relief.maxHeight > .12
+            ? <div className="studio-ramp"><span>{ground ? ground.datum+" m" : "Ground"}</span><i style={{ background: ramp }}/><span>{format((ground?.datum ?? 0)+Math.max(1, relief.maxHeight))} m{ground && " AHD"}</span></div>
+            : <p>{vegetation || depth || mapped ? "No surface relief to display yet." : "Enable a surface estimate below to see relief."}</p>)}
+          <label className="studio-select">Imagery
+            <select value={vintage} onChange={event => { setVintage(event.target.value as typeof vintage); setMode("textured"); }}>
+              {frame.photo && <option value="source">Source photograph</option>}
+              <option value="google-latest">Google aerial</option>
+              <option value="google-hybrid">Google with roads</option>
+              <option value="esri-recent">Esri World Imagery</option>
+              <option value="esri-wayback">Esri Wayback</option>
+            </select>
+          </label>
+          {plan ? <p>Drag to pan and scroll to zoom. Hide lines to check the photograph. Other flights can show different roof positions and shadows.</p> : <>
+          {bld && <>
+            <label><input type="checkbox" disabled={!showBuilding || !aerial || (mode !== "textured" && mode !== "hybrid")}
+              checked={projectPhoto} onChange={event => setProjectPhoto(event.target.checked)} />Project photo onto roof</label>
+            <label><input type="checkbox" checked={showBuilding} onChange={event => setShowBuilding(event.target.checked)} />Building model</label>
+            <label><input type="checkbox" disabled={!showBuilding || mode === "wireframe"} checked={edges} onChange={event => setEdges(event.target.checked)} />Roof and wall edges</label>
+          </>}
+          {!!frame.parcel.length && <label><input type="checkbox" checked={showParcel} onChange={event => setShowParcel(event.target.checked)} />Lot boundary</label>}
+          {!kinds.length && crownOutlines}
+          {bld && <label><input type="checkbox" disabled={!aerial} checked={vegetation} onChange={event => setVegetation(event.target.checked)} />Vegetation relief</label>}
+          {site.elevation && <>
+            <label><input type="checkbox" checked={mapped} onChange={event=>setTerrainMode(event.target.checked ? "ground":"flat")}/>Mapped terrain</label>
+            {ground && frame.contours.length>0 && <label><input type="checkbox" checked={contours}
+              onChange={event=>setContours(event.target.checked)}/>Ground contours</label>}
+            {mapped && <p>{site.elevation.low.toFixed(1)}–{site.elevation.high.toFixed(1)} m AHD on lot · {site.elevation.grade.toFixed(1)}% grade
+              {downhill(site.elevation.bearing) && " down "+downhill(site.elevation.bearing)}.
+              {" "}<a href={ELEVATION_SOURCE} target="_blank" rel="noreferrer">Vicmap</a> · 1970s–80s. Building base is estimated.</p>}
+          </>}
+          <label><input type="checkbox" checked={depth} onChange={event => setTerrainMode(event.target.checked ? "depth" : "flat")} />Estimate surface depth</label>
+          <Slider title="Vertical scale" value={gain} min={.5} max={3} unit="×" set={setGain} />
+          {vegetation && <p>Vegetation relief is estimated from image colour. Green surfaces can include lawns.</p>}
+          {depth && <p>Relative image depth is scaled to 8 m for display. Values beyond the centre tile use its edges.</p>}
+          </>}
+        </section>
+        {!selected.showCrowns && sitePanel}
+        {!plan && bld && <details className="studio-lighting">
+          <summary>Sun and shadows</summary>
+          <p>Try different sun angles. Use Clay to remove shadows in the photo. Only visible models cast simulated shadows.</p>
+          <label><input type="checkbox" disabled={!showBuilding && !showing} checked={sun.shadows} onChange={event => setSun({ ...sun, shadows: event.target.checked })} />{showing ? "Cast model shadows" : "Cast building shadow"}</label>
+          <Slider title="Sun direction" value={sun.azimuth} min={0} max={360} step={1} unit="°" set={azimuth => setSun({ ...sun, azimuth })} />
+          <p>0° north, 90° east, 180° south, 270° west.</p>
+          <Slider title="Sun elevation" value={sun.elevation} min={10} max={85} step={1} unit="°" set={elevation => setSun({ ...sun, elevation })} />
+          <button disabled={sun === DEFAULT_SUN} onClick={() => setSun(DEFAULT_SUN)}>Reset lighting</button>
+        </details>}
+        {!plan && bld && <RoofPreview building={bld} preview={preview} set={setPreview} />}
+        <section>
+          <h3>Site details</h3>
+          <p>{site.lat.toFixed(6)}, {site.lon.toFixed(6)}</p>
+          {sections && !massing && <p>Estimated enclosed volume {format(Math.round(sections.measurements.volume))} m³. Mean pitch is weighted by area in plan.</p>}
+          {!plan && relief && <Profile model={relief} />}
+          {!plan && <p>Drag to orbit, right-drag to pan and scroll to zoom. Lighting is illustrative.</p>}
+        </section>
+      </div>
+    </aside>
+  </div>;
+}
+
+function ModelDownload(selection: ModelSelection) {
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<{ building: Deep3DBuildingData; message: string }>();
+  const { building } = selection;
+  async function download() {
+    setWorking(true);
+    setError(undefined);
+    try {
+      const { exportModel } = await import("./studio/exportModel");
+      const file = await exportModel(selection);
+      if (!file) {
+        setError({ building, message: "The faces could not form a closed model. Check the outline or try another roof shape." });
         return;
       }
-      setActiveBuilding(match.building);
-      setRoofType(match.building.roofType);
-      setEaveHeight(match.building.eaveHeight);
-      setRidgeHeight(match.building.ridgeHeight);
-      setFootprintNotice(
-        `Using nearest address footprint: ${match.record.full_address} (${Math.round(
-          match.record.distance_meters
-        )} m away)`
-      );
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, building, targetLat, targetLon]);
-
-  // 2. Displace WebGL Geometry Vertices
-  const updateMeshDisplacement = (
-    geom: THREE.PlaneGeometry,
-    heightfield: Float32Array,
-    scale: number
-  ) => {
-    const pos = geom.attributes.position;
-    const vertexCount = pos.count;
-    const placement = placementRef.current;
-    // Same horizontal/vertical scale as the roof mesh so the extracted roof
-    // bump and the reconstructed mesh stay locked together.
-    const verticalScale = placement
-      ? verticalScaleFor(placement, scale)
-      : 0.5;
-
-    for (let i = 0; i < vertexCount; i++) {
-      const h = heightfield[i] ?? 0;
-      // In Y-up convention (rotated PlaneGeometry): Y is elevation
-      pos.setY(i, h * verticalScale);
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(file.blob);
+      link.href = url;
+      link.download = file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch {
+      setError({ building, message: "The model download failed. Please try again." });
+    } finally {
+      setWorking(false);
     }
-
-    pos.needsUpdate = true;
-    geom.computeVertexNormals();
-  };
-
-  // 3. Apply active Material mode
-  const applyMaterial = useCallback(
-    (mode: Deep3DRenderMode) => {
-      if (!meshRef.current) return;
-
-      const { satellite, heatmap } = texturesRef.current;
-
-      if (mode === "textured" && satellite) {
-        meshRef.current.material = new THREE.MeshStandardMaterial({
-          map: satellite,
-          roughness: 0.6,
-          metalness: 0.1,
-          side: THREE.DoubleSide,
-        });
-        if (wireframeMeshRef.current) wireframeMeshRef.current.visible = false;
-      } else if (mode === "heatmap" && heatmap) {
-        meshRef.current.material = new THREE.MeshStandardMaterial({
-          map: heatmap,
-          roughness: 0.45,
-          metalness: 0.0,
-          side: THREE.DoubleSide,
-        });
-        if (wireframeMeshRef.current) wireframeMeshRef.current.visible = false;
-      } else if (mode === "wireframe") {
-        meshRef.current.material = new THREE.MeshBasicMaterial({
-          color: 0x38bdf8,
-          wireframe: true,
-        });
-        if (wireframeMeshRef.current) wireframeMeshRef.current.visible = false;
-      } else if (mode === "clay") {
-        meshRef.current.material = new THREE.MeshStandardMaterial({
-          color: 0xf1f5f9,
-          roughness: 0.4,
-          metalness: 0.1,
-          side: THREE.DoubleSide,
-        });
-        if (wireframeMeshRef.current) wireframeMeshRef.current.visible = false;
-      } else if (mode === "hybrid" && satellite) {
-        meshRef.current.material = new THREE.MeshStandardMaterial({
-          map: satellite,
-          roughness: 0.6,
-          metalness: 0.1,
-          side: THREE.DoubleSide,
-        });
-        if (wireframeMeshRef.current) {
-          wireframeMeshRef.current.visible = true;
-        }
-      }
-    },
-    []
-  );
-
-  // 1. Run Monocular Height Estimation Model
-  const rebuildBuildingMesh = useCallback(
-    (bld: Deep3DBuildingData | null) => {
-      const group = buildingMeshRef.current;
-      const materials = buildingMaterialsRef.current;
-      if (!group || !materials) return;
-      for (const child of [...group.children]) {
-        group.remove(child);
-        if (child instanceof THREE.Mesh) child.geometry.dispose();
-      }
-      if (!bld) return;
-
-      const placement = placementRef.current ?? buildingPlacement(bld);
-      const sceneUnitsPerMeter = sceneScaleFor(placement);
-      const verticalScale = verticalScaleFor(placement, depthScaleRef.current);
-      const rooflineParts = bld.rooflineParts ?? [];
-      let wall: number[];
-      let roof: number[];
-      if (rooflineParts.length > 0) {
-        roof = buildRooflineMesh(rooflineParts);
-        wall = buildWallStrip(
-          bld.ringMeters,
-          -(1.0 + terrainReliefRef.current),
-          Math.max(1.5, bld.eaveHeight),
-          rooflineParts
-        );
-      } else {
-        ({ wall, roof } = buildRoofSections({
-          ring: bld.ringMeters,
-          eave: bld.eaveHeight,
-          ridge: bld.ridgeHeight,
-          roofType: bld.roofType,
-          ridgeAngleDeg: bld.ridgeAngle,
-          baseDrop: 1.0 + terrainReliefRef.current,
-          simplifyTolerance: 1.0,
-          minSectionArea: 20,
-          maxSections: 1,
-        }));
-      }
-      const toScene = (positions: number[]): THREE.BufferGeometry | null => {
-        if (positions.length === 0) return null;
-        const out = new Float32Array(positions.length);
-        for (let index = 0; index < positions.length; index += 3) {
-          out[index] = positions[index] * sceneUnitsPerMeter;
-          out[index + 1] =
-            positions[index + 2] * verticalScale +
-            0.06 +
-            terrainGroundRef.current * verticalScale;
-          out[index + 2] = -positions[index + 1] * sceneUnitsPerMeter;
-        }
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute("position", new THREE.Float32BufferAttribute(out, 3));
-        geometry.computeVertexNormals();
-        return geometry;
-      };
-      const wallGeometry = toScene(wall);
-      const roofGeometry = toScene(roof);
-      if (wallGeometry) group.add(new THREE.Mesh(wallGeometry, materials.wall));
-      if (roofGeometry) {
-        materials.roof.color.set(
-          roofColorFor(
-            bld.roofMaterial,
-            bld.roofType === "gabled"
-              ? 0xa84a2d
-              : bld.roofType === "flat"
-              ? 0x7c8794
-              : 0x4b5563
-          )
-        );
-        group.add(new THREE.Mesh(roofGeometry, materials.roof));
-      }
-
-      // Property Cadastral Boundary (parcel lot boundary outline)
-      const parcelRing = bld.parcelRingMeters ?? null;
-      if (parcelRing && parcelRing.length >= 3) {
-        const boundaryPts: THREE.Vector3[] = [];
-        for (const [bx, by] of parcelRing) {
-          boundaryPts.push(
-            new THREE.Vector3(
-              bx * sceneUnitsPerMeter,
-              0.08 + terrainGroundRef.current * verticalScale,
-              -by * sceneUnitsPerMeter
-            )
-          );
-        }
-        boundaryPts.push(boundaryPts[0].clone()); // close loop
-        const boundaryGeo = new THREE.BufferGeometry().setFromPoints(boundaryPts);
-        const boundaryMat = new THREE.LineBasicMaterial({
-          color: 0x38bdf8,
-          linewidth: 2,
-          transparent: true,
-          opacity: 0.85,
-        });
-        group.add(new THREE.Line(boundaryGeo, boundaryMat));
-      }
-
-      console.info(
-        `[Deep3D] roof mesh: ${wallGeometry ? wall.length / 9 : 0} wall tris, ` +
-          `${roofGeometry ? roof.length / 9 : 0} roof tris, scale ${sceneUnitsPerMeter.toFixed(3)} u/m`
-      );
-    },
-    []
-  );
-
-  const runModel = useCallback(
-    async (
-      lat: number,
-      lon: number,
-      rType: Deep3DRoofType,
-      eH: number,
-      rH: number,
-      vnt: SatelliteVintage,
-      bld: Deep3DBuildingData | null
-    ) => {
-      setIsProcessing(true);
-      const runId = ++runIdRef.current;
-      try {
-        const placement = bld ? buildingPlacement(bld) : null;
-        placementRef.current = placement;
-
-        // Load centered satellite canvas with generous margin for full property boundary
-        const imgSource = await loadSatelliteImageOrFallback(
-          bld?.centroid.lat ?? lat,
-          bld?.centroid.lon ?? lon,
-          vnt,
-          TILE_ZOOM,
-          CANVAS_SIZE
-        );
-        if (runId !== runIdRef.current) return;
-
-        // Real terrain relief (relative depth from the ML generator) so the
-        // carve and mesh seat on the property's gradient.
-        let terrain: Deep3DTerrain | null = null;
-        try {
-          const tile = latLonToTile(
-            bld?.centroid.lat ?? lat,
-            bld?.centroid.lon ?? lon,
-            TILE_ZOOM
-          );
-          const response = await fetch(
-            `/api/depth?z=${tile.z}&x=${tile.x}&y=${tile.y}`
-          );
-          if (response.ok) {
-            terrain = (await response.json()) as Deep3DTerrain;
-          }
-        } catch {
-          terrain = null;
-        }
-        if (runId !== runIdRef.current) return;
-
-        const output = await generateDeep3DHeightmap({
-          imageSource: imgSource,
-          resolution: 128,
-          eaveHeight: eH,
-          ridgeHeight: rH,
-          roofType: rType,
-          footprint: placement?.footprint,
-          metersPerWidth: placement?.metersPerWidth,
-          metersPerHeight: placement?.metersPerHeight,
-          terrain,
-          terrainReliefMeters: 8,
-        });
-        if (runId !== runIdRef.current) return;
-
-        setModelOutput(output);
-        terrainGroundRef.current = output.metrics.groundHeightMeters ?? 0;
-        terrainReliefRef.current = output.metrics.groundReliefMeters ?? 0;
-
-        // Extract the cross-section through the building when known
-        const slice: number[] = [];
-        const res = output.resolution;
-        let row = Math.floor(res / 2);
-        if (bld && placement) {
-          const v = 0.5 - placement.offsetNorth / placement.metersPerHeight;
-          row = Math.max(0, Math.min(res - 1, Math.round(v * (res - 1))));
-        }
-        for (let col = 0; col < res; col += 2) {
-          slice.push(output.heightfield[row * res + col]);
-        }
-        setCrossSectionData(slice);
-
-        // Update WebGL Textures & Mesh
-        if (sceneRef.current && geometryRef.current) {
-          // Dispose old textures
-          if (texturesRef.current.satellite) texturesRef.current.satellite.dispose();
-          if (texturesRef.current.heatmap) texturesRef.current.heatmap.dispose();
-
-          const satImg = new Image();
-          satImg.src = output.satelliteDataUrl;
-          await satImg.decode().catch(() => {});
-
-          const heatImg = new Image();
-          heatImg.src = output.depthColorDataUrl;
-          await heatImg.decode().catch(() => {});
-          if (runId !== runIdRef.current) return;
-
-          const satTex = new THREE.Texture(satImg);
-          satTex.colorSpace = THREE.SRGBColorSpace;
-          satTex.generateMipmaps = true;
-          satTex.needsUpdate = true;
-
-          const heatTex = new THREE.Texture(heatImg);
-          heatTex.colorSpace = THREE.SRGBColorSpace;
-          heatTex.generateMipmaps = true;
-          heatTex.needsUpdate = true;
-
-          texturesRef.current = { satellite: satTex, heatmap: heatTex };
-
-          // Displace geometry vertices and centre the model on the building
-          updateMeshDisplacement(geometryRef.current, output.heightfield, depthScale);
-          applyMaterial(renderMode);
-        }
-
-        rebuildBuildingMesh(bld);
-      } catch (err) {
-        console.error("Deep 3D Model computation failed:", err);
-      } finally {
-        setIsProcessing(false);
-      }
-    },
-    [depthScale, renderMode, applyMaterial, rebuildBuildingMesh]
-  );
-
-  // Re-frame the scene around the real building footprint when it changes
-  useEffect(() => {
-    const placement = placementRef.current;
-    const camera = cameraRef.current;
-    const controls = controlsRef.current;
-    const mesh = meshRef.current;
-    const wire = wireframeMeshRef.current;
-    if (!placement || !camera || !controls) return;
-
-    const sceneUnitsPerMeter = sceneScaleFor(placement);
-    const verticalScale = verticalScaleFor(placement, depthScaleRef.current);
-    const offsetX = -placement.offsetEast * sceneUnitsPerMeter;
-    const offsetZ = placement.offsetNorth * sceneUnitsPerMeter;
-
-    if (mesh) mesh.position.set(offsetX, 0, offsetZ);
-    if (wire) wire.position.set(offsetX, 0.02, offsetZ);
-    groundRefs.current.base?.position.set(offsetX, -0.3, offsetZ);
-    groundRefs.current.grid?.position.set(offsetX, -0.01, offsetZ);
-
-    const spanMeters = Math.max(
-      placement.footprint.widthMeters,
-      placement.footprint.depthMeters
-    );
-    const span = spanMeters * sceneUnitsPerMeter;
-    const ridgeScene = Math.max(0.5, (ridgeHeight - 0) * verticalScale);
-    const distance = Math.max(8, span * 2.2, ridgeScene * 3.0);
-
-    camera.position.set(0, distance * 0.5, distance * 0.8);
-    controls.target.set(0, Math.max(0.5, ridgeScene * 0.35), 0);
-    controls.minDistance = Math.max(3, span * 0.35);
-    controls.maxDistance = Math.max(60, distance * 5.0);
-    controls.update();
-  }, [modelOutput, ridgeHeight]);
-
-  // Re-run the model with the real footprint whenever the context changes
-  useEffect(() => {
-    if (!isOpen) return;
-    runModel(activeLat, activeLon, roofType, eaveHeight, ridgeHeight, vintage, activeBuilding);
-  }, [activeBuilding]);
-
-  // 4. Initialize Three.js Viewport
-  useEffect(() => {
-    if (!isOpen || !canvasRef.current) return;
-
-    const canvas = canvasRef.current;
-    const width = canvas.parentElement?.clientWidth || 800;
-    const height = canvas.parentElement?.clientHeight || 600;
-
-    // Scene
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x090d16);
-    sceneRef.current = scene;
-
-    // Camera
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 1000);
-    camera.position.set(0, 26, 32);
-    camera.lookAt(0, 4, 0);
-    cameraRef.current = camera;
-
-    // Renderer
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      preserveDrawingBuffer: true,
-    });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    rendererRef.current = renderer;
-
-    // OrbitControls
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
-    controls.maxPolarAngle = Math.PI / 2 - 0.05; // Prevent camera from dipping below ground
-    controls.minDistance = 8;
-    controls.maxDistance = 90;
-    controls.target.set(0, 4, 0);
-    controlsRef.current = controls;
-
-    // Lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
-    scene.add(ambientLight);
-
-    const sunLight = new THREE.DirectionalLight(0xfffaed, 1.8);
-    sunLight.position.set(24, 38, 20);
-    scene.add(sunLight);
-
-    const fillLight = new THREE.DirectionalLight(0x7dd3fc, 0.5);
-    fillLight.position.set(-24, 18, -20);
-    scene.add(fillLight);
-
-    // Architectural Ground Base / Pedestal
-    const baseGeo = new THREE.BoxGeometry(32.4, 0.6, 32.4);
-    const baseMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      roughness: 0.7,
-      metalness: 0.2,
-    });
-    const baseMesh = new THREE.Mesh(baseGeo, baseMat);
-    baseMesh.position.set(0, -0.3, 0);
-    scene.add(baseMesh);
-    groundRefs.current.base = baseMesh;
-
-    // Subtle Ground Grid Helper
-    const grid = new THREE.GridHelper(32, 16, 0x38bdf8, 0x1e293b);
-    grid.position.set(0, -0.01, 0);
-    scene.add(grid);
-    groundRefs.current.grid = grid;
-
-    // 3D Heightfield Surface Mesh (128x128 = 16,384 vertices)
-    const geom = new THREE.PlaneGeometry(32, 32, 127, 127);
-    geom.rotateX(-Math.PI / 2); // Lay flat on XZ plane, Y is height
-    geometryRef.current = geom;
-
-    const initialMat = new THREE.MeshStandardMaterial({
-      color: 0x334155,
-      wireframe: false,
-      side: THREE.DoubleSide,
-    });
-    const mesh = new THREE.Mesh(geom, initialMat);
-    mesh.position.set(0, 0, 0);
-    scene.add(mesh);
-    meshRef.current = mesh;
-
-    // Wireframe overlay mesh (for Hybrid mode)
-    const wireMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.35,
-    });
-    const wireMesh = new THREE.Mesh(geom, wireMat);
-    wireMesh.position.set(0, 0.02, 0);
-    wireMesh.visible = false;
-    scene.add(wireMesh);
-    wireframeMeshRef.current = wireMesh;
-
-    // Real extracted roof mesh (walls + pitched roof planes) for the selected address
-    const buildingGroup = new THREE.Group();
-    const buildingMaterials = {
-      wall: new THREE.MeshStandardMaterial({
-        color: 0xe9e5dd,
-        roughness: 0.85,
-        metalness: 0.02,
-        side: THREE.DoubleSide,
-        flatShading: true,
-      }),
-      roof: new THREE.MeshStandardMaterial({
-        color: 0xa84a2d,
-        roughness: 0.7,
-        metalness: 0.08,
-        side: THREE.DoubleSide,
-        flatShading: true,
-      }),
-    };
-    buildingMeshRef.current = buildingGroup;
-    buildingMaterialsRef.current = buildingMaterials;
-    scene.add(buildingGroup);
-
-    // Initial Model Run
-    runModel(activeLat, activeLon, roofType, eaveHeight, ridgeHeight, vintage, building);
-
-    // Render loop
-    let isMounted = true;
-    const animate = () => {
-      if (!isMounted) return;
-      controls.autoRotate = autoRotate;
-      controls.autoRotateSpeed = 2.0;
-      controls.update();
-      renderer.render(scene, camera);
-      animFrameIdRef.current = requestAnimationFrame(animate);
-    };
-    animate();
-
-    // Resize Handler
-    const handleResize = () => {
-      if (!canvas.parentElement) return;
-      const w = canvas.parentElement.clientWidth;
-      const h = canvas.parentElement.clientHeight;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    };
-    window.addEventListener("resize", handleResize);
-
-    return () => {
-      isMounted = false;
-      window.removeEventListener("resize", handleResize);
-      if (animFrameIdRef.current) cancelAnimationFrame(animFrameIdRef.current);
-      controls.dispose();
-      renderer.dispose();
-      geom.dispose();
-      baseGeo.dispose();
-      baseMat.dispose();
-      initialMat.dispose();
-      wireMat.dispose();
-      buildingMaterialsRef.current?.wall.dispose();
-      buildingMaterialsRef.current?.roof.dispose();
-      buildingMeshRef.current?.children.forEach((child) => {
-        if (child instanceof THREE.Mesh) child.geometry.dispose();
-      });
-      buildingMeshRef.current = null;
-      buildingMaterialsRef.current = null;
-    };
-  }, [isOpen]);
-
-  // Update Displacement Scale dynamically in real time
-  useEffect(() => {
-    depthScaleRef.current = depthScale;
-    if (geometryRef.current && modelOutput) {
-      updateMeshDisplacement(geometryRef.current, modelOutput.heightfield, depthScale);
-    }
-    if (isOpen) {
-      rebuildBuildingMesh(activeBuilding);
-    }
-  }, [depthScale, modelOutput, isOpen, activeBuilding, rebuildBuildingMesh]);
-
-  // Update Material dynamically
-  useEffect(() => {
-    applyMaterial(renderMode);
-  }, [renderMode, applyMaterial]);
-
-  // Update Auto-Rotate
-  useEffect(() => {
-    if (controlsRef.current) {
-      controlsRef.current.autoRotate = autoRotate;
-    }
-  }, [autoRotate]);
-
-  // Handle Preset Changes
-  const handlePresetSelect = (presetId: string) => {
-    setActivePreset(presetId);
-    const preset = PROPERTY_PRESETS.find((p) => p.id === presetId);
-    if (preset) {
-      setActiveLat(preset.lat);
-      setActiveLon(preset.lon);
-      setRoofType(preset.roofType);
-      setEaveHeight(preset.eave);
-      setRidgeHeight(preset.ridge);
-      setActiveBuilding(null);
-      setFootprintNotice(presetId === "active" ? null : "none");
-      runModel(preset.lat, preset.lon, preset.roofType, preset.eave, preset.ridge, vintage, null);
-    }
-  };
-
-  // Orbit the camera around the current target
-  const rotateCamera = (deltaRadians: number) => {
-    const camera = cameraRef.current;
-    const controls = controlsRef.current;
-    if (!camera || !controls) return;
-    const offset = camera.position.clone().sub(controls.target);
-    offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), deltaRadians);
-    camera.position.copy(controls.target.clone().add(offset));
-    controls.update();
-  };
-
-  // Reset Camera View
-  const handleResetCamera = () => {    const camera = cameraRef.current;
-    const controls = controlsRef.current;
-    if (!camera || !controls) return;
-    const placement = placementRef.current;
-    const sceneUnitsPerMeter = placement ? sceneScaleFor(placement) : 1;
-    const verticalScale = placement ? verticalScaleFor(placement, depthScaleRef.current) : 0.5;
-    const span = placement
-      ? Math.max(placement.footprint.widthMeters, placement.footprint.depthMeters) *
-        sceneUnitsPerMeter
-      : 32;
-    const ridgeScene = Math.max(0.5, ridgeHeight * verticalScale);
-    const distance = Math.max(8, span * 2.0, ridgeScene * 3.0);
-    camera.position.set(0, distance * 0.5, distance * 0.8);
-    controls.target.set(0, Math.max(0.5, ridgeScene * 0.35), 0);
-    controls.update();
-  };
-
-  // Take High-Res Canvas Snapshot
-  const handleExportSnapshot = () => {
-    if (!rendererRef.current) return;
-    const dataUrl = rendererRef.current.domElement.toDataURL("image/png");
-    const link = document.createElement("a");
-    link.download = `deep3d-mesh-${Date.now()}.png`;
-    link.href = dataUrl;
-    link.click();
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-2 sm:p-4 animate-in fade-in duration-200">
-      <div className="relative flex flex-col w-full h-full max-w-7xl bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden">
-        {/* Top Header Bar */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800 bg-slate-900/90 backdrop-blur z-20">
-          <div className="flex items-center space-x-3">
-            <div className="flex items-center justify-center w-9 h-9 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-400 text-white shadow-lg shadow-blue-500/20">
-              <Box className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h2 className="text-base font-bold text-white tracking-tight">
-                  Deep 3D Satellite Studio
-                </h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                  Monocular Elevation v2.4
-                </span>
-                {activeBuilding?.kind && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase">
-                    {activeBuilding.kind}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-400 truncate max-w-md">
-                {addressTitle} • {activeLat.toFixed(5)}, {activeLon.toFixed(5)}
-              </p>
-            </div>
-          </div>
-
-          {/* Quick Presets & Close Button */}
-          <div className="flex items-center space-x-2">
-            <div className="hidden lg:flex items-center space-x-1 bg-slate-800/80 p-1 rounded-xl border border-slate-700/60 text-xs">
-              {PROPERTY_PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => handlePresetSelect(p.id)}
-                  className={`px-2.5 py-1 rounded-lg font-medium transition ${
-                    activePreset === p.id
-                      ? "bg-blue-600 text-white shadow-sm"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  {p.name}
-                </button>
-              ))}
-            </div>
-
-            <button
-              onClick={handleExportSnapshot}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition border border-slate-700"
-              title="Download 3D Snapshot"
-            >
-              <Download className="w-4 h-4" />
-            </button>
-
-            <button
-              onClick={onClose}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-red-600/80 text-slate-300 hover:text-white transition border border-slate-700"
-              title="Close Deep 3D Studio"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Main Content Body */}
-        <div className="relative flex-1 flex overflow-hidden">
-          {/* Central 3D Canvas Viewport */}
-          <div className="relative flex-1 h-full w-full bg-slate-950">
-            <canvas ref={canvasRef} className="w-full h-full block cursor-grab active:cursor-grabbing" />
-
-            {/* Processing Indicator */}
-            {isProcessing && (
-              <div className="absolute top-4 left-4 z-20 flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-900/90 backdrop-blur border border-blue-500/40 text-xs text-blue-300 shadow-xl">
-                <Sparkles className="w-3.5 h-3.5 animate-spin text-blue-400" />
-                <span>Computing Heightfield & Canopy Priors...</span>
-              </div>
-            )}
-
-            {/* Footprint resolution notice */}
-            {!isProcessing && footprintNotice === "none" && (
-              <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 rounded-full bg-amber-500/95 text-slate-950 text-xs font-semibold shadow-xl">
-                No extracted roof footprint near this location — showing terrain only.
-                Pick a building on the map and reopen.
-              </div>
-            )}
-            {!isProcessing && footprintNotice && footprintNotice !== "none" && (
-              <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 rounded-full bg-slate-900/90 backdrop-blur border border-blue-500/40 text-blue-200 text-xs shadow-xl">
-                {footprintNotice}
-              </div>
-            )}
-
-            {/* Floating Quick View Controls (Bottom Center of Canvas) */}
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center space-x-2 px-3 py-2 rounded-2xl bg-slate-900/90 backdrop-blur-md border border-slate-700/80 shadow-2xl">
-              <button
-                onClick={() => setAutoRotate(!autoRotate)}
-                className={`flex items-center space-x-1 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-                  autoRotate
-                    ? "bg-blue-600 text-white shadow-md shadow-blue-500/30"
-                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                }`}
-                title="Continuous 360° Orbit"
-              >
-                {autoRotate ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                <span>Auto-Orbit</span>
-              </button>
-
-              <button
-                onClick={() => rotateCamera(-Math.PI / 4)}
-                className="flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition"
-                title="Orbit 45° counter-clockwise"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                onClick={() => rotateCamera(Math.PI / 4)}
-                className="flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition"
-                title="Orbit 45° clockwise"
-              >
-                <RotateCw className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                onClick={handleResetCamera}
-                className="flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 text-xs font-semibold transition"
-                title="Reset Camera to 45° Perspective"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset View</span>
-              </button>
-
-              <div className="h-4 w-px bg-slate-700 mx-1" />
-
-              <span className="text-[11px] text-slate-400 font-mono">
-                Left Drag: Rotate • Right Drag: Pan • Scroll: Zoom
-              </span>
-            </div>
-          </div>
-
-          {/* Left Floating Controls Drawer */}
-          <div className="absolute top-4 left-4 z-20 w-80 max-h-[calc(100%-2rem)] overflow-y-auto rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-slate-700/80 p-4 shadow-2xl space-y-4 text-slate-200">
-            {/* 1. Depth Displacement Relief Slider (Core Feature) */}
-            <div className="space-y-2 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-blue-400">
-                  <Sliders className="w-3.5 h-3.5 text-blue-400" />
-                  <span>3D Depth Relief</span>
-                </div>
-                <span className="font-mono text-sm font-bold text-white bg-blue-600/30 px-2 py-0.5 rounded-md border border-blue-500/30">
-                  {depthScale.toFixed(2)}x
-                </span>
-              </div>
-
-              <p className="text-[11px] text-slate-400 leading-tight">
-                Controls physical Z-axis vertical vertex displacement from flat 2D to deep 3D relief.
-              </p>
-
-              <input
-                type="range"
-                min="0.0"
-                max="3.0"
-                step="0.05"
-                value={depthScale}
-                onChange={(e) => setDepthScale(parseFloat(e.target.value))}
-                className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-500"
-              />
-
-              {/* Preset Scale Buttons */}
-              <div className="grid grid-cols-4 gap-1 pt-1">
-                {[
-                  { label: "0x Flat", val: 0.0 },
-                  { label: "0.6x Low", val: 0.6 },
-                  { label: "1.2x Nat", val: 1.25 },
-                  { label: "2.4x High", val: 2.4 },
-                ].map((s) => (
-                  <button
-                    key={s.val}
-                    onClick={() => setDepthScale(s.val)}
-                    className={`py-1 rounded-lg text-[10px] font-semibold border transition ${
-                      Math.abs(depthScale - s.val) < 0.1
-                        ? "bg-blue-600 text-white border-blue-400"
-                        : "bg-slate-800/80 text-slate-400 border-slate-700 hover:text-white"
-                    }`}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 2. Visual Render Mode Selection */}
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Visualization Mode
-              </span>
-              <div className="grid grid-cols-2 gap-1.5">
-                {[
-                  { id: "textured", label: "🛰️ Textured 3D", desc: "Satellite Orthophoto" },
-                  { id: "heatmap", label: "🌡️ Depth Heatmap", desc: "Turbo Elevation Ramp" },
-                  { id: "wireframe", label: "🕸️ 3D Mesh", desc: "16k Vertex Polygons" },
-                  { id: "clay", label: "🏛️ Shaded Clay", desc: "Architectural Relief" },
-                  { id: "hybrid", label: "🔮 Hybrid X-Ray", desc: "Photo + Cyan Mesh" },
-                ].map((m) => (
-                  <button
-                    key={m.id}
-                    onClick={() => setRenderMode(m.id as Deep3DRenderMode)}
-                    className={`p-2 rounded-xl border text-left transition ${
-                      renderMode === m.id
-                        ? "border-blue-500 bg-blue-500/20 text-white font-semibold"
-                        : "border-slate-800 bg-slate-950/40 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
-                    }`}
-                  >
-                    <div className="text-xs font-semibold">{m.label}</div>
-                    <div className="text-[10px] text-slate-400">{m.desc}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 3. Cadastral Roof Typology & Priors */}
-            <div className="space-y-2 pt-2 border-t border-slate-800">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Architectural Roof Typology
-              </span>
-              <div className="grid grid-cols-4 gap-1">
-                {([
-                  { id: "hipped", label: "Hipped", icon: "🏠" },
-                  { id: "gabled", label: "Gabled", icon: "🏡" },
-                  { id: "flat", label: "Flat", icon: "🏗️" },
-                  { id: "executive", label: "Executive", icon: "🏢" },
-                ] as const).map((r) => (
-                  <button
-                    key={r.id}
-                    onClick={() => {
-                      setRoofType(r.id);
-                      runModel(activeLat, activeLon, r.id, eaveHeight, ridgeHeight, vintage, activeBuilding);
-                    }}
-                    className={`p-2 rounded-xl border text-center transition ${
-                      roofType === r.id
-                        ? "border-blue-500 bg-blue-600 text-white font-semibold"
-                        : "border-slate-800 bg-slate-950/40 text-slate-400 hover:bg-slate-800"
-                    }`}
-                  >
-                    <div className="text-base">{r.icon}</div>
-                    <div className="text-[11px] font-medium">{r.label}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 4. Height Tuning Parameters */}
-            <div className="space-y-3 pt-2 border-t border-slate-800">
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-slate-400">Eave Wall Height</span>
-                  <span className="font-mono font-bold text-slate-200">{eaveHeight.toFixed(1)} m</span>
-                </div>
-                <input
-                  type="range"
-                  min="4.0"
-                  max="12.0"
-                  step="0.5"
-                  value={eaveHeight}
-                  onChange={(e) => {
-                    const v = parseFloat(e.target.value);
-                    setEaveHeight(v);
-                    runModel(activeLat, activeLon, roofType, v, ridgeHeight, vintage, activeBuilding);
-                  }}
-                  className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-500"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-slate-400">Ridge Peak Height</span>
-                  <span className="font-mono font-bold text-slate-200">{ridgeHeight.toFixed(1)} m</span>
-                </div>
-                <input
-                  type="range"
-                  min="10.0"
-                  max="25.0"
-                  step="0.5"
-                  value={ridgeHeight}
-                  onChange={(e) => {
-                    const v = parseFloat(e.target.value);
-                    setRidgeHeight(v);
-                    runModel(activeLat, activeLon, roofType, eaveHeight, v, vintage, activeBuilding);
-                  }}
-                  className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-500"
-                />
-              </div>
-            </div>
-
-            {/* 5. Satellite Vintage Selector */}
-            <div className="space-y-2 pt-2 border-t border-slate-800">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Satellite Imagery Vintage
-              </span>
-              <div className="grid grid-cols-2 gap-1.5 text-xs">
-                <button
-                  onClick={() => {
-                    setVintage("google-latest");
-                    runModel(activeLat, activeLon, roofType, eaveHeight, ridgeHeight, "google-latest", activeBuilding);
-                  }}
-                  className={`p-2 rounded-xl border text-left transition ${
-                    vintage === "google-latest"
-                      ? "border-blue-500 bg-blue-600/20 text-white font-semibold"
-                      : "border-slate-800 bg-slate-950/40 text-slate-400 hover:bg-slate-800"
-                  }`}
-                >
-                  <div>✈️ Google Ortho</div>
-                  <div className="text-[10px] text-slate-400">~2022 Ultra-HD</div>
-                </button>
-                <button
-                  onClick={() => {
-                    setVintage("esri-recent");
-                    runModel(activeLat, activeLon, roofType, eaveHeight, ridgeHeight, "esri-recent", activeBuilding);
-                  }}
-                  className={`p-2 rounded-xl border text-left transition ${
-                    vintage === "esri-recent"
-                      ? "border-blue-500 bg-blue-600/20 text-white font-semibold"
-                      : "border-slate-800 bg-slate-950/40 text-slate-400 hover:bg-slate-800"
-                  }`}
-                >
-                  <div>🛰️ ESRI Orbital</div>
-                  <div className="text-[10px] text-slate-400">~2024 Recent</div>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Floating Architectural Metrics & Profile Drawer */}
-          <div className="absolute top-4 right-4 z-20 w-72 max-h-[calc(100%-2rem)] overflow-y-auto rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-slate-700/80 p-4 shadow-2xl space-y-4 text-slate-200">
-            <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
-              <Flame className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Morphological Metrics</span>
-            </div>
-
-            {/* Metrics Grid */}
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-                <span className="text-[10px] text-slate-400 uppercase">Ridge Peak (Zmax)</span>
-                <div className="text-base font-bold font-mono text-emerald-400 mt-0.5">
-                  {modelOutput?.metrics.peakHeightMeters ?? 16.5} m
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-                <span className="text-[10px] text-slate-400 uppercase">Eave Height</span>
-                <div className="text-base font-bold font-mono text-blue-400 mt-0.5">
-                  {modelOutput?.metrics.eaveHeightMeters ?? 7.5} m
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-                <span className="text-[10px] text-slate-400 uppercase">Extracted Roof Area</span>
-                <div className="text-base font-bold font-mono text-cyan-400 mt-0.5">
-                  {modelOutput?.metrics.roofAreaM2 ?? 0} m²
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-                <span className="text-[10px] text-slate-400 uppercase">Est. Roof Pitch</span>
-                <div className="text-base font-bold font-mono text-amber-400 mt-0.5">
-                  {modelOutput?.metrics.roofPitchDegrees ?? 26}°
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-                <span className="text-[10px] text-slate-400 uppercase">Tree Canopy</span>
-                <div className="text-base font-bold font-mono text-emerald-300 mt-0.5">
-                  {modelOutput?.metrics.canopyHeightMeters ?? 10.8} m
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-                <span className="text-[10px] text-slate-400 uppercase">Ground Level</span>
-                <div className="text-base font-bold font-mono text-amber-200 mt-0.5">
-                  {modelOutput?.metrics.groundHeightMeters ?? 0} m
-                </div>
-              </div>
-            </div>
-
-            {/* Enclosed Architectural Volume */}
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1">
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-slate-400">Enclosed Building Volume</span>
-                <span className="font-mono font-bold text-white">
-                  {(modelOutput?.metrics.estimatedVolumeM3 ?? 3312).toLocaleString()} m³
-                </span>
-              </div>
-              <div className="flex justify-between items-center text-[11px] text-slate-400">
-                <span>Active 3D Grid</span>
-                <span className="font-mono">128 × 128 (16,384 Vertices)</span>
-              </div>
-              <div className="flex justify-between items-center text-[11px] text-slate-400">
-                <span>Triangular Polygons</span>
-                <span className="font-mono">32,258 Triangles</span>
-              </div>
-            </div>
-
-            {/* Interactive North-South Elevation Profile (SVG) */}
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-slate-300">Elevation Cross-Section</span>
-                <span className="text-[10px] font-mono text-blue-400">South ➔ North</span>
-              </div>
-
-              <div className="h-20 w-full bg-slate-900 rounded-lg p-1 relative border border-slate-800/80 flex items-end">
-                {crossSectionData.length > 0 && (
-                  <svg className="w-full h-full overflow-visible" viewBox="0 0 64 25" preserveAspectRatio="none">
-                    <defs>
-                      <linearGradient id="profileGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.8" />
-                        <stop offset="100%" stopColor="#0284c7" stopOpacity="0.1" />
-                      </linearGradient>
-                    </defs>
-                    <polygon
-                      points={`0,25 ${crossSectionData
-                        .map((h, i) => `${i},${Math.max(0, 25 - h * 1.1)}`)
-                        .join(" ")} 64,25`}
-                      fill="url(#profileGrad)"
-                    />
-                    <polyline
-                      points={crossSectionData
-                        .map((h, i) => `${i},${Math.max(0, 25 - h * 1.1)}`)
-                        .join(" ")}
-                      fill="none"
-                      stroke="#38bdf8"
-                      strokeWidth="1.2"
-                    />
-                  </svg>
-                )}
-              </div>
-              <div className="flex justify-between text-[10px] text-slate-400 font-mono">
-                <span>Front Yard</span>
-                <span>Ridge Peak</span>
-                <span>Backyard Gum</span>
-              </div>
-            </div>
-
-            {/* Depth Heatmap Legend */}
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Height Heatmap Ramp
-              </span>
-              <div className="h-3 w-full rounded-md bg-gradient-to-r from-blue-900 via-emerald-500 via-amber-500 to-white border border-slate-700/50" />
-              <div className="flex justify-between text-[9px] text-slate-400 font-mono">
-                <span>0m Ground</span>
-                <span>8m Canopy</span>
-                <span>12m Eave</span>
-                <span>18m Peak</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  }
+  const subject = selection.outlineOnly ? "outline with a level cap" : selection.preview ? "preview" : "building";
+  return <>
+    <button className="studio-glb" type="button" disabled={working} aria-busy={working} onClick={download}
+      title={`Download the ${subject} in metres, without imagery or terrain.`}>
+      <Download size={15}/>{working ? "Preparing…" : "Download GLB"}
+    </button>
+    {error?.building === building && <p role="alert">{error.message}</p>}
+  </>;
+}
+
+function format(n: number) {
+  return n.toLocaleString("en-AU", { maximumFractionDigits: 1 });
+}
+
+function Slider({ title, value, min, max, unit, step = .1, set }: {
+  title: string; value: number; min: number; max: number; unit: string; step?: number; set: (value: number) => void;
+}) {
+  return <label className="studio-slider">{title}<output>{format(value)}{unit}</output>
+    <input aria-label={title} aria-valuetext={format(value) + unit} type="range" min={min} max={max} step={step} value={value} onChange={event => set(Number(event.target.value))}/>
+  </label>;
+}
+
+function RoofPreview({ building, preview, set }: {
+  building: Deep3DBuildingData; preview: Preview | null; set: (value: Preview | null) => void;
+}) {
+  const { roofType, eaveHeight, ridgeHeight } = building;
+  function edit(next: Partial<Preview>) {
+    const trial = { roofType, eaveHeight, ridgeHeight, ...next };
+    trial.ridgeHeight = trial.roofType === "flat" ? trial.eaveHeight : Math.max(trial.eaveHeight + .4, trial.ridgeHeight);
+    set(trial);
+  }
+  return <details className="studio-preview">
+    <summary>Try a different roof</summary>
+    <p>Preview a fitted shape on this footprint. Changes last until you close Studio or switch properties.</p>
+    <label className="studio-select">Shape
+      <select value={roofType} onChange={event => edit({ roofType: event.target.value as Preview["roofType"] })}>
+        {roofType === "mixed" && <option value="mixed">Mixed pitches</option>}
+        <option value="gabled">Gabled</option><option value="hipped">Hipped</option><option value="flat">Flat</option>
+      </select>
+    </label>
+    <Slider title="Eave height" value={eaveHeight} min={1} max={Math.max(16, eaveHeight)} unit=" m" set={height => edit({ eaveHeight: height })}/>
+    {roofType !== "flat" && <Slider title="Ridge height" value={ridgeHeight} min={eaveHeight + .4} max={Math.max(25, ridgeHeight)} unit=" m" set={height => edit({ ridgeHeight: height })}/>}
+    <button disabled={!preview} onClick={() => set(null)}>Restore extracted model</button>
+  </details>;
+}
+
+function Profile({ model }: { model: Deep3DModelOutput }) {
+  const row = Math.floor(GRID_SIZE / 2) * GRID_SIZE;
+  const slice = Array.from(model.heightfield.slice(row, row + GRID_SIZE));
+  const peak = Math.max(...slice);
+  if (peak < .2) return null;
+  const points = slice.map((h, i) => `${i * 260 / (GRID_SIZE - 1)},${52 - h * 48 / peak}`).join(" ");
+  return <figure className="studio-profile">
+    <figcaption>Surface profile, west to east</figcaption>
+    <svg viewBox="0 0 260 54" role="img" aria-label="Ground profile across the middle of the site, excluding the building model">
+      <polygon points={`0,52 ${points} 260,52`} fill="#28625f" />
+      <polyline points={points} fill="none" stroke="#8bede1" strokeWidth={1.6} />
+    </svg>
+    <p>{model.datum==null ? "Peak relative relief "+format(peak)+" m."
+      : "Surface "+format(model.datum+Math.min(...slice))+"–"+format(model.datum+peak)+" m AHD."} The profile excludes the building mesh.</p>
+  </figure>;
 }

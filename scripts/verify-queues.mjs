@@ -31,7 +31,7 @@ try {
   await page.setViewport({ width: 1280, height: 800 });
   await page.goto(`${base}/queues`, { waitUntil: "networkidle2", timeout: 120000 });
   await page.waitForFunction(() => document.querySelectorAll('table[data-band] tbody tr').length > 0 && document.querySelectorAll('table[data-queue="hidden"] tbody tr').length > 0 && document.querySelectorAll('.queues-checkpoint').length > 0, { timeout: 120000 });
-  assert.equal(await page.title(), "Review queues · GeoAU", "layout metadata title");
+  assert.equal(await page.title(), "Review queues | addr", "layout metadata title");
   assert.equal(await page.$eval("main", m => m.className), "review-shell queues-shell", "navy review shell");
   assert(await page.$("header.review-header.workbench-header"), "workbench header");
   assert.deepEqual(await texts('nav[aria-label="Workspaces"] a[aria-current="page"]'), ["Review queues"], "the queues workspace is current");
@@ -73,7 +73,12 @@ try {
   assert.equal(filterLabels.length, controls.length, `every checkbox is one of the three view filters: ${filterLabels.join(" | ")}`);
   assert.equal((await texts("label.queues-filter"))[0], "Hide flagged", "the filter label");
   assert((await texts("table[data-band] thead th")).includes("Agent hints (not labels)") && (await texts('table[data-queue="hidden"] thead th')).includes("Agent hints (not labels)"), "the hint column is labelled as agent hints, not labels");
-  assert(await page.$$eval(".queues-hint", badges => badges.every(b => /^(Agent hint, not a label|Machine label, not a reviewer label)\. .+\.$/.test(b.getAttribute("title") || "") && !/[A-Z]{4,}/.test(b.textContent || ""))), "every badge tooltip opens with the not-a-label copy and carries evidence; labels do not shout");
+  const badges = await page.$$eval(".queues-hint", nodes => nodes.map(b => ({ title: b.title, label: b.textContent || "" })));
+  for (const { title, label } of badges) {
+    // Saved object hints can carry an explicit rule version before the evidence.
+    assert.match(title, /^(Agent hint, not a label(, from earlier hint rules \(object-hints-v\d+\))?|Machine label, not a reviewer label)\. \S.*\.$/, `Missing hint provenance or evidence on ${label}: ${title}`);
+    assert.doesNotMatch(label, /[A-Z]{4,}/, "badge labels do not shout");
+  }
   const authored = await page.$$eval("h1, h2, h3, th, .queues-title p, .queues-intro, .queues-line, .queues-progress, .queues-interval, .queues-status, .queues-checkpoint h3, .queues-checkpoint a, .queues-table a", nodes => nodes.map(n => n.textContent).join("\n"));
   assert(!/ · |→/.test(authored), "no dot joins or arrows in authored text (titles are shown with commas)");
   const headings = await texts("h1, h2, h3, th");
@@ -107,8 +112,8 @@ try {
   assert((await page.$$eval(".queues-report-body h1", nodes => nodes.length)) === 0 && (await page.$$eval(".queues-report-body h2", nodes => nodes.length)) >= 1, "report sections render as h2 under the page h1");
   assert((await texts(".queues-report-meta"))[0].includes("model estimates, not accuracy"), "the report meta line says bands and agreement are model estimates");
   assert.equal(await page.$eval('.queues-report-actions a[href="/queues"]', a => a.textContent.trim()), "Back to queues", "Back to queues link");
-  const mapHref = await page.$$eval(".queues-report-actions a", links => links.map(a => a.getAttribute("href")).find(h => h.startsWith("/?lat=")));
-  assert(mapHref && /^\/\?lat=-?\d+(\.\d+)?&lon=-?\d+(\.\d+)?&crm=1$/.test(mapHref), `Open on map carries the anchor coordinates: ${mapHref}`);
+  const mapHref = await page.$$eval(".queues-report-actions a", links => links.map(a => a.getAttribute("href")).find(h => h.startsWith("/map?lat=")));
+  assert(mapHref && /^\/map\?lat=-?\d+(\.\d+)?&lon=-?\d+(\.\d+)?&crm=1$/.test(mapHref), `Open on map carries the anchor coordinates: ${mapHref}`);
   assert.equal(await page.$$eval("button, form", nodes => nodes.length), 0, "the report has no controls");
   await page.screenshot({ path: `${outDir}/checkpoint-desktop.png`, fullPage: false });
   await page.setViewport({ width: 390, height: 844 });

@@ -64,7 +64,7 @@ export function frameFilterAllows(object:Pick<SceneObject,"ring">,model:Partial<
   return (frame==="only")===cut;
 }
 
-/** The editor's client-side lot scope. An object's dominant lot (lot-tags-v1, served by GET /api/scenes/lots) is compared with a
+/** The editor's client-side lot scope. The lots touched by an object's outline (served by GET /api/scenes/lots) are compared with a
  *  lot ANCHOR (LotAnchor): "land" (the default) keeps every lot of an anchor plan, common property included; "lot" keeps the anchor
  *  lots only; "all" keeps everything. The scope is a hint, never a label: without a resolved anchor it is inert (nothing is hidden
  *  silently), and an object without a row or without a dominant lot stays visible. Not part of SceneQueueFilter: the server's
@@ -82,7 +82,11 @@ export type AddressLot={lot:string|number|null;plan:string};
 export type LotAnchorSource="address"|"planned"|"asked";
 export type LotAnchor={source:LotAnchorSource;lots:AddressLot[]};
 /** The part of a lot tag the scope reads. */
-export type ObjectLotScope={dominant:{lot:string|number|null;plan:string|null}|null};
+type ParcelLocation = { lot: string | number | null; plan: string | null };
+export type ObjectLotScope = {
+  dominant: ParcelLocation | null;
+  lots?: (ParcelLocation & { share: number; parcel_members?: ParcelLocation[]; stacked_lots?: string[] })[];
+};
 /** The fields the asked-roof fallback reads: the kind, the status and the lineage. `carried_from` is the review layer's carry record
  *  (scene-frame-transform CarriedFrom, not on SceneObject); only its presence is read here. */
 export type AskedLineage=Pick<SceneObject,"id"|"kind"|"status">&{replaces?:unknown;carried_from?:unknown};
@@ -104,9 +108,10 @@ export function isAskedRoof(object:AskedLineage) {
  *  window_scene() reads it): the dominant lots of the asked objects (isAskedRoof) that have a lot row naming a plan, deduplicated by
  *  plan and lot (lot compared as text; null and "" are different lots), in scene order. (4) Else null: the scope is inert. A
  *  non-window scene whose objects carry `replaces` from the September widening never resolves an asked anchor. */
-export function resolveLotAnchor(routeAddress:{lot?:string|number|null;plan?:string|null}|null|undefined,model:Partial<Pick<SceneModelSnapshot,"window_frame">>|null|undefined,
+export function resolveLotAnchor(routeAddress:{lot?:string|number|null;plan?:string|null;lot_unresolved?:boolean}|null|undefined,model:Partial<Pick<SceneModelSnapshot,"window_frame">>|null|undefined,
   objects:readonly AskedLineage[]|null|undefined,lotRows:Readonly<Record<string,ObjectLotScope|null|undefined>>|null|undefined):LotAnchor|null {
   if(routeAddress?.plan)return {source:"address",lots:[{lot:routeAddress.lot??null,plan:routeAddress.plan}]};
+  if(routeAddress?.lot_unresolved)return null;
   const planned=model?.window_frame?.lots?.[0];
   if(planned?.plan)return {source:"planned",lots:[{lot:planned.lot??null,plan:planned.plan}]};
   if(!model?.window_frame)return null;
@@ -141,15 +146,19 @@ export function lotAnchorTitle(anchor:LotAnchor) {
   return anchor.source==="asked"?`${names.length>1?"Asked roofs":"Asked roof"}: ${joined}`:joined;
 }
 const sameLot=(a:string|number|null,b:string|number|null)=>a!==null&&b!==null&&String(a)===String(b);
-/** Whether the scope keeps an object. "all", no anchor or an anchor without lots keeps everything; so does a missing row or a
- *  missing dominant lot. Under "land" the dominant lot's plan must be an anchor plan (common property of that plan counts); under
- *  "lot" some anchor lot must share the plan and the lot (compared as text). A dominant lot without a plan is other land. */
+/** Match every measured portion, including common property and coincident strata polygons.
+ * Older stacked rows name extra lots without their plans. Their possible matches stay visible for review. */
 export function lotScopeAllows(objectLot:ObjectLotScope|null|undefined,anchor:LotAnchor|null|undefined,scope:LotScope) {
-  if(scope==="all"||!anchor?.lots.length)return true;
-  const dominant=objectLot?.dominant;
-  if(!dominant)return true;
-  if(!dominant.plan)return false;
-  return anchor.lots.some(a=>a.plan===dominant.plan&&(scope==="land"||sameLot(dominant.lot,a.lot)));
+  if (scope === "all" || !anchor?.lots.length || !objectLot?.dominant) return true;
+  const matches = (location: ParcelLocation) => anchor.lots.some(a =>
+    a.plan === location.plan && (scope === "land" || a.lot === null || sameLot(location.lot, a.lot)));
+  if (matches(objectLot.dominant)) return true;
+  return (objectLot.lots ?? []).some(part => {
+    if (part.share <= 0) return false;
+    if (matches(part) || part.parcel_members?.some(matches)) return true;
+    if (!part.stacked_lots?.length || part.parcel_members?.length) return false;
+    return scope === "land" || anchor.lots.some(a => a.lot === null || part.stacked_lots!.some(lot => sameLot(lot, a.lot)));
+  });
 }
 /** What the scope does to a list of objects' lot rows: kept and hidden count objects with a dominant lot; unknown (no row, no
  *  dominant lot) are always shown and never counted as kept. kept + hidden + unknown is the list length. */

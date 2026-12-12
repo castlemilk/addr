@@ -21,7 +21,7 @@ import torch
 from PIL import Image
 
 from . import common
-from .infer import INPUT_NAME, OUTPUT_NAMES, image_tensor
+from .infer import INPUT_NAME, OUTPUT_NAMES, image_tensor, onnx_runtime
 from .model import MODEL_VERSION, ExportWrapper, load_checkpoint_model
 
 
@@ -43,7 +43,7 @@ def export(checkpoint_path, out_path, opset=17):
 
 def parity(model, onnx_path, image, top_k=20):
     """Torch vs onnxruntime on one image: detection counts and top-k box / score / mask differences."""
-    import onnxruntime as ort
+    ort = onnx_runtime()
     tensor = image_tensor(image)
     started = time.monotonic()
     with torch.no_grad():

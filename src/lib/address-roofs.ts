@@ -84,14 +84,24 @@ export function loadAddressRoofs(url = "/address-roofs.json"): Promise<AddressRo
   return recordsPromise;
 }
 
+/** The tile extractor stores angles in south-positive XY. Saved correction
+ * drawings use east and north in metres, as do both 3D renderers. */
+export function localRidgeAngle(record: AddressRoofRecord) {
+  const angle = record.ridge_angle;
+  if (angle == null || !Number.isFinite(angle)) return null;
+  return record.boundary_source === "crm" ? angle : -angle;
+}
+
 export function findAddressRoof(
   records: AddressRoofRecord[],
   lon: number,
   lat: number,
-  maxDistanceM = 20
+  maxDistanceM = 20,
+  addressId?: number
 ): { record: AddressRoofRecord; building: Deep3DBuildingData } | null {
   let best: { distance: number; record: AddressRoofRecord } | null = null;
   for (const record of records) {
+    if (addressId !== undefined && record.address_id !== addressId) continue;
     const cosLat = Math.cos((lat * Math.PI) / 180);
     const dx = (record.address_point.lon - lon) * METERS_PER_DEGREE * cosLat;
     const dy = (record.address_point.lat - lat) * METERS_PER_DEGREE;
@@ -107,7 +117,7 @@ export function findAddressRoof(
     eaveHeight: record.eave_height,
     ridgeHeight: record.ridge_height,
     roofType: record.roof_type,
-    ridgeAngle: record.ridge_angle,
+    ridgeAngle: localRidgeAngle(record),
     areaM2: record.area_m2,
     levels: record.levels,
     kind: record.kind,

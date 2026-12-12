@@ -148,14 +148,14 @@ export default function RoofReviewStudioPage() {
   };
   const guardExit = (event: React.MouseEvent<HTMLAnchorElement>) => { if (dirtyCount) { event.preventDefault(); setMessage({ text: "Save or discard your drafts before leaving the review workspace.", error: true }); } };
   const location = current?.address_point || current?.centroid;
-  const mapUrl = location ? `/?lat=${location.lat}&lon=${location.lon}` : "/";
+  const mapUrl = location ? `/map?lat=${location.lat}&lon=${location.lon}` : "/map";
   const index = filtered.findIndex(e => e.address_id === id);
   const move = (offset: number) => { const target = filtered[index + offset]; if (target) { select(target); setPage(Math.floor((index + offset) / PAGE_SIZE)); } };
 
   return <div className="review-shell">
     {/* Shell header: workspace nav plus this page's actions. "Roof review" is the quiet workspace label
         (verify-reviews.mjs pins that body text); the address below remains the page's only h1. */}
-    <WorkbenchHeader onNavigate={guardExit} hrefs={{ map: "/" }} actions={<>
+    <WorkbenchHeader onNavigate={guardExit} hrefs={{ map: "/map" }} actions={<>
       <span className="review-muted">Roof review</span>
       <Link className="review-button" href={`/scenes?scene=${cohort}-${id||29790}`} onClick={guardExit}>Review scene objects</Link>
       <span className="review-muted">{dirtyCount ? `${dirtyCount} unsaved draft${dirtyCount > 1 ? "s" : ""}` : `${reviewed} of ${data?.total_roofs || 0} reviewed`}</span>

@@ -36,37 +36,25 @@ page.on("response", response => {
   if (response.status() >= 400) console.log(`HTTP ${response.status()}: ${response.url()}`);
 });
 
-await page.goto(url, { waitUntil: "networkidle2", timeout: 120000 });
-await new Promise((resolve) => setTimeout(resolve, 8000));
-
-await page.evaluate(() => {
-  [...document.querySelectorAll("button")]
-    .find((button) => button.textContent?.includes("Satellite"))
-    ?.click();
-});
-await new Promise((resolve) => setTimeout(resolve, 14000));
+await page.goto(new URL("/map", url).href, { waitUntil: "networkidle2", timeout: 120000 });
+await page.waitForSelector('button[title="Toggle Satellite Imagery"]', { visible: true, timeout: 90000 });
+await page.waitForFunction(() => window.__addrMap?.isStyleLoaded(), { timeout: 90000 });
+await page.click('button[title="Toggle Satellite Imagery"]');
+await page.waitForSelector('button[title="Toggle Satellite Imagery"][aria-pressed="true"]', { visible: true });
+await page.waitForFunction(() => window.__addrMap?.isStyleLoaded() && window.__addrMap.getLayer("selected-property-lines"), { timeout: 90000 });
 await page.screenshot({ path: `${outDir}/map.png` });
 
-const openedStudio = await page.evaluate(() => {
-  const button = [...document.querySelectorAll("button")].find((item) =>
-    item.textContent?.includes("LoD2 3D")
-  );
-  button?.click();
-  return Boolean(button);
-});
-if (openedStudio) {
-  await page.waitForFunction(
-    () => document.body.textContent?.includes("Deep 3D Satellite Studio") ?? false,
-    { timeout: 30000 }
-  );
-  await new Promise((resolve) => setTimeout(resolve, 12000));
-  await page.screenshot({ path: `${outDir}/studio.png` });
-}
+const studioLauncher = await page.waitForSelector('button[title^="Launch Deep 3D Satellite Studio"]', {visible:true});
+await studioLauncher.click();
+await page.waitForSelector('button[title="Close Deep 3D Studio"]', {visible:true, timeout:30000});
+await page.waitForSelector("dialog[open] .studio-metrics", { visible: true, timeout: 60000 });
+await page.waitForSelector('dialog[open] .studio-view[aria-busy="false"]', { visible: true, timeout: 60000 });
+await page.screenshot({ path: `${outDir}/studio.png` });
 
 await browser.close();
 
 console.log(`tile requests: ${tileRequests.length}`);
-console.log(`studio opened: ${openedStudio}`);
+console.log("studio opened");
 if (errors.length > 0) {
   console.log("errors:");
   for (const error of errors.slice(0, 10)) console.log(`  ${error}`);

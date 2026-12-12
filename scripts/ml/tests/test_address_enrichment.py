@@ -152,6 +152,29 @@ def test_address_without_roofs_gets_an_unmatched_document_and_crm_lot():
     ae.validate(document)
 
 
+def test_zero_needs_registered_class_coverage_of_the_whole_parcel():
+    s = scene('s', [obj('roof', 'building', 4, -5, 2, 2)])
+    s['region'] = {'bounds': [144, -38, 146, -36]}
+    s['scans'] = {'tree': {'status': 'complete'}, 'pool': {'status': 'failed'}}
+    rows = [allocation_row('s', 'roof', 4)]
+    within = build(rows, FakeScenes(s), lots=lots_with_property(x=2, y=-20, w=20, h=15))
+    assert within['scene_coverage'] == {'tree': 'full', 'pool': 'unavailable'}
+    assert within['trees']['count_on_lot'] == 0 and within['pool']['present'] is None
+    partial = build(rows, FakeScenes(s), lots=lots_with_property(x=2, y=-20, w=20, h=40))
+    assert partial['scene_coverage']['tree'] == 'partial' and partial['trees']['count_on_lot'] is None
+    no_registered_capture = build(rows, FakeScenes({**s, 'region': None}), lots=lots_with_property(x=2, y=-20, w=20, h=15))
+    assert no_registered_capture['trees']['count_on_lot'] is None
+
+
+def test_repeated_roof_still_contributes_its_frame_and_nearby_distinct_crowns():
+    house = obj('house', 'building', 10, 10, 10, 10)
+    first = scene('A', [house])
+    second = scene('B', [house, obj('t1', 'tree', 22, 6, 1, 1), obj('t2', 'tree', 23.1, 6, 1, 1)])
+    rows = [allocation_row('A', 'house', 100.), allocation_row('B', 'house', 100.)]
+    result = build(rows, FakeScenes(first, second))
+    assert result['roofs_total'] == 1 and result['trees']['count_on_lot'] == 2
+
+
 def test_alternatives_and_lot_from_the_primary_allocation_are_carried():
     scenes = FakeScenes(scene('s1', [obj('house', 'building', 5, 5, 12, 10)]))
     row = allocation_row('s1', 'house', 120., method='parcel-containment', confidence='moderate',

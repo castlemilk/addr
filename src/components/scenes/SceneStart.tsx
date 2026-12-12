@@ -111,7 +111,7 @@ export default function SceneStart({ scenes, loading, error = "", onRetry }: Sce
         {listed && total > 0 && <p>{plural(total, "saved scene", "saved scenes")}. Opening a scene does not change its saved feedback.</p>}
         <div className="scene-start-actions">
           <Link className="review-button review-primary" href="/scenes/new">Capture map area</Link>
-          <Link className="review-button" href="/?selectScene=1">Choose on the map</Link>
+          <Link className="review-button" href="/map?selectScene=1">Choose on the map</Link>
         </div>
       </div>
       {loading && (

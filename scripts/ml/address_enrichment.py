@@ -16,6 +16,7 @@ written; every number is a model estimate.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import sqlite3
@@ -27,6 +28,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from shapely.geometry import Point
+from shapely.ops import unary_union
 
 from . import eyes_index
 from .address_allocation import (
@@ -37,7 +39,6 @@ from .address_allocation import (
     Gnaf,
     Lots,
     Scenes,
-    code_sha256,
     load_rows,
     lot_addresses,
     review_url,
@@ -62,7 +63,7 @@ POOL_KINDS = frozenset({'pool', 'pool-cover'})
 SCHEMA = {
     'version': str, 'note': str, 'address_id': int, 'full_address': str, 'property_pfi': (str, type(None)),
     'lot': (dict, type(None)), 'allocation': dict, 'primary_roof': (dict, type(None)), 'structures': list,
-    'solar': dict, 'trees': dict, 'pool': dict, 'roofs_total': int, 'computed_at': str,
+    'solar': dict, 'trees': dict, 'pool': dict, 'scene_coverage': dict, 'roofs_total': int, 'computed_at': str,
 }
 PRIMARY_KEYS = ('scene_id', 'object_id', 'area_m2', 'roof_type', 'band', 'review_url')
 STRUCTURE_KEYS = ('scene_id', 'object_id', 'sub_kind', 'confidence', 'area_m2', 'review_url')
@@ -70,9 +71,11 @@ STRUCTURE_KEYS = ('scene_id', 'object_id', 'sub_kind', 'confidence', 'area_m2', 
 
 def validate(document):
     """Raise ValueError when a document departs from SCHEMA; return it unchanged otherwise."""
-    if set(document) != set(SCHEMA):
+    required = set(SCHEMA) - {'scene_coverage'}  # Earlier v1 documents predate class-specific coverage.
+    if not required <= set(document) <= set(SCHEMA):
         raise ValueError(f'keys differ from schema: extra {sorted(set(document)-set(SCHEMA))}, missing {sorted(set(SCHEMA)-set(document))}')
-    for key, kind in SCHEMA.items():
+    for key in document:
+        kind = SCHEMA[key]
         value = document[key]
         if isinstance(value, bool) or not isinstance(value, kind):
             raise ValueError(f'{key}: expected {kind}, got {type(value).__name__}')
@@ -101,6 +104,9 @@ def validate(document):
         raise ValueError('trees')
     if set(document['pool']) != {'present'} or not (document['pool']['present'] is None or isinstance(document['pool']['present'], bool)):
         raise ValueError('pool')
+    coverage = document.get('scene_coverage')
+    if coverage is not None and (set(coverage) != {'tree', 'pool'} or any(v not in ('full', 'partial', 'unavailable') for v in coverage.values())):
+        raise ValueError('scene_coverage')
     return document
 
 
@@ -112,6 +118,35 @@ class SceneObjects:
     def __init__(self, scenes):
         self.scenes = scenes
         self.cache = {}
+        self.frames = {}
+
+    def frame(self, scene_id):
+        if scene_id not in self.frames:
+            scene = self.scenes.get(scene_id) or {}
+            w, h = scene.get('image_width'), scene.get('image_height')
+            polygon = None
+            if w and h and scene.get('pixel_to_meters') and scene.get('centroid'):
+                polygon = geographic({'ring': [[0, 0], [w, 0], [w, h], [0, h]]}, scene)
+            self.frames[scene_id] = polygon
+        return self.frames[scene_id]
+
+    def coverage(self, scene_ids, lot, kind):
+        """A zero needs complete class scans across the target lot in registered imagery."""
+        if lot is None:
+            return 'unavailable'
+        surveyed, partial = [], False
+        for sid in scene_ids:
+            scene = self.scenes.get(sid) or {}
+            if ((scene.get('scans') or {}).get(kind) or {}).get('status') != 'complete':
+                continue
+            frame = self.frame(sid)
+            if frame is not None and frame.intersection(lot).area > 0:
+                partial = True
+                if (scene.get('region') or {}).get('bounds'):
+                    surveyed.append(frame)
+        if surveyed and unary_union(surveyed).covers(lot):
+            return 'full'
+        return 'partial' if partial else 'unavailable'
 
     def get(self, scene_id):
         if scene_id in self.cache:
@@ -122,26 +157,40 @@ class SceneObjects:
             if obj.get('kind') not in OBJECT_KINDS or obj.get('status') in ('superseded', 'rejected') or not obj.get('ring'):
                 continue
             try:
-                centroid = geographic(obj, scene).centroid
+                outline = geographic(obj, scene)
+                centroid = outline.centroid
                 area = float(local_polygon(obj, scene).area)
             except (ValueError, TypeError, KeyError, ZeroDivisionError):
                 continue
             if centroid.is_empty or not math.isfinite(area):
                 continue
-            found.append({'kind': obj['kind'], 'object_id': obj['id'], 'centroid': centroid, 'area_m2': round(area, 2)})
+            found.append({'kind': obj['kind'], 'scene_id': scene_id, 'object_id': obj['id'], 'centroid': centroid,
+                          'outline': outline, 'area_m2': round(area, 2)})
         self.cache[scene_id] = found
         return found
 
 
 def dedupe(objects, radius_m=DEDUPE_M):
-    """Drop repeats of one object seen in overlapping captures: same kind, centroids within radius_m."""
-    kept = []
-    for obj in sorted(objects, key=lambda o: (o['kind'], -o['area_m2'], o['object_id'])):
+    """One observation per capture per inferred instance. Require proximity and majority outline agreement."""
+    kept, sources = [], []
+    for obj in sorted(objects, key=lambda o: (o['kind'], -o['area_m2'], o['scene_id'], o['object_id'])):
         lat = obj['centroid'].y
         dlat, dlon = radius_m/111320., radius_m/(111320.*max(math.cos(math.radians(lat)), 1e-6))
-        if any(k['kind'] == obj['kind'] and abs(k['centroid'].x-obj['centroid'].x) <= dlon and abs(k['centroid'].y-obj['centroid'].y) <= dlat for k in kept):
-            continue
-        kept.append(obj)
+        for index, other in enumerate(kept):
+            if other['kind'] != obj['kind'] or obj['scene_id'] in sources[index]:
+                continue
+            if abs(other['centroid'].x-obj['centroid'].x) > dlon or abs(other['centroid'].y-obj['centroid'].y) > dlat:
+                continue
+            left, right = obj['outline'], other['outline']
+            if not left.is_valid or not right.is_valid or left.area <= 0 or right.area <= 0:
+                continue
+            area = left.intersection(right).area
+            if area / (left.area + right.area - area) >= .5:
+                sources[index].add(obj['scene_id'])
+                break
+        else:
+            kept.append(obj)
+            sources.append({obj['scene_id']})
     return kept
 
 
@@ -253,12 +302,13 @@ def _crm_lot(lots, address_id):
 
 
 def build_document(address_id, gnaf_row, rows, lots, gnaf, scenes, objects, stamp, stats=None):
+    # Duplicate roofs can be seen in different frames. Keep all of those frames for ground observations.
+    scene_ids = list(dict.fromkeys(r['scene_id'] for r in rows))
     rows, duplicates = distinct_roofs(rows, scenes)
     if stats is not None:
         stats['duplicate_roofs_dropped'] += len(duplicates)
     primary = _primary_choice(rows)
     polygon, entry = lot_polygon(rows, lots, gnaf, gnaf_row)
-    scene_ids = list(dict.fromkeys(r['scene_id'] for r in rows))  # no allocated roof: no scene objects attributed
     seen = dedupe([o for sid in scene_ids for o in objects.get(sid)])
     on_lot = [o for o in seen if polygon is not None and polygon.covers(o['centroid'])]
     solar = [o for o in on_lot if o['kind'] == 'solar_panel']
@@ -266,7 +316,8 @@ def build_document(address_id, gnaf_row, rows, lots, gnaf, scenes, objects, stam
     structures = [_structure(r) for r in rows if primary is None or (r['scene_id'], r['object_id']) != (primary['scene_id'], primary['object_id'])]
     pool_structure = any(s['sub_kind'] in POOL_KINDS for s in structures)
     pool_object = any(o['kind'] == 'pool' for o in on_lot)
-    pool = True if (pool_structure or pool_object) else (False if polygon is not None else None)
+    coverage = {kind: objects.coverage(scene_ids, polygon, kind) for kind in ('tree', 'pool')}
+    pool = True if (pool_structure or pool_object) else (False if coverage['pool'] == 'full' else None)
     document = {
         'version': VERSION, 'note': NOTE, 'address_id': int(address_id),
         'full_address': str(gnaf_row['full_address'] if gnaf_row else (primary or {}).get('full_address') or ''),
@@ -279,8 +330,9 @@ def build_document(address_id, gnaf_row, rows, lots, gnaf, scenes, objects, stam
                           'review_url': primary.get('review_url') or review_url(primary['scene_id'], primary['object_id'])} if primary else None),
         'structures': structures,
         'solar': {'count': len(solar), 'area_m2': round(sum(o['area_m2'] for o in solar), 2)},
-        'trees': {'count_on_lot': len(trees) if polygon is not None else None},
+        'trees': {'count_on_lot': len(trees) if trees or coverage['tree'] == 'full' else None},
         'pool': {'present': pool},
+        'scene_coverage': coverage,
         'roofs_total': len(rows),
         'computed_at': stamp,
     }
@@ -299,7 +351,8 @@ def write_documents(root, documents, report_dir):
     for document in documents:
         (folder/f'{document["address_id"]}.json').write_text(json.dumps(document, indent=1, sort_keys=True))
     kinds = Counter()
-    index = {'version': VERSION, 'note': NOTE, 'computed_at': datetime.now(UTC).isoformat(), 'code_sha256': code_sha256(),
+    index = {'version': VERSION, 'note': NOTE, 'computed_at': datetime.now(UTC).isoformat(),
+             'code_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
              'addresses': {}}
     for document in documents:
         structure_kinds = Counter(s['sub_kind'] for s in document['structures'])

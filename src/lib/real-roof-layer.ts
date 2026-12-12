@@ -1,66 +1,30 @@
-import type {
-  CustomLayerInterface,
-  CustomRenderMethodInput,
-  Map as MapLibreMap,
-} from "maplibre-gl";
-import * as maplibregl from "maplibre-gl";
-import * as THREE from "three";
 import {
-  buildRoofSections,
-  buildRooflineMesh,
-  buildWallStrip,
-  roofColorFor,
-} from "@/lib/roof-geometry";
-import { shouldUseRooflineMesh } from "@/lib/address-roofs";
-import type { AddressRoofRecord } from "@/lib/address-roofs";
+  MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodInput, type Map as MapLibreMap,
+} from "maplibre-gl";
+import * as THREE from "three";
+import type { AddressRoofRecord } from "./address-roofs";
+import { Footprints } from "./map-estimates/coverage";
+import { MapModels } from "./map-estimates/display";
+import { MapLighting } from "./map-estimates/lighting";
+import { buildMapMeshes, roofColour, withinCoverage, type MeshInput, type MeshOutput } from "./map-estimates/mesh";
+import { DEFAULT_DISPLAY, type Footprint, type LayerDisplay, type Neighbourhood } from "./map-estimates/types";
+import type { SelectedRoof } from "./property-roof";
+import { buildRoofSections } from "./roof-geometry";
+import type { ScenePoint } from "./scene-types";
+import { foundation, localGround, type GroundGrid } from "./elevation";
+import { registration } from "./studio-site";
 
 const MAX_BUILDINGS = 1500;
-const ROOF_COLORS = [0xa84a2d, 0x4b5563, 0x7c8794, 0x8a6f52];
-
-function numeric(value: unknown, fallback = 0): number {
-  const parsed = typeof value === "number" ? value : Number(value);
+const WORLD = 40075016.686;
+function numeric(value: unknown, fallback = 0) {
+  const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function pointInRing(point: [number, number], ring: number[][]): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i];
-    const [xj, yj] = ring[j];
-    const intersects =
-      yi > point[1] !== yj > point[1] &&
-      point[0] < ((xj - xi) * (point[1] - yi)) / (yj - yi || 1e-9) + xi;
-    if (intersects) inside = !inside;
-  }
-  return inside;
-}
+export type MeshStatus = { data: Neighbourhood | null; counts: MeshOutput["counts"]; failed?: boolean };
 
-function ringCentroid(ring: number[][]): [number, number] {
-  let x = 0;
-  let y = 0;
-  for (const [px, py] of ring) {
-    x += px / ring.length;
-    y += py / ring.length;
-  }
-  return [x, y];
-}
-
-function geometryFrom(positions: number[]): THREE.BufferGeometry | null {
-  if (positions.length === 0) return null;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(positions, 3)
-  );
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-/**
- * Renders pitched-roof building meshes built from real vector-tile footprints.
- * Consumes the `building` source layer produced by the AI tile pipeline
- * (height, eave_height, ridge_height, roof_type, ridge_angle).
- */
+/** A single depth buffer and geographic origin for Studio roofs, aerial
+ * estimates and fallback tiles. Panning never rebuilds the detailed meshes. */
 export class RealRoofLayer implements CustomLayerInterface {
   id = "real-roof-3d";
   type = "custom" as const;
@@ -70,385 +34,327 @@ export class RealRoofLayer implements CustomLayerInterface {
   private renderer: THREE.WebGLRenderer | null = null;
   private camera = new THREE.Camera();
   private scene = new THREE.Scene();
-  private buildingGroup = new THREE.Group();
-  private wallMaterial: THREE.MeshStandardMaterial | null = null;
-  private roofMaterials: THREE.MeshStandardMaterial[] = [];
-  /** Per-rebuild materials for corrected surface colours; disposed on rebuild. */
-  private correctionMaterials: THREE.MeshStandardMaterial[] = [];
-  private anchorMerc = maplibregl.MercatorCoordinate.fromLngLat([0, 0], 0);
-  private meterScale = this.anchorMerc.meterInMercatorCoordinateUnits();
-  private pendingRebuild = false;
+  private tiles = new THREE.Group();
+  private models = new MapModels(() => this.map?.triggerRepaint());
+  private lighting?: MapLighting;
+  private anchorMerc = MercatorCoordinate.fromLngLat([0, 0]);
+  private meterScale = 1;
+  private pendingRebuild: number | null = null;
   private addressRecords: AddressRoofRecord[] = [];
   private rooflinesEnabled = false;
-  public isVisible = true;
+  private selected: SelectedRoof | null = null;
+  private terrain:GroundGrid | null = null;
+  private installedGround:GroundGrid | null = null;
   private sceneCoverage: number[][][][] = [];
+  private data: Neighbourhood | null = null;
+  private display = DEFAULT_DISPLAY;
+  private version = 0;
+  private sent = -1;
+  private computing = false;
+  private worker: Worker | null = null;
+  private output: MeshOutput | null = null;
+  private installed: MeshOutput | null = null;
+  private masks = new Footprints<Footprint>();
+  private failed = false;
+  public isVisible = true;
+  public onModels?: (status: MeshStatus) => void;
+
+  setTerrain(grid:GroundGrid | null) {
+    if (this.terrain===grid) return;
+    this.terrain=grid;
+    this.invalidate();
+  }
+
+  setSelection(selection: SelectedRoof | null) {
+    if (selection === this.selected) return;
+    this.selected = selection;
+    this.invalidate();
+  }
+
+  setNeighbourhood(data: Neighbourhood | null) {
+    if (this.data === data) return;
+    const old = this.data?.origin;
+    const nearby = !!(data && old && Math.hypot((old.lon - data.origin.lon) * Math.cos(old.lat * Math.PI / 180),
+      old.lat - data.origin.lat) * WORLD / 360 < 90);
+    this.data = data;
+    this.invalidate(nearby);
+  }
+
+  setDisplay(display: LayerDisplay) {
+    const { sun, kinds } = this.display;
+    if (display.sun.shadows !== sun.shadows || display.sun.azimuth !== sun.azimuth ||
+        display.sun.elevation !== sun.elevation || display.kinds.join() !== kinds.join() ||
+        display.historicalHeights !== this.display.historicalHeights) {
+      this.lighting?.update(display);
+    }
+    this.display = display;
+    this.tiles.visible = display.kinds.includes("building");
+    this.models.setDisplay(display);
+  }
 
   setSceneCoverage(polygons: number[][][][]) {
+    if (this.sceneCoverage === polygons || (!this.sceneCoverage.length && !polygons.length)) return;
     this.sceneCoverage = polygons;
-    this.scheduleRebuild();
+    this.invalidate();
   }
 
-  /**
-   * All address records; the active render set depends on the roofline mode.
-   * CRM-corrected records always replace the stale extracted footprint on the
-   * map (their corrected roof is drawn, the MVT footprint is skipped).
-   */
   setAddressRecords(records: AddressRoofRecord[]) {
-    this.addressRecords = records.filter(
-      (record) =>
-        Array.isArray(record.ring_meters) && record.ring_meters.length >= 3
-    );
-    this.scheduleRebuild();
+    if (records === this.addressRecords) return;
+    this.addressRecords = records;
+    this.invalidate();
   }
 
-  /**
-   * Experimental: render the per-plane roofline partition for every record
-   * (not just CRM-corrected ones). Off by default: blobby detector footprints
-   * and monocular-depth plane fits make the meshes look worse than the tile
-   * prisms for most buildings.
-   */
   setRooflines(enabled: boolean) {
     if (this.rooflinesEnabled === enabled) return;
     this.rooflinesEnabled = enabled;
+    this.invalidate();
+  }
+
+  private invalidate(keepDisplayed = false) {
+    this.version++;
+    this.failed = false;
+    if (this.computing && !keepDisplayed) {
+      this.worker?.terminate();
+      this.worker = null;
+    }
+    this.computing = false;
+    // Keep the old origin, masks and buffers as a unit until the replacement
+    // is ready. Clearing only on a new pin or distant jump avoids tile flashes.
+    if (!keepDisplayed) this.output = null;
     this.scheduleRebuild();
   }
 
   onAdd(map: MapLibreMap, gl: WebGL2RenderingContext) {
+    // Replacing a MapLibre style can skip onRemove. Keep the CPU buffers
+    // across a style swap, but never the previous context's GPU resources.
+    if (this.map) this.onRemove();
     this.map = map;
-    this.renderer = new THREE.WebGLRenderer({
-      canvas: map.getCanvas(),
-      context: gl as unknown as WebGLRenderingContext,
-      antialias: true,
-    });
+    this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
     this.renderer.autoClear = false;
     this.camera.matrixAutoUpdate = false;
-
-    this.wallMaterial = new THREE.MeshStandardMaterial({
-      color: 0xe9e5dd,
-      roughness: 0.85,
-      metalness: 0.02,
-      side: THREE.DoubleSide,
-      flatShading: true,
-    });
-    this.roofMaterials = ROOF_COLORS.map(
-      (color) =>
-        new THREE.MeshStandardMaterial({
-          color,
-          roughness: 0.7,
-          metalness: 0.08,
-          side: THREE.DoubleSide,
-          flatShading: true,
-        })
-    );
-    // Material buckets for corrected surface colours are built per rebuild
-    // from the shared registry (see below); nothing to pre-create here.
-
-    this.scene.add(new THREE.AmbientLight(0xffffff, 1.05));
-    const sun = new THREE.DirectionalLight(0xfff4e0, 1.55);
-    sun.position.set(180, -140, 280);
-    this.scene.add(sun);
-    const fill = new THREE.DirectionalLight(0x9ec5ff, 0.3);
-    fill.position.set(-160, 120, 90);
-    this.scene.add(fill);
-    this.scene.add(this.buildingGroup);
+    this.lighting = new MapLighting(this.renderer, this.scene);
+    this.lighting.update(this.display);
+    this.scene.add(this.tiles, this.models.group);
   }
 
   setVisible(visible: boolean) {
     this.isVisible = visible;
     if (!visible) {
-      this.clearMeshes();
-    } else {
-      this.scheduleRebuild();
-    }
+      this.cancelRebuild();
+      this.clearTiles();
+    } else this.scheduleRebuild();
     this.map?.triggerRepaint();
   }
 
   scheduleRebuild() {
-    if (this.pendingRebuild) return;
-    this.pendingRebuild = true;
-    requestAnimationFrame(() => {
-      this.pendingRebuild = false;
+    if (!this.map || !this.isVisible || this.pendingRebuild !== null) return;
+    this.pendingRebuild = requestAnimationFrame(() => {
+      this.pendingRebuild = null;
       this.rebuild();
     });
   }
 
-  rebuild() {
-    const map = this.map;
-    if (!map || !this.isVisible || !this.renderer) return;
+  private cancelRebuild() {
+    if (this.pendingRebuild === null) return;
+    cancelAnimationFrame(this.pendingRebuild);
+    this.pendingRebuild = null;
+  }
 
-    const center = map.getCenter();
-    const lon0 = center.lng;
-    const lat0 = center.lat;
-    this.anchorMerc = maplibregl.MercatorCoordinate.fromLngLat([lon0, lat0], 0);
-    this.meterScale = this.anchorMerc.meterInMercatorCoordinateUnits();
-    const cosLat = Math.cos((lat0 * Math.PI) / 180);
-    const coveredByScene = (lon: number, lat: number) => this.sceneCoverage.some(polygon =>
-      pointInRing([lon, lat], polygon[0]) && !polygon.slice(1).some(hole => pointInRing([lon, lat], hole)));
-
-    const features = map.querySourceFeatures("local-vector", {
-      sourceLayer: "building",
-    });
-
-    const wallPositions: number[] = [];
-    const roofPositions: number[][] = ROOF_COLORS.map(() => []);
-    // Records with a corrected surface material render in registry colours
-    // instead of the hashed palette bucket: colour -> positions.
-    const materialBuckets = new Map<number, number[]>();
-    const seen = new Set<string>();
-    let count = 0;
-
-    const activeRecords = this.addressRecords.filter(
-      (record) =>
-        record.boundary_source === "crm" ||
-        (this.rooflinesEnabled && (record.rooflines?.parts?.length ?? 0) > 0)
-    );
-
-    // Records in the local metres frame; drawing records replace the MVT
-    // footprints they match (grid lookup keeps the suppression test cheap
-    // across 600+ records). Records that draw nothing (e.g. gated-out
-    // roofline partitions) must not suppress their tile prism, or enabling
-    // the experimental layer would punch holes in the map.
-    const entries = activeRecords.map((record) => {
-      const toLocal = (x: number, y: number): [number, number] => [
-        (record.centroid.lon - lon0) * 111320 * cosLat + x,
-        (record.centroid.lat - lat0) * 111320 + y,
-      ];
-      const parts = (shouldUseRooflineMesh(record) ? record.rooflines?.parts ?? [] : [])
-        .filter((part) => part.ring.length >= 3 && part.ring.length === part.z.length)
-        .map((part) => ({
-          ring: part.ring.map(([x, y]) => toLocal(x, y)),
-          z: part.z,
-        }));
-      // parts is already gate-filtered above, so non-empty implies coherent.
-      const drawsRoofline =
-        parts.length > 0 && (this.rooflinesEnabled || record.boundary_source === "crm");
-      return {
-        record,
-        ring: record.ring_meters.map(([x, y]) => toLocal(x, y)),
-        parts,
-        draws: drawsRoofline || record.boundary_source === "crm",
-      };
-    });
-    const suppressed = activeRecords
-      .map((record) => record.suppressed_centroid)
-      .filter((value): value is { lat: number; lon: number } => Boolean(value))
-      .map(
-        (value) =>
-          [
-            (value.lon - lon0) * 111320 * cosLat,
-            (value.lat - lat0) * 111320,
-          ] as [number, number]
-      );
-
-    const CELL_METERS = 12;
-    const cellKey = (x: number, y: number) =>
-      `${Math.round(x / CELL_METERS)},${Math.round(y / CELL_METERS)}`;
-    const recordGrid = new Map<
-      string,
-      { cx: number; cy: number; ring: [number, number][] }[]
-    >();
-    for (const entry of entries) {
-      if (!entry.draws) continue;
-      const [cx, cy] = ringCentroid(entry.ring);
-      const key = cellKey(cx, cy);
-      const bucket = recordGrid.get(key) ?? [];
-      bucket.push({ cx, cy, ring: entry.ring });
-      recordGrid.set(key, bucket);
+  private prepare(input: MeshInput) {
+    const version = this.version;
+    this.sent = version;
+    if (!input.data?.captures.length || typeof Worker === "undefined") {
+      this.output = buildMapMeshes(input);
+      return;
     }
-
-    const isReplaced = (centroid: [number, number]) => {
-      if (
-        suppressed.some(
-          (point) => Math.hypot(point[0] - centroid[0], point[1] - centroid[1]) < 12
-        )
-      ) {
-        return true;
-      }
-      const gx = Math.round(centroid[0] / CELL_METERS);
-      const gy = Math.round(centroid[1] / CELL_METERS);
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dy = -1; dy <= 1; dy++) {
-          for (const entry of recordGrid.get(`${gx + dx},${gy + dy}`) ?? []) {
-            if (Math.hypot(entry.cx - centroid[0], entry.cy - centroid[1]) < 12) {
-              return true;
-            }
-            if (pointInRing(centroid, entry.ring)) return true;
-          }
-        }
-      }
-      return false;
+    const failed = () => {
+      this.worker?.terminate();
+      this.worker = null;
+      this.failed = true;
+      this.computing = false;
+      this.output = null;
+      this.sent = this.version;
+      this.scheduleRebuild();
     };
+    try {
+      if (!this.worker) {
+        this.worker = new Worker(new URL("./map-estimates/mesh.worker.ts", import.meta.url));
+        this.worker.onmessage = ({ data }: MessageEvent<{ version: number; result: MeshOutput }>) => {
+          if (data.version !== this.version || !this.map) return;
+          this.computing = false;
+          this.output = data.result;
+          this.scheduleRebuild();
+        };
+        this.worker.onerror = failed;
+      }
+      this.computing = true;
+      this.worker.postMessage({ version, input });
+    } catch {
+      failed();
+    }
+  }
 
-    for (const { record, ring, parts, draws } of entries) {
-      if (!draws) continue;
-      if (coveredByScene(record.centroid.lon, record.centroid.lat)) continue;
-      const ridge = Math.max(numeric(record.ridge_height), numeric(record.height), 2);
-      const eave = Math.min(numeric(record.eave_height, ridge * 0.6) || ridge * 0.6, ridge);
-      const centroid = ringCentroid(ring);
-      const colorIndex =
-        Math.abs(Math.round(centroid[0] * 7 + centroid[1] * 13)) % ROOF_COLORS.length;
-      // A corrected surface material wins over the hashed palette colour.
-      const materialColor =
-        record.roof_material != null
-          ? roofColorFor(record.roof_material, ROOF_COLORS[colorIndex])
-          : ROOF_COLORS[colorIndex];
-      const pushRoof = (positions: number[]) => {
-        if (materialColor === ROOF_COLORS[colorIndex]) {
-          roofPositions[colorIndex].push(...positions);
-          return;
-        }
-        const bucket = materialBuckets.get(materialColor) ?? [];
-        bucket.push(...positions);
-        materialBuckets.set(materialColor, bucket);
+  rebuild() {
+    this.cancelRebuild();
+    const map = this.map;
+    if (!map || !this.isVisible || !this.renderer || !map.getLayer(this.id)) return;
+    const center = map.getCenter();
+    const focus = { lon: center.lng, lat: center.lat };
+    if (this.output && !this.data && Math.abs(this.output.origin.lon - focus.lon) + Math.abs(this.output.origin.lat - focus.lat) > .02) {
+      this.output = null;
+      this.version++;
+    }
+    if (this.sent !== this.version || !this.output) {
+      const input: MeshInput = {
+        origin: this.data?.origin ?? focus, data: this.data, selected: this.selected, coverage: this.sceneCoverage, terrain:this.terrain,
+        records: this.addressRecords.filter(r => r.ring_meters?.length >= 3 &&
+          (r.boundary_source === "crm" || (this.rooflinesEnabled && r.rooflines?.parts?.length))),
+        experimental: this.rooflinesEnabled,
       };
-      if (parts.length > 0 && (this.rooflinesEnabled || record.boundary_source === "crm")) {
-        pushRoof(buildRooflineMesh(parts));
-        wallPositions.push(...buildWallStrip(ring, 0, Math.max(1.5, eave), parts));
-      } else if (record.boundary_source === "crm") {
-        const { wall, roof } = buildRoofSections({
-          ring,
-          eave,
-          ridge,
-          roofType: String(record.roof_type ?? "hipped"),
-          ridgeAngleDeg: record.ridge_angle ?? null,
-        });
-        wallPositions.push(...wall);
-        pushRoof(roof);
-      }
-      count++;
+      if (this.sent !== this.version) this.prepare(input);
+      // The verified address is useful immediately, even offline or while
+      // the independent neighbourhood is being triangulated in the worker.
+      this.output ??= buildMapMeshes({ ...input, data: null, experimental: false });
     }
-
-    for (const feature of features) {
-      if (count >= MAX_BUILDINGS) break;
-      const geometry = feature.geometry;
-      const properties = feature.properties ?? {};
-      const ridgeHeight =
-        numeric(properties.ridge_height) ||
-        numeric(properties.render_height) ||
-        numeric(properties.height, 6);
-      if (ridgeHeight < 2) continue;
-      const eaveHeight = Math.min(
-        numeric(properties.eave_height, ridgeHeight * 0.6) || ridgeHeight * 0.6,
-        ridgeHeight
-      );
-      const roofType = String(
-        properties.roof_type ?? (ridgeHeight - eaveHeight < 0.8 ? "flat" : "hipped")
-      );
-      const ridgeAngle = properties.ridge_angle != null
-        ? numeric(properties.ridge_angle)
-        : null;
-
-      const polygons =
-        geometry?.type === "Polygon"
-          ? [geometry.coordinates]
-          : geometry?.type === "MultiPolygon"
-          ? geometry.coordinates
-          : [];
-
-      for (const polygon of polygons) {
-        const rawRing = polygon[0] as [number, number][];
-        if (!rawRing || rawRing.length < 3) continue;
-        const geographicCenter = ringCentroid(rawRing);
-        if (coveredByScene(...geographicCenter)) continue;
-        const ring = rawRing.map(
-          ([lon, lat]) =>
-            [
-              (lon - lon0) * 111320 * cosLat,
-              (lat - lat0) * 111320,
-            ] as [number, number]
-        );
-        const first = ring[0];
-        const last = ring[ring.length - 1];
-        if (Math.abs(first[0] - last[0]) < 1e-6 && Math.abs(first[1] - last[1]) < 1e-6) {
-          ring.pop();
-        }
-        if (ring.length < 3) continue;
-
-        const centroid = ringCentroid(ring);
-        const key = `${Math.round(centroid[0])},${Math.round(centroid[1])}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        if (isReplaced(centroid)) continue;
-        count++;
-
-        const colorIndex =
-          Math.abs(Math.round(centroid[0] * 7 + centroid[1] * 13)) % ROOF_COLORS.length;
-        const { wall, roof } = buildRoofSections({
-          ring,
-          eave: eaveHeight,
-          ridge: ridgeHeight,
-          roofType,
-          ridgeAngleDeg: ridgeAngle,
-        });
-        wallPositions.push(...wall);
-        roofPositions[colorIndex].push(...roof);
-      }
-    }
-
-    this.clearMeshes();
-    const wallGeometry = geometryFrom(wallPositions);
-    if (wallGeometry && this.wallMaterial) {
-      this.buildingGroup.add(new THREE.Mesh(wallGeometry, this.wallMaterial));
-    }
-    roofPositions.forEach((positions, index) => {
-      const geometry = geometryFrom(positions);
-      if (geometry) {
-        this.buildingGroup.add(new THREE.Mesh(geometry, this.roofMaterials[index]));
-      }
-    });
-    materialBuckets.forEach((positions, color) => {
-      const geometry = geometryFrom(positions);
-      if (geometry) {
-        const material = new THREE.MeshStandardMaterial({
-          color,
-          roughness: 0.7,
-          metalness: 0.08,
-          side: THREE.DoubleSide,
-          flatShading: true,
-        });
-        this.correctionMaterials.push(material);
-        this.buildingGroup.add(new THREE.Mesh(geometry, material));
-      }
-    });
-
+    if (this.installed !== this.output) this.install(this.output);
+    this.rebuildTiles(map);
     map.triggerRepaint();
   }
 
-  private clearMeshes() {
-    for (const child of [...this.buildingGroup.children]) {
-      this.buildingGroup.remove(child);
-      if (child instanceof THREE.Mesh) {
-        child.geometry.dispose();
+  private install(output: MeshOutput) {
+    this.installed = output;
+    const { lon, lat } = output.origin;
+    this.anchorMerc = MercatorCoordinate.fromLngLat([lon, lat]);
+    // Scene metres use the Web Mercator ellipsoid, whereas MapLibre's
+    // meterInMercatorCoordinateUnits uses a spherical mean radius.
+    this.meterScale = 1 / (WORLD * Math.cos(lat * Math.PI / 180));
+    this.masks = new Footprints();
+    for (const shape of output.footprints) this.masks.add(shape);
+    for (const record of this.addressRecords) {
+      if (record.boundary_source !== "crm" || !record.suppressed_centroid || !record.suppressed_ring_meters?.length) continue;
+      const { dx, dy, scale } = registration(record.suppressed_centroid, lon, lat);
+      this.masks.add({ ring: record.suppressed_ring_meters.map(([x, y]) => [dx + x * scale, dy + y * scale]), holes: [] });
+    }
+    this.installedGround=this.terrain;
+    this.lighting?.setGround(this.terrain ? localGround(this.terrain,output.origin) : null);
+    this.models.install(output);
+    this.lighting?.update(this.display);
+    this.onModels?.({ data: this.computing ? null : this.data, counts: output.counts, failed: this.failed });
+  }
+
+  private rebuildTiles(map: MapLibreMap) {
+    const features = map.querySourceFeatures("local-vector", { sourceLayer: "building" });
+    const positions: number[] = [], colors: number[] = [];
+    const ground=this.installedGround && this.installed && localGround(this.installedGround,this.installed.origin);
+    function append(points: number[], hex: number, pad?:ReturnType<typeof foundation>) {
+      const { r, g, b } = new THREE.Color(hex);
+      for (let i = 0; i < points.length; i += 3) {
+        const z=points[i+2];
+        positions.push(points[i], points[i + 1], pad ? (z<=0 ? pad.min-.2 : z+pad.base) : z);
+        colors.push(r, g, b);
       }
     }
-    for (const material of this.correctionMaterials) {
-      material.dispose();
+    const project = (points: number[][]) => {
+      const local = points.map(([lon, lat]): ScenePoint => {
+        const p = MercatorCoordinate.fromLngLat([lon, lat]);
+        return [(p.x - this.anchorMerc.x) / this.meterScale, (this.anchorMerc.y - p.y) / this.meterScale];
+      });
+      const first = local[0], last = local.at(-1);
+      if (last && first[0] === last[0] && first[1] === last[1]) local.pop();
+      return local;
+    };
+    const seen = new Set<string>();
+    for (const { geometry, properties: props } of features) {
+      if (seen.size >= MAX_BUILDINGS) break;
+      const ridge = numeric(props.ridge_height) || numeric(props.render_height) || numeric(props.height, 6);
+      if (ridge < 2) continue;
+      const eave = Math.min(numeric(props.eave_height) || ridge * .6, ridge);
+      const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.type === "MultiPolygon" ? geometry.coordinates : [];
+      for (const [boundary, ...gaps] of polygons) {
+        if (!boundary?.length) continue;
+        const lon = boundary.reduce((n, p) => n + p[0], 0) / boundary.length;
+        const lat = boundary.reduce((n, p) => n + p[1], 0) / boundary.length;
+        if (withinCoverage(lon, lat, this.sceneCoverage)) continue;
+        const key = lon.toFixed(7) + "," + lat.toFixed(7);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const ring = project(boundary), holes = gaps.map(project).filter(h => h.length >= 3);
+        if (ring.length < 3 || this.masks.match({ ring, holes }, .25)) continue;
+        const pad=ground && foundation(ground,ring,eave);
+        if (ground && !pad) continue;
+        const { wall, roof } = buildRoofSections({
+          ring, holes, eave, ridge, roofType: String(props.roof_type ?? (ridge - eave < .8 ? "flat" : "hipped")),
+          ridgeAngleDeg: props.ridge_angle != null ? -numeric(props.ridge_angle) : null,
+        });
+        append(wall, 0xd5d8d5, pad);
+        append(roof, roofColour(lon, lat), pad);
+      }
     }
-    this.correctionMaterials = [];
+    this.clearTiles();
+    if (!positions.length) return;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    geometry.computeVertexNormals();
+    this.tiles.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: .92, side: THREE.DoubleSide, flatShading: true,
+    })));
+  }
+
+  private clearTiles() {
+    for (const child of this.tiles.children) if (child instanceof THREE.Mesh) {
+      child.geometry.dispose();
+      child.material.dispose();
+    }
+    this.tiles.clear();
+  }
+
+  pick(x: number, y: number) {
+    if (!this.map || !this.isVisible) return;
+    const canvas = this.map.getCanvas();
+    const hit = this.models.pick(this.camera.projectionMatrix, 2 * x / canvas.clientWidth - 1, 1 - 2 * y / canvas.clientHeight);
+    if (!hit) return;
+    const version = this.installed;
+    // Ray hits are in scene metres. A roof hides the terrain, so the map's
+    // ground intersection along the same screen ray can be metres away.
+    const groundBelow = this.installedGround && version
+      ? localGround(this.installedGround, version.origin)(hit.point.x, hit.point.y) : undefined;
+    // The wall skirt extends into the hillside to close gaps. It is not a visible face.
+    if (hit.kind === "building" && groundBelow != null && hit.point.z < groundBelow - .15) return;
+    const screenPoint = (): [number, number] | undefined => {
+      if (this.installed !== version || !this.isVisible) return;
+      const p = hit.point.clone().applyMatrix4(this.camera.projectionMatrix);
+      if (p.z < -1 || p.z > 1) return;
+      return [(1 + p.x) * canvas.clientWidth / 2, (1 - p.y) * canvas.clientHeight / 2];
+    };
+    return { ...hit, groundBelow, screenPoint, historical: !!hit.vicmap && this.display.historicalHeights };
   }
 
   render(gl: WebGL2RenderingContext, options: CustomRenderMethodInput) {
     if (!this.renderer || !this.map || !this.isVisible) return;
-    const matrixArray = Array.from(options.defaultProjectionData.mainMatrix) as number[];
-    const matrix = new THREE.Matrix4().fromArray(matrixArray);
-    const local = new THREE.Matrix4()
-      .makeTranslation(this.anchorMerc.x, this.anchorMerc.y, this.anchorMerc.z)
+    const local = new THREE.Matrix4().makeTranslation(this.anchorMerc.x, this.anchorMerc.y, 0)
       .scale(new THREE.Vector3(this.meterScale, -this.meterScale, this.meterScale));
-    this.camera.projectionMatrix = matrix.multiply(local);
-
+    this.camera.projectionMatrix.fromArray(options.defaultProjectionData.mainMatrix).multiply(local);
+    this.models.beforeRender(this.camera.projectionMatrix);
+    this.renderer.resetState();
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
-    this.renderer.resetState();
     this.renderer.render(this.scene, this.camera);
   }
 
   onRemove() {
-    this.clearMeshes();
-    this.wallMaterial?.dispose();
-    this.roofMaterials.forEach((material) => material.dispose());
-    if (this.renderer) {
-      this.renderer.dispose();
-      this.renderer = null;
-    }
+    this.cancelRebuild();
+    this.map = null;
+    this.worker?.terminate();
+    this.worker = null;
+    if (this.computing) this.invalidate();
+    this.installed = null;
+    this.models.clear();
+    this.clearTiles();
+    this.lighting?.dispose();
+    this.lighting = undefined;
+    this.scene.clear();
+    this.renderer?.dispose();
+    this.renderer = null;
   }
 }

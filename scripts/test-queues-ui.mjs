@@ -137,7 +137,7 @@ assert(/aria-label="Open roof objlow0 in the editor"/.test(html) && /aria-label=
 assert(!text(html).includes(' · ') && !html.includes('→'), 'no dot joins or arrows in text');
 assert(/href="\/scenes\?scene=mooroolbark-50011498-17-118440-80408&amp;object=objlow0&amp;kind=building&amp;status=all&amp;layer=model"/.test(html), 'open links use the review_url exactly');
 const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
-assert(hrefs.every(h => /^\/(scenes|reviews|queues)?(\?|\/|$)/.test(h)), `every link stays inside the app: ${hrefs.find(h => !/^\/(scenes|reviews|queues)?(\?|\/|$)/.test(h))}`);
+assert(hrefs.every(h => /^\/(map|scenes|reviews|queues)?(\?|\/|$)/.test(h)), `every link stays inside the app: ${hrefs.find(h => !/^\/(map|scenes|reviews|queues)?(\?|\/|$)/.test(h))}`);
 
 // ---- interval wording when a band has reached 20 reviewed groups ----
 const withInterval = { ...calibration, bands: { ...calibration.bands, medium: band(31, 22, [0.7123, 0.9312]) } };
@@ -195,7 +195,7 @@ assert.equal(count(html, /<h1/g), 1, 'the report heading is not duplicated from 
 assert(!parsedMarkdown.startsWith('# '), 'the leading markdown heading is stripped before rendering');
 assert(parsedMarkdown.includes('| signal | value |'), 'the rest of the markdown reaches the renderer');
 assert(/<a href="\/queues"[^>]*>[^<]*Back to queues/.test(html) || /<a href="\/queues">(<svg[^>]*><\/svg>)?Back to queues<\/a>/.test(html), 'Back to queues link');
-assert(html.includes('href="/?lat=-37.79044&amp;lon=145.31252&amp;crm=1"') && text(html).includes('Open on map'), 'Open on map link with the anchor address');
+assert(html.includes('href="/map?lat=-37.79044&amp;lon=145.31252&amp;crm=1"') && text(html).includes('Open on map'), 'Open on map link with the anchor address');
 assert(text(html).includes('27 Cambridge Road Mooroolbark 3138'), 'anchor address in sentence case');
 assert(html.includes('<table>'), 'the rendered markdown is included');
 assert(html.includes('data-heading-offset="0"'), 'report sections render as h2 under the page h1 once the markdown title is stripped');
@@ -342,7 +342,7 @@ assert(!/[A-Z]{4,}/.test(text(html)), `no all-caps text on the hinted page: ${(t
 assert(!text(html).includes(' · ') && !html.includes('→'), 'no dot joins or arrows on the hinted page');
 assert(!html.includes('title="Agent hint, not a label. ."'), 'no empty evidence tooltips');
 const hrefsHinted = [...html.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
-assert(hrefsHinted.every(h => /^\/(scenes|reviews|queues)?(\?|\/|$)/.test(h)), 'every link on the hinted page stays inside the app');
+assert(hrefsHinted.every(h => /^\/(map|scenes|reviews|queues)?(\?|\/|$)/.test(h)), 'every link on the hinted page stays inside the app');
 // Filter on: flagged rows leave, denominators say how many, statuses and links of the rest are untouched.
 html = renderPage([ready(summary), ready(hintedCalibration), ready(hintedHidden), attempts, true]);
 assert(/<input type="checkbox" checked=""[^>]*\/?> Hide flagged<\/label>/.test(html), 'the checkbox reflects the filter state');

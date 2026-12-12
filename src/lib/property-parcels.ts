@@ -110,18 +110,36 @@ const byLot = (a: ParcelFeature, b: ParcelFeature) => {
   const [na, sa] = lotOrder(a.properties.lot), [nb, sb] = lotOrder(b.properties.lot);
   return na === nb ? sa.localeCompare(sb) : na - nb;
 };
-const geometryKey = (feature: ParcelFeature) => JSON.stringify(parcelPolygons(feature.geometry).map(poly => poly.map(ring => ring.map(p => [Math.round(p[0]*1e7), Math.round(p[1]*1e7)]))));
+/** Pick a stable start and direction for the closed parcel ring, independent of the source vertex order. */
+function ringKey(ring: Position[]): string {
+  const vertices = ring.map(([x, y]) => `${Math.round(x*1e7)},${Math.round(y*1e7)}`);
+  if (vertices.length > 1 && vertices[0] === vertices.at(-1)) vertices.pop();
+  if (!vertices.length) return "";
+  const first = vertices.reduce((smallest, vertex) => vertex < smallest ? vertex : smallest);
+  const candidates: string[] = [];
+  for (const order of [vertices, [...vertices].reverse()]) {
+    order.forEach((vertex, index) => {
+      if (vertex === first) candidates.push([...order.slice(index), ...order.slice(0, index)].join("|"));
+    });
+  }
+  return candidates.sort()[0];
+}
+const geometryKey = (feature: ParcelFeature) => JSON.stringify(parcelPolygons(feature.geometry).map(([outer, ...holes]) =>
+  JSON.stringify([ringKey(outer), ...holes.map(ringKey).sort()])).sort());
 
 export type ParcelTouch = { feature: ParcelFeature; share: number };
 
 /** Every lot that covers at least `minShare` of the outline (sampled), largest share first. Allocation context, never ownership. */
-export function parcelsTouchingOutline(features: ParcelFeature[], ring: ScenePoint[], scene: SceneModelSnapshot, minShare = .02): ParcelTouch[] {
+export function parcelsTouchingOutline(features: ParcelFeature[], ring: ScenePoint[], scene: SceneModelSnapshot, minShare = .02, holes: ScenePoint[][] = []): ParcelTouch[] {
   if (ring.length < 3) return [];
   const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   const step = Math.max((maxX-minX)/24, (maxY-minY)/24, 1e-6);
   const samples: Position[] = [];
-  for (let x = minX+step/2; x < maxX; x += step) for (let y = minY+step/2; y < maxY; y += step) if (insideRing([x,y], ring)) samples.push([x,y]);
+  for (let x = minX+step/2; x < maxX; x += step) for (let y = minY+step/2; y < maxY; y += step) {
+    const point = [x, y];
+    if (insideRing(point, ring) && !holes.some(hole => insideRing(point, hole))) samples.push(point);
+  }
   if (!samples.length) return [];
   const touching: ParcelTouch[] = [];
   for (const feature of features) {
@@ -211,20 +229,31 @@ const KIND_NOUNS: Record<string, string> = { building: "building", tree: "tree",
  */
 export function parcelLotSentence(touching: ParcelTouch[], object: SceneObject | undefined, objects: SceneObject[], scene: SceneModelSnapshot): string | null {
   if (!object || !touching.length || object.ring.length < 3) return null;
+  if (touching.length > 1) {
+    const groups = parcelGeometryGroups(touching.map(t => t.feature));
+    const shares = new Map(touching.map(t => [t.feature, t.share]));
+    const parts = groups.map(group => {
+      const plans = [...new Set(group.features.map(f => f.properties.plan).filter(Boolean))].join(", ");
+      return `${parcelLotLabel(group.features)} ${plans} (${Math.round(shares.get(group.feature)! * 100)}%)`.trim();
+    });
+    const subject = object.kind === "tree" ? "Visible crown" : "Visible outline";
+    return `${subject} overlaps ${parts.join(" and ")}.${groups.some(g => g.features.length > 1) ? " The unit is unresolved within a stacked footprint." : ""}`;
+  }
   const { feature, share } = touching[0], plan = feature.properties.plan || "plan unknown";
   const label = `${parcelLotLabel([feature])} ${plan}`;
   const noun = KIND_NOUNS[object.kind] || "object";
   const points = parcelImagePolygons(feature, scene).flat(2);
   const complete = points.every(([x, y]) => x >= 0 && y >= 0 && x <= scene.image_width && y <= scene.image_height);
+  const outlineArea = (o: SceneObject) => ringAreaM2(o.ring, scene) - (o.holes ?? []).reduce((area, hole) => area + ringAreaM2(hole, scene), 0);
   // The largest live roof on the same lot (>= half of its outline inside it) and this roof's size against it: the
   // primary/secondary evidence a reviewer asked for. Buildings only; other kinds get the lot alone.
   const roofClause = (): string | null => {
     if (object.kind !== "building") return null;
     const members = objects
-      .filter(o => o.kind === "building" && LIVE_STATUSES.has(o.status) && o.ring.length >= 3 && parcelsTouchingOutline([feature], o.ring, scene, .5).length > 0)
-      .map(o => ({ id: o.id, area: ringAreaM2(o.ring, scene) }))
+      .filter(o => o.kind === "building" && LIVE_STATUSES.has(o.status) && o.ring.length >= 3 && parcelsTouchingOutline([feature], o.ring, scene, .5, o.holes).length > 0)
+      .map(o => ({ id: o.id, area: outlineArea(o) }))
       .sort((a, b) => b.area - a.area || a.id.localeCompare(b.id));
-    const area = ringAreaM2(object.ring, scene), largest = members[0];
+    const area = outlineArea(object), largest = members[0];
     if (!largest || largest.id === object.id) return `the largest roof on this lot (${area.toFixed(1)} m²)`;
     return `largest roof here is ${largest.id.slice(0, 8)}… ${largest.area.toFixed(1)} m²; this is ${area.toFixed(1)} m² (ratio ${(area/largest.area).toFixed(2)})`;
   };

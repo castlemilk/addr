@@ -77,7 +77,7 @@ export default function TemporalWorkspace({ scene, initialRun }: {scene: string;
   const captures = report?.captures ?? [], rows = report?.rows ?? [];
   // Imagery dates is a view of scene review: the scene stays the h1 and the Map link returns to its location once the frame is known.
   return <div className="review-shell temporal-workspace">
-    <WorkbenchHeader current="scenes" hrefs={{ map: location ? `/?lat=${location.lat}&lon=${location.lon}` : "/" }}
+    <WorkbenchHeader current="scenes" hrefs={{ map: location ? `/map?lat=${location.lat}&lon=${location.lon}` : "/map" }}
       actions={<Link className="review-button" href="/scenes/processing?view=self-review">Self-review queue</Link>} />
     <main className="temporal-content">
     <div className="temporal-heading"><div><h1>{report?.title || "Imagery dates"}</h1>

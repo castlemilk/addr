@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import path from "node:path";
+import { getDb } from "./geo-engine";
 import type { SceneData } from "./scene-types";
 import type { AddressNames, SceneAddressEvidence } from "./scene-addresses";
 import { cachedParcels } from "./property-parcel-service";
@@ -18,9 +19,17 @@ export async function addressNames(ids: (number|null|undefined)[]): Promise<Addr
   const unique=[...new Set(ids.filter((id):id is number=>Number.isSafeInteger(id)&&id!>0))];
   const missing=unique.filter(id=>!namesCache.has(id)||namesCache.get(id)!.expires<Date.now());
   if(missing.length) {
-    const found=JSON.parse(await run(["--catalog",missing.join(",")])) as AddressNames;
+    // The scene already has the address IDs. Looking up their names requires
+    // only the local catalogue and can run without starting the imagery worker.
+    const db = getDb();
     if(namesCache.size>10000)namesCache.clear();
-    for(const [id,title] of Object.entries(found))namesCache.set(Number(id),{title,expires:Date.now()+600000});
+    const expires = Date.now() + 600000;
+    for (let offset = 0; offset < missing.length; offset += 800) {
+      const batch = missing.slice(offset, offset + 800);
+      const slots = batch.map(() => "?").join(",");
+      const found = db.prepare(`SELECT id, full_address FROM addresses WHERE id IN (${slots})`).all(...batch);
+      for (const row of found) namesCache.set(Number(row.id), { title: String(row.full_address), expires });
+    }
   }
   return Object.fromEntries(unique.filter(id=>namesCache.has(id)).map(id=>[id,namesCache.get(id)!.title]));
 }

@@ -46,6 +46,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	fs.SetOutput(stderr)
 
 	var (
+		bindHost             = fs.String("bind", "", "Host or IP address to listen on")
 		port                 = fs.String("port", "8080", "Port to listen on")
 		dbPath               = fs.String("db", "data/australia_geo.db", "Path to SQLite database")
 		mbtilesPath          = fs.String("tiles", "data/australia_tiles.mbtiles", "Path to MBTiles database")
@@ -163,7 +164,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	h2Handler := h2c.NewHandler(corsHandler.Handler(mux), &http2.Server{})
 
 	server := &http.Server{
-		Addr:              net.JoinHostPort("", *port),
+		Addr:              net.JoinHostPort(*bindHost, *port),
 		Handler:           h2Handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		BaseContext: func(net.Listener) context.Context {

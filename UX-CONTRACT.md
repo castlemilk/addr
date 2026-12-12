@@ -488,13 +488,48 @@ assessment, and state the classifier's limited hip/gable scope.
 
 ## Main map and scene review
 
-A selected address opens its existing scene, or starts on-demand analysis without
+The public page at `/`, the map at `/map` and `/explore` share `AddressSearch`.
+Focusing it shows example sites or nearby addresses. A preview uses the matched
+lot and supported footprints when available. Preserve the original source text
+for verification even when the label drops a repeated unit prefix. Require a
+deliberate choice for spelling suggestions and duplicate address labels. Both
+registers contribute to point lookups and nearby results. A district UUID must
+match its PFI and cannot open a local CRM or house review by numeric ID.
+
+Existing
+address, coordinate, Studio, CRM and scene-selection links on `/` retain their
+parameters. The six layer illustrations are separate from registered property
+data. The public flood example carries an explicit coverage note.
+
+Resolve the address identity before showing its saved evidence. A shared pin
+lets people browse every registered address at that exact point. Filter by
+unit or street and accept Enter only for an unambiguous match. The picker
+stays available when nearby lookups fail. A white chip shows the house or
+unit number. A dark round count opens overlapping locations. Panning loads
+nearby points without selecting a new address. A copied property link retains
+the verified address identifier and street display. Back and Forward restore
+the selected site or coordinates. Inspecting an outline or opening Studio
+retains the same selection.
+Roof and light previews leave the underlying evidence unchanged.
+
+CRM boundary edits preserve each part and gap. Failed saves keep the draft
+available for retry. Fieldwork uses the closest point when handles overlap,
+and a second touch turns a pending image edit into navigation. Test these
+paths with `task verify:journey`, `task verify:boundaries` and
+`task verify:fieldwork-editing`. The two editing checks use isolated fixtures.
+
+A selected local address opens its existing scene, or starts on-demand analysis without
 requiring cohort membership. New scenes use `house-<address_id>` and the same
 revision-controlled review store. The primary action is in `HouseReviewLink`;
 legacy cohort-only review links are absent from the address card. Clicking a
 saved outline offers a deep link to its exact object. Re-analysis is explicit,
 disabled during dirty/stale drafts, and retains saved feedback and model history.
-The editor's Map link returns to the captured location.
+When a scene opens from a property, its link keeps the requested address
+alongside the selected object. The editor shows the aerial before its overlay
+settings and puts the queue filters behind **Filters**. On a phone, **Tools**
+reveals the editing actions. The Map link returns to the requested address,
+even if the capture was filed under a neighbour. A scene opened without an
+address keeps its full queue controls and returns to the capture location.
 
 `SceneMapOverlay` owns the saved/model source selector, object filter and refresh.
 `scene_map.py` projects saved frames and deduplicates cross-capture proposals for

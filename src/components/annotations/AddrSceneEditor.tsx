@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Eye, FileSearch, History, Image as ImageIcon, Spline } from "lucide-react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Box, Eye, FileSearch, History, Image as ImageIcon, SlidersHorizontal, Spline } from "lucide-react";
 import { CLASS_COLORS, CLASS_NAMES, SCENE_CLASSES, SCENE_REVIEW_ISSUES, polygonIssues, transformPoint, type SceneModelSnapshot, type SceneObject, type SceneReview } from "../../lib/scene-types";
 import { currentRoofLineEdits, estimatedLineGraph } from "../../lib/roof-line-edits";
 import { annotationAddr, decideSceneObject, editedItemStatus, focusObjectId, isReviewProject, isVegetationItem, isVegetationLabel, nearlySameGeometry, nextOpenObjectId, objectGeometry, objectLabelIds, outlinePendingFor, reviewFamily, sameSceneFrame, sceneColourKey, sceneColourMode, sceneObjects, sceneOrigin, sceneSource, updateSceneObject, vegetationLabel, vegetationLabelType, vegetationNeedsType, type SceneColourMode, type SceneDecision } from "../../lib/annotations/addr-scene";
@@ -37,6 +37,9 @@ export default function AddrSceneEditor(props: AnnotationEditorProps) {
   const historyIndex = typeof viewState.historyIndex === "number" ? viewState.historyIndex : -1;
   const data = useScene(item, historyIndex);
   const [drawing, setDrawing] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterId = useId();
+  const markVisibility = useState(true);
   const [editError, setEditError] = useState("");
   // Colour by class or by project label, remembered per project (localStorage) and shared with the inspector's object list (viewState).
   const colourMode = currentColourMode(item.projectId, viewState);
@@ -76,12 +79,13 @@ export default function AddrSceneEditor(props: AnnotationEditorProps) {
   const groups = history?.groups || data.review?.groups || data.model.groups;
   const baseline = data.review?.objects || data.frame.objects;
   const edit = (next: SceneObject) => {
-    if (readonly) return;
+    if (readonly) return false;
     const issues = polygonIssues(next.ring, data.frame!.image_width, data.frame!.image_height, next.holes);
-    if (issues.length) { setEditError(issues.join("; ")); return; }
+    if (issues.length) { setEditError(issues.join(". ")); return false; }
     setEditError("");
     const original = baseline.find((object) => object.id === next.id) || ({ id: next.id } as SceneObject);
     onItemChange?.(updateSceneObject(item, original, next, data.frame!));
+    return true;
   };
   const updateGeometry = (id: string, geometry: Geometry) => {
     const original = data.objects.find((object) => object.id === id);
@@ -92,11 +96,12 @@ export default function AddrSceneEditor(props: AnnotationEditorProps) {
     edit({ ...original, ring: rings[0], holes: rings.slice(1), geometry_reviewed: false, status: "needs_adjustment" });
   };
   const add = (geometry: Geometry) => {
-    if (geometry.type !== "Polygon" || readonly) return;
+    if (geometry.type !== "Polygon" || readonly) return false;
     const id = `fieldwork-${uid()}`;
     const rings = geometry.coordinates.map((ring) => ring.slice(0, -1).map(([x, y]): Position => [x * frame.image_width, y * frame.image_height]));
-    edit({ id, kind: kind === "all" ? "other" : kind as SceneObject["kind"], label: "New Fieldwork object", ring: rings[0], holes: rings.slice(1), status: "candidate", geometry_reviewed: false, source: "fieldwork-user-feedback", model: { height_m: 0, base_m: 0, height_source: "unestimated", height_verified: false, width_m: 0, length_m: 0, area_m2: 0, rotation_deg: 0, color: "#c4b5fd" } });
-    props.onSelect(id);
+    const added = edit({ id, kind: kind === "all" ? "other" : kind as SceneObject["kind"], label: "New Fieldwork object", ring: rings[0], holes: rings.slice(1), status: "candidate", geometry_reviewed: false, source: "fieldwork-user-feedback", model: { height_m: 0, base_m: 0, height_source: "unestimated", height_verified: false, width_m: 0, length_m: 0, area_m2: 0, rotation_deg: 0, color: "#c4b5fd" } });
+    if (added) props.onSelect(id);
+    return added;
   };
   // Decision bar. Review queues (project id ending in -review): Image or Roof lines view, editable layer, any selected outline; each
   // answer writes an explicit status + geometry_reviewed (SCENE_DECISIONS) into the outline's Fieldwork overrides, saves the item once
@@ -108,7 +113,9 @@ export default function AddrSceneEditor(props: AnnotationEditorProps) {
   const reviewQueue = isReviewProject(item.projectId);
   // Review queues answer only the item's own outlines (its annotations); any other scene object in the frame has no answer.
   const answerable = reviewQueue ? new Set(item.annotations.map((mark) => annotationAddr(mark)?.objectId || mark.id)) : undefined;
-  const decisionObject = !readonly && (reviewQueue ? view === "image" || view === "lines" : view === "image") ? objects.find((object) => object.id === selectedId && (answerable ? answerable.has(object.id) : object.kind === "building")) : undefined;
+  // A hidden or filtered-out outline must never answer a keyboard shortcut.
+  const hidden = view === "image" && !markVisibility[0];
+  const decisionObject = !readonly && (reviewQueue ? view === "image" || view === "lines" : view === "image") ? filtered.find((object) => object.id === selectedId && (answerable ? answerable.has(object.id) : object.kind === "building")) : undefined;
   const decisionOriginal = decisionObject && baseline.find((object) => object.id === decisionObject.id);
   const pending = !!decisionObject && outlinePendingFor(item, savedItem, decisionObject.id);
   // The answer this outline already carries in Fieldwork (its status override), shown on the bar when an item is revisited.
@@ -126,7 +133,7 @@ export default function AddrSceneEditor(props: AnnotationEditorProps) {
   const nextOutlineId = decisionObject && vegetationItem ? nextOpenObjectId(item, filtered, decisionObject.id) : undefined;
   const moveOn = () => { if (nextOutlineId) onSelect(nextOutlineId); else onNextItem?.(); };
   const decide = async (decision: SceneDecision) => {
-    if (!decisionObject || !onSaveItem || readonly || drawing || deciding.current || offProposal) return;
+    if (!decisionObject || !onSaveItem || readonly || hidden || drawing || deciding.current || offProposal) return;
     if (!reviewQueue && !pending) return; // main projects: an edited outline only, as before
     if (decision === "right" && needsType) return;
     deciding.current = true;
@@ -169,25 +176,80 @@ export default function AddrSceneEditor(props: AnnotationEditorProps) {
   const palette: Label[] = [...SCENE_CLASSES.map((value) => ({ id: value, projectId: item.projectId, name: CLASS_NAMES[value], color: CLASS_COLORS[value], revision: 0 })), ...(colourMode === "label" ? props.labels.map((label) => ({ ...label, id: `label:${label.id}` })) : [])];
   const analysis = [...(data.source.analysisRefs || []), ...(((item.metadata.addr as { analysisRefs?: NamedAsset[] })?.analysisRefs) || [])];
   return <div className="fw-scene-editor">
-    <div className="fw-scene-controls"><div className="fw-segmented" aria-label="Scene view">{[{ id: "image", name: "Image", Icon: ImageIcon }, { id: "3d", name: "3D", Icon: Box }, { id: "lines", name: "Roof lines", Icon: Spline }, { id: "evidence", name: "Analysis", Icon: FileSearch }, { id: "history", name: "History", Icon: History }].map(({ id, name, Icon }) => <button key={id} aria-pressed={view === id} disabled={drawing} onClick={() => state({ sceneView: id, ...(id === "evidence" || id === "history" ? { historyIndex: -1 } : {}) })}><Icon size={15} /><span>{name}</span></button>)}</div><select aria-label="Scene layer" disabled={drawing} value={layer} onChange={(event) => state({ sceneLayer: event.target.value, historyIndex: -1 })}><option value="current">Saved feedback + Fieldwork</option><option value="prediction">Original prediction</option><option value="compare" disabled={!comparable}>Compare with prediction</option></select></div>
-    <div className="fw-scene-filterbar"><select aria-label="Object class filter" disabled={drawing} value={kind} onChange={(event) => state({ sceneKind: event.target.value })}><option value="all">All classes · {objects.length}</option>{SCENE_CLASSES.map((value) => <option value={value} key={value}>{CLASS_NAMES[value]} · {objects.filter((object) => object.kind === value).length}</option>)}</select><select aria-label="Object group filter" disabled={drawing} value={group} onChange={(event) => state({ sceneGroup: event.target.value })}><option value="all">All groups</option><option value="ungrouped">Ungrouped</option>{groups.map((entry) => <option key={entry.id} value={entry.id}>{entry.label || entry.id}</option>)}</select><label><input type="checkbox" checked={showInactive} disabled={drawing} onChange={(event) => state({ showInactive: event.target.checked })} />Rejected / superseded</label><div className="fw-colour-by" role="group" aria-label="Colour outlines by"><span>Colour by</span>{(["class", "label"] as const).map((mode) => <button key={mode} type="button" data-testid={`fw-colour-${mode}`} aria-pressed={colourMode === mode} onClick={() => chooseColour(mode)}>{mode === "class" ? "Class" : "Label"}</button>)}</div><span>{filtered.length} visible</span></div>
+    <div className="fw-scene-controls">
+      <div className="fw-segmented" role="group" aria-label="Scene view">
+        {[
+          { id: "image", name: "Image", Icon: ImageIcon },
+          { id: "3d", name: "3D", Icon: Box },
+          { id: "lines", name: "Roof lines", Icon: Spline },
+          { id: "evidence", name: "Analysis", Icon: FileSearch },
+          { id: "history", name: "History", Icon: History },
+        ].map(({ id, name, Icon }) => (
+          <button key={id} aria-pressed={view === id} disabled={drawing}
+            onClick={() => state({ sceneView: id, ...(id === "evidence" || id === "history" ? { historyIndex: -1 } : {}) })}>
+            <Icon size={15} /><span>{name}</span>
+          </button>
+        ))}
+      </div>
+      <select aria-label="Scene layer" disabled={drawing} value={layer}
+        onChange={(event) => state({ sceneLayer: event.target.value, historyIndex: -1 })}>
+        <option value="current">Saved feedback + Fieldwork</option>
+        <option value="prediction">Original prediction</option>
+        <option value="compare" disabled={!comparable}>Compare with prediction</option>
+      </select>
+      <button type="button" className="fw-scene-filters-toggle" aria-controls={filterId} aria-expanded={filtersOpen}
+        aria-label={`Scene filters, ${filtered.length} of ${objects.length} visible`}
+        data-active={kind !== "all" || group !== "all" || showInactive}
+        onClick={() => setFiltersOpen(!filtersOpen)}>
+        <SlidersHorizontal size={14} />
+        <span>{kind === "all" ? "Filters" : CLASS_NAMES[kind as SceneObject["kind"]]}</span>
+        <strong>{filtered.length}</strong>
+      </button>
+    </div>
+    <div id={filterId} className="fw-scene-filterbar" data-open={filtersOpen}>
+      <select aria-label="Object class filter" disabled={drawing} value={kind}
+        onChange={(event) => state({ sceneKind: event.target.value })}>
+        <option value="all">All classes · {objects.length}</option>
+        {SCENE_CLASSES.map((value) => (
+          <option value={value} key={value}>{CLASS_NAMES[value]} · {objects.filter((object) => object.kind === value).length}</option>
+        ))}
+      </select>
+      <select aria-label="Object group filter" disabled={drawing} value={group}
+        onChange={(event) => state({ sceneGroup: event.target.value })}>
+        <option value="all">All groups</option>
+        <option value="ungrouped">Ungrouped</option>
+        {groups.map((entry) => <option key={entry.id} value={entry.id}>{entry.label || entry.id}</option>)}
+      </select>
+      <label>
+        <input type="checkbox" checked={showInactive} disabled={drawing}
+          onChange={(event) => state({ showInactive: event.target.checked })} />Rejected / superseded
+      </label>
+      <div className="fw-colour-by" role="group" aria-label="Colour outlines by">
+        <span>Colour by</span>
+        {(["class", "label"] as const).map((mode) => (
+          <button key={mode} type="button" data-testid={`fw-colour-${mode}`} aria-pressed={colourMode === mode}
+            onClick={() => chooseColour(mode)}>{mode === "class" ? "Class" : "Label"}</button>
+        ))}
+      </div>
+      <span>{filtered.length} visible</span>
+    </div>
     {legend.length > 0 && (view === "image" || view === "lines") && <div className="fw-scene-legend" data-testid="fw-scene-legend" aria-label="Outline colours by label">{legend.map((entry) => <span key={entry.id || "class"}><i style={entry.color ? { background: entry.color } : undefined} className={entry.color ? undefined : "fw-legend-class"} />{entry.name}<b>{entry.count}</b></span>)}</div>}
     {(!bound || !historyBound) && <div className="fw-scene-warning" role="alert">This review is bound to a different model signature. Geometry editing and overlays are unavailable until its matching source frame is attached.</div>}
-    {editError && <div className="fw-scene-warning" role="alert">{editError} The previous geometry is kept.</div>}
+    {editError && <div className="fw-scene-warning" role="alert">{editError} The previous geometry is kept. <button className="fw-text-button" onClick={() => setEditError("")}>Dismiss</button></div>}
     {history && <div className="fw-scene-warning">Inspecting preserved revision {history.revision} · read only <button className="fw-text-button" onClick={() => state({ historyIndex: -1 })}>Return to current feedback</button></div>}
     {view === "evidence" ? <div className="fw-rich-scroll"><section className="fw-source-intro"><h2>Source evidence and analysis</h2><p>These are frozen pipeline observations. Scores, passing audits, and machine decisions remain separate from human review and measured accuracy.</p></section><StructuredData value={data.confidence} label="Confidence evidence" />{data.confidenceError && <p role="alert">{data.confidenceError}</p>}<StructuredData value={data.model} label="Original model and retained analysis" /><AssetCollection assets={analysis} /><AssetCollection assets={data.source.assets || []} title="Other preserved scene assets" /></div>
       : view === "history" ? <div className="fw-rich-scroll"><section className="fw-source-intro"><h2>Review history and provenance</h2><p>Source revisions are immutable. Fieldwork item revision {item.revision} is a separate review layer; it does not change local training eligibility.</p></section><StructuredData value={item.metadata} label="Import provenance" /><div className="fw-history-list">{[data.review, ...(data.review?.history || [])].filter(Boolean).map((revision, index) => <article key={`${revision!.revision}-${index}`}><div><strong>{index ? "Earlier" : "Current source"} revision {revision!.revision}</strong><span>{revision!.updated_at || "Time not recorded"} · {revision!.updated_by || "Actor not recorded"}</span></div><button className="fw-button" disabled={revision!.model_signature !== data.frame!.model_signature && !data.source.assets?.some((asset) => asset.path?.endsWith(`/models/${revision!.model_signature}.json`))} onClick={() => state({ historyIndex: index - 1, sceneLayer: "current", sceneView: "image" })}>{index ? "Inspect image / 3D" : "Open current feedback"}</button><StructuredData value={revision} label="Exact review snapshot" /></article>)}</div>{!data.review && <p>This scene has no saved source review.</p>}</div>
       : !historyBound ? <SourceState error="The selected historical review has a different source frame. Its exact state remains readable in History." />
       : view === "3d" ? <Suspense fallback={<SourceState label="Loading saved 3D renderer…" />}><div className="fw-scene-3d"><Scene3D scene={frame} objects={objects} predictions={layer === "compare" && comparable ? data.model.objects : undefined} visible={new Set(SCENE_CLASSES)} objectIds={ids} selected={selectedId} onSelect={props.onSelect} onChange={readonly ? undefined : edit} onEditingChange={(pending) => { setDrawing(pending); props.onPendingChange(pending); }} disabled={readonly} /></div></Suspense>
       : view === "lines" || layer === "compare" ? <RoofImage image={image || ""} scene={frame} objects={filtered} predictions={layer === "compare" && comparable ? data.model.objects.filter((object) => kind === "all" || object.kind === kind) : undefined} selected={selectedId} onSelect={props.onSelect} colourOf={colourOf} />
-      : <AnnotationCanvas {...props} item={canvasItem} labels={palette} disabled={disabled} readOnly={readonly} showAnnotationLabels={false} tool={sceneTools.includes(props.tool as typeof sceneTools[number]) && (!readonly || props.tool === "pan") ? props.tool : "select"} allowedTools={readonly ? ["select", "pan"] : [...sceneTools]} onAdd={add} onUpdate={updateGeometry} onPendingChange={(pending) => { setDrawing(pending); props.onPendingChange(pending); }} />}
-    {decisionObject && !reviewQueue && <SceneDecisions pending={pending} disabled={disabled || drawing || !onSaveItem} onDecide={(looksRight) => void decide(looksRight ? "right" : "partly")} />}
+      : <AnnotationCanvas {...props} item={canvasItem} labels={palette} disabled={disabled} readOnly={readonly} showAnnotationLabels={false} markVisibility={markVisibility} tool={sceneTools.includes(props.tool as typeof sceneTools[number]) && (!readonly || props.tool === "pan") ? props.tool : "select"} allowedTools={readonly ? ["select", "pan"] : [...sceneTools]} onAdd={add} onUpdate={updateGeometry} onPendingChange={(pending) => { setDrawing(pending); props.onPendingChange(pending); }} />}
+    {decisionObject && !reviewQueue && <SceneDecisions pending={pending} disabled={disabled || hidden || drawing || !onSaveItem} onDecide={(looksRight) => void decide(looksRight ? "right" : "partly")} />}
     {decisionObject && reviewQueue && (offProposal
       ? <div className="fw-scene-decisions fw-scene-decisions-off" data-testid="fw-scene-decisions" data-review="true" data-off-proposal="true"><p className="fw-decision-target"><strong>{decisionObject.label || decisionObject.id}</strong> is the outline already saved in your scene. Answers go on {proposalObject?.label || "the proposal"}.</p><button type="button" className="fw-button fw-primary" data-testid="fw-select-proposal" onClick={() => onSelect(proposalId!)}>Select {proposalObject?.label || "the proposal"}</button></div>
       : <ReviewDecisions outline={decisionObject.label || decisionObject.id} answered={answered} family={vegetationItem ? "veg" : reviewFamily(item)} pending={pending} held={!!(item.metadata?.addr as { wholeRoof?: unknown } | undefined)?.wholeRoof && !vegetationItem}
-        advances={nextOutlineId ? "outline" : onNextItem ? "item" : undefined} disabled={disabled || drawing || !onSaveItem} onDecide={decide} onRevert={revert}
+        advances={nextOutlineId ? "outline" : onNextItem ? "item" : undefined} disabled={disabled || hidden || drawing || !onSaveItem} onDecide={decide} onRevert={revert}
         vegetation={typeable ? { active: vegetationLabelType(decisionObject.label), proposal: proposalLabel ?? decisionObject.label, needsType, onPick: pickType } : undefined} />)}
-    <div className="fw-scene-caption"><Eye size={13} /><span>{layer === "prediction" ? "Immutable original prediction" : layer === "compare" ? "Solid: saved feedback · amber: original prediction" : "Source feedback preserved · edits are a separate Fieldwork layer"} · {frame.image_width} × {frame.image_height}px</span></div>
+    <div className="fw-scene-caption"><Eye size={13} /><span>{layer === "prediction" ? "Immutable original prediction" : layer === "compare" ? "Solid: saved feedback · amber: original prediction" : hidden ? "Outlines hidden · show marks to review" : "Edits stay separate from source feedback"} · {frame.image_width} × {frame.image_height}px</span></div>
   </div>;
 }
 
@@ -236,11 +298,11 @@ function SceneDecisions({ pending, disabled, onDecide }: { pending: boolean; dis
     return () => window.removeEventListener("keydown", keyboard);
   }, [active, onDecide]);
   return <div className="fw-scene-decisions" data-testid="fw-scene-decisions" data-outline-pending={pending ? "true" : "false"}>
-    <button type="button" className="fw-button" data-testid="fw-outline-needs-work" disabled={!active} title="Stores your outline and keeps the object marked as still needing work (needs adjustment), then opens the next item." onClick={() => onDecide(false)}>Save outline · Still needs work<small>Shift+Enter · then next item</small></button>
-    <button type="button" className="fw-button fw-primary" data-testid="fw-outline-looks-right" disabled={!active} title="Stores your outline with your confirmation, then opens the next item." onClick={() => onDecide(true)}>Save outline · Looks right to me<small>Enter · then next item</small></button>
+    <button type="button" className="fw-button" data-testid="fw-outline-needs-work" disabled={!active} title="Stores your outline and keeps the object marked as still needing work (needs adjustment), then opens the next item." onClick={() => onDecide(false)}>Still needs work<small>Save &amp; next <span>· Shift+Enter</span></small></button>
+    <button type="button" className="fw-button fw-primary" data-testid="fw-outline-looks-right" disabled={!active} title="Stores your outline with your confirmation, then opens the next item." onClick={() => onDecide(true)}>Looks right to me<small>Save &amp; next <span>· Enter</span></small></button>
     <p>{pending
-      ? "Saved as your outline in Fieldwork. The local review imports it as a pending draft (needs adjustment) until a local reviewer decides; your choice stays in the receipt. Nothing here is a label."
-      : "Move an outline point to make a decision available. Enter saves it as looking right to you; Shift+Enter saves it as still needing work."}</p>
+      ? "Both choices save this outline in Fieldwork. A local reviewer must confirm the draft before it can become a label."
+      : "Move a point to review and save the edited outline."}</p>
   </div>;
 }
 
@@ -325,6 +387,14 @@ export function AddrSceneInspector(props: AnnotationEditorProps) {
   const data = useScene(item, typeof viewState.historyIndex === "number" ? viewState.historyIndex : -1);
   const [query, setQuery] = useState("");
   const [selectionHint, setSelectionHint] = useState("");
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const viewport = list.current;
+    const selected = viewport?.querySelector<HTMLButtonElement>("button.is-active");
+    if (!viewport || !selected) return;
+    const top = selected.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+    if (top < 0 || top + selected.offsetHeight > viewport.clientHeight) viewport.scrollTop += top;
+  }, [selectedId, data.ready, query]);
   if (!data.ready || !data.frame || !data.model) return <SourceState error={data.error} />;
   const layer = String(viewState.sceneLayer || "current");
   const history = typeof viewState.historyIndex === "number" && viewState.historyIndex >= 0 ? data.review?.history?.[viewState.historyIndex] : undefined;
@@ -346,6 +416,7 @@ export function AddrSceneInspector(props: AnnotationEditorProps) {
     }
     if (adjusted) onViewStateChange?.(next);
     setSelectionHint(adjusted ? "Canvas filters adjusted for this selection." : "");
+    props.onToolChange("select");
     props.onSelect(id);
   };
   const objects = activeObjects.filter((entry) => `${entry.label} ${entry.id} ${entry.kind} ${entry.status}`.toLowerCase().includes(query.toLowerCase()));
@@ -355,15 +426,43 @@ export function AddrSceneInspector(props: AnnotationEditorProps) {
   const dotColour = (entry: SceneObject) => (currentColourMode(item.projectId, viewState) === "label" && labelColours.get(markLabels.get(entry.id) ?? "")) || CLASS_COLORS[entry.kind];
   const reviewQueue = isReviewProject(item.projectId);
   const family = reviewQueue ? (isVegetationItem(item, data.objects) ? "veg" : reviewFamily(item)) : undefined;
-  return <div className="fw-scene-inspector"><section className="fw-inspector-section"><div className="fw-section-heading"><h3>Scene objects <span>{activeObjects.length}</span></h3></div><input className="fw-scene-search" aria-label="Find source object" placeholder="Find object, class or status…" value={query} onChange={(event) => setQuery(event.target.value)} /><div className="fw-scene-object-list">{objects.map((entry) => <button key={entry.id} className={entry.id === selectedId ? "is-active" : ""} disabled={disabled} onClick={(event) => { selectObject(entry.id); if (event.detail > 0) event.currentTarget.blur(); /* a pointer pick hands the keys back to the page (Enter = Right) */ }}><span className="fw-label-dot" style={{ background: dotColour(entry) }} /><span><strong>{entry.label || entry.id}</strong><small>{entry.kind} · {entry.status.replaceAll("_", " ")}</small></span></button>)}</div>{selectionHint && <p className="fw-field-help" role="status">{selectionHint}</p>}</section>
-    {object ? <><section className="fw-inspector-section"><div className="fw-section-heading"><h3>Human object review</h3></div><p className="fw-source-id">{object.id}</p><p className="fw-field-help">Source: {sceneOrigin(original || object)}. Saved review actor: {layer === "prediction" ? "original model prediction" : history?.updated_by || data.review?.updated_by || "not recorded"}. Changes here are Fieldwork feedback and do not grant training eligibility.</p><fieldset disabled={readonly} className="fw-inspector-fields">
+  return <div className="fw-scene-inspector">
+    <section className="fw-inspector-section">
+      <div className="fw-section-heading"><h3>Scene objects <span aria-live="polite">
+        {query ? `${objects.length} of ${activeObjects.length}` : activeObjects.length}
+      </span></h3></div>
+      <input className="fw-scene-search" aria-label="Find source object" placeholder="Find object, class or status…"
+        value={query} onChange={event => setQuery(event.target.value)} />
+      <div className="fw-scene-object-list" ref={list} role="region" aria-label="Matching scene objects" tabIndex={0}>
+        {!objects.length && <p className="fw-field-help" role="status">No objects match this search.</p>}
+        {objects.map(entry => <button key={entry.id} title={entry.id} aria-pressed={entry.id === selectedId}
+          className={entry.id === selectedId ? "is-active" : ""} disabled={disabled}
+          onClick={event => {
+            selectObject(entry.id);
+            // A pointer pick hands Enter back to the review controls.
+            if (event.detail > 0) event.currentTarget.blur();
+          }}>
+          <span className="fw-label-dot" style={{ background: dotColour(entry) }} />
+          <span><strong>{entry.label || entry.id}</strong>
+            <small>{entry.kind} · {entry.status.replaceAll("_", " ")} · {entry.ring.length} pts</small>
+          </span>
+        </button>)}
+      </div>
+      {selectionHint && <p className="fw-field-help" role="status">{selectionHint}</p>}
+    </section>
+    {object ? <><section className="fw-inspector-section"><div className="fw-section-heading"><h3>Human object review</h3></div>
+      <div className="fw-current-object"><span className="fw-label-dot" style={{ background: dotColour(object) }} />
+        <strong>{object.label || object.kind}</strong><small>{object.ring.length} vertices</small></div>
+      <details className="fw-provenance"><summary>Source and review history</summary>
+        <p className="fw-source-id">{object.id}</p><p className="fw-field-help">{sceneOrigin(original || object)}. The saved review came from {layer === "prediction" ? "the original model prediction" : history?.updated_by || data.review?.updated_by || "an unrecorded actor"}. Fieldwork feedback does not grant training eligibility.</p>
+      </details><fieldset disabled={readonly} className="fw-inspector-fields">
         <label className="fw-field">Object review status<select value={object.status} onChange={(event) => edit({ ...object, status: event.target.value as SceneObject["status"] })}>{["candidate", "confirmed", "needs_adjustment", "rejected", "superseded"].map((status) => <option key={status}>{status}</option>)}</select></label>
-        <label className="fw-field">Object notes<textarea rows={3} value={object.notes || ""} onChange={(event) => edit({ ...object, notes: event.target.value })} /></label>
+        <label className="fw-field">Object notes<textarea rows={2} placeholder="Describe the change or uncertainty…" value={object.notes || ""} onChange={(event) => edit({ ...object, notes: event.target.value })} /></label>
         <label className="fw-scene-check"><input type="checkbox" checked={object.geometry_reviewed} onChange={(event) => edit({ ...object, geometry_reviewed: event.target.checked })} />Geometry reviewed in this layer</label>
         <label className="fw-field">Label<input value={object.label} onChange={(event) => edit({ ...object, label: event.target.value })} /></label>
         <label className="fw-field">Class<select value={object.kind} onChange={(event) => edit({ ...object, kind: event.target.value as SceneObject["kind"], geometry_reviewed: false, status: "needs_adjustment" })}>{SCENE_CLASSES.map((kind) => <option key={kind}>{kind}</option>)}</select></label>
         <label className="fw-field">Visibility<select value={object.visibility || ""} onChange={(event) => edit({ ...object, visibility: event.target.value as SceneObject["visibility"] })}><option value="" disabled>Not recorded</option>{["full", "occluded", "truncated", "occluded_truncated"].map((value) => <option key={value}>{value}</option>)}</select></label>
-        <div className="fw-scene-issues"><span>Review issues</span>{SCENE_REVIEW_ISSUES.map((issue) => <label key={issue}><input type="checkbox" checked={object.review_issues?.includes(issue) || false} onChange={(event) => edit({ ...object, review_issues: event.target.checked ? [...(object.review_issues || []), issue] : object.review_issues?.filter((value) => value !== issue) })} />{issue.replaceAll("_", " ")}</label>)}</div>
+        <details className="fw-provenance"><summary>Review issues ({object.review_issues?.length || 0})</summary><div className="fw-scene-issues">{SCENE_REVIEW_ISSUES.map((issue) => <label key={issue}><input type="checkbox" checked={object.review_issues?.includes(issue) || false} onChange={(event) => edit({ ...object, review_issues: event.target.checked ? [...(object.review_issues || []), issue] : object.review_issues?.filter((value) => value !== issue) })} />{issue.replaceAll("_", " ")}</label>)}</div></details>
       </fieldset></section>
       <section className="fw-inspector-section"><h3>Geometry and relationships</h3><dl className="fw-facts"><dt>Outer vertices / holes</dt><dd>{object.ring.length} / {object.holes?.length || 0}</dd><dt>Group</dt><dd>{(history?.groups || data.review?.groups || data.model.groups).find((group) => group.id === object.group_id)?.label || object.group_id || "None"}</dd><dt>Physical parent</dt><dd>{object.parent_id ? <button className="fw-text-button" onClick={() => selectObject(object.parent_id!)}>{object.parent_id}</button> : "None"}</dd><dt>Height</dt><dd>{object.model.height_m} m · {object.model.height_verified ? "verified in source" : "unverified estimate"}</dd><dt>Height source</dt><dd>{object.model.height_source}</dd><dt>Source score</dt><dd>{object.score ?? "Not recorded"}</dd><dt>Roof family</dt><dd>{object.roof_type || "Not recorded"}</dd><dt>Roof line feedback</dt><dd>{object.roof_line_edits ? `${object.roof_line_edits.edges.length} lines · ${currentRoofLineEdits(object) ? "outline matches" : "bound to an earlier outline"} · ${object.roof_line_edits.checked ? "checked in source/layer" : "unchecked"}` : "None"}</dd></dl><p className="fw-field-help">Score belongs to the original prediction. Group membership and physical parenthood remain distinct.</p><StructuredData value={object.roof_feedback} label="Saved roof feedback" /><StructuredData value={object.roof_line_edits} label="Saved metric line graph and baseline" /><StructuredData value={{ derived_from: object.derived_from, replacement_ids: object.replacement_ids }} label="Object lineage" /><button className="fw-button fw-full" onClick={() => onViewStateChange?.({ ...viewState, sceneView: "3d" })}>Inspect / edit in 3D</button></section>
       <section className="fw-inspector-section"><StructuredData value={original || object} label="Exact source object" /><StructuredData value={annotationAddr(mark)?.overrides} label="Fieldwork overrides" /></section></> : <section className="fw-inspector-section"><p className="fw-field-help">Select an object in the image, 3D view, or list to inspect its source and review state.</p></section>}

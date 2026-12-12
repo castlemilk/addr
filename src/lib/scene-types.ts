@@ -293,10 +293,25 @@ export function polygonIssues(
   holes: ScenePoint[][] = [],
   minimumArea = 1,
 ): string[] {
+  return checkPolygon(ring, holes, minimumArea, { width, height });
+}
+
+/** Map boundaries are in local metres. They share the topology rules with
+ * image outlines, without the scene format's pixel and point limits. */
+export function metricPolygonIssues(ring: ScenePoint[], holes: ScenePoint[][]): string[] {
+  return checkPolygon(ring, holes, 1e-4);
+}
+
+function checkPolygon(
+  ring: ScenePoint[],
+  holes: ScenePoint[][],
+  minimumArea: number,
+  image?: { width: number; height: number },
+): string[] {
   if (
     !Array.isArray(ring) ||
     ring.length < 3 ||
-    ring.length > 200 ||
+    (image && ring.length > 200) ||
     ring.some(
       (p) =>
         !Array.isArray(p) ||
@@ -306,30 +321,39 @@ export function polygonIssues(
   )
     return ["Use at least three finite outline points"];
   const errors = [];
-  if (ring.some((p) => p[0] < 0 || p[1] < 0 || p[0] > width || p[1] > height))
+  if (image && ring.some((p) => p[0] < 0 || p[1] < 0 || p[0] > image.width || p[1] > image.height))
     errors.push("Keep the outline inside the image");
   if (ringArea(ring) < minimumArea) errors.push("The outline needs a visible area");
   const turn = (a: ScenePoint, b: ScenePoint, c: ScenePoint) =>
     (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-  if (
-    ring.some((p, i) =>
-      ring.some((q, j) => j > i && Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6),
-    )
-  )
-    return [...errors, "Outline points overlap; remove the duplicate point"];
+  // Sweep along x so detailed imported boundaries only compare points
+  // and segments that could meet. Retain the original edge order for adjacency.
+  const sorted = [...ring.keys()].sort((i, j) => ring[i][0] - ring[j][0]);
+  for (let i = 0; i < sorted.length; i++) {
+    const p = ring[sorted[i]];
+    for (let j = i + 1; j < sorted.length; j++) {
+      const q = ring[sorted[j]];
+      if (q[0] - p[0] >= 1e-6) break;
+      if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6)
+        return [...errors, "Outline points overlap; remove the duplicate point"];
+    }
+  }
   const onSegment = (a: ScenePoint, b: ScenePoint, p: ScenePoint) =>
     Math.abs(turn(a, b, p)) < 1e-8 &&
     p[0] >= Math.min(a[0], b[0]) - 1e-8 &&
     p[0] <= Math.max(a[0], b[0]) + 1e-8 &&
     p[1] >= Math.min(a[1], b[1]) - 1e-8 &&
     p[1] <= Math.max(a[1], b[1]) + 1e-8;
-  for (let i = 0; i < ring.length; i++)
-    for (let j = i + 2; j < ring.length; j++) {
-      if (i === 0 && j === ring.length - 1) continue;
-      const a = ring[i],
-        b = ring[(i + 1) % ring.length],
-        c = ring[j],
-        d = ring[(j + 1) % ring.length];
+  const left = (i: number) => Math.min(ring[i][0], ring[(i + 1) % ring.length][0]);
+  sorted.sort((i, j) => left(i) - left(j));
+  for (let k = 0; k < sorted.length; k++) {
+    const i = sorted[k], a = ring[i], b = ring[(i + 1) % ring.length];
+    const right = Math.max(a[0], b[0]) + 1e-8;
+    for (let l = k + 1; l < sorted.length; l++) {
+      const j = sorted[l];
+      if (left(j) > right) break;
+      if (Math.abs(i - j) === 1 || Math.abs(i - j) === ring.length - 1) continue;
+      const c = ring[j], d = ring[(j + 1) % ring.length];
       if (
         (turn(a, b, c) * turn(a, b, d) < -1e-8 &&
           turn(c, d, a) * turn(c, d, b) < -1e-8) ||
@@ -340,8 +364,10 @@ export function polygonIssues(
       )
         return [...errors, "Outline edges cross; move or remove a point"];
     }
-  if (!Array.isArray(holes) || holes.length > 32 || holes.some(h=>!Array.isArray(h)) ||
-      ring.length + holes.reduce((n,h)=>n+h.length,0) > 2000) return [...errors,"Use at most 32 interior gaps and 2,000 total outline points"];
+  }
+  if (!Array.isArray(holes) || holes.some(h=>!Array.isArray(h)) ||
+      (image && (holes.length > 32 || ring.length + holes.reduce((n,h)=>n+h.length,0) > 2000)))
+    return [...errors,"Use at most 32 interior gaps and 2,000 total outline points"];
   const contains = (p:ScenePoint, boundary:ScenePoint[]) => {
     let inside=false;
     for(let i=0,j=boundary.length-1;i<boundary.length;j=i++) {
@@ -395,7 +421,7 @@ export function polygonIssues(
     return true;
   };
   for(let i=0;i<holes.length;i++) {
-    const hole=holes[i],issue=polygonIssues(hole,width,height,[],1e-4)[0];
+    const hole=holes[i],issue=checkPolygon(hole,[],1e-4,image)[0];
     if(issue)return [...errors,`Gap ${i+1}: ${issue}`];
     const outerContacts=contacts(hole,ring);
     if(outerContacts===null||samples(hole).some(p=>!contains(p,ring)&&!onBoundary(p,ring)))

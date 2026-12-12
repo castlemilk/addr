@@ -681,6 +681,22 @@
   max-width: 800px;
   margin: 24px auto;
 }
+.scene-network {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--review-border, #66736c);
+  border-radius: 6px;
+}
+.scene-network summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.scene-network p, .scene-network label {
+  margin: 8px 0;
+}
+.scene-network small, .scene-network label {
+  display: block;
+}
 .scene-draw-kind {
   padding: 10px 16px;
 }

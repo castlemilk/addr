@@ -2,6 +2,9 @@
    Owner of every .workbench-* rule (see DESIGN.md "App shell"). Dark tone consumes the
    --review-* tokens from .review-shell; the light tone scopes the same token names to the
    map sidebar's established light palette. Geometry and type are identical in both tones. */
+.workbench-bar { display: flex; min-width: 0; min-height: 52px; align-items: center; gap: 2px; }
+.workbench-switch { display: none; }
+.workbench-wordmark:focus-visible { outline: 2px solid var(--review-accent); outline-offset: 2px; }
 .workbench-nav { display: flex; align-items: center; gap: 2px; min-height: 52px; min-width: 0; font-family: var(--font-geist-sans), system-ui, sans-serif; }
 .workbench-wordmark { display: inline-flex; align-items: center; gap: 8px; margin-right: 14px; font-size: 15px; font-weight: 600; letter-spacing: -.02em; color: var(--review-text); white-space: nowrap; }
 .workbench-wordmark svg { color: var(--review-accent); flex: none; }
@@ -19,3 +22,43 @@
   .workbench-header .review-header-actions { width: 100%; padding-bottom: 10px; }
 }
 @media (prefers-reduced-motion: no-preference) { .workbench-link { transition: color .15s; } }
+
+@media (max-width: 820px) {
+  .workbench-bar .workbench-switch {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    background: var(--map-tint, var(--review-raised));
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 550;
+    color: var(--map-accent, var(--review-accent));
+    padding: 8px 10px;
+  }
+  .workbench-switch span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .workbench-switch svg { flex: none; }
+  .workbench-switch + .workbench-nav {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: calc(100% - 2px);
+    max-width: 300px;
+    display: grid;
+    overflow-y: auto;
+    max-height: calc(100dvh - 60px);
+    background: var(--map-paper, var(--review-surface));
+    border: 1px solid var(--map-line, var(--review-line));
+    box-shadow: 0 5px 24px #03172422;
+    padding: 6px;
+    border-radius: 10px;
+  }
+  .workbench-switch + .workbench-nav .workbench-link { min-height: 42px; font-size: 14px; border-radius: 6px; }
+  .workbench-switch + .workbench-nav .workbench-link:is(:hover, [aria-current]) { background: var(--map-tint, var(--review-raised)); color: var(--map-accent, var(--review-accent)); box-shadow: none; }
+  .workbench-switch[aria-expanded="false"] + .workbench-nav { display: none; }
+  .workbench-switch[aria-expanded="true"] svg { transform: rotate(180deg); }
+}
+@media (max-width: 350px) {
+  .workbench-bar .workbench-wordmark { margin-right: 1px; gap: 5px; }
+  .workbench-bar .workbench-switch { gap: 2px; padding-inline: 6px; font-size: 12px; }
+}

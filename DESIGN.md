@@ -1,6 +1,6 @@
 ---
 version: alpha
-name: GeoAU roof review
+name: addr roof review
 colors:
   background: "#090f1c"
   surface: "#111b2b"
@@ -27,7 +27,7 @@ components:
     textColor: "{colors.foreground}"
 ---
 
-# GeoAU design system
+# addr design system
 
 The processing workspace at `/scenes/processing` uses the same navy, cyan and
 Geist palette. A single progress strip leads into inventory, coverage map and
@@ -79,18 +79,45 @@ interior-gap workflow.
 
 ## App shell
 
-`src/components/shell/WorkbenchNav.tsx` and `WorkbenchHeader.tsx` own the workspace
-navigation; `src/components/shell/shell.css` owns every `.workbench-*` rule. One 52 px nav
-row lists the five workspaces in fixed order: Map, Scene review, Review queues, Processing,
-Training (roof review, model candidates and training coverage share the Training
-workspace). The current workspace carries `aria-current="page"` and a 2 px cyan inset rule.
-The dark tone consumes the `--review-*` tokens from `.review-shell`; the light tone scopes
-the same token names to the map sidebar's established palette (#202124 text, #5f6368 muted,
-#0e7490 accent). Geometry and type are identical in both tones. The header has no title
-row: the object of work (address, scene, suburb, plan) is the page's only h1. Pages with
-drafts pass their existing navigation guard through `onNavigate`; a `hrefs.map` override
-returns to the captured location. The map canvas stays full-bleed; the nav lives inside the
-sidebar header. Verification: `node scripts/test-workbench-nav.mjs`.
+The addr wordmark links to the public page at `/`. The Map link opens `/map`.
+`src/components/shell/WorkbenchNav.tsx` and `WorkbenchHeader.tsx` share a
+52 px navigation row for Map, Scene review, Review queues, Processing and
+Training. Roof review, model candidates and training coverage share the
+Training workspace. The current workspace carries `aria-current="page"` and
+a 2 px cyan inset rule. The address, scene, suburb or plan supplies the page
+heading. Pages with drafts pass their guard through `onNavigate`, including
+the link home. A `hrefs.map` override returns to the captured location.
+
+The shell styles in `src/components/shell/shell.css` use the review theme
+in dark workspaces. The map uses a light navigation row above the property
+panel and canvas. On narrow screens the Map button opens the workspace menu.
+Escape closes it and returns focus. Run `node scripts/test-workbench-nav.mjs`
+and `task verify:map-shell` to check both layouts.
+
+## Property search, Studio and Fieldwork
+
+The public page in `src/components/landing` uses off-white surfaces, dark
+teal type and a labelled property illustration. Each example layer answers a
+property question. Compare layers over one registered illustration and keep
+the example caption visible. The flood extent and light direction are
+illustrative. Address search opens a separate property record on the map.
+Use a north-up plan from the matched parcel and supported building shapes
+for search results. Keep house numbers legible over the aerial and model views.
+Use a white label for a single address and a dark circle for a group. Retain the
+labelled button when there is room for only a point. The selected pin is red.
+
+`src/app/map/map.css` owns the property panel, map controls and boundary tools.
+Keep the selected lot visible between the camera controls. Put estimates first,
+then switches for available outlines, with provenance in disclosures. A phone
+shows a summary below the map that expands to the full property panel.
+The 3D Studio uses the darker inspection palette. Its camera controls belong
+beside the viewport and its preview controls sit in a separate panel.
+
+Fieldwork pairs a dark image canvas with light queue and inspector panels.
+Its shared styles live in `src/components/annotations/annotations.css`.
+On a phone, drawers give the image the full width. Keep the current point,
+its coordinates and the action to apply a change together. Human decisions,
+model predictions, source history and agent assessments have distinct labels.
 
 ## Scene review deck
 
@@ -213,11 +240,11 @@ candidate does not receive an approval colour. Excluded training/validation
 examples link to the ordinary object editor. Provenance and local fitting
 instructions sit in a disclosure; the main flow remains visual review.
 
-The main map includes a compact **Analysed scene layers** panel with a saved/model
-source switch, class filter and explicit refresh. House-level enrolment belongs
-in the selected address card. Scene review retains its full editing workspace;
-its Map link returns to the captured location, and Re-analyse scene makes the
-feedback loop visible. Object colours match the existing scene class legend.
+The main map places **Neighbourhood analysis and parcels** under **Layers**.
+It contains the saved/model source switch, class filter and explicit refresh.
+House-level analysis starts on the selected address card. Scene review retains
+its full editor, a Map link to the captured location and a separate Re-analyse
+scene action. Object colours match the scene class legend.
 
 ## Focused roof line workspace
 

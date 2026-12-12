@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
-  Search,
+  ChevronDown,
+  ArrowRight,
+  ScanLine,
   MapPin,
   Building2,
   Globe,
@@ -12,6 +14,7 @@ import {
   Database,
   RefreshCw,
   ExternalLink,
+  Link2,
   Copy,
   Check,
   ShieldCheck,
@@ -20,24 +23,48 @@ import {
   Box,
   X,
 } from "lucide-react";
-import { Address, ReverseGeocodeResult, SearchResultItem, DbStats } from "@/lib/geo-engine";
+import type { Address, AddressSelection, ReverseGeocodeResult, DbStats } from "@/lib/geo-engine";
 import { geoClient } from "@/lib/connect-client";
+import { FIELDWORK_URL } from "@/lib/fieldwork-url";
+import AddressSearch from "@/components/property/AddressSearch";
+import PinAddresses from "@/components/property/PinAddresses";
+import GroundProfile from "./property/GroundProfile";
+import PropertyHighlights, { propertyMetrics } from "@/components/property/PropertyHighlights";
+import { addressLabel } from "@/lib/location-lookup";
+import { canopyView, type PropertyLayer } from "@/lib/property-layers";
+import { addressPartsForLookup, sameAddressLabel } from "@/lib/address-matches";
+import { DISTRICT, explorerLink, isDistrictAddress } from "@/lib/explorer/street";
 import HouseReviewLink from "@/components/scenes/HouseReviewLink";
+import type { PropertyMapping } from "@/lib/property-register";
 import type { AddressEnrichment } from "@/lib/address-enrichment";
+import type { SelectedRoof } from "@/lib/property-roof";
 import { WorkbenchNav } from "@/components/shell/WorkbenchNav";
 
 interface SidebarProps {
+  drawing?: boolean;
   selectedLocation: { lat: number; lon: number } | null;
   reverseResult: ReverseGeocodeResult | null;
   isLoadingReverse: boolean;
-  onSelectCoordinates: (lat: number, lon: number) => void;
+  onSelectCoordinates: AddressSelection;
+  propertyMapping?: PropertyMapping | null;
+  selectedRoof?: SelectedRoof | null;
+  mappingIssue?: string;
+  addressCountAtPin?: number;
+  sharedPin?: { count: number; options: Pick<Address, "id" | "uuid" | "full_address">[] } | null;
+  explicitlySelected?: boolean;
+  lookupIssue?: string;
+  nearbyIssue?: boolean;
+  verifiedAddress?: boolean;
+  quickSearch?: { query: string; version: number };
+  hiddenLayers?: PropertyLayer[];
+  onToggleLayer?: (role: PropertyLayer) => void;
   showPois: boolean;
   setShowPois: (val: boolean) => void;
   showAddresses: boolean;
   setShowAddresses: (val: boolean) => void;
   isDarkMode?: boolean;
   onToggleTheme?: () => void;
-  onOpenDeep3D?: () => void;
+  onOpenDeep3D?: (entry?: "model" | "photo") => void;
   onOpenCrm?: (address: Address) => void;
   /** Lookup served by the in-browser fallback (Go service unreachable). */
   usingFallbackGeo?: boolean;
@@ -52,6 +79,19 @@ const MATCH_LABELS: Record<string, string> = {
   poi_and_address: "POI + G-NAF Address",
   poi_only: "POI match",
   address_only: "G-NAF Rooftop Address",
+};
+
+const MAPPING_TEXT: Record<string, string> = {
+  one_building_candidate: "One building footprint fits this named property.",
+  several_buildings: "Several building footprints fit this property. The main roof needs review.",
+  boundary_review: "The building and property outlines need boundary review.",
+  multiple_titles: "Several official property records match this address.",
+  address_point_outside: "The address matches an official property, but its pin falls outside the boundary.",
+  shared_site: "This address has shared or overlapping site evidence. An individual roof needs confirmation.",
+  no_named_property: "The available property records contain no exact address match.",
+  outside_property_coverage: "This address is outside the downloaded property coverage.",
+  incomplete_building_coverage: "The footprint extract does not cover this whole property.",
+  no_building_observed: "The footprint data contains no measured building overlap on this property.",
 };
 
 /** Metres for the provenance line: one decimal under 10 m, whole metres above. */
@@ -73,9 +113,63 @@ type EnrichmentCopy = { summary: string | null; roof: string | null; structures:
 /** Dark-tone nav tokens for the sidebar's dark map mode (shell.css only scopes the light tone). */
 const DARK_NAV_TOKENS = { "--review-text": "#edf3f8", "--review-muted": "#a0b1c5", "--review-accent": "#67d7e7" } as React.CSSProperties;
 
+/** Only copy the verified address identity. Map tools and private query parameters stay local. */
+function LocationCopy({ value, link = false }: { value: string; link?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const label = link ? "Copy property link" : "Copy coordinates";
+  const Icon = copied ? Check : link ? Link2 : Copy;
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  useEffect(() => {
+    if (manual) field.current?.select();
+  }, [manual]);
+  async function copy() {
+    const text = link ? new URL(value, window.location.origin).href : value;
+    try {
+      await navigator.clipboard.writeText(text);
+      setManual("");
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setManual(text);
+      field.current?.select();
+    }
+  }
+  return <div className="location-copy">
+    <button type="button" title={label} aria-label={label} onClick={copy}>
+      <Icon size={16} aria-hidden="true" />
+      <span aria-live="polite">{copied ? "Copied" : link ? "Copy link" : "Copy"}</span>
+    </button>
+    {manual && <div className="copy-manual">
+      <label>Copy this {link ? "link" : "location"} manually
+        <input ref={field} readOnly value={manual} onFocus={event => event.currentTarget.select()} />
+      </label>
+      <button type="button" aria-label="Dismiss copy field" onClick={() => setManual("")}><X size={15} /></button>
+    </div>}
+  </div>;
+}
+
 export default function Sidebar({
+  drawing,
   selectedLocation,
   reverseResult,
+  propertyMapping,
+  selectedRoof,
+  mappingIssue,
+  sharedPin,
+  addressCountAtPin = 0,
+  explicitlySelected = false,
+  lookupIssue,
+  nearbyIssue,
+  verifiedAddress = true,
+  quickSearch,
+  hiddenLayers = [],
+  onToggleLayer,
   isLoadingReverse,
   onSelectCoordinates,
   showPois,
@@ -89,11 +183,11 @@ export default function Sidebar({
   usingFallbackGeo = false,
 }: SidebarProps) {
   const isDark = isDarkMode;
-  // Search state
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [showResultsDropdown, setShowResultsDropdown] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (content.current) content.current.scrollTop = 0;
+  }, [selectedLocation]);
 
   // Stats & Ingestion Modal
   const [stats, setStats] = useState<DbStats | null>(null);
@@ -102,32 +196,53 @@ export default function Sidebar({
   const [ingestLimit, setIngestLimit] = useState(3000);
   const [isIngesting, setIsIngesting] = useState(false);
   const [ingestLogs, setIngestLogs] = useState<string[]>([]);
-  const [copiedCoords, setCopiedCoords] = useState(false);
-  // Per-address enrichment (agent hints and model estimates, never labels): null until the route answers 200.
-  const [enrichmentState, setEnrichment] = useState<{ addressId: number; copy: EnrichmentCopy } | null>(null);
-  const enrichmentAddressId = reverseResult?.address?.id;
-  const enrichment = enrichmentState && enrichmentState.addressId === enrichmentAddressId ? enrichmentState.copy : null;
+  const [analysisRetry, setAnalysisRetry] = useState(0);
+  // Only attach analysis to the same address as the selected local register entry.
+  const [enrichmentState, setEnrichment] = useState<{ addressId: number; name: string; doc?: AddressEnrichment; copy?: EnrichmentCopy; error?: string } | null>(null);
+  const district = isDistrictAddress(reverseResult?.address?.uuid);
+  const enrichmentAddressId = verifiedAddress && !district ? reverseResult?.address?.id : undefined;
+  const name = reverseResult?.address?.full_address ?? "";
+  const analysis = enrichmentState?.addressId === enrichmentAddressId && enrichmentState?.name === name ? enrichmentState : null;
+  const enrichment = analysis?.copy;
   useEffect(() => {
     if (typeof enrichmentAddressId !== "number" || !Number.isInteger(enrichmentAddressId)) return;
     const controller = new AbortController();
     // The parser and copy helpers load with the data so the sidebar bundle stays as it was.
-    void Promise.all([fetch(`/api/address/enrichment?address=${enrichmentAddressId}`, { signal: controller.signal }), import("@/lib/address-enrichment")])
+    void Promise.all([fetch(`/api/address/enrichment?address=${enrichmentAddressId}&optional=1`, { signal: controller.signal }), import("@/lib/address-enrichment")])
       .then(async ([response, lib]) => {
-        if (!response.ok || controller.signal.aborted) return;
-        const doc: AddressEnrichment | null = lib.parseEnrichment(await response.json());
-        if (!doc || controller.signal.aborted) return;
-        setEnrichment({ addressId: enrichmentAddressId, copy: {
-          summary: lib.structureSummary(doc), roof: lib.primaryRoofLine(doc.primary_roof), roofUrl: doc.primary_roof?.review_url ?? null,
-          structures: doc.structures.map((structure, index) => ({ line: lib.structureLine(structure), url: structure.review_url, key: `${structure.scene_id ?? ""}/${structure.object_id ?? index}` })),
+        if (controller.signal.aborted) return;
+        if (!response.ok) throw new Error("Analysis could not be read");
+        const doc = lib.parseEnrichment(await response.json());
+        if (controller.signal.aborted) return;
+        if (!doc) {
+          setEnrichment({ addressId: enrichmentAddressId, name });
+          return;
+        }
+        if (doc.address_id !== enrichmentAddressId || (doc.full_address && doc.full_address !== name)) {
+          setEnrichment({ addressId: enrichmentAddressId, name, error: "The saved measurements belong to a different address." });
+          return;
+        }
+        setEnrichment({ addressId: enrichmentAddressId, name, doc, copy: {
+          summary: lib.structureSummary(doc), roof: lib.primaryRoofLine(doc.primary_roof), roofUrl: lib.propertyReviewUrl(doc.primary_roof?.review_url ?? null, doc.address_id),
+          structures: doc.structures.map((structure, index) => ({ line: lib.structureLine(structure), url: lib.propertyReviewUrl(structure.review_url, doc.address_id), key: `${structure.scene_id ?? ""}/${structure.object_id ?? index}` })),
           solar: lib.solarLine(doc.solar), lot: lib.lotLines(doc), allocation: lib.describeAllocation(doc.allocation), reason: doc.allocation?.reason ?? "",
         } });
       })
-      .catch(() => { /* a missing or unreadable document renders nothing */ });
+      .catch(() => {
+        if (!controller.signal.aborted) setEnrichment({ addressId: enrichmentAddressId, name, error: "Saved measurements could not be loaded." });
+      });
     return () => controller.abort();
-  }, [enrichmentAddressId]);
+  }, [enrichmentAddressId, name, analysisRetry]);
 
-  // Fetch DB stats via Connect-ES
+  // Use the same snapshot as search. The remote index reports only its own rows.
   const fetchStats = async () => {
+    try {
+      const response = await fetch("/api/stats", { cache: "no-store" });
+      if (response.ok) {
+        setStats(await response.json());
+        return;
+      }
+    } catch { /* The place service may still have its own count. */ }
     try {
       const statsRes = await geoClient.getStats({});
       setStats({
@@ -144,82 +259,14 @@ export default function Sidebar({
           created_at: r.createdAt,
         })),
       });
-    } catch (e) {
-      // Fallback to local REST API
-      try {
-        const res = await fetch("/api/stats");
-        const data = await res.json();
-        if (!data.error) setStats(data);
-      } catch (err) {
-        console.error("Failed to load stats", err);
-      }
+    } catch {
+      setStats(null);
     }
   };
 
   useEffect(() => {
     fetchStats();
   }, []);
-
-  // Debounced search via Connect-ES
-  useEffect(() => {
-    if (!searchQuery.trim()) {
-      setSearchResults([]);
-      setShowResultsDropdown(false);
-      return;
-    }
-
-    const timer = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const searchRes = await geoClient.search({
-          query: searchQuery.trim(),
-          latitude: selectedLocation?.lat,
-          longitude: selectedLocation?.lon,
-          limit: 15,
-        });
-
-        const items: SearchResultItem[] = searchRes.results.map((r) => ({
-          type: r.type as "place" | "address",
-          id: Number(r.id),
-          title: r.title,
-          subtitle: r.subtitle,
-          category: r.category,
-          lat: r.latitude,
-          lon: r.longitude,
-          distance_meters: r.distanceMeters,
-        }));
-        setSearchResults(items);
-        setShowResultsDropdown(true);
-      } catch (err) {
-        // Fallback to local REST API
-        try {
-          const params = new URLSearchParams({ q: searchQuery.trim() });
-          if (selectedLocation) {
-            params.set("lat", selectedLocation.lat.toString());
-            params.set("lon", selectedLocation.lon.toString());
-          }
-          const res = await fetch(`/api/search?${params.toString()}`);
-          const data = await res.json();
-          setSearchResults(data.results || []);
-          setShowResultsDropdown(true);
-        } catch (fallbackErr) {
-          console.error("Search failed:", fallbackErr);
-        }
-      } finally {
-        setIsSearching(false);
-      }
-    }, 250);
-
-    return () => clearTimeout(timer);
-  }, [searchQuery, selectedLocation]);
-
-  // Copy coordinates
-  const handleCopyCoords = () => {
-    if (!selectedLocation) return;
-    navigator.clipboard.writeText(`${selectedLocation.lat.toFixed(6)}, ${selectedLocation.lon.toFixed(6)}`);
-    setCopiedCoords(true);
-    setTimeout(() => setCopiedCoords(false), 1500);
-  };
 
   // Trigger ingestion
   const handleStartIngest = async () => {
@@ -264,11 +311,11 @@ export default function Sidebar({
   const address = reverseResult?.address;
   // Provenance names a match only when the lookup headlined one. "approximate" and "none"
   // (nothing at the pin) carry no label rather than a vague one beside the empty state.
-  const matchLabel = address || place ? MATCH_LABELS[reverseResult?.match_type ?? ""] : undefined;
+  const matchLabel = district && address ? `Vicmap address ${address.id}` : explicitlySelected && address ? "Selected address record" : address || place ? MATCH_LABELS[reverseResult?.match_type ?? ""] : undefined;
   const addressMetres = address && hasMetres(address.distance_meters) ? formatMetres(address.distance_meters) : null;
   const provenance = matchLabel ? (addressMetres ? `${matchLabel}, ${addressMetres} from the address point` : matchLabel) : null;
   const lookupMs = reverseResult?.execution_time_ms;
-  const showLookupMs = typeof lookupMs === "number" && Number.isFinite(lookupMs);
+  const showLookupMs = !explicitlySelected && typeof lookupMs === "number" && Number.isFinite(lookupMs);
 
   const iconButton = `inline-flex h-8 w-8 items-center justify-center rounded-md border transition ${
     isDark
@@ -290,24 +337,42 @@ export default function Sidebar({
   }`;
   const muted = isDark ? "text-slate-400" : "text-slate-500";
 
-  // 640px holds the full workspace row (526px nav + two icon buttons) from xl up; below that the row scrolls (globals.css .map-shell-nav).
+  const locality = [address?.suburb, address?.state, address?.postcode].filter(Boolean).join(" ");
+  const street = district ? addressPartsForLookup(name).street : addressLabel(locality && name.toLowerCase().endsWith(", " + locality.toLowerCase())
+    ? name.slice(0, -locality.length - 2) : name);
+  const metrics = propertyMetrics(analysis?.doc, selectedRoof, propertyMapping);
+  const elevation = propertyMapping?.elevation;
+  const elevationVisible = !!elevation && !hiddenLayers.includes("elevation");
+  const grade = elevation?.grade.toFixed(1);
+  const compactSummary = [
+    ...(elevationVisible ? [grade+"% slope"] : []),
+    ...metrics.filter(m => m.summary).map(m => `${m.summary} ${m.value}`),
+  ].join(", ");
+  const neighbours = reverseResult?.nearby_addresses?.filter(row =>
+    row.uuid !== address?.uuid && (row.lat !== address?.lat || row.lon !== address?.lon)).slice(0, 5);
+  const streetVisible = Boolean(propertyMapping?.street?.length) && !hiddenLayers.includes("nature_strip");
+  const propertyLink = address?.uuid && verifiedAddress
+    ? "/map?" + new URLSearchParams({ address: String(address.id), addressUuid: address.uuid, lat: String(address.lat), lon: String(address.lon),
+        ...(elevationVisible ? {elevation:"1"} : {}), ...(streetVisible ? {street:"1"} : {}) })
+    : null;
+  const areaQuery = new URLSearchParams({ view:"area", suburb:district ? DISTRICT : address?.suburb?.toUpperCase() || "ALL",
+    metric:elevationVisible ? "grade" : streetVisible ? "strip" : "lot" });
+  if (address && verifiedAddress) {
+    areaQuery.set("address", String(address.id));
+    areaQuery.set("addressUuid", address.uuid);
+  }
+  const coordinates = selectedLocation ? `${selectedLocation.lat.toFixed(6)}, ${selectedLocation.lon.toFixed(6)}` : "";
+
   return (
-    <aside aria-label="Map sidebar" className={`w-full md:w-[460px] xl:w-[640px] h-full flex flex-col z-10 select-none transition-colors duration-200 ${
-      isDark
-        ? "bg-slate-900 border-r border-slate-800 text-slate-100"
-        : "bg-white border-r border-slate-200 text-slate-900"
-    }`}>
-      {/* App header: one nav row, then the search bar */}
-      <div className={`relative z-20 px-4 pb-4 border-b transition-colors duration-200 ${
-        isDark
-          ? "border-slate-800 bg-slate-950/60 backdrop-blur"
-          : "border-slate-200 bg-white/95 backdrop-blur"
-      }`}>
-        <div className="flex items-center justify-between gap-3">
+    <aside aria-label="Map sidebar" className="address-sidebar" inert={drawing}>
+      <header className="address-header">
           <div className="map-shell-nav min-w-0 flex-1" style={isDark ? DARK_NAV_TOKENS : undefined}>
             <WorkbenchNav tone={isDark ? "dark" : "light"} current="map" />
           </div>
           <div className="flex flex-none items-center gap-1.5">
+            <a href={FIELDWORK_URL} className="address-fieldwork" aria-label="Fieldwork" title="Open Fieldwork">
+              <ScanLine size={16} aria-hidden="true" /><span>Fieldwork</span>
+            </a>
             {onToggleTheme && (
               <button
                 type="button"
@@ -329,111 +394,21 @@ export default function Sidebar({
               <Database className="w-4 h-4 text-blue-600" aria-hidden="true" />
             </button>
           </div>
-        </div>
-
-        {/* Search Bar */}
-        <div className="relative mt-1">
-          <div className="relative flex items-center">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search address, business or coffee..."
-              className={`w-full pl-9 pr-8 py-2 text-sm rounded-xl border focus:outline-none transition shadow-sm ${
-                isDark
-                  ? "bg-slate-800/90 text-slate-100 placeholder-slate-400 border-slate-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                  : "bg-slate-50 text-slate-900 placeholder-slate-400 border-slate-200 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-              }`}
-            />
-            {isSearching && (
-              <RefreshCw className="w-3.5 h-3.5 text-blue-500 animate-spin absolute right-3" />
-            )}
-            {searchQuery && !isSearching && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  setShowResultsDropdown(false);
-                }}
-                aria-label="Clear search"
-                className={`absolute right-2 inline-flex h-6 w-6 items-center justify-center rounded ${isDark ? "text-slate-400 hover:text-slate-200" : "text-slate-400 hover:text-slate-600"}`}
-              >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-
-          {/* Autocomplete Results Dropdown */}
-          {showResultsDropdown && searchResults.length > 0 && (
-            <div className={`absolute top-full left-0 right-0 mt-1.5 border rounded-lg max-h-72 overflow-y-auto z-50 divide-y ${
-              isDark
-                ? "bg-slate-800 border-slate-600 divide-slate-700/50"
-                : "bg-white border-slate-300 divide-slate-100"
-            }`}>
-              {searchResults.map((item, idx) => (
-                <button
-                  key={`${item.type}-${item.id}-${idx}`}
-                  onClick={() => {
-                    onSelectCoordinates(item.lat, item.lon);
-                    setShowResultsDropdown(false);
-                    setSearchQuery(item.title);
-                  }}
-                  className={`w-full text-left p-2.5 transition flex items-start space-x-2.5 group ${
-                    isDark ? "hover:bg-slate-700/70" : "hover:bg-slate-50"
-                  }`}
-                >
-                  <div className="mt-0.5">
-                    {item.type === "place" ? (
-                      <Building2 className="w-4 h-4 text-amber-500" />
-                    ) : (
-                      <MapPin className="w-4 h-4 text-emerald-500" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <span className={`font-semibold text-sm truncate ${
-                        isDark ? "text-slate-200 group-hover:text-blue-400" : "text-slate-900 group-hover:text-blue-600"
-                      }`}>
-                        {item.title}
-                      </span>
-                      {hasMetres(item.distance_meters) && (
-                        <span className={`text-[11px] tabular-nums whitespace-nowrap ml-2 ${muted}`}>
-                          {item.distance_meters > 1000
-                            ? `${(item.distance_meters / 1000).toFixed(1)} km`
-                            : `${Math.round(item.distance_meters)} m`}
-                        </span>
-                      )}
-                    </div>
-                    <div className={`text-xs truncate ${muted}`}>
-                      {item.subtitle}
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Quick Location Shortcuts */}
-        <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto pb-1 text-xs">
-          <span className={`text-xs mr-1 ${muted}`}>Go to</span>
-          <button type="button" onClick={() => onSelectCoordinates(-37.79044, 145.31252)} className={chip}>
-            27 Cambridge Rd
-          </button>
-          <button type="button" onClick={() => onSelectCoordinates(-37.81005, 144.9587)} className={chip}>
-            Melbourne CBD
-          </button>
-          <button type="button" onClick={() => onSelectCoordinates(-33.8848, 151.1960)} className={chip}>
-            Sydney Broadway
-          </button>
-        </div>
+      </header>
+      <div className="address-search">
+        <AddressSearch key={quickSearch?.version} initialQuery={quickSearch?.query}
+          onSelect={onSelectCoordinates} location={selectedLocation} dark={isDark} />
       </div>
-
-      {/* Main Content Area */}
-      <div className={`flex-1 overflow-y-auto p-4 space-y-4 ${
-        isDark ? "bg-slate-900" : "bg-[#f8f9fa]"
-      }`}>
+      <div className="address-panel" data-expanded={expanded}>
+        <button type="button" className="address-handle" aria-expanded={expanded} aria-controls="property-panel"
+          onClick={() => setExpanded(open => !open)}>
+          <span>
+            <strong>{expanded ? "Back to map" : street || (isLoadingReverse ? "Finding address…" : sharedPin ? "Choose an address" : "Selected point")}</strong>
+            {!expanded && <small>{compactSummary || lookupIssue || locality || place?.name || "View property details"}</small>}
+          </span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </button>
+        <div ref={content} id="property-panel" className="address-content">
         {/* Selected address card: the address is the page's only h1 */}
         {selectedLocation && (
           <section aria-label="Selected address" aria-busy={isLoadingReverse} className={`border rounded-lg p-4 relative overflow-hidden ${
@@ -442,20 +417,29 @@ export default function Sidebar({
               : "bg-white border-slate-200 text-slate-900"
           }`}>
             {!reverseResult && isLoadingReverse ? (
-              <p role="status" className={`text-xs ${muted}`}>Reading the nearest G-NAF address point…</p>
+              <p role="status" className={`text-xs ${muted}`}>
+                {explicitlySelected ? "Reading the selected address record…" : "Finding the nearest registered address…"}
+              </p>
             ) : (
               <>
                 {address ? (
-                  <>
-                    <h1 className={`text-[20px] font-semibold leading-snug ${isDark ? "text-white" : "text-slate-900"}`}>
-                      {address.full_address}
+                  <div className="property-title">
+                    <div aria-live="polite" aria-atomic="true">
+                    <h1 title={address.full_address} className={`text-[20px] font-semibold leading-snug ${isDark ? "text-white" : "text-slate-900"}`}>
+                      {street}
                     </h1>
                     <p className={`mt-0.5 text-xs ${muted}`}>
-                      {[address.suburb, address.state, address.postcode].filter(Boolean).join(" ")}
+                      {locality}
                     </p>
-                  </>
-                ) : (
-                  <p className={`text-xs ${muted}`}>No G-NAF address point within {REVERSE_RADIUS_M} m of the pin.</p>
+                    </div>
+                    {propertyLink && <LocationCopy key={propertyLink} value={propertyLink} link />}
+                  </div>
+                ) : sharedPin ? (
+                  <PinAddresses pin={sharedPin} onSelect={option => onSelectCoordinates(
+                    selectedLocation.lat, selectedLocation.lon, option.id, { uuid: option.uuid, name: option.full_address },
+                  )} />
+                ) : lookupIssue ? <p role="status" className={`text-xs ${muted}`}>{lookupIssue}</p> : (
+                  <p className={`text-xs ${muted}`}>No registered address point within {REVERSE_RADIUS_M} m of the pin.</p>
                 )}
 
                 {/* Provenance line: match source, metres to the address point, lookup time */}
@@ -482,6 +466,76 @@ export default function Sidebar({
                 )}
               </>
             )}
+
+            {address && verifiedAddress && addressCountAtPin > 1 && <button type="button" className="address-pin-picker"
+              onClick={() => onSelectCoordinates(address.lat, address.lon, address.id,
+                { uuid: address.uuid, name: address.full_address, atPin: true })}>
+              Choose from {addressCountAtPin} addresses at this point <ArrowRight size={14} aria-hidden/>
+            </button>}
+            {address && !verifiedAddress && <p role="status" className="mt-3 text-xs">This result could not be matched to the local property register. Address-specific analysis and editing are unavailable.</p>}
+            {address && verifiedAddress && <>
+              {!district && <div role="status" className="analysis-state"
+                data-coverage={!analysis ? "loading" : analysis.error ? "error" : analysis.doc ? "ready" : "none"}>
+                {!analysis ? "Checking for saved measurements…" : analysis.error ? <>
+                  {analysis.error}{" "}
+                  <button type="button" className="underline" onClick={() => {
+                    setEnrichment(null);
+                    setAnalysisRetry(count => count + 1);
+                  }}>Retry</button>
+                </> : !analysis.doc && !selectedRoof ? "No saved measurements for this address yet."
+                  : !metrics.length ? "Check the scan details before attributing measurements to this address." : null}
+              </div>}
+              {elevation && onToggleLayer && <section className="property-terrain" aria-label="Land slope">
+                <div>
+                  <label><input type="checkbox" checked={elevationVisible} onChange={()=>onToggleLayer("elevation")}/>Elevation</label>
+                  <span>{grade}% slope</span>
+                  <Link prefetch={false} href={explorerLink(address,"elevation")}>View profile <ArrowRight size={15} aria-hidden/></Link>
+                </div>
+                {elevationVisible && <GroundProfile site={elevation} compact/>}
+              </section>}
+              <PropertyHighlights metrics={metrics} source={selectedRoof?.source ?? (district ? "District register" : undefined)} mapping={propertyMapping}
+                onInspectPhoto={selectedRoof?.aerial && onOpenDeep3D ? () => onOpenDeep3D("photo") : undefined}
+                hiddenLayers={hiddenLayers} onToggleLayer={onToggleLayer}/>
+              <div className="property-explore">
+                {!!propertyMapping?.street?.length && onToggleLayer && <label>
+                  <input type="checkbox" checked={streetVisible}
+                    onChange={() => onToggleLayer("nature_strip")}/>
+                  {propertyMapping.street.some(s => s.strip) ? "Nature strip" : "Street frontage"}
+                </label>}
+                <Link prefetch={false} href={explorerLink(address, elevationVisible ? "elevation" : streetVisible ? "street" : undefined)}>
+                  Explore property data <ArrowRight size={15} aria-hidden/>
+                </Link>
+              </div>
+            </>}
+
+            {/* Primary action: the house review link owns analysis and training enrolment */}
+            {address && verifiedAddress && !district && !isLoadingReverse && <HouseReviewLink key={address.id} addressId={address.id} dark={isDark} roofUrl={analysis?.doc?.allocation?.status === "matched" ? enrichment?.roofUrl : null}/>}
+
+            {/* Quiet pair: CRM editor and the Deep 3D Studio */}
+            <div className="address-actions">
+              {district && address ? <Link prefetch={false} href={`/mooroolbark/map?pfi=${address.id}`} className={quietButton}>
+                <Layers size={15} aria-hidden />District map
+              </Link> : <button
+                type="button"
+                onClick={() => address && onOpenCrm?.(address)}
+                disabled={!address || !verifiedAddress}
+                className={quietButton}
+                title="Edit CRM metadata, boundaries and POIs for this address"
+              >
+                <ShieldCheck className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+                <span>Address CRM</span>
+              </button>}
+              <button
+                type="button"
+                disabled={isLoadingReverse || !!lookupIssue}
+                onClick={() => onOpenDeep3D?.()}
+                className="address-inspect"
+                title="Open the 3D model for this site"
+              >
+                <Box className="w-4 h-4" aria-hidden="true" />
+                <span>Inspect in Deep 3D Studio</span>
+              </button>
+            </div>
 
             {/* Matched place (if the pin sits on a business) */}
             {place ? (
@@ -531,7 +585,7 @@ export default function Sidebar({
                         <span>{place.phone}</span>
                       </a>
                     )}
-                    {place.website && (
+                    {place.website && /^https?:\/\//i.test(place.website) && (
                       <a
                         href={place.website}
                         target="_blank"
@@ -550,66 +604,63 @@ export default function Sidebar({
               </div>
             ) : null}
 
+            {address && mappingIssue && <p className={`mt-3 text-xs ${muted}`}>{mappingIssue}</p>}
+            {address && propertyMapping && (
+              <section aria-label="Property mapping" className={`property-evidence mt-3 border-t text-xs ${isDark ? "border-slate-700" : "border-slate-200"}`}>
+                <details className="property-source">
+                <summary>Property mapping and sources</summary>
+                <p className="mt-1">{MAPPING_TEXT[propertyMapping.status]}</p>
+                {propertyMapping.pinCount > 1 && <p className={muted}>{propertyMapping.pinCount} addresses share this map point.</p>}
+                {propertyMapping.outlines.features.length > 0 && <p className={`mt-1 ${muted}`}>
+                  {propertyMapping.propertyIds.length > 0 && "Blue outlines show government property boundaries. "}
+                  {propertyMapping.buildingCount > 0 && "Amber outlines show mapped building candidates. "}
+                  {propertyMapping.district?.hasAerialOutline && "Pink shows the roof detected in the aerial image. "}
+                  {Boolean(propertyMapping.canopy?.crowns) && "Green outlines show detected tree crowns."}
+                </p>}
+                {propertyMapping.district && <p className="mt-1"><Link className="underline" href={`/mooroolbark?pfi=${propertyMapping.district.pfi}`}>
+                  Inspect this Mooroolbark property and its source imagery
+                </Link></p>}
+                {propertyMapping.canopy && <p className={`mt-1 ${muted}`}>
+                  {propertyMapping.canopy.coverage === 1 ? "One tree scan covers the whole mapped property." : `One tree scan covers ${Math.floor(100 * propertyMapping.canopy.coverage)}% of the mapped property.`}
+                  {" "}{propertyMapping.canopy.crowns} crown outlines overlap it. {propertyMapping.canopy.centres} crown centres fall inside.{" "}
+                  {propertyMapping.canopy.minScene && propertyMapping.canopy.maxScene && propertyMapping.canopy.minCrowns !== propertyMapping.canopy.maxCrowns &&
+                    <>Across {propertyMapping.canopy.fullScans} full scans, the count ranges from{" "}
+                      <Link className="underline" href={canopyView(propertyMapping.canopy.minScene, enrichmentAddressId)}>{propertyMapping.canopy.minCrowns}</Link> to{" "}
+                      <Link className="underline" href={canopyView(propertyMapping.canopy.maxScene, enrichmentAddressId)}>{propertyMapping.canopy.maxCrowns}</Link>.{" "}</>}
+                  <Link className="underline" href={canopyView(propertyMapping.canopy.scene, enrichmentAddressId)}>Inspect the selected scan</Link>
+                </p>}
+                {propertyMapping.sources.length > 0 && <p className={`mt-1 text-[11px] ${muted}`}>
+                  {propertyMapping.sources.some(s => s.provider === "VIC property") && <a className="underline" href="https://www.land.vic.gov.au/maps-and-spatial/spatial-data/vicmap-catalogue/vicmap-property">Vicmap Property (State of Victoria)</a>}
+                  {propertyMapping.sources.some(s => s.provider === "NSW property") && <a className="underline" href="https://www.data.nsw.gov.au/data/dataset/nsw-property-web-service">NSW Spatial Services</a>}
+                  {propertyMapping.sources.some(s => s.provider.includes("Microsoft")) && <>{" "}<a className="underline" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft Building Footprints</a></>}
+                </p>}
+                </details>
+              </section>
+            )}
+
             {/* Property structures: what the enrichment pipeline read for this address; nothing renders without a document */}
             {address && enrichment && (
-              <section aria-label="Property structures" className={`mt-3 pt-3 border-t text-xs ${isDark ? "border-slate-700/60" : "border-slate-200"}`}>
-                <h2 className={`text-sm font-semibold leading-snug ${isDark ? "text-white" : "text-slate-900"}`}>Property structures</h2>
+              <section aria-label="Property structures" className={`property-evidence mt-3 border-t text-xs ${isDark ? "border-slate-700/60" : "border-slate-200"}`}>
+                <details className="property-source">
+                <summary>Structure and scan details</summary>
                 {enrichment.summary && <p className={`mt-0.5 tabular-nums ${muted}`}>{enrichment.summary}</p>}
                 <ul className="mt-1.5 space-y-1 tabular-nums">
-                  {enrichment.roof && <li className="flex flex-wrap justify-between gap-x-3"><span>{enrichment.roof}</span>{enrichment.roofUrl && <Link href={enrichment.roofUrl} className={`underline underline-offset-2 ${muted}`}>Open</Link>}</li>}
-                  {enrichment.structures.map(structure => <li key={structure.key} className="flex flex-wrap justify-between gap-x-3"><span>{structure.line}</span>{structure.url && <Link href={structure.url} className={`underline underline-offset-2 ${muted}`}>Open</Link>}</li>)}
+                  {enrichment.roof && <li className="flex flex-wrap justify-between gap-x-3"><span>{enrichment.roof}</span>{enrichment.roofUrl && <Link href={enrichment.roofUrl} className={`underline underline-offset-2 ${muted}`}>View outline</Link>}</li>}
+                  {enrichment.structures.map(structure => <li key={structure.key} className="flex flex-wrap justify-between gap-x-3"><span>{structure.line}</span>{structure.url && <Link href={structure.url} className={`underline underline-offset-2 ${muted}`}>View outline</Link>}</li>)}
                   {enrichment.solar && <li>{enrichment.solar}</li>}
                   {enrichment.lot.map(line => <li key={line}>{line}</li>)}
                 </ul>
                 {enrichment.allocation && <p className={`mt-1.5 leading-relaxed ${muted}`} title={enrichment.reason || undefined}>{enrichment.allocation}</p>}
-                <p className={`mt-1 text-[11px] ${muted}`}>Agent hints, not labels; bands and areas are model estimates.</p>
+                <p className={`mt-1 text-[11px] ${muted}`}>Agent hints, not labels. Bands and areas are model estimates. Check the allocation against the imagery.</p>
+                </details>
               </section>
             )}
 
-            {/* Primary action: the house review link owns analysis and training enrolment */}
-            {address && !isLoadingReverse && <HouseReviewLink key={address.id} addressId={address.id} dark={isDark}/>}
-
-            {/* Quiet pair: CRM editor and the Deep 3D Studio */}
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => address && onOpenCrm?.(address)}
-                disabled={!address}
-                className={quietButton}
-                title="Edit CRM metadata, boundaries and POIs for this address"
-              >
-                <ShieldCheck className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-                <span>Address CRM</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenDeep3D?.()}
-                className={quietButton}
-                title="Open the monocular Deep 3D Studio for this site"
-              >
-                <Box className="w-4 h-4 text-blue-600" aria-hidden="true" />
-                <span>Inspect in Deep 3D Studio</span>
-              </button>
-            </div>
-
             {/* Coordinates */}
-            <div className={`mt-3.5 pt-3 border-t flex items-center justify-between text-xs font-mono p-2 rounded-md ${
-              isDark
-                ? "border-slate-700/60 text-slate-400 bg-slate-900/60"
-                : "border-slate-200 text-slate-600 bg-slate-50"
-            }`}>
-              <span>
-                {selectedLocation.lat.toFixed(6)}, {selectedLocation.lon.toFixed(6)}
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyCoords}
-                className="flex items-center gap-1 text-blue-600 hover:text-blue-700 transition"
-              >
-                {copiedCoords ? <Check className="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
-                <span className="text-[11px]">{copiedCoords ? "Copied" : "Copy"}</span>
-              </button>
-            </div>
+            {!lookupIssue && !isLoadingReverse && <div className="property-coordinates">
+              <span className="font-mono">{coordinates}</span>
+              <LocationCopy key={coordinates} value={coordinates} />
+            </div>}
           </section>
         )}
 
@@ -662,6 +713,21 @@ export default function Sidebar({
           </details>
         </section>
 
+        {nearbyIssue && <p role="status" className={`text-xs ${muted}`}>Nearby places and address points could not be loaded.</p>}
+        {address && !sharedPin && !!neighbours?.length && (
+          <section className="nearby-addresses" aria-label="Nearby addresses">
+            <h2 className="mb-2 text-sm font-semibold">Nearby addresses</h2>
+            {neighbours.map(row => <button type="button" key={row.uuid}
+              onClick={() => onSelectCoordinates(row.lat, row.lon, row.id, { uuid: row.uuid, name: row.full_address })}>
+              <span>{addressPartsForLookup(row.full_address).street}
+                {neighbours.some(other => other.uuid !== row.uuid && sameAddressLabel(other, row))
+                  && <small className="block">{isDistrictAddress(row.uuid) ? "Vicmap" : "Record"} {row.id}</small>}
+              </span>
+              {hasMetres(row.distance_meters) && <small>{formatMetres(row.distance_meters)}</small>}
+              <ArrowRight size={14} aria-hidden />
+            </button>)}
+          </section>
+        )}
         {/* Nearby places */}
         {reverseResult?.nearby_places && reverseResult.nearby_places.length > 0 && (
           <section>
@@ -703,29 +769,47 @@ export default function Sidebar({
             </div>
           </section>
         )}
-      </div>
 
+        {/* Quick Location Shortcuts */}
+        <div className="flex items-center gap-1.5 flex-wrap text-xs">
+          <span className={`text-xs mr-1 ${muted}`}>Go to</span>
+          <Link href="/mooroolbark" className={chip}>Mooroolbark coverage</Link>
+          <button type="button" onClick={() => onSelectCoordinates(-37.79044, 145.31252)} className={chip}>
+            27 Cambridge Rd
+          </button>
+          <button type="button" onClick={() => onSelectCoordinates(-37.81005, 144.9587)} className={chip}>
+            Melbourne CBD
+          </button>
+          <button type="button" onClick={() => onSelectCoordinates(-33.8848, 151.1960)} className={chip}>
+            Sydney Broadway
+          </button>
+        </div>
+        </div>
       {/* Footer: index status */}
-      <div className={`p-3 border-t text-xs flex items-center justify-between gap-2 ${
+      <div className={`address-index p-3 border-t text-xs flex items-center justify-between gap-2 ${
         isDark
           ? "border-slate-800 bg-slate-950/80 text-slate-400"
           : "border-slate-200 bg-white text-slate-500"
       }`}>
         <div className="flex items-center gap-2 min-w-0">
-          <span className="w-2 h-2 flex-none rounded-full bg-emerald-500" aria-hidden="true" />
-          <span className="tabular-nums truncate">
-            {formatCount(stats?.placeCount)} places, {formatCount(stats?.addressCount)} addresses indexed
+          <span className={`w-2 h-2 flex-none rounded-full ${stats ? "bg-emerald-500" : "bg-slate-400"}`} aria-hidden="true" />
+          <span className="tabular-nums truncate" title={stats ?
+            `${formatCount(stats.addressCount)} local addresses and ${formatCount(stats.additionalAddressCount ?? 0)} additional Vicmap records. Local index ${stats.dbSizeFormatted}.` : undefined}>
+            {formatCount(stats ? stats.addressCount + (stats.additionalAddressCount ?? 0) : undefined)} address records, {formatCount(stats?.placeCount)} places
           </span>
         </div>
-        <span className={`tabular-nums text-[11px] whitespace-nowrap ${isDark ? "text-slate-500" : "text-slate-400"}`}>
-          SQLite {stats?.dbSizeFormatted ?? "…"}
-        </span>
+        <Link prefetch={false} className="inline-flex items-center gap-1 whitespace-nowrap font-medium hover:underline"
+          href={"/explore?" + areaQuery}>
+          Compare area <ArrowRight size={14} aria-hidden />
+        </Link>
+      </div>
+
       </div>
 
       {/* Ingestion Modal */}
       {isIngestModalOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div role="dialog" aria-labelledby="offline-index-title" className={`border rounded-lg w-full max-w-lg p-5 space-y-4 ${
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" onKeyDown={event => { if (event.key === "Escape") setIsIngestModalOpen(false); }}>
+          <div role="dialog" aria-labelledby="offline-index-title" className={`border rounded-lg w-full max-w-lg max-h-full overflow-auto p-5 space-y-4 ${
             isDark
               ? "bg-slate-900 border-slate-700 text-slate-100"
               : "bg-white border-slate-300 text-slate-900"

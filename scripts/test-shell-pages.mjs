@@ -118,7 +118,7 @@ const cohort = { cohort: 'suburban_benchmark', title: 'Suburban benchmark', desc
   assert(body.includes('1 of 2 reviewed') && body.includes('Export reviewed (1)'), 'reviews: header counts read "1 of 2 reviewed" and "Export reviewed (1)"');
   assert(body.includes('Save review') && body.includes('Discard draft'), 'reviews: the save bar stays in the page');
   const nav = navLinks(render(reviews, { pathname, workspace, presets: { 1: true, 2: cohort, 3: false, 6: 101 } }).html);
-  assert(nav.every(l => l.attrs.includes('data-guarded="yes"')) && nav[0].attrs.includes('href="/"'), 'reviews: drafts guard on every nav link, Map link is "/"');
+  assert(nav.every(l => l.attrs.includes('data-guarded="yes"')) && nav[0].attrs.includes('href="/map"'), 'reviews: drafts guard on every nav link, Map link is "/map"');
   await withFetch({}, async () => {
     render(reviews, { pathname, workspace, presets: { 1: true }, effects: true });
     await flush();
@@ -180,7 +180,7 @@ const candidate = { id: 'cand0001abcd', kind: 'solar_panel', threshold: 0.5, pro
 {
   const capture = 'src/app/scenes/new/page.tsx', pathname = '/scenes/new', workspace = 'Scene review', h1 = 'Capture a map area';
   const { html, body } = render(capture, { pathname, workspace, h1 });
-  assert(navLinks(html)[0].attrs.includes('href="/?lat=-37.79044&amp;lon=145.31252"'), 'capture: the Map link returns to the area being captured');
+  assert(navLinks(html)[0].attrs.includes('href="/map?lat=-37.79044&amp;lon=145.31252"'), 'capture: the Map link returns to the area being captured');
   assert(body.includes('Choose an area on the map') && body.includes('Capture for manual annotation') && body.includes('Capture and find objects'), 'capture: page actions stay in the body');
   assert(render(capture, { pathname, workspace, h1, presets: { 7: 'Choose a smaller area.' } }).html.includes('role="alert"'), 'capture: errors render as alerts');
 }
@@ -194,13 +194,13 @@ const report = { run: 'r', scene_id: 'scene-1', title: 'Mooroolbark tile 17/1184
 {
   const imagery = 'src/components/scenes/TemporalWorkspace.tsx', pathname = '/scenes/imagery', workspace = 'Scene review';
   let { body, html } = render(imagery, { pathname, workspace, h1: 'Imagery dates', props: { scene: '', initialRun: '' } });
-  assert(body.includes('Open this view from a scene to compare its imagery dates') && navLinks(html)[0].attrs.includes('href="/"'), 'imagery: without a scene the page says what to open');
+  assert(body.includes('Open this view from a scene to compare its imagery dates') && navLinks(html)[0].attrs.includes('href="/map"'), 'imagery: without a scene the page says what to open');
   ({ body } = render(imagery, { pathname, workspace, h1: 'Imagery dates', props: { scene: 'scene-1', initialRun: '' } }));
   assert(body.includes('Scene scene-1. No imagery comparison has run yet') && body.includes('Compare imagery dates'), 'imagery: a scene without a run names the scene');
   ({ body } = render(imagery, { pathname, workspace, h1: 'Imagery dates', props: { scene: 'scene-1', initialRun: 'abcd' }, presets: { 1: { status: 'complete', stage: 'Comparison ready' } } }));
   assert(body.includes('0 of 0 dates registered'), 'imagery: a report without captures or rows renders with zero denominators instead of crashing');
   ({ body, html } = render(imagery, { pathname, workspace, h1: report.title, props: { scene: 'scene-1', initialRun: 'r' }, presets: { 1: report, 7: { centroid: { lat: -37.8, lon: 145.3 }, objects: [] } } }));
-  assert(navLinks(html)[0].attrs.includes('href="/?lat=-37.8&amp;lon=145.3"'), 'imagery: the Map link returns to the scene centroid once the frame is known');
+  assert(navLinks(html)[0].attrs.includes('href="/map?lat=-37.8&amp;lon=145.3"'), 'imagery: the Map link returns to the scene centroid once the frame is known');
   assert(body.includes('1 of 2 dates registered, 3 consistent objects, 1 to inspect, 0 roof surfaces fitted'), 'imagery: registered dates carry their denominator');
   assert(body.includes('Agreement is an evidence check, not a calibrated accuracy percentage'), 'imagery: agreement is labelled as evidence, not accuracy');
   assert(html.includes('<th scope="col">Object</th>'), 'imagery: table headers carry scope');

@@ -84,15 +84,17 @@ def test_straddling_object_spans_lots_but_stacked_strata_do_not(site):
     scene, parcels, seed = site
     tags, _ = T.analyse(scene, parcels, seed=seed)
     straddle = tags['straddle']
-    assert 'spans_lots' in straddle['flags'] and 'lot_unassociated' in straddle['flags']
+    assert 'spans_lots' in straddle['flags'] and 'lot_unassociated' not in straddle['flags']
+    assert straddle['on_address_lot'] is True
     assert [lot['lot'] for lot in straddle['lots']] == ['7', '1']
     assert straddle['lots'][0]['share'] == pytest.approx(.5556, abs=.001) and straddle['lots'][1]['share'] == pytest.approx(.4444, abs=.001)
     assert any(s.startswith('Spans Lot 7 (56%) and Lot 1 (44%) of LP9, PS1; a cadastral cut') for s in straddle['sentences'])
     stacked = tags['stacked0']
     assert 'spans_lots' not in stacked['flags'] and 'lot_unassociated' not in stacked['flags']
     assert stacked['dominant']['lot'] == '2' and stacked['lots'][0]['stacked_lots'] == ['2', '3']
-    assert stacked.get('neighbouring_unit') is True
-    assert stacked['sentences'] == ['On Lot 2 of the address plan PS1: a neighbouring unit of the same block.']
+    assert not stacked.get('neighbouring_unit')
+    assert [p['pfi'] for p in stacked['lots'][0]['parcel_members']] == ['p2', 'p3']
+    assert any('unit is unresolved' in s for s in stacked['sentences'])
 
 
 def test_common_property_and_interior_objects(site):
@@ -135,7 +137,9 @@ def test_unit_site_coverage_and_title_mismatch_sentences(site):
     _, plain = T.analyse(scene, ordinary, seed=seed)
     assert plain['unit_site'] is False and plain['unit_site_sentence'] is None
     _, unit4 = T.analyse(scene, parcels, seed={**seed, 'ring': px_ring(110, 350, 290, 490)})
-    assert unit4['address_lot'] == '2' and 'Unit 4' in unit4['title_mismatch_sentence']
+    assert unit4['address_lot'] is None and unit4['title_mismatch_sentence'] is None
+    assert unit4['address_method'] == 'ambiguous'
+    assert {p['lot'] for p in unit4['address_candidates']} == {'1', '2', '3'}
 
 
 def test_seed_straddling_lots_defers_to_the_address_point(site):
@@ -144,7 +148,21 @@ def test_seed_straddling_lots_defers_to_the_address_point(site):
     _, scene_tag = T.analyse(scene, parcels, seed=straddling)
     assert scene_tag['address_method'] == 'address-point' and scene_tag['address_lot'] == '7'
     _, no_point = T.analyse(scene, parcels, seed={**straddling, 'point': None})
-    assert no_point['address_method'] == 'crm-seed' and no_point['address_lot'] in ('1', '7')
+    assert no_point['address_method'] == 'ambiguous' and no_point['address_lot'] is None
+
+
+def test_coincident_lots_common_property_and_boundary_pins_cannot_resolve_a_unit(site):
+    from shapely.geometry import box
+    scene, parcels, seed = site
+    groups = T.parcel_groups(scene, parcels)
+    # Use the mapped edge exactly (converting our 300 px fixture to WGS84 and back can move its x slightly).
+    point = groups[0]['polygon'].exterior.coords[1]
+    for px, expected in [([200, 400], {'2', '3'}), ([200, 320], {'CM1'}), (point, {'1', '7'})]:
+        subset = groups[:2] if px == point else groups
+        for sequence in (subset, list(reversed(subset))):
+            context = T.address_context(sequence, {**seed, 'ring': None, 'point': px}, box(0, 0, 512, 512))
+            assert context['lot'] is None
+            assert {p['lot'] for p in context['candidates']} == expected
 
 
 def test_without_parcels_every_object_is_untagged_and_nothing_flags(site):
@@ -161,6 +179,8 @@ def test_lot_labels_and_geometry_keys():
     a = {'type': 'Polygon', 'coordinates': [[[145.1, -37.1], [145.2, -37.1], [145.2, -37.2], [145.1, -37.1]]]}
     b = {'type': 'Polygon', 'coordinates': [[[145.1+1e-9, -37.1], [145.2, -37.1], [145.2, -37.2], [145.1, -37.1]]]}
     assert T.geometry_key(a) == T.geometry_key(b)
+    x, y, z, _ = a['coordinates'][0]
+    assert T.geometry_key(a) == T.geometry_key({**a, 'coordinates': [[y, x, z, y]]})
     assert T.geometry_key(a) != T.geometry_key({**a, 'coordinates': [[[145.1, -37.1], [145.3, -37.1], [145.2, -37.2], [145.1, -37.1]]]})
 
 
@@ -176,6 +196,30 @@ def _freeze(root, scene, parcels):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({'key': key, 'sha256': signature(parcels), 'data': parcels}))
     return path
+
+
+def test_selected_address_and_review_revision_override_the_capture_address(site, tmp_path):
+    scene, parcels, _ = site
+    latest = _write_scene(tmp_path, scene)
+    _freeze(tmp_path, scene, parcels)
+    lookup = tmp_path/'data/australia_geo.db'
+    px_to_geo = T.inverse_projection(scene)
+    with closing(sqlite3.connect(lookup)) as db:
+        db.execute('CREATE TABLE addresses(id INTEGER PRIMARY KEY, full_address TEXT, lon REAL, lat REAL)')
+        db.executemany('INSERT INTO addresses VALUES(?,?,?,?)', [
+            (55, '55 Test Road', *px_to_geo(450, 150)), (66, '66 Test Road', *px_to_geo(50, 50))])
+        db.commit()
+    args = (tmp_path, scene['id'], 55, scene['model_signature'])
+    result = T.focused_lots(*args)
+    assert result['address'] == {'address_id': 55, 'lot': '7', 'plan': 'LP9'}
+    moved = {**scene['objects'][0], 'ring': px_ring(120, 120, 140, 140)}
+    latest.with_name('review.json').write_text(json.dumps({'revision': 2, 'model_signature': scene['model_signature'],
+                                                          'objects': [moved]}))
+    assert result['objects'][moved['id']]['dominant']['lot'] == '7'
+    assert T.focused_lots(*args, 'edited', 2)['objects'][moved['id']]['dominant']['lot'] == '1'
+    assert T.focused_lots(*args, 'edited', 1)['stale']
+    assert T.focused_lots(tmp_path, scene['id'], 66, scene['model_signature'])['address']['lot_unresolved']
+    assert T.focused_lots(tmp_path, scene['id'], 55, '0'*64)['stale']
 
 
 def test_parcels_for_scene_order_and_offline_behaviour(site, tmp_path):

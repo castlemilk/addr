@@ -98,7 +98,7 @@ export default function NewScenePage() {
   return (
     <div className="review-shell scene-shell">
       {/* Shell header: the Map link returns to the area being captured. */}
-      <WorkbenchHeader hrefs={{ map: `/?lat=${lat}&lon=${lon}` }} />
+      <WorkbenchHeader hrefs={{ map: `/map?lat=${lat}&lon=${lon}` }} />
       <main className="scene-capture">
         <h1>Capture a map area</h1>
         <p>
@@ -107,7 +107,7 @@ export default function NewScenePage() {
         </p>
         <Link
           className="review-button"
-          href={`/?lat=${lat}&lon=${lon}&selectScene=1`}
+          href={`/map?lat=${lat}&lon=${lon}&selectScene=1`}
         >
           <MapPinned size={16} />
           Choose an area on the map

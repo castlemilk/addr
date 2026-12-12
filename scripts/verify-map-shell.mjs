@@ -2,7 +2,7 @@
 //   APP_URL=http://localhost:3008 node scripts/verify-map-shell.mjs
 // Asserts: workspace nav with aria-current on Map inside the sidebar, at most one h1 (the
 // address), Geist body font, no uppercase text-transform in the sidebar, the pinned Satellite /
-// LoD2 3D / Address CRM buttons, native layer checkboxes, Lucide chips, the Open processing
+// LoD2 3D / Address CRM controls, native layer checkboxes, Lucide chips, the Open processing
 // link, and that /?crm=1 opens the Address CRM panel for the resolved address.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -29,14 +29,15 @@ try {
   await page.goto(`${url}/?lat=-37.79044&lon=145.31252`, { waitUntil: "networkidle2", timeout: 120000 });
   await page.waitForSelector('aside[aria-label="Map sidebar"] nav[aria-label="Workspaces"]', { timeout: 60000 });
   await page.waitForFunction(() => document.querySelector("h1")?.textContent?.includes("CAMBRIDGE") ?? false, { timeout: 60000 });
-  await new Promise(r => setTimeout(r, 3000));
+  await page.waitForSelector('button[aria-label="Open 3D Studio"]:enabled', { visible: true, timeout: 90000 });
+  await page.waitForFunction(() => window.__addrMap?.getLayer("selected-property-lines") && document.querySelector(".property-estimates"), { timeout: 90000 });
 
   const shell = await page.evaluate(() => {
     const aside = document.querySelector('aside[aria-label="Map sidebar"]');
     const nav = aside.querySelector('nav[aria-label="Workspaces"]');
     const links = [...nav.querySelectorAll("a")].map(a => ({ text: a.textContent.trim(), href: a.getAttribute("href"), current: a.getAttribute("aria-current") }));
     const mapLink = nav.querySelector('a[aria-current="page"]');
-    const mapRect = mapLink.getBoundingClientRect(), asideRect = aside.getBoundingClientRect();
+    const mapRect = mapLink.getBoundingClientRect(), asideRect = aside.querySelector("header").getBoundingClientRect();
     const h1s = [...document.querySelectorAll("h1")].map(h => ({ text: h.textContent.trim(), size: getComputedStyle(h).fontSize, weight: getComputedStyle(h).fontWeight }));
     const upper = [...aside.querySelectorAll("*")].filter(el => getComputedStyle(el).textTransform === "uppercase").map(el => el.textContent.trim().slice(0, 40));
     const small = [...aside.querySelectorAll("*")].filter(el => el.childNodes.length && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(el).fontSize) < 11).map(el => `${el.textContent.trim().slice(0, 30)} @ ${getComputedStyle(el).fontSize}`);
@@ -78,7 +79,14 @@ try {
   assert.equal(shell.shadows, 0, "no decorative shadow classes in the sidebar");
   assert(shell.provenance.includes("G-NAF Rooftop Address") && shell.provenance.includes("from the address point"), `provenance line keeps the pinned label and names the address point (got ${shell.provenance.slice(0, 200)})`);
   assert(!EMOJI.test(shell.asideText), "no emoji in the sidebar text");
-  for (const text of ["Satellite", "LoD2 3D", "Address CRM", "Inspect in Deep 3D Studio"]) assert(shell.buttons.some(b => b.includes(text)), `button "${text}" present`);
+  for (const text of ["Satellite", "Address CRM", "Inspect in Deep 3D Studio"]) assert(shell.buttons.some(b => b.includes(text)), `button "${text}" present`);
+  await page.click('button[aria-label="Layers"]');
+  await page.waitForSelector('#map-layers:not([hidden])');
+  assert(await page.$('button[aria-label="Open 3D Studio"]:enabled'), "Studio opens from the map");
+  assert(await page.$eval('#map-layers', panel => [...panel.querySelectorAll('label')].some(
+    label => label.textContent.includes("LoD2 3D") && label.querySelector('input:checked'))), "LoD2 3D is on by default");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector('#map-layers[hidden]');
   assert.deepEqual(shell.checkboxes.map(c => c.label), ["Places", "Address points"], "native layer checkboxes labelled Places / Address points");
   assert(shell.checkboxes.every(c => c.checked), "both layers start on");
   assert(shell.h2s.some(h => h.text === "Map layers" && h.size === "14px"), `Map layers is a 14px h2 (got ${JSON.stringify(shell.h2s)})`);

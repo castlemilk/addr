@@ -168,6 +168,15 @@ assert.deepEqual(queues.parseSceneLotAddress({ scene: { address_lot: 3, address_
 assert.equal(queues.parseSceneLotAddress({ tag: {} }), null, 'an object row is not an address');
 assert.equal(queues.parseSceneLotAddress('{not json'), null);
 assert.equal(queues.parseSceneLotEntry({ version: 'lot-tags-v1' }), null, 'a payload without a tag is null');
+const memberLot = { lot:'2',plan:'P',share:.7,kind:'lot',stacked_lots:['2','4'],parcel_members:[{lot:'2',plan:'P',pfi:'12'},{lot:'4',plan:'Q',pfi:'48'}] };
+const evidence=queues.parseSceneLotEntry({tag:{dominant:null,lots:[memberLot]}});
+assert.deepEqual(evidence.lots,[memberLot]);
+assert.deepEqual(queues.coerceSceneLotTags({source:'eyes-index',address:{lot:null,plan:'P',lot_unresolved:true},objects:{tree:evidence}}).objects.tree.lots,[memberLot]);
+assert.equal(queues.parseSceneLotAddress({scene:{address_lot:'2',address_plan:'P',address_method:'ambiguous'}}).lot,null);
+for (const params of [{address:'bad',signature:SIG_NEW},{address:'3'},{address:'3',signature:SIG_NEW,layer:'madeup'}]) {
+  assert.equal((await route.GET(request({scene:SCENE,...params}))).status,400);
+}
+assert.deepEqual(queues.coerceSceneLotTags({source:'parcel-overlay',address:{address_id:55,lot:'7',plan:'P'},objects:{}}).address,{address_id:55,lot:'7',plan:'P'});
 assert.deepEqual(queues.parseSceneLotEntry(tag(null, [{ lot: '1', plan: 'P', share: 'bad' }, { lot: '2', plan: 'P', share: 0.5, kind: 'zebra' }], ['f'])), { dominant: null, flags: ['f'], lots: [{ lot: '2', plan: 'P', share: 0.5, kind: null }] }, 'a share that is not a number drops the lot; an unknown kind reads as null');
 // --- The client coercer over a route body ----------------------------------------------------------------------------------------
 body = await clean(await route.GET(request({ scene: SCENE, signature: SIG_NEW })));

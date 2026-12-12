@@ -65,7 +65,7 @@ let html = render({ scenes: null, loading: true });
 assert.deepEqual(h1s(html), ['Open a scene']);
 assert(text(html).includes('Listing saved scenes'), 'loading state names the list being read');
 assert(!html.includes('Loading scene'), 'the hub never shows the editor spinner text');
-assert(hrefs(html).includes('/scenes/new') && hrefs(html).includes('/?selectScene=1'), 'capture and map actions are available while loading');
+assert(hrefs(html).includes('/scenes/new') && hrefs(html).includes('/map?selectScene=1'), 'capture and map actions are available while loading');
 assert(text(html).includes('Capture map area') && text(html).includes('Choose on the map'));
 assert(!/scene-start-section/.test(html), 'no groups render before the list is known');
 

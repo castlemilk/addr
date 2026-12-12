@@ -30,6 +30,7 @@ import { lineageIssue } from "./scene-instances";
 import { hasOutlineIssue } from "./scene-review-issues";
 import { vegetationTypeIssue } from "./scene-vegetation";
 import { sceneQueueFilter, sceneSummary, type SceneQueueFilter } from "./scene-queue";
+import { cachedSceneSummary } from "./scene-summary-cache";
 import { addressNames } from "./scene-address-store";
 import { propertyTitle } from "./scene-addresses";
 import { acceptPendingFeedback } from "./annotations/feedback";
@@ -130,9 +131,8 @@ export function scenePath(id: string) {
     throw new ReviewError("Choose a valid scene.");
   return path.join(root, id);
 }
-export async function loadScene(
-  id: string,
-): Promise<SceneData> {
+/** Read-only consumers must not run editor recovery or carry feedback between images. */
+export async function readSceneSnapshot(id: string) {
   const directory = scenePath(id);
   let model: SceneModelSnapshot;
   try {
@@ -156,6 +156,12 @@ export async function loadScene(
         503,
       );
   }
+  return { model, review };
+}
+
+export async function loadScene(id: string): Promise<SceneData> {
+  const { model, review } = await readSceneSnapshot(id);
+  const directory = scenePath(id);
   let stale = Boolean(review && review.model_signature !== model.model_signature);
   let recovery: SceneData["recovery"] = null, recovery_reason: string | undefined;
   if (stale && review) {
@@ -197,7 +203,7 @@ export async function loadScene(
     image_url: `/api/scenes/image?id=${id}&version=${model.image_sha256}`,
   };
 }
-export async function sceneList(filter:SceneQueueFilter=sceneQueueFilter({})) {
+export async function sceneList(filter: SceneQueueFilter = sceneQueueFilter({}), options?: { reuseUnchanged: boolean }) {
   let directories;
   try {
     directories = await readdir(root, { withFileTypes: true });
@@ -205,30 +211,35 @@ export async function sceneList(filter:SceneQueueFilter=sceneQueueFilter({})) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw e;
   }
-  const entries = await Promise.all(
-    directories
-      .filter(
-        (entry) =>
-          entry.isDirectory() &&
-          !entry.name.startsWith("qa_") &&
-          /^[a-zA-Z0-9_-]{1,100}$/.test(entry.name),
-      )
-      .map(async ({ name: id }) => {
-        // An extraction creates its directory before publishing its first snapshot.
-        let data;
-        try {
-          data = await loadScene(id);
-        } catch (e) {
-          if (e instanceof ReviewError && e.status === 404) return null;
-          throw e;
-        }
-        const current = data.stale
-          ? data.model.objects
-          : data.review?.objects || data.model.objects;
-        return sceneSummary(data.model,current,filter,data.stale);
-      }),
+  const saved = directories.filter(entry =>
+    entry.isDirectory() && !entry.name.startsWith("qa_") && /^[a-zA-Z0-9_-]{1,100}$/.test(entry.name),
   );
-  const scenes=entries.filter((entry) => entry !== null);
+  // The selected roof loads on this same server. Reading hundreds of multi-megabyte
+  // snapshots together can exhaust memory before its much smaller request gets served.
+  const scenes: ReturnType<typeof sceneSummary>[] = [];
+  const batchSize = 12;
+  for (let i = 0; i < saved.length; i += batchSize) {
+    const batch = await Promise.all(saved.slice(i, i + batchSize).map(async ({ name: id }) => {
+      const read = async () => {
+        const data = await loadScene(id);
+        const current = data.stale ? data.model.objects : data.review?.objects || data.model.objects;
+        return {
+          summary: sceneSummary(data.model, current, filter, data.stale),
+          // Recovery may depend on another scene and its immutable snapshots.
+          reusable: !data.stale && !data.model.frame_transform,
+        };
+      };
+      try {
+        return options?.reuseUnchanged
+          ? await cachedSceneSummary(scenePath(id), filter, read)
+          : (await read()).summary;
+      } catch (e) {
+        if (e instanceof ReviewError && e.status === 404) return null;
+        throw e;
+      }
+    }));
+    for (const scene of batch) if (scene) scenes.push(scene);
+  }
   const names=await addressNames(scenes.flatMap(s=>s.properties.map(p=>p.address_id)));
   return scenes.map(s=>{
     const properties=s.properties.map(p=>({...p,title:names[p.address_id]||p.title}));

@@ -12,7 +12,7 @@ export type RoofSupport = {
   uncovered_roof_m2?: number;
   state: "supported" | "outside_outline" | "roof_gap" | "roof_overlap" | "invalid_roof";
 };
-export type RoofMount = { positions:number[];min:number;max:number;mode:"roof"|"flat"|"absolute";issue?:string;solar?:SolarPlane;support?:RoofSupport };
+export type RoofMount = { positions:number[];min:number;max:number;mode:"roof"|"flat"|"absolute";issue?:string;solar?:SolarPlane;support?:RoofSupport; roofPatch?: number[] };
 const cross = (a: number[], b: number[], p: number[]) =>
   (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
 const area = (ring: number[][]) => {
@@ -72,11 +72,20 @@ export function roofMount(
   if (!parent) return { ...absolute, issue: "Choose a building parent to fit this object to its roof." };
   if (isShadeSail(parent)) return { ...absolute, issue: "A fabric shade sail has no modelled supporting roof surface." };
   const outer=object.ring.map(p=>transformPoint(p,frame)),holes=object.holes?.map(h=>h.map(p=>transformPoint(p,frame)));
-  const {points:ring,triangles:faces}=triangulateFootprint(outer,holes);
   const parts = parent.roof_annotation ? annotationParts(parent.roof_annotation) : parent.roof_parts;
-  const roof = parentRoofMesh(parent,frame);
+  return mountOnSurface(object, outer, holes ?? [], parentRoofMesh(parent,frame), parent.model.base_m,
+    outlineSupport(object, parent, frame), parts?.length ? "roof" : "flat");
+}
+
+/** Clip to the triangles the viewer actually drew. On the navigation map
+ * these can be the corrected Studio planes rather than the detector's parent. */
+export function mountOnSurface(
+  object: Pick<SceneObject, "kind" | "model">,
+  outer: ScenePoint[], holes: ScenePoint[][], roof: number[], base: number,
+  outline: Pick<RoofSupport, "area_m2" | "outside_outline_m2">, mode: "roof" | "flat",
+): RoofMount {
+  const {points:ring,triangles:faces}=triangulateFootprint(outer,holes);
   const target = faces.reduce((area, [a, b, c]) => area + Math.abs(cross(ring[a], ring[b], ring[c])) / 2, 0);
-  const outline = outlineSupport(object, parent, frame);
   const positions: number[] = [];
   const patches: { triangle: SolarSupportTriangle; bounds: number[] }[] = [];
   let covered = 0, min = Infinity, max = -Infinity;
@@ -85,7 +94,7 @@ export function roofMount(
     const triangle = [roof.slice(i, i + 3), roof.slice(i + 3, i + 6), roof.slice(i + 6, i + 9)] as Point3[];
     const [a, b, c] = triangle, denominator = cross(a, b, c);
     if (Math.abs(denominator) < 1e-10) continue; // Vertical step walls cannot support an array.
-    const lift = (p: ScenePoint): Point3 => [p[0], p[1], parent.model.base_m +
+    const lift = (p: ScenePoint): Point3 => [p[0], p[1], base +
       (cross(b, c, p) * a[2] + cross(c, a, p) * b[2] + cross(a, b, p) * c[2]) / denominator];
     for (const face of faces) {
       const polygon = clip(face.map(index => ring[index]), triangle);
@@ -136,12 +145,17 @@ export function roofMount(
       : state === "roof_overlap" ? "The parent roof has overlapping faces beneath this object. Review the parent roof shape."
       : state === "roof_gap" ? "The parent roof faces do not cover the entire object. Review the parent roof shape."
       : "The parent roof cannot provide a valid supporting surface. Review its outline and roof shape.";
-    return {...absolute, support, issue: `${issue} The preview uses base elevation.`};
+    return { positions: [], min: object.model.base_m, max: object.model.base_m, mode: "absolute",
+      support, issue: `${issue} The preview uses base elevation.` };
   }
   if(object.kind==="solar_panel"){
     const solar=solarPlane(outer,object.model,patches.map(p=>p.triangle),holes);
-    return {positions:solar.positions,min:solar.min,max:solar.max,mode:parts?.length?"roof":"flat",solar,support,
-      issue:solar.roof_variation_m>.15?`The roof varies by ${solar.roof_variation_m.toFixed(2)} m beneath this flat bank. Check the roof shape, mounting direction or split banks on different slopes.`:undefined};
+    // A single rigid bank across a ridge can float far above the eave. Give
+    // the map the actual clipped roof triangles for an outline-only fallback.
+    const crossesSlopes = solar.roof_variation_m > .15;
+    const roofPatch = crossesSlopes ? patches.flatMap(p => p.triangle.flatMap(([x,y,z]) => [x,y,z+.035])) : undefined;
+    return {positions:solar.positions,min:solar.min,max:solar.max,mode,solar,support,
+      roofPatch, issue:crossesSlopes?`The roof varies by ${solar.roof_variation_m.toFixed(2)} m beneath this flat bank. Check the roof shape, mounting direction or split banks on different slopes.`:undefined};
   }
-  return { positions, min, max, mode: parts?.length ? "roof" : "flat", support };
+  return { positions, min, max, mode, support };
 }

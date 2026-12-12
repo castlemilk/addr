@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowDown,
   ArrowLeft,
   Check,
   ChevronLeft,
@@ -12,6 +13,7 @@ import {
   Pencil,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from "lucide-react";
@@ -32,6 +34,8 @@ import { mergeObjectHints, outlineEvidenceLine, outlineHints, OUTLINE_HINTS_SOUR
 import SceneRoofFeedback from "@/components/scenes/SceneRoofFeedback";
 import SceneRoofObservations from "@/components/scenes/SceneRoofObservations";
 import SceneRelationships from "@/components/scenes/SceneRelationships";
+import RoofNetworkComparison from "@/components/scenes/RoofNetworkComparison";
+import { type DirectModel, isDirectModel, supportsCrestReview, useSceneRoofNetwork } from "@/components/scenes/useSceneRoofNetwork";
 import SceneVisibilityControls from "@/components/scenes/SceneVisibilityControls";
 import SceneIssueControls from "@/components/scenes/SceneIssueControls";
 import { hasOutlineIssue, REVIEW_ISSUE_LABELS } from "@/lib/scene-review-issues";
@@ -69,6 +73,7 @@ import { simplifyMessage, simplifyOutline } from "@/lib/scene-simplify";
 import { getCrmToken } from "@/lib/crm-client";
 import "../reviews/reviews.css";
 import "./scenes.css";
+import "./property-review.css";
 // The shell is imported after the page CSS so shell.css follows reviews.css and its 52 px header row wins.
 import { WorkbenchHeader } from "@/components/shell/WorkbenchHeader";
 const surfaceClassHelp: Partial<Record<SceneKind,string>> = {
@@ -88,6 +93,11 @@ const surfaceClassHelp: Partial<Record<SceneKind,string>> = {
 // display views: the saved PNG remains the evidence image; selecting one only changes the canvas image href.
 type SceneStackSummary = { stack_id: string; status: string; composite: string | null; assets: string[];
   dates: { index: number; date: string | null; sensor: string | null; accepted: boolean }[] };
+type DirectRoof = { scene: string; object: string; model: DirectModel; review: boolean };
+function directRoofFromUrl(params: URLSearchParams): DirectRoof | null {
+  const scene = params.get("scene"), object = params.get("object"), model = params.get("valleys");
+  return scene && object && isDirectModel(model) ? { scene, object, model, review: supportsCrestReview(model) && params.get("crestReview") === "1" } : null;
+}
 const ORIGINAL_IMAGERY = "original", DETAIL_IMAGERY = "roof-detail-v1";
 const IMAGERY_UNAVAILABLE = "This view is unavailable; showing the original";
 function imageryQuery(key: string): string {
@@ -272,6 +282,8 @@ export default function SceneReviewPage() {
   const [skipped, setSkipped] = useState<Set<string>>(() => new Set());
   const [mobileLayersOpen, setMobileLayersOpen] = useState(false);
   const [addressCheck,setAddressCheck]=useState<{scene:string;address:number}|null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [showEmptyLayers,setShowEmptyLayers]=useState(false);
   const search = useRef<HTMLInputElement>(null),
     saving = useRef(false);
@@ -290,6 +302,7 @@ export default function SceneReviewPage() {
   useEffect(()=>{filterKeyRef.current=filterKey;},[filterKey]);
   // The scene param this page last applied from the URL (null until the mount effect has read it),
   // so SceneUrlSync acts only on later changes and ignores the page's own replaceState writes.
+  const [directRoof, setDirectRoof] = useState<DirectRoof | null>(null);
   const urlScene = useRef<string | null>(null);
   const dirty = Boolean(
     draft && data && JSON.stringify(draft) !== JSON.stringify(fresh(data)),
@@ -311,6 +324,8 @@ export default function SceneReviewPage() {
     const params = new URLSearchParams(window.location.search);
     const filter=sceneQueueFilter({kind:params.get("kind"),status:params.get("status"),query:params.get("q"),issue:params.get("issue")});
     const requestedScene=params.get("scene");
+    const initialRoof = directRoofFromUrl(params);
+    if (initialRoof) setDirectRoof(initialRoof);
     const requestedLayer=params.get("layer");
     if(requestedLayer==="model"||requestedLayer==="edited"||requestedLayer==="overlay")setLayer(requestedLayer);
     const requestedAddress=Number(params.get("address"));
@@ -405,23 +420,45 @@ export default function SceneReviewPage() {
   // The scene's lot tags (lot-tags-v1 from the eyes index, GET /api/scenes/lots) behind the lot scope: one request per scene and
   // image version, read-only and silent. A failed request or an unbuilt index reads as unavailable, which leaves the scope inert
   // (no anchor: nothing hidden, the select disabled). Hints, never labels: the rows only filter the queue and the advance order.
-  const [sceneLots, setSceneLots] = useState<{ sceneId: string; signature: string; address: SceneLotAddress | null; objects: Record<string, SceneLotEntry> } | null>(null);
+  const [sceneLots, setSceneLots] = useState<{ request: string; address: SceneLotAddress | null; objects: Record<string, SceneLotEntry> } | null>(null);
   const modelSignature = data?.model.model_signature ?? "";
+  const targetAddress = addressCheck?.scene === id ? addressCheck.address : null;
+  const returnAddress = targetAddress ? data?.address_names?.[targetAddress] : undefined;
+  const returnToMap = targetAddress
+    ? `/map?address=${targetAddress}${returnAddress ? `&addressName=${encodeURIComponent(returnAddress)}` : ""}`
+    : data ? `/map?lat=${data.model.centroid.lat}&lon=${data.model.centroid.lon}` : "/map";
+  const targetLayer = layer === "model" ? "model" : "edited";
+  const targetQuery = targetAddress ? `&address=${targetAddress}&layer=${targetLayer}&revision=${targetLayer === "edited" ? draft?.revision ?? 0 : 0}` : "";
+  const lotRequest = `/api/scenes/lots?scene=${encodeURIComponent(id)}&signature=${encodeURIComponent(modelSignature)}${targetQuery}`;
   useEffect(() => {
     if (!id || !modelSignature || data?.model.id !== id) return;
     const controller = new AbortController();
-    fetch(`/api/scenes/lots?scene=${encodeURIComponent(id)}&signature=${encodeURIComponent(modelSignature)}`, { signal: controller.signal, cache: "no-store" })
+    fetch(lotRequest, { signal: controller.signal, cache: "no-store" })
       .then(response => (response.ok ? response.json() : null))
       .then(document => {
         if (controller.signal.aborted) return;
         const lots = coerceSceneLotTags(document);
-        setSceneLots({ sceneId: id, signature: modelSignature, address: lots?.address ?? null, objects: lots?.objects ?? EMPTY_LOTS });
+        const current = lots && !lots.stale ? lots : null;
+        setSceneLots(current ? { request: lotRequest, address: current.address, objects: current.objects } : null);
       })
-      .catch(() => { if (!controller.signal.aborted) setSceneLots({ sceneId: id, signature: modelSignature, address: null, objects: EMPTY_LOTS }); });
+      .catch(() => { if (!controller.signal.aborted) setSceneLots(null); });
     return () => controller.abort();
-  }, [id, modelSignature, data?.model.id]);
-  const loadedLots = sceneLots && sceneLots.sceneId === id && sceneLots.signature === modelSignature ? sceneLots : null;
-  const sceneLotRows = loadedLots?.objects ?? EMPTY_LOTS;
+  }, [id, modelSignature, data?.model.id, lotRequest]);
+  const loadedLots = sceneLots?.request === lotRequest ? sceneLots : null;
+  const sceneLotRows = useMemo(() => {
+    const rows = loadedLots?.objects ?? EMPTY_LOTS;
+    if (!loadedLots || !data || !draft || layer === "model") return rows;
+    const model = data.model.objects, edited = data.review?.objects ?? model;
+    // Indexed rows describe the model or a carried object. An explicit property request measures the saved edited layer.
+    const source = targetAddress ? edited : [...edited, ...model];
+    const saved = new Map(source.map(o => [o.id, o]));
+    const usable = { ...rows };
+    for (const obj of draft.objects) {
+      const prior = saved.get(obj.id);
+      if (!prior || JSON.stringify([prior.ring, prior.holes ?? []]) !== JSON.stringify([obj.ring, obj.holes ?? []])) delete usable[obj.id];
+    }
+    return usable;
+  }, [loadedLots, data, draft, layer, targetAddress]);
   // The lot anchor the scope compares against: the scene row's lot and plan ("address"), else the planned window lot ("planned"), else on
   // a window scene the land of the roof it was cut for ("asked": the dominant lots of the whole-roof takeovers and carried slices in the
   // review layer, so the draft's objects are read); null leaves the scope inert. A hint, never a label.
@@ -537,9 +574,13 @@ export default function SceneReviewPage() {
     const urlObject = requestedHiddenId ?? selectedId;
     if (urlObject) params.set("object", urlObject);
     params.set("layer",layer);
+    if (layer === "model" && directRoof?.scene === id && directRoof.object === urlObject) {
+      params.set("valleys", directRoof.model);
+      if (directRoof.review) params.set("crestReview", "1");
+    }
     if(addressCheck?.scene===id)params.set("address",String(addressCheck.address));
     window.history.replaceState(null, "", `/scenes?${params}`);
-  }, [id, query, kind, status, issue, frameFilter, lotScope, selectedId, requestedHiddenId, loading, data?.model.id, addressCheck, layer, urlRestore]);
+  }, [id, query, kind, status, issue, frameFilter, lotScope, selectedId, requestedHiddenId, loading, data?.model.id, addressCheck, layer, urlRestore, directRoof]);
   const progress=useMemo(()=>sceneProgress(draft?.objects||[]),[draft]);
   const vegetationCounts=useMemo(()=>vegetationTypeCounts(draft?.objects||[]),[draft]);
   const layerProgress=useMemo(()=>Object.fromEntries(SCENE_CLASSES.map(k=>[k,sceneProgress(draft?.objects.filter(o=>o.kind===k)||[])])),[draft]);
@@ -547,6 +588,7 @@ export default function SceneReviewPage() {
     busy||extracting?"Finish the current operation before changing images.":loading?"Loading this image…":null;
   const navigateScene=(sceneId:string,objectId:string|null=null)=>{
     if(navigationReason)return;
+    setAddressCheck(null); setFiltersOpen(false); setMobileToolsOpen(false);
     requestedSelection.current={sceneId,objectId};setId(sceneId);setSelected(null);setMessage("");
     setGroupMode(false);setSelectedGroup(null);setReturnGroup(null);
     setMode("review");setView("aerial");setLayer("edited");setApexMode(false);setInstanceMode(false);setMobileLayersOpen(false);
@@ -554,6 +596,13 @@ export default function SceneReviewPage() {
   const originalObject = data?.model.objects.find(o=>o.id===selectedId);
   const outlineDiffers=effective?.kind==="building"&&originalObject?.kind==="building"&&
     JSON.stringify([effective.ring,effective.holes||[]])!==JSON.stringify([originalObject.ring,originalObject.holes||[]]);
+  const comparableRoof = data && !data.stale && originalObject && hasConventionalRoof(originalObject)
+    && !["superseded","rejected"].includes(originalObject.status) && (layer==="model" || !outlineDiffers) ? originalObject : undefined;
+  const currentDirect = directRoof && directRoof.scene === data?.model.id && directRoof.object === comparableRoof?.id ? directRoof : null;
+  const foldNetwork = useSceneRoofNetwork(data?.model.id, comparableRoof?.id, data?.model.model_signature,
+    layer==="model" && mode==="review" && view==="aerial" && !groupMode,
+    currentDirect?.model ?? null, currentDirect?.review ?? false,
+    (model, review) => setDirectRoof(model && data && comparableRoof ? {scene: data.model.id, object: comparableRoof.id, model, review} : null));
   // The inspected object's outline differs from what is saved (fresh(data) is the saved review), or the object is not saved
   // yet (drawn/traced). Independent of mode: after Finish editing or Escape the bar must still say that a click stores the
   // reviewer's outline, not the model estimate.
@@ -604,6 +653,7 @@ export default function SceneReviewPage() {
       : /garage/i.test(secondarySuggestion.sentence) ? "garage" : /shed/i.test(secondarySuggestion.sentence) ? "shed" : null)
     : null;
   const lineWorkspaceOpen=!groupMode&&apexMode&&roofEditorMode==="lines"&&!!effective&&hasConventionalRoof(effective)&&effective.status!=="superseded";
+  const propertyReview = Boolean(targetAddress && !groupMode && !lineWorkspaceOpen);
   const heightRange = inspected ? objectHeightRange(inspected) : { min: 0, max: 150 };
   const rooftopObject = inspected && ["solar_panel", "skylight"].includes(inspected.kind);
   const pavedObject = inspected && isPavedSurface(inspected.kind);
@@ -1007,6 +1057,9 @@ export default function SceneReviewPage() {
     urlScene.current = requested;
     if (requested) {
       navigateScene(requested, params.get("object"));
+      const address = Number(params.get("address"));
+      if (Number.isSafeInteger(address) && address > 0) setAddressCheck({ scene: requested, address });
+      setDirectRoof(directRoofFromUrl(params));
       const requestedLayer = params.get("layer");
       if (requestedLayer === "model" || requestedLayer === "edited" || requestedLayer === "overlay") setLayer(requestedLayer);
       return;
@@ -1130,12 +1183,27 @@ export default function SceneReviewPage() {
       roofRequest.current = null; setBusy(false); setRoofPending(false);
     }
   };
+  const imageryControls = view === "aerial" && effective?.kind === "building" && <div className="scene-roof-legend scene-imagery-controls">
+    <label>Imagery
+      <select aria-label="Imagery" value={imageryKey} disabled={detailLoading} onChange={e=>void selectImagery(e.target.value)}>
+        <option value={ORIGINAL_IMAGERY}>Original imagery</option>
+        <option value={DETAIL_IMAGERY}>Enhanced contrast</option>
+        {imageryOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    </label>
+    <button className="review-button" aria-pressed={detailEnabled} disabled={detailLoading} onClick={()=>void toggleDetail()}>
+      {detailLoading ? "Preparing view…" : detailEnabled ? "Show original imagery" : isShadeSail(effective) ? "Enhance image detail" : "Enhance roof detail"}
+    </button>
+    <small style={{fontSize:12}}>{detailLoading ? "Preparing view…" : imageryKey === ORIGINAL_IMAGERY ? isShadeSail(effective) ? "Inspect fabric boundaries in the original image" : "Make faint roof lines easier to inspect" : "Display view for inspection; saves still use the original image"}</small>
+    {detailError && <span role="alert">{detailError}</span>}
+  </div>;
   return (
-    <div className={`review-shell scene-shell ${lineWorkspaceOpen?"is-line-editing":""}`}>
+    <div className={`review-shell scene-shell ${lineWorkspaceOpen?"is-line-editing":""}${propertyReview ? " property-review" : ""}`}>
       <Suspense fallback={null}><SceneUrlSync onChange={applyUrl} /></Suspense>
       <WorkbenchHeader
         onNavigate={guard}
-        hrefs={{ map: data ? `/?lat=${data.model.centroid.lat}&lon=${data.model.centroid.lon}` : "/" }}
+        mobileMenu={propertyReview}
+        hrefs={{ map: returnToMap }}
         actions={
           <details className="scene-action-menu"><summary>Scene actions</summary><div>
           <button className="review-button" disabled={!data || dirty || busy || extracting || data.stale || editingGeometry} onClick={() => void extract()} title={data?.stale ? "Recover saved feedback before re-analysing again" : "Run the current model on this captured image; saved feedback is retained"}>{extracting ? "Re-analysing…" : "Re-analyse scene"}</button>
@@ -1317,13 +1385,30 @@ export default function SceneReviewPage() {
                   ? selectedAddress?.split(",")[0] || effective.label : sceneTitle(currentSummary)
                   : requestedTitle}
               </h1>
-              {data && <p>{selectedAddress?"Reviewing this property.":"Area review."} {draft ? `${progress.total} annotations; ` : "Extract a scene to start; "}3D heights are model estimates. Neighbouring buildings remain individually selectable.</p>}
-              {addressCheck?.scene===id&&<p role="status">Address check needed for {data?.address_names?.[addressCheck.address]?.split(",")[0]||`address #${addressCheck.address}`}. Select its roof and confirm the property link; this image also contains neighbours.</p>}
+              {data && (propertyReview ? (
+                <p className={view === "aerial" ? "scene-aerial-summary" : undefined}>
+                  {progress.total} annotations. 3D heights are model estimates.
+                </p>
+              ) : (
+                <p>{selectedAddress?"Reviewing this property.":"Area review."} {draft ? `${progress.total} annotations; ` : "Extract a scene to start; "}3D heights are model estimates. Neighbouring buildings remain individually selectable.</p>
+              ))}
+              {targetAddress && <p role="status">
+                {(!selectedAddress || effective?.address_id !== targetAddress) && `Selected property · ${returnAddress?.split(",")[0] || `address #${targetAddress}`}.`}
+                {data?.model.address_id && data.model.address_id !== targetAddress ? ` Capture filed under ${data.model.title?.split(",")[0] || `address #${data.model.address_id}`}.` : ""}
+                {loadedLots?.address?.plan && !lotNote ? ` Mapped ${lotTitle({lot: loadedLots.address.lot, plan: loadedLots.address.plan})}.` : ""}
+                {effective?.address_id === targetAddress && <span className="scene-link-confirmation"> This roof has a saved address link.</span>}
+              </p>}
             </div>
             <div className="scene-heading-actions">
+              {propertyReview && <button type="button" className="review-button scene-filter-toggle"
+                aria-expanded={filtersOpen} aria-controls="scene-object-filters"
+                onClick={() => setFiltersOpen(open => !open)}>
+                <SlidersHorizontal size={15} aria-hidden />Filters
+              </button>}
               {!groupMode&&<button className="review-button scene-review-jump" disabled={!data||!draft} aria-controls="scene-review-card"
+                aria-label="Jump to review" title="Jump to review"
                 onClick={()=>{reviewCard.current?.focus({preventScroll:true});reviewCard.current?.scrollIntoView({block:"start"});}}>
-                Jump to review
+                {propertyReview ? <ArrowDown size={17} aria-hidden /> : "Jump to review"}
               </button>}
               <button className="review-button" aria-pressed={groupMode} disabled={busy||!data||!draft} onClick={()=>groupMode?setGroupMode(false):openGroups()}><Layers3 size={15}/>Groups</button>
             {!groupMode&&<div className="review-view-switch" aria-label="Scene view">
@@ -1344,7 +1429,7 @@ export default function SceneReviewPage() {
             </div>}
             </div>
           </div>
-          <div className="scene-status-space" aria-live="polite">
+          <div className="scene-status-space" aria-live="polite" hidden={propertyReview && !error && !message}>
             {error ? (
               <p className="review-error" role="alert">
                 {error}{" "}
@@ -1409,7 +1494,8 @@ export default function SceneReviewPage() {
               {skipped.size === 1 ? "" : "s"}
             </button>
           )}
-          {!groupMode&&!lineWorkspaceOpen&&<div className="scene-queue-controls">
+          {propertyReview && !filtersOpen && lotNote && <p className="review-muted scene-lot-note">{lotNote}</p>}
+          {!groupMode&&!lineWorkspaceOpen&&<div className="scene-queue-controls" id="scene-object-filters" hidden={propertyReview && !filtersOpen}>
             <div className="review-search">
               <Search size={15} />
               <input
@@ -1473,7 +1559,7 @@ export default function SceneReviewPage() {
               <option value="only">Frame-cut only</option>
             </select>
             <select aria-label="Lot filter" disabled={editingGeometry||!lotAnchor} value={lotAnchor?lotScope:"all"} data-lot-anchor={lotAnchor?.source??"none"} onChange={event=>setLotScope(lotScopeValue(event.target.value))}
-              title={lotAnchor?`${lotAnchor.source==="asked"?"This window has no address lot: the land of the roof it was cut for (the whole-roof takeover or the carried slices) stands in. ":""}Objects whose dominant lot (lot tags from the eyes index) lies outside this scope leave the queue; an object you open stays in view. A hint, never a label.`:"The address lot could not be resolved for this scene: nothing is hidden."}>
+              title={lotAnchor?"Includes every measured overlap of at least 2% of an outline. Roofs and tree crowns can appear on several lots. Where only the plan is known, all its lots remain visible.":"The address lot is unresolved. All objects remain visible."}>
               {lotAnchor?<>
                 <option value="land">{lotAnchor.source==="asked"?"The asked roof's land":"This address's land"}</option>
                 <option value="lot">{lotAnchor.source==="asked"?"The asked roof's lot only":"This lot only"}</option>
@@ -1509,6 +1595,8 @@ export default function SceneReviewPage() {
                     onChange={lines=>changeObject(withRoofLineEdits(effective,lines))} onSave={()=>void persist(draft)}
                     onClose={()=>setApexMode(false)} onApex={()=>setRoofEditorMode("apexes")} hasApexes={!!modelGraph} onEditOutline={editOutlineFromLines}
                     onEnhance={()=>void toggleDetail()} enhanced={detailEnabled} enhancing={detailLoading} imageError={detailError}/>
+                  {comparableRoof && !outlineDiffers && <RoofNetworkComparison
+                    key={`${data.model.model_signature}:${comparableRoof.id}`} roof={comparableRoof} scene={data.model} image={data.image_url} network={foldNetwork}/>}
                 </section>:<div className="scene-workspace">
                 <div className="scene-review-column">
                 {requestedHidden && <p className="review-notice scene-hidden-notice" role="status" data-testid="scene-hidden-notice" data-hidden-object={requestedHidden.id}>
@@ -1586,40 +1674,47 @@ export default function SceneReviewPage() {
                         </button>
                       ))}
                     </div>
-                    {effective && hasConventionalRoof(effective) && <button className="review-button" disabled={busy || data.stale || effective.status === "superseded"} onClick={()=>{
-                      setRoofEditorMode("lines");setApexMode(true);setInstanceMode(false);setMode("review");setLayer("edited");setView("aerial");
-                    }}>Edit roof lines</button>}
-                    <label className="scene-layer-scope">
-                      <input type="checkbox" checked={isolateLayer && kind !== "all"} disabled={editingGeometry || kind === "all"}
-                        onChange={event => setIsolateLayer(event.target.checked)}/>
-                      Only review layer
-                    </label>
-                    <button
-                      className="review-button"
-                      disabled={busy || !effective || effective.status === "superseded"}
-                      onClick={toggleEdit}
-                    >
-                      <Pencil size={14} />
-                      {mode === "edit" ? "Finish editing" : "Edit outline"}
-                    </button>
-                    <button
-                      className="review-button"
-                      disabled={busy || data.stale}
-                      onClick={() => {
-                        setMode(mode === "draw" ? "review" : "draw");
-                        setInstanceMode(false);
-                        setLayer("edited");
-                        setView("aerial");
-                      }}
-                    >
-                      {" "}
-                      {mode === "draw" ? "Cancel drawing" : "Add object"}
-                    </button>
+                    {propertyReview && mode === "review" && <button type="button" className="review-button scene-mobile-tools"
+                      aria-controls="scene-edit-tools" aria-expanded={mobileToolsOpen} onClick={() => setMobileToolsOpen(open => !open)}>
+                      <Pencil size={14} aria-hidden />Tools
+                    </button>}
+                    <div id="scene-edit-tools" className="scene-edit-tools">
+                      {effective && hasConventionalRoof(effective) && <button className="review-button" disabled={busy || data.stale || effective.status === "superseded"} onClick={()=>{
+                        setRoofEditorMode("lines");setApexMode(true);setInstanceMode(false);setMode("review");setLayer("edited");setView("aerial");
+                      }}>Edit roof lines</button>}
+                      <label className="scene-layer-scope">
+                        <input type="checkbox" checked={isolateLayer && kind !== "all"} disabled={editingGeometry || kind === "all"}
+                          onChange={event => setIsolateLayer(event.target.checked)}/>
+                        Only review layer
+                      </label>
+                      <button
+                        className="review-button"
+                        disabled={busy || !effective || effective.status === "superseded"}
+                        onClick={toggleEdit}
+                      >
+                        <Pencil size={14} />
+                        {mode === "edit" ? "Finish editing" : "Edit outline"}
+                      </button>
+                      <button
+                        className="review-button"
+                        disabled={busy || data.stale}
+                        onClick={() => {
+                          setMode(mode === "draw" ? "review" : "draw");
+                          setInstanceMode(false);
+                          setLayer("edited");
+                          setView("aerial");
+                        }}
+                      >
+                        {" "}
+                        {mode === "draw" ? "Cancel drawing" : "Add object"}
+                      </button>
+                    </div>
                   </div>
                   {outlineDiffers&&<div className="scene-outline-version" role="status" aria-label="Roof outline versions">
-                    <strong>{layer==="model"?"Showing current prediction":layer==="overlay"?"Comparing roof outlines":"Showing saved feedback"}</strong>
+                    <strong>{layer==="model"?"Showing current prediction":layer==="overlay"?"Comparing roof outlines":propertyReview?"Saved outline":"Showing saved feedback"}</strong>
                     <span>{layer==="model"?"The saved outline and apex edits are preserved in Your edits.":
                       layer==="overlay"?"Cyan: saved outline. Dashed amber: current prediction. Roof lines show saved feedback.":
+                      propertyReview?"Prediction differs. Apex edits stay on the saved outline.":
                       "The current prediction has a different outline. Saved apex edits keep the outline they were drawn on."}</span>
                   </div>}
                   {mode === "draw" && (
@@ -1639,20 +1734,7 @@ export default function SceneReviewPage() {
                       </select>
                     </label>
                   )}
-                  {view === "aerial" && effective?.kind === "building" && <div className="scene-roof-legend scene-imagery-controls">
-                    <label>Imagery
-                      <select aria-label="Imagery" value={imageryKey} disabled={detailLoading} onChange={e=>void selectImagery(e.target.value)}>
-                        <option value={ORIGINAL_IMAGERY}>Original imagery</option>
-                        <option value={DETAIL_IMAGERY}>Enhanced contrast</option>
-                        {imageryOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-                      </select>
-                    </label>
-                    <button className="review-button" aria-pressed={detailEnabled} disabled={detailLoading} onClick={()=>void toggleDetail()}>
-                      {detailLoading ? "Preparing view…" : detailEnabled ? "Show original imagery" : isShadeSail(effective) ? "Enhance image detail" : "Enhance roof detail"}
-                    </button>
-                    <small style={{fontSize:12}}>{detailLoading ? "Preparing view…" : imageryKey === ORIGINAL_IMAGERY ? isShadeSail(effective) ? "Inspect fabric boundaries in the original image" : "Make faint roof lines easier to inspect" : "Display view for inspection; saves still use the original image"}</small>
-                    {detailError && <span role="alert">{detailError}</span>}
-                  </div>}
+                  {!propertyReview && imageryControls}
                   {view === "3d" ? (
                     <Scene3D
                       scene={data.model}
@@ -1671,6 +1753,8 @@ export default function SceneReviewPage() {
                   ) : (
                   <SceneCanvas
                     scene={data.model}
+                    imageFirst={propertyReview}
+                      foldNetwork={layer==="model" && comparableRoof ? foldNetwork : undefined}
                       key={`${id}:${mode}:${mode==="edit"?`${selectedId}:${layer}`:""}`}
                       onExpand={dirty||data.stale ? undefined : ()=>void extract(true)}
                       lotFrameSentence={servedHints?.lot_frame ?? null}
@@ -1692,6 +1776,7 @@ export default function SceneReviewPage() {
                       squaredCandidate={servedHints?.object_hints?.squared_candidate ?? null}
                     />
                   )}
+                  {propertyReview && imageryControls}
                   <div className="scene-decisions" data-outline-pending={outlinePending ? "true" : "false"}>
                     <button
                       className="scene-decision needs-edit"
@@ -2170,6 +2255,9 @@ export default function SceneReviewPage() {
                       ))}
                     </details>
                   </fieldset>
+                  {comparableRoof && inspected && hasConventionalRoof(inspected) && inspected.status!=="superseded" && inspected.status!=="rejected"
+                    && <RoofNetworkComparison key={`${data.model.model_signature}:${comparableRoof.id}`}
+                      roof={comparableRoof} scene={data.model} image={data.image_url} network={foldNetwork}/>}
                   {inspected&&<SceneRelationships object={inspected} objects={layer==="model"?data.model.objects:draft.objects}
                     frame={data.model.pixel_to_meters} mount={placement} readOnly={layer==="model"||data.stale||inspected.status==="superseded"}
                     busy={busy||instanceMode||roofPending} onChange={changeObject} onInspect={inspectRelated}/>}

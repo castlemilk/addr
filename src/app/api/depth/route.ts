@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   }
   try {
     const response = await fetch(`${GENERATOR_URL}/depth/${z}/${x}/${y}.json`, {
-      signal: AbortSignal.timeout(90000),
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(90000)]),
     });
     if (!response.ok) {
       return NextResponse.json(

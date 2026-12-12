@@ -1,5 +1,7 @@
 /* Keep utility discovery in app source; generated ML datasets are not UI code. */
 @import "tailwindcss" source("../");
+@import "leaflet/dist/leaflet.css";
+@import "maplibre-gl/dist/maplibre-gl.css";
 
 .building-address-summary { margin: 12px 0; padding: 12px 14px; border: 1px solid #2d4255; border-radius: 8px; background: #101f2e; font-size: 13px; color: #b6c8d8; }
 .building-address-summary > strong { color: #84dcda; font-size: 12px; }
@@ -20,8 +22,6 @@
 .address-resolution-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .address-resolution-editor button { padding: 7px 10px; border: 1px solid #42566a; border-radius: 5px; }
 .address-resolution-editor button:disabled { opacity: .45; cursor: not-allowed; }
-@import "leaflet/dist/leaflet.css";
-@import "maplibre-gl/dist/maplibre-gl.css";
 
 :root {
   --background: #0f172a;
@@ -36,9 +36,7 @@ body {
   overflow-x: hidden;
 }
 
-/* Map sidebar header: the workspace nav measures 526px in Geist. The sidebar is 640px from the xl
-   breakpoint so the whole row shows; below that (460px sidebar, phones) the nav scrolls inside its
-   row, mirroring shell.css below 650px. Links stay keyboard-reachable; focus scrolls them into view. */
+/* Keep every workspace keyboard-reachable when the map header narrows. */
 .map-shell-nav { overflow-x: auto; scrollbar-width: none; }
 .map-shell-nav::-webkit-scrollbar { display: none; }
 

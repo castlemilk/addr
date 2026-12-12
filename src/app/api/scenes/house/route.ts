@@ -12,8 +12,9 @@ function addressId(value: unknown) {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) throw new ReviewError("Choose a valid map address.");
   return value;
 }
-async function existing(id: number) {
-  const scenes = rankAddressScenes(await sceneList(),id);
+async function existing(id: number, reuseUnchanged = false) {
+  // Read the winning scene afresh. Re-analysis and other writes also rescan all links.
+  const scenes = rankAddressScenes(await sceneList(undefined, { reuseUnchanged }), id);
   const found = scenes[0];
   if (!found) return { scene: null };
   const data = await loadScene(found.id), objects = data.stale ? data.model.objects : data.review?.objects || data.model.objects;
@@ -27,9 +28,10 @@ async function existing(id: number) {
     if(matches.length===1)object=buildings.find(o=>o.id===matches[0].object_id);
     match=object?"suggested":"unresolved";
   }
-  const params = new URLSearchParams({ scene: found.id, status: "all",kind:"building" });
+  // A capture may be filed under a neighbour. Preserve the requested property as
+  // well as the building so the lot context and the return link use the same address.
+  const params = new URLSearchParams({ scene: found.id, status: "all", kind: "building", address: String(id) });
   if (object) params.set("object", object.id);
-  else params.set("address",String(id));
   return { scene: { ...found, address_match:match, revision: data.review?.revision || 0, classes: [...new Set(objects.map(o => o.kind))], review_url: `/scenes?${params}` } };
 }
 function failure(error: unknown) {
@@ -37,7 +39,7 @@ function failure(error: unknown) {
     { status: error instanceof ReviewError ? error.status : (error as {code?:number})?.code === 75 ? 409 : 503 });
 }
 export async function GET(request: NextRequest) {
-  try { return NextResponse.json(await existing(addressId(Number(request.nextUrl.searchParams.get("address_id"))))); }
+  try { return NextResponse.json(await existing(addressId(Number(request.nextUrl.searchParams.get("address_id"))), true)); }
   catch (error) { return failure(error); }
 }
 export async function POST(request: NextRequest) {

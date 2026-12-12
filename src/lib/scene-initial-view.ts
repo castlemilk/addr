@@ -40,7 +40,7 @@ export function askedObjectIds(objects: readonly Lineage[]): string[] {
 }
 
 const orient = (a: ScenePoint, b: ScenePoint, c: ScenePoint) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-function pointSegmentDistance(p: ScenePoint, a: ScenePoint, b: ScenePoint) {
+export function pointSegmentDistance(p: ScenePoint, a: ScenePoint, b: ScenePoint) {
   const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
   const t = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
   return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));

@@ -15,6 +15,7 @@ numpy==2.5.3
 shapely==2.1.2
 pillow==12.3.0
 scipy==1.18.1
+scikit-learn==1.7.2  # aerial tree height training and numerical tree export
 # only for export_dataset from this venv: reference_registry imports scene_confidence and its chain
 opencv-python-headless==5.0.0.93
 requests==2.34.2

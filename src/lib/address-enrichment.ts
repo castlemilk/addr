@@ -17,6 +17,7 @@ export interface EnrichmentAlternative { address_id: number | null; full_address
 export interface EnrichmentAllocation { status: AllocationStatus; method: string; confidence: AllocationConfidence; reason: string; alternatives: EnrichmentAlternative[] }
 export interface EnrichmentRoof { scene_id: string | null; object_id: string | null; area_m2: number | null; roof_type: string | null; band: string | null; review_url: string | null }
 export interface EnrichmentStructure { scene_id: string | null; object_id: string | null; sub_kind: string; confidence: string | null; area_m2: number | null; review_url: string | null }
+type ScanCoverage = "full" | "partial" | "unavailable";
 export interface AddressEnrichment {
   version: string | null;
   note: string | null;
@@ -30,6 +31,7 @@ export interface AddressEnrichment {
   solar: { count: number; area_m2: number };
   trees: { count_on_lot: number | null };
   pool: { present: boolean | null };
+  scene_coverage?: { tree: ScanCoverage; pool: ScanCoverage };
   roofs_total: number | null;
   computed_at: string | null;
 }
@@ -43,6 +45,13 @@ const count = (value: unknown): number | null => { const n = integer(value); ret
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | null => (typeof value === "string" && (allowed as readonly string[]).includes(value) ? value as T : null);
 /** A review link is kept only when it is a same-origin editor path; anything else is dropped rather than rendered. */
 const reviewUrl = (value: unknown): string | null => { const url = text(value); return url && /^\/scenes(\?|$)/.test(url) ? url : null; };
+/** Keep the selected property when its building was photographed in another address's capture. */
+export function propertyReviewUrl(link: string | null, addressId: number): string | null {
+  if (!reviewUrl(link) || !link) return null;
+  const params = new URLSearchParams(link.split("?")[1]);
+  params.set("address", String(addressId));
+  return `/scenes?${params}`;
+}
 /** JSON text to a value; unparseable text is null, never a throw. */
 export function parseEnrichmentJson(source: string): unknown { try { return JSON.parse(source); } catch { return null; } }
 
@@ -81,6 +90,9 @@ export function parseEnrichment(input: unknown): AddressEnrichment | null {
   const addressId = integer(doc.address_id);
   if (addressId === null || addressId < 0) return null;
   const solar = isRecord(doc.solar) ? doc.solar : {}, trees = isRecord(doc.trees) ? doc.trees : {}, pool = isRecord(doc.pool) ? doc.pool : {};
+  const rawCoverage = isRecord(doc.scene_coverage) ? doc.scene_coverage : {};
+  const coverage = (kind: string): ScanCoverage => oneOf(rawCoverage[kind], ["full", "partial", "unavailable"] as const) ?? "unavailable";
+  const crowns = count(trees.count_on_lot);
   const lot = isRecord(doc.lot) ? { plan: text(doc.lot.plan), lot: text(doc.lot.lot) } : null;
   return {
     version: text(doc.version), note: text(doc.note), address_id: addressId, full_address: text(doc.full_address),
@@ -88,7 +100,9 @@ export function parseEnrichment(input: unknown): AddressEnrichment | null {
     lot: lot && (lot.plan || lot.lot) ? lot : null,
     allocation: parseAllocation(doc.allocation), primary_roof: parseRoof(doc.primary_roof), structures: parseStructures(doc.structures),
     solar: { count: count(solar.count) ?? 0, area_m2: Math.max(0, finite(solar.area_m2) ?? 0) },
-    trees: { count_on_lot: count(trees.count_on_lot) }, pool: { present: typeof pool.present === "boolean" ? pool.present : null },
+    trees: { count_on_lot: crowns === 0 && coverage("tree") !== "full" ? null : crowns },
+    pool: { present: pool.present === true ? true : pool.present === false && coverage("pool") === "full" ? false : null },
+    scene_coverage: { tree: coverage("tree"), pool: coverage("pool") },
     roofs_total: count(doc.roofs_total), computed_at: text(doc.computed_at),
   };
 }
@@ -129,7 +143,7 @@ export function solarLine(solar: AddressEnrichment["solar"]): string | null {
 /** Trees on the lot and the pool estimate, when the document says anything about them. */
 export function lotLines(doc: AddressEnrichment): string[] {
   const out: string[] = [];
-  if (doc.trees.count_on_lot !== null) out.push(`Trees on the lot: ${doc.trees.count_on_lot}`);
+  if (doc.trees.count_on_lot !== null) out.push(`Detected tree crowns centred inside the mapped boundary: ${doc.trees.count_on_lot}`);
   if (doc.pool.present !== null) out.push(doc.pool.present ? "Pool: present (model estimate)" : "Pool: none detected");
   return out;
 }
@@ -139,6 +153,7 @@ export function structureSummary(doc: AddressEnrichment): string | null {
   for (const structure of doc.structures) counts.set(structure.sub_kind, (counts.get(structure.sub_kind) ?? 0) + 1);
   const kinds = [...counts.entries()].map(([kind, n]) => `${n} ${structureWords(kind).toLowerCase()}${n === 1 ? "" : "s"}`);
   const roofs = doc.roofs_total ?? (doc.primary_roof ? 1 + doc.structures.length : null);
+  if (roofs === 0 && !doc.primary_roof && !kinds.length && doc.allocation?.status === "unmatched") return "No roof linked to this address";
   if (roofs === null && !kinds.length) return null;
   const head = roofs === null ? null : plural(roofs, "roof", "roofs");
   if (!kinds.length) return head ? `${head}, no other structures` : null;

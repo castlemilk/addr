@@ -76,11 +76,20 @@ def image_tensor(image):
     return np.ascontiguousarray(array.transpose(2, 0, 1))
 
 
+def onnx_runtime():
+    """Keep roof inference and export checks local, including at interpreter shutdown."""
+    import onnxruntime as ort
+
+    # The macOS telemetry worker can outlive its event dispatcher during shutdown.
+    ort.disable_telemetry_events()
+    return ort
+
+
 class RoofOutlineSegmenter:
     """Drop-in proposal source for the 'building' scan (mask, score, box), backed by the exported ONNX model."""
 
     def __init__(self, model_path, providers=None, mask_threshold=.5, prompts=ROOF_PROMPTS):
-        import onnxruntime as ort
+        ort = onnx_runtime()
 
         self.model_path = Path(model_path)
         options = ort.SessionOptions()

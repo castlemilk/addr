@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
-  AddressMeta,
   FeatureKind,
   GetAddressCrmResponse,
   Poi,
@@ -13,6 +12,7 @@ import {
   getCrmToken,
   setCrmToken,
   crmClient,
+  probeCrm,
   CRM_SCOPE_LABELS,
 } from "@/lib/crm-client";
 import type { CrmDrawKind } from "@/lib/crm-client";
@@ -115,6 +115,20 @@ export default function CrmPanel({
   editingFeatureId,
   onClose,
 }: CrmPanelProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!isOpen || !element) return;
+    element.showModal();
+    return () => element.close();
+  }, [isOpen]);
+  const jump = (id: string) => {
+    const section = dialog.current?.querySelector<HTMLElement>("#" + id);
+    const body = section?.closest<HTMLElement>(".crm-body");
+    if (!section || !body) return;
+    section.focus({ preventScroll: true });
+    body.scrollTop += section.getBoundingClientRect().top - body.getBoundingClientRect().top - 16;
+  };
   const [token, setToken] = useState("");
   const [principal, setPrincipal] = useState<{
     name: string;
@@ -125,6 +139,9 @@ export default function CrmPanel({
   const [state, setState] = useState<GetAddressCrmResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [drawingAttempt, setDrawingAttempt] = useState(0);
+  const [drawingError, setDrawingError] = useState("");
+  const hasDrawing = !!pendingGeometry && pendingGeometry.addressId === addressId;
   const [metaForm, setMetaForm] = useState({
     status: "",
     ownerName: "",
@@ -229,15 +246,11 @@ export default function CrmPanel({
       err instanceof ConnectError &&
       (err.code === Code.Unavailable || err.code === Code.Unknown);
     const existing = getCrmToken();
-    setToken(existing);
-    setError(null);
-    // Probe without credentials; temporarily shelve any stored key so the
-    // probe is genuinely anonymous (restored below if the server wants auth).
-    if (existing) setCrmToken("");
-    crmClient
-      .whoAmI({})
+    probeCrm()
       .then((who) => {
-        setCrmToken("");
+        if (cancelled) return;
+        if (existing && getCrmToken() === existing) setCrmToken("");
+        setError(null);
         setToken("");
         applyWho(who);
       })
@@ -252,7 +265,7 @@ export default function CrmPanel({
           }
           return;
         }
-        setCrmToken(existing);
+        setToken(existing);
         crmClient
           .whoAmI({})
           .then(applyWho)
@@ -282,42 +295,38 @@ export default function CrmPanel({
 
   // Load address state once authenticated
   useEffect(() => {
-    if (!isOpen || !principal || !addressId) return;
-    void load();
-  }, [isOpen, principal, addressId, refreshToken, load]);
+    if (!isOpen || !principal || !addressId || hasDrawing) return;
+    let stale = false;
+    queueMicrotask(() => { if (!stale) void load(); });
+    return () => { stale = true; };
+  }, [isOpen, principal, addressId, refreshToken, load, hasDrawing]);
 
   // Persist a completed boundary drawing. A new roof drawing replaces the
   // existing roof override (if any): records carry a single ring, and the
   // batch applier would otherwise race two roof rows nondeterministically.
+  const submitDrawing = useEffectEvent(async (drawing: NonNullable<CrmPanelProps["pendingGeometry"]>) => {
+    setDrawingError("");
+    try {
+      const existingRoof = drawing.kind === FeatureKind.ROOF
+        ? state?.features.findLast(feature => feature.kind === FeatureKind.ROOF) : undefined;
+      await crmClient.upsertFeature({
+        id: existingRoof?.id, addressId: drawing.addressId, kind: drawing.kind,
+        geometryJson: drawing.geojson, label: drawing.label, properties: drawing.properties,
+      }, { timeoutMs: 20000 });
+      onGeometryConsumed();
+    } catch (err) {
+      setDrawingError(errorMessage(err));
+    }
+  });
+
+  // One submission per completed drawing. An unrelated render or reloading the
+  // CRM state must never submit a second copy of a new feature.
   useEffect(() => {
-    if (!pendingGeometry || !addressId) return;
-    (async () => {
-      setBusy(true);
-      setError(null);
-      try {
-        const existingRoofId =
-          pendingGeometry.kind === FeatureKind.ROOF
-            ? [...(state?.features ?? [])]
-                .reverse()
-                .find((feature) => feature.kind === FeatureKind.ROOF)?.id ?? null
-            : null;
-        await crmClient.upsertFeature({
-          ...(existingRoofId != null ? { id: existingRoofId } : {}),
-          addressId: pendingGeometry.addressId,
-          kind: pendingGeometry.kind,
-          geometryJson: pendingGeometry.geojson,
-          ...(pendingGeometry.label ? { label: pendingGeometry.label } : {}),
-          ...(pendingGeometry.properties ? { properties: pendingGeometry.properties } : {}),
-        });
-        onGeometryConsumed();
-        await load();
-      } catch (err) {
-        setError(errorMessage(err));
-      } finally {
-        setBusy(false);
-      }
-    })();
-  }, [pendingGeometry, addressId, onGeometryConsumed, load]);
+    if (!pendingGeometry || pendingGeometry.addressId !== addressId) return;
+    let stale = false;
+    queueMicrotask(() => { if (!stale) void submitDrawing(pendingGeometry); });
+    return () => { stale = true; };
+  }, [pendingGeometry, addressId, drawingAttempt]);
 
   const saveMeta = async () => {
     if (!addressId) return;
@@ -412,33 +421,47 @@ export default function CrmPanel({
     "w-full px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-slate-700 text-xs text-slate-100 focus:outline-none focus:border-blue-500";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm">
-      <div className="w-[720px] max-h-[86vh] overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl">
+    <dialog ref={dialog} className="address-crm" aria-labelledby="crm-title" aria-describedby="crm-address"
+      onCancel={event => { event.preventDefault(); if (!hasDrawing) onClose(); }}>
+      <div className="crm-content">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800">
+        <header className="crm-header">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center space-x-2">
             <ShieldCheck className="w-5 h-5 text-emerald-400" />
             <div>
-              <div className="text-sm font-bold">Address CRM</div>
-              <div className="text-xs text-slate-400">{fullAddress || "No address selected"}</div>
+              <h2 id="crm-title">Address CRM</h2>
+              <div id="crm-address">{fullAddress || "No address selected"}</div>
             </div>
           </div>
           <div className="flex items-center space-x-2">
             {principal && (
-              <span className="text-[11px] px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              <span className="crm-principal">
                 {principal.name} · {principal.roles.join(", ")}
               </span>
             )}
-            <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-800">
+            <button onClick={onClose} disabled={hasDrawing} aria-label="Close Address CRM" className="p-1.5 rounded-lg hover:bg-slate-800">
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
+        {hasDrawing && (drawingError ? <div role="alert" className="crm-drawing-error">
+          <p>Save unconfirmed. Your drawing is still here. {drawingError}</p>
+          <button onClick={() => { setDrawingError(""); setDrawingAttempt(n => n + 1); }}>Retry drawing</button>
+          <button onClick={() => { setDrawingError(""); onGeometryConsumed(); }}>Discard draft</button>
+        </div> : <p role="status">Saving the boundary…</p>)}
+        {!hasDrawing && principal && addressId && state && <div className="crm-shortcuts" role="group" aria-label="Go to CRM section">
+          <button onClick={() => jump("crm-meta")}>Details</button>
+          <button onClick={() => jump("crm-boundaries")}>Boundaries <span>{state.features.length}</span></button>
+          <button onClick={() => jump("crm-places")}>Places <span>{state.pois.length}</span></button>
+        </div>}
+        </header>
 
-        <div className="p-5 space-y-5">
+        <div className="crm-body space-y-4">
           {/* Auth */}
-          <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3.5 space-y-2">
-            <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+          <details open={!principal} className="crm-access space-y-2">
+            <summary className="cursor-pointer">
+            <span className="inline-flex items-center gap-2">
               <KeyRound className="w-3.5 h-3.5" />
               <span>CRM access</span>
               {principal?.keyLabel === "local-noauth" && (
@@ -446,16 +469,18 @@ export default function CrmPanel({
                   Local dev · no key needed
                 </span>
               )}
-            </div>
+            </span>
+            </summary>
             {principal?.keyLabel === "local-noauth" ? (
               <div className="text-[11px] text-slate-400">
                 Signed in as <span className="font-semibold text-slate-200">local admin</span>{" "}
                 (server runs with CRM auth disabled for loopback development).
               </div>
             ) : (
-            <div className="flex items-center space-x-2">
+            <div className="crm-credentials">
               <input
                 type="password"
+                aria-label="CRM API key"
                 value={token}
                 onChange={(event) => setToken(event.target.value)}
                 placeholder="Paste API key (task crm:key -- --user ...)"
@@ -495,12 +520,12 @@ export default function CrmPanel({
                 ))}
               </div>
             )}
+          </details>
             {error && (
-              <div className="text-[11px] text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-2.5 py-1.5">
+              <div role="alert" className="text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-2.5 py-1.5">
                 {error}
               </div>
             )}
-          </div>
 
           {principal && !addressId && (
             <div className="text-xs text-slate-400">
@@ -508,13 +533,11 @@ export default function CrmPanel({
             </div>
           )}
 
-          {principal && addressId && state && (
+          {!hasDrawing && principal && addressId && state && (
             <>
               {/* Metadata */}
-              <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3.5 space-y-3">
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Address metadata
-                </div>
+              <section id="crm-meta" tabIndex={-1} className="crm-section space-y-3">
+                <h3>Address metadata</h3>
                 <div className="grid grid-cols-2 gap-2.5">
                   <label className="space-y-1">
                     <span className="text-[11px] text-slate-400">Status</span>
@@ -596,19 +619,17 @@ export default function CrmPanel({
                     <span>Save metadata</span>
                   </button>
                 </div>
-              </div>
+              </section>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-y border-slate-700 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 py-1">
                 <div className="max-w-sm"><h3 className="text-sm font-semibold">Boundary training data</h3><p className="mt-1 text-xs leading-relaxed text-slate-400">Draw or edit the actual roof edge, then review it against imagery. Corrections require review before entering the training export.</p></div>
                 <Link href={`/reviews?cohort=all_roofs&id=${addressId}`} className="rounded-md border border-cyan-700 px-3 py-2 text-xs font-medium text-cyan-200 hover:bg-cyan-950">Review roof boundary</Link>
               </div>
               {/* Boundaries */}
-              <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3.5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Boundaries
-                  </div>
-                  <div className="flex items-center space-x-1.5">
+              <section id="crm-boundaries" tabIndex={-1} className="crm-section space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3>Boundaries</h3>
+                  <div className="crm-draw-actions">
                     <button
                       onClick={() => onRequestDraw("roof")}
                       disabled={!has("crm.roof.write")}
@@ -656,8 +677,8 @@ export default function CrmPanel({
                         key={feature.id.toString()}
                         className="px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800 text-xs"
                       >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-2">
+                      <div className="crm-feature">
+                        <div className="flex flex-wrap items-center gap-2">
                           {feature.kind === FeatureKind.ROOF && (
                             <Home className="w-3.5 h-3.5 text-orange-400" />
                           )}
@@ -700,11 +721,13 @@ export default function CrmPanel({
                             }
                             className="p-1 rounded hover:bg-sky-500/20 text-sky-300 disabled:opacity-40"
                             title="Edit boundary vertices"
+                            aria-label={`Edit boundary ${feature.label || feature.id}`}
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={() => deleteFeature(feature.id)}
+                            aria-label={`Delete boundary ${feature.label || feature.id}`}
                             disabled={busy}
                             className="p-1 rounded hover:bg-red-500/20 text-red-300"
                           >
@@ -713,8 +736,8 @@ export default function CrmPanel({
                           <button
                             type="button"
                             onClick={() => toggleProperties(feature.id.toString())}
-                            aria-pressed={shownProperties.has(feature.id.toString())}
-                            aria-controls={`crm-feature-properties-${feature.id.toString()}`}
+                            aria-expanded={shownProperties.has(feature.id.toString())}
+                            aria-controls={shownProperties.has(feature.id.toString()) ? `crm-feature-properties-${feature.id.toString()}` : undefined}
                             className="p-1 rounded hover:bg-slate-700 text-slate-300"
                             title={shownProperties.has(feature.id.toString()) ? "Hide properties" : "Show properties (read-only)"}
                           >
@@ -732,7 +755,10 @@ export default function CrmPanel({
                           aria-label="Feature properties (read-only)"
                         >
                           {Object.keys(feature.properties).length === 0 ? (
-                            <dd className="col-span-2 text-slate-500">No properties recorded.</dd>
+                            <>
+                              <dt className="sr-only">Properties</dt>
+                              <dd className="col-span-2 text-slate-400">No properties recorded.</dd>
+                            </>
                           ) : (
                             Object.entries(feature.properties)
                               .toSorted(([a], [b]) => a.localeCompare(b))
@@ -749,13 +775,11 @@ export default function CrmPanel({
                     ))}
                   </div>
                 )}
-              </div>
+              </section>
 
               {/* POIs */}
-              <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3.5 space-y-3">
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  POIs at this address
-                </div>
+              <section id="crm-places" tabIndex={-1} className="crm-section space-y-3">
+                <h3>POIs at this address</h3>
                 {state.pois.length > 0 && (
                   <div className="space-y-1.5">
                     {state.pois.map((poi) => (
@@ -812,6 +836,7 @@ export default function CrmPanel({
                         )}
                         <div className="flex items-center space-x-1">
                           <button
+                            aria-label={`Edit place ${poi.name}`}
                             onClick={() => {
                               setEditingPoi(poi);
                               setPoiForm({
@@ -828,6 +853,7 @@ export default function CrmPanel({
                           </button>
                           <button
                             onClick={() => deletePoi(poi.id)}
+                            aria-label={`Delete place ${poi.name}`}
                             disabled={busy}
                             className="p-1 rounded hover:bg-red-500/20 text-red-300"
                           >
@@ -843,30 +869,35 @@ export default function CrmPanel({
                     value={poiForm.name}
                     onChange={(event) => setPoiForm({ ...poiForm, name: event.target.value })}
                     placeholder="POI name"
+                    aria-label="POI name"
                     className={inputClass}
                   />
                   <input
                     value={poiForm.category}
                     onChange={(event) => setPoiForm({ ...poiForm, category: event.target.value })}
                     placeholder="Category"
+                    aria-label="POI category"
                     className={inputClass}
                   />
                   <input
                     value={poiForm.phone}
                     onChange={(event) => setPoiForm({ ...poiForm, phone: event.target.value })}
                     placeholder="Phone"
+                    aria-label="POI phone"
                     className={inputClass}
                   />
                   <input
                     value={poiForm.website}
                     onChange={(event) => setPoiForm({ ...poiForm, website: event.target.value })}
                     placeholder="Website"
+                    aria-label="POI website"
                     className={inputClass}
                   />
                   <input
                     value={poiForm.notes}
                     onChange={(event) => setPoiForm({ ...poiForm, notes: event.target.value })}
                     placeholder="Notes"
+                    aria-label="POI notes"
                     className={`${inputClass} col-span-2`}
                   />
                 </div>
@@ -892,11 +923,11 @@ export default function CrmPanel({
                     <span>{editingPoi ? "Save POI" : "Add POI at pin"}</span>
                   </button>
                 </div>
-              </div>
+              </section>
             </>
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

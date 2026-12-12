@@ -102,6 +102,13 @@ tasks:
     cmds:
       - node scripts/test-reviews.mjs
       - node scripts/test-roof-geometry.mjs
+      - node scripts/test-roof-surface.mjs
+      - node scripts/test-roof-layer.mjs
+      - node scripts/test-map-estimates.mjs
+      - node scripts/test-explorer.mjs
+      - node scripts/test-address-lookup.mjs
+      - node scripts/test-elevation.mjs
+      - node scripts/test-tree-height-import.mjs
       - node scripts/test-scene-geometry.mjs
       - node scripts/test-shade-sail.mjs
       - node scripts/test-property-parcels.mjs
@@ -142,6 +149,8 @@ tasks:
       - node scripts/test-scene-lots-route.mjs
       - node scripts/test-scene-lot-scope.mjs
       - node scripts/test-address-enrichment.mjs
+      - node scripts/test-studio-site.mjs
+      - node scripts/test-crm-boundary.mjs
       - node scripts/test-scene-recapture.mjs
       - node scripts/test-scene-recapture-wiring.mjs
       - node scripts/test-scene-types-gaps.mjs
@@ -168,6 +177,108 @@ tasks:
     desc: Headless Chrome smoke test of the map, roof meshes, and Deep 3D Studio
     cmds:
       - APP_URL="http://localhost:{{.WEB_PORT}}" node scripts/verify-map.mjs
+  verify:journey:
+    desc: Check landing, search, outline inspection, link copying and 3D on desktop and phone
+    cmds:
+      - APP_URL="http://localhost:{{.WEB_PORT}}" node scripts/verify-property-journey.mjs
+
+  verify:lookup:
+    desc: Check numbered addresses, shared pins, district records and search recovery
+    cmds:
+      - node scripts/test-address-lookup.mjs --register
+      - APP_URL="http://localhost:{{.WEB_PORT}}" node scripts/verify-address-lookup.mjs
+
+  verify:map-layers:
+    desc: Check georeferenced roofs, trees, objects and layer controls on desktop and phone
+    cmds:
+      - APP_URL="http://localhost:{{.WEB_PORT}}" node scripts/verify-map-layers.mjs
+
+  verify:explorer:
+    desc: Check property data, frontage, suburb comparisons and selection across the map and Studio
+    cmds:
+      - APP_URL="http://localhost:{{.WEB_PORT}}" node scripts/verify-explorer.mjs
+
+  verify:elevation:
+    desc: Check terrain, profile measurements and roof alignment in the map, Explorer and 3D Studio
+    cmds:
+      - node scripts/test-elevation.mjs --register
+      - APP_URL="http://localhost:{{.WEB_PORT}}" node scripts/verify-elevation.mjs
+
+  map:elevation-sources:
+    desc: Fetch Vicmap contours and ground heights by study area or verify them with --offline
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.vicmap_elevation {{.CLI_ARGS}}'
+
+  map:elevation:
+    desc: Fit terrain and lot profiles using the local Vicmap snapshots and property registers
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.elevation_index {{.CLI_ARGS}}'
+
+  map:check-elevation:
+    desc: Withhold complete contour levels and score the remaining interpolation offline
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.elevation_check {{.CLI_ARGS}}'
+
+  map:street-sources:
+    desc: Fetch public Mooroolbark road reserves and road lines or verify local files with --offline
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.vicmap_streets {{.CLI_ARGS}}'
+
+  map:frontages:
+    desc: Estimate streets from local records and licensed imagery, optionally with --district or --roads-only
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.street_index {{.CLI_ARGS}}'
+
+  property:explore:
+    desc: Index the local register for comparisons, optionally with --district or --study
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.explore_index {{.CLI_ARGS}}'
+
+  map:tree-heights:
+    desc: Index public Mooroolbark tree measurements or replay the cached Vicmap pages with --offline
+    cmds:
+      - node scripts/import-map-tree-heights.mjs {{.CLI_ARGS}}
+
+  training:tree-heights:
+    desc: Fit and check a local tree height candidate on geographic Vicmap splits
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.training.tree_heights {{.CLI_ARGS}}'
+
+  training:check-tree-heights:
+    desc: Test a frozen tree height model on registered map outlines with --run RUN_DIR
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.training.check_tree_heights {{.CLI_ARGS}}'
+
+  training:tree-aerial:
+    desc: Fit local tree height controls from the licensed Vicmap archive with --run RUN_DIR
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -u -m scripts.ml.training.tree_aerial {{.CLI_ARGS}}'
+
+  training:check-tree-aerial:
+    desc: Check local image and geometry controls with --model MODEL_DIR --check MAP_CHECK_DIR
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -u -m scripts.ml.training.check_tree_aerial {{.CLI_ARGS}}'
+
+  training:check-tree-context:
+    desc: Compare neighbourhood and frame calibration with --frame AERIAL_CHECK_DIR --check MAP_CHECK_DIR
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -u -m scripts.ml.training.check_tree_context {{.CLI_ARGS}}'
+
+  verify:platform:
+    desc: Exercise the interactive landing page with a mouse, keyboard and touch
+    cmds:
+      - APP_URL="http://localhost:{{.WEB_PORT}}" node scripts/verify-platform.mjs
+
+  verify:boundaries:
+    desc: Exercise boundary editing and failed saves against a simulated CRM on desktop and mobile
+    cmds:
+      - APP_URL="http://localhost:{{.WEB_PORT}}" node scripts/verify-boundary-editor.mjs
+
+  verify:fieldwork-editing:
+    desc: Build Fieldwork and exercise annotation editing against an isolated browser fixture
+    cmds:
+      - pnpm build:annotations
+      - node scripts/verify-fieldwork-editing.mjs
 
   verify:shell:
     desc: App shell on reviews, training, candidates, capture and imagery dates (one nav, one h1, aria-current, no caps, titles)
@@ -495,6 +606,20 @@ tasks:
     desc: 'Validate the Deep 3D Studio mesh for an address, e.g. task studio:check -- --address-id 29790 --expect concave'
     cmds:
       - '{{.PYTHON}} -m scripts.ml.studio_check --records public/address-roofs.json {{.CLI_ARGS}}'
+
+  studio:surfaces:
+    desc: 'Fit missing roof planes from the registered photo into a separate display cache. Optionally pass --address ID.'
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      VECLIB_MAXIMUM_THREADS: '1'
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.address_roof_surfaces {{.CLI_ARGS}}'
+
+  studio:audit:
+    desc: Check the 2D address outlines against mesh areas, corners and source photos without changing scenes
+    cmds:
+      - node scripts/test-roof-surface.mjs --register
 
   rooflines:
     desc: 'TU Delft-style rooflines for one address (kinetic-partition port), e.g. task rooflines -- --address-id 29790'
@@ -890,6 +1015,31 @@ tasks:
     desc: Rule-based roof-to-address allocation over the inventory (address-allocation-v1; sidecar rows and a before/after report; never rewrites production)
     cmds:
       - '{{.PYTHON}} -m scripts.ml.address_allocation --run {{.CLI_ARGS}}'
+  verify:property-register:
+    desc: Verify every local address identity and exercise shared-pin selection, search, and map outlines in a browser
+    cmds:
+      - 'APP_URL="http://localhost:{{.WEB_PORT}}" node scripts/verify-property-register.mjs'
+
+  property:register:
+    desc: Build the indexed property and canopy register for every local address from its saved sources
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.property_register {{.CLI_ARGS}}'
+
+  property:mooroolbark:
+    desc: Rebuild Mooroolbark from saved Vicmap records and registered aerial imagery
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.mooroolbark_register {{.CLI_ARGS}}'
+
+  verify:mooroolbark:
+    desc: Exercise suburb search, source imagery and the address-map link in a browser
+    cmds:
+      - 'APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-mooroolbark.mjs'
+
+  property:sources:
+    desc: Download building footprints for indexed addresses or a bounded government property extract
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.property_register_sources {{.CLI_ARGS}}'
+
 
   eyes:address-enrichment:
     desc: Per-address aggregation of roofs, structures, solar and trees (address-enrichment-v1) into data/reviews/eyes/address-enrichment

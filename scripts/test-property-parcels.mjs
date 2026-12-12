@@ -106,6 +106,8 @@ try {
   const lots=[lotFeature("a","11",pxBox(100,100,140,200)),lotFeature("b","12",pxBox(140,100,180,200)),lotFeature("c","13",pxBox(180,100,220,200)),lotFeature("cm","CM1",pxBox(100,200,220,230)),lotFeature("far","1",pxBox(400,400,440,440),"LP1")];
   const rowRing=[[104,120],[216,120],[216,196],[104,196]];
   const touching=geo.parcelsTouchingOutline(lots,rowRing,scene);
+  const courtyard=lotFeature('court','4',pxBox(145,135,175,185));
+  assert.deepEqual(geo.parcelsTouchingOutline([courtyard],rowRing,scene,.02,[[[142,129],[178,129],[178,191],[142,191]]]),[],'a parcel in an open courtyard has no roof overlap');
   assert.deepEqual(touching.map(t=>t.feature.properties.lot).sort(),["11","12","13"],"Every lot under the outline is listed; the far lot and the common property strip are excluded");
   assert(touching.every((t,i)=>i===0||touching[i-1].share>=t.share),"Touching lots are ordered by their share of the outline");
   assert(touching.every(t=>t.share>.25&&t.share<.4),`Shares are fractions of the outline: ${touching.map(t=>t.share)}`);
@@ -124,6 +126,10 @@ try {
   assert.equal(stackedGroup.feature,stackedGroup.features[0]);
   assert.deepEqual(groups.filter(g=>g.features.length===1).map(g=>g.feature.id),lots.map(l=>l.id));
   const stackedRing=[[304,104],[356,104],[356,176],[304,176]];
+  const [A,B,C,D]=stacked[0].geometry.coordinates[0];
+  const reordered=lotFeature('r','6',[[C,B,A,D,C]],'PS907511');
+  assert.equal(geo.parcelGeometryGroups([stacked[0],reordered]).length,1,'changed start and reverse winding still describe one footprint');
+  assert.match(geo.parcelLotSentence(geo.parcelsTouchingOutline([stacked[0],reordered],stackedRing,scene),{kind:'tree',ring:stackedRing},[],scene),/Visible crown.*stacked.*unit is unresolved/);
   assert.equal(geo.parcelOutlineSummary(geo.parcelsTouchingOutline(stacked,stackedRing,scene)),"5 stacked lots share one boundary · PS907511 · no unit cuts in Vicmap");
   assert.equal(geo.parcelOutlineSummary(touching),"3 lots touch this outline · PS735592");
   assert.equal(geo.parcelOutlineSummary(geo.parcelsTouchingOutline(lots,[[404,404],[436,404],[436,436],[404,436]],scene)),"Lot 1 · LP1");

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { existsSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import path from "node:path";
 import { EYES_INDEX, LOT_TAGS_VERSION, readSceneLotTags, type DatabaseLike, type SceneLotTags } from "@/lib/queues";
 
@@ -18,7 +20,8 @@ const NO_STORE = { "Cache-Control": "no-store" };
 // Same character set as scenePath(); a leading dash would read as a CLI flag.
 const SCENE_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/;
 const SIGNATURE = /^[a-f0-9]{64}$/;
-type Source = "eyes-index" | "unavailable";
+type Source = "eyes-index" | "parcel-overlay" | "unavailable";
+const execute = promisify(execFile);
 
 /** node:sqlite's DatabaseSync when this Node has it; the lookup happens per request so a bundle never imports it. */
 function sqliteModule(): { DatabaseSync: new (file: string, options: { readOnly: boolean }) => DatabaseLike } | null {
@@ -27,7 +30,7 @@ function sqliteModule(): { DatabaseSync: new (file: string, options: { readOnly:
   return typeof sqlite?.DatabaseSync === "function" ? sqlite as { DatabaseSync: new (file: string, options: { readOnly: boolean }) => DatabaseLike } : null;
 }
 /** The lot tags of one scene, or null when the index cannot be read on this machine. Database errors throw. */
-export function readLotTags(file: string, scene: string, signature?: string): SceneLotTags | null {
+function readLotTags(file: string, scene: string, signature?: string): SceneLotTags | null {
   const sqlite = sqliteModule();
   if (!sqlite || !existsSync(file)) return null;
   const db = new sqlite.DatabaseSync(file, { readOnly: true });
@@ -41,6 +44,21 @@ export async function GET(request: NextRequest) {
   const requested = request.nextUrl.searchParams.get("signature") || "";
   const signature = SIGNATURE.test(requested) ? requested : undefined;  // anything else is ignored, never an error
   if (!SCENE_ID.test(scene)) return NextResponse.json({ error: "Choose a valid scene." }, { status: 400, headers: NO_STORE });
+  const params = request.nextUrl.searchParams;
+  if (params.has("address")) {
+    const address = params.get("address") || "", layer = params.get("layer") || "model", revision = params.get("revision") || "0";
+    if (!signature || !/^[1-9]\d{0,14}$/.test(address) || !["model", "edited"].includes(layer) || !/^\d{1,12}$/.test(revision)) {
+      return NextResponse.json({ error: "Choose a valid address and scene version." }, { status: 400, headers: NO_STORE });
+    }
+    try {
+      const { stdout } = await execute(path.join(process.cwd(), "scripts/ml/.venv/bin/python"),
+        ["-m", "scripts.ml.scene_lot_tags", "--scenes", scene, "--for-address", address, "--signature", signature, "--layer", layer, "--revision", revision],
+        { timeout: 20000, maxBuffer: 6 * 1024 * 1024, signal: request.signal });
+      return NextResponse.json(body(scene, JSON.parse(stdout), "parcel-overlay"), { headers: NO_STORE });
+    } catch {
+      return NextResponse.json(body(scene, NONE, "unavailable"), { headers: NO_STORE });
+    }
+  }
   try {
     const tags = readLotTags(path.join(process.cwd(), EYES_INDEX), scene, signature);
     if (!tags) return NextResponse.json(body(scene, NONE, "unavailable"), { headers: NO_STORE });

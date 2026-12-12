@@ -38,7 +38,7 @@ function sqliteModule(): { DatabaseSync: new (file: string, options: { readOnly:
   return typeof sqlite?.DatabaseSync === "function" ? sqlite as { DatabaseSync: new (file: string, options: { readOnly: boolean }) => DatabaseLike } : null;
 }
 /** Both hint rows of one object, or null when hints cannot be read on this machine. Database errors throw. */
-export function readObjectHints(file: string, scene: string, object: string, signature?: string): ObjectHints | null {
+function readObjectHints(file: string, scene: string, object: string, signature?: string): ObjectHints | null {
   const sqlite = sqliteModule();
   if (!sqlite || !existsSync(file)) return null;
   const reader = indexHintReader(new sqlite.DatabaseSync(file, { readOnly: true }));

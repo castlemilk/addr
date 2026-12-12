@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 import ts from 'typescript';
 const directory=await mkdtemp(path.join(tmpdir(),'addr-scene-queue-'));
 try {
- for(const name of ['scene-types','scene-queue','scene-review-issues','scene-addresses','outline-hints']) {
+ for(const name of ['scene-types','scene-queue','scene-summary-cache','scene-review-issues','scene-addresses','outline-hints']) {
   const code=ts.transpileModule(await readFile(`src/lib/${name}.ts`,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText.replaceAll(/from "\.\/([a-z-]+)"/g,'from "./$1.mjs"');
   await writeFile(path.join(directory,`${name}.mjs`),code);
  }
@@ -63,5 +63,32 @@ try {
  const stale=sceneSummary(capture,[object('model-only','candidate','building')],undefined,true,names);
  assert(!rankAddressScenes([stale],27).length,'Stale review links must not leak into address lookup');
  assert.equal(rankAddressScenes([corrected],29)[0].properties.some(p=>p.address_id===29),false,'Finding a capture does not assign its selected roof to the capture address');
+ const {cachedSceneSummary} = await import(pathToFileURL(path.join(directory,'scene-summary-cache.mjs')));
+ const filter = sceneQueueFilter({});
+ const review = path.join(directory, 'review.json'), model = path.join(directory, 'latest.json');
+ await writeFile(model, 'first model');
+ let calls = 0;
+ const cached = (summary, reusable = true) => cachedSceneSummary(directory, filter, async () => {
+   calls++;
+   return { summary, reusable };
+ });
+ await Promise.all([cached(imported), cached(imported)]);
+ assert.equal(calls, 1, 'concurrent lookups share one read');
+ assert.equal(await cached(stale), imported, 'unchanged files reuse only the summary');
+ await writeFile(review, 'explicit correction');
+ const revised = await cached(corrected);
+ assert.equal(rankAddressScenes([captured27, revised], 27)[0].id, corrected.id, 'new reviewer links immediately override the capture');
+ await writeFile(model, 'replacement model');
+ assert.equal(await cached(stale, false), stale, 'a replaced model invalidates the old review');
+ assert.equal(await cached(corrected), corrected, 'a recovery result is never reused');
+ await rm(review);
+ await assert.rejects(cachedSceneSummary(directory, filter, async () => { throw new Error('temporary failure'); }), /temporary failure/);
+ assert.equal(await cached(imported), imported, 'a failed read does not poison the next lookup');
+ await writeFile(review, 'revision 2');
+ await cachedSceneSummary(directory, filter, async () => {
+   await writeFile(review, 'a new revision while reading');
+   return { summary: imported, reusable: true };
+ });
+ assert.equal(await cached(corrected), corrected, 'a concurrent save prevents caching the earlier summary');
  console.log('Scene queues: separate pending/confirmed/rejected/replaced counts, verified-outline gate, normalized filters, exact targets and cross-image ordering passed.');
 } finally {await rm(directory,{recursive:true,force:true});}

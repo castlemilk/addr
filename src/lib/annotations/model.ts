@@ -69,9 +69,12 @@ export function replaceVertex(geometry: Geometry, index: number, position: Posit
   const ring = geometry.coordinates[0].slice(0, -1).map((p, i) => i === index ? position : p);
   return { type: "Polygon", coordinates: [[...ring, ring[0]], ...geometry.coordinates.slice(1)] };
 }
-// Removes one outer-ring vertex of a Polygon and re-closes the ring. The ring must keep at
-// least 3 points; below that, and for other geometry types, the input is returned unchanged.
+// Keep two line endpoints or three distinct polygon vertices, and preserve interior rings.
 export function removeVertex(geometry: Geometry, index: number): Geometry {
+  if (geometry.type === "LineString") {
+    if (geometry.coordinates.length <= 2 || index < 0 || index >= geometry.coordinates.length) return geometry;
+    return { type: "LineString", coordinates: geometry.coordinates.filter((_, i) => i !== index) };
+  }
   if (geometry.type !== "Polygon") return geometry;
   const ring = geometry.coordinates[0].slice(0, -1);
   if (ring.length <= 3 || index < 0 || index >= ring.length) return geometry;
@@ -91,18 +94,26 @@ export function insertVertex(geometry: Geometry, index: number, position: Positi
 }
 // Moves the edge that starts at `index` by the part of `delta` along the edge's normal, so its neighbours keep their
 // direction and a right-angle outline stays right-angled. Out-of-range indexes and Points return the input unchanged.
-export function moveEdge(geometry: Geometry, index: number, delta: Position): Geometry {
+export function moveEdge(geometry: Geometry, index: number, delta: Position, imageSize?: Position): Geometry {
   if (geometry.type === "Point") return geometry;
   const points = vertices(geometry);
   const edges = geometry.type === "Polygon" ? points.length : points.length - 1;
   if (index < 0 || index >= edges) return geometry;
   const j = (index + 1) % points.length;
   const [ax, ay] = points[index], [bx, by] = points[j];
-  const length = Math.hypot(bx - ax, by - ay);
-  if (!length) return geometry;
-  const [nx, ny] = [-(by - ay) / length, (bx - ax) / length];
-  const along = delta[0] * nx + delta[1] * ny;
-  const shift = (p: Position): Position => [p[0] + nx * along, p[1] + ny * along];
+  // The normal must be perpendicular in source pixels even on a non-square image.
+  const [width, height] = imageSize ?? [1, 1];
+  const dx = (bx - ax) * width, dy = (by - ay) * height;
+  const length = Math.hypot(dx, dy);
+  if (!length || width <= 0 || height <= 0) return geometry;
+  const [nx, ny] = [-dy / length, dx / length];
+  const along = delta[0] * width * nx + delta[1] * height * ny;
+  const sx = nx * along / width, sy = ny * along / height;
+  // Shorten one shared displacement at the image edge, keeping the side parallel.
+  const limit = (a: number, b: number, shift: number) => shift > 0
+    ? (1 - Math.max(a, b)) / shift : shift < 0 ? -Math.min(a, b) / shift : 1;
+  const fraction = imageSize ? Math.max(0, Math.min(1, limit(ax, bx, sx), limit(ay, by, sy))) : 1;
+  const shift = (p: Position): Position => [p[0] + sx * fraction, p[1] + sy * fraction];
   const next = points.map((p, i) => i === index || i === j ? shift(p) : p);
   if (geometry.type === "LineString") return { type: "LineString", coordinates: next };
   return { type: "Polygon", coordinates: [[...next, next[0]], ...geometry.coordinates.slice(1)] };

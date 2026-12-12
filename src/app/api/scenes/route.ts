@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       id ? await withAddressNames(await loadScene(id)) : { scenes: await sceneList(sceneQueueFilter({
         kind:request.nextUrl.searchParams.get("kind"),status:request.nextUrl.searchParams.get("status"),query:request.nextUrl.searchParams.get("q"),issue:request.nextUrl.searchParams.get("issue"),
-      })) },
+      }), { reuseUnchanged: true }) },
     );
   } catch (e) {
     return NextResponse.json(

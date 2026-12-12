@@ -1,3 +1,4 @@
+import { damerauLevenshtein, STREET_ABBREVS } from "./address-terms";
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import fs from "node:fs";
@@ -81,6 +82,7 @@ export interface SearchResultItem {
 export interface DbStats {
   placeCount: number;
   addressCount: number;
+  additionalAddressCount?: number;
   regions: Array<{
     id: number;
     name: string;
@@ -93,17 +95,41 @@ export interface DbStats {
   dbSizeFormatted: string;
 }
 
+export const geoFile = path.resolve(process.cwd(), "data", "australia_geo.db");
 let dbInstance: DatabaseSync | null = null;
+let fileIdentity = "";
 
 export function getDb(): DatabaseSync {
-  if (!dbInstance) {
-    const dbPath = path.resolve(process.cwd(), "data", "australia_geo.db");
-    if (!fs.existsSync(dbPath)) {
-      throw new Error(`Database not found at ${dbPath}. Please run the ingestion script first.`);
-    }
-    dbInstance = new DatabaseSync(dbPath, { readOnly: true });
+  const info = fs.statSync(geoFile);
+  const identity = info.dev + "/" + info.ino;
+  if (!dbInstance || fileIdentity !== identity) {
+    const replacement = new DatabaseSync(geoFile, { readOnly: true });
+    dbInstance?.close();
+    fileIdentity = identity;
+    dbInstance = replacement;
   }
   return dbInstance;
+}
+
+/** Numeric IDs identify rows in this index. Source UUIDs survive re-indexing. */
+export function getAddressById(id: number | string): Address | null {
+  const column = typeof id === "number" ? "id" : "uuid";
+  const row = getDb().prepare(`SELECT id,uuid,unit,number,street,suburb,state,postcode,full_address,lat,lon FROM addresses WHERE ${column}=?`).get(id);
+  return row ? row as unknown as Address : null;
+}
+
+export type AddressIdentity = { uuid?: string; name?: string; atPin?: boolean };
+export type AddressSelection = (lat: number, lon: number, addressId?: number, identity?: AddressIdentity) => void;
+
+/** Exact source coordinates avoid folding neighbouring pins into dense strata sites. */
+export function addressesAtPin(address: Address, allUnits = false) {
+  const from = `FROM addresses_rtree r JOIN addresses a ON a.id=r.id
+    WHERE r.minX<=? AND r.maxX>=? AND r.minY<=? AND r.maxY>=? AND a.lon=? AND a.lat=?`;
+  const args = [address.lon,address.lon,address.lat,address.lat,address.lon,address.lat];
+  const count = Number(getDb().prepare(`SELECT count(*) AS n ${from}`).get(...args)?.n);
+  const options = count > 1 ? getDb().prepare(`SELECT a.id,a.uuid,a.full_address ${from} ORDER BY a.id LIMIT ?`)
+    .all(...args, allUnits ? count : 6) as unknown as Pick<Address, "id" | "uuid" | "full_address">[] : [];
+  return { count, options };
 }
 
 /**
@@ -128,23 +154,8 @@ export function haversineDistance(
   return Math.round(R * c * 10) / 10; // Round to 1 decimal place
 }
 
-/**
- * Reverse geocode a GPS coordinate (Lat, Lon)
- * Tiers:
- * 1. Check POI (Places) within tight threshold (~40m)
- * 2. Check Cadastral Address (G-NAF) within standard threshold (~100m)
- * 3. Fallback to wider radius if rural / sparse
- */
-export function reverseGeocode(
-  lat: number,
-  lon: number,
-  options: { maxRadiusMeters?: number; includeNearby?: boolean } = {}
-): ReverseGeocodeResult {
-  const startTime = performance.now();
+function withinRadius(lat: number, lon: number, maxRadiusMeters: number) {
   const db = getDb();
-  const maxRadiusMeters = options.maxRadiusMeters ?? 250;
-  const includeNearby = options.includeNearby ?? true;
-
   // Convert meters to approximate degree delta for R*Tree bounding box
   // 1 deg lat ≈ 111,000m
   // 1 deg lon at lat -33.8 ≈ 111,000 * cos(-33.8) ≈ 92,000m
@@ -156,7 +167,6 @@ export function reverseGeocode(
   const boxMinY = lat - latDelta;
   const boxMaxY = lat + latDelta;
 
-  // 1. Fetch Candidate Places via R*Tree
   const placeCandidates = db
     .prepare(
       `
@@ -169,7 +179,6 @@ export function reverseGeocode(
     )
     .all(boxMaxX, boxMinX, boxMaxY, boxMinY) as unknown as Place[];
 
-  // Calculate distance for candidate places and sort
   const scoredPlaces: Place[] = placeCandidates
     .map((p) => ({
       ...p,
@@ -178,7 +187,6 @@ export function reverseGeocode(
     .filter((p) => (p.distance_meters ?? Infinity) <= maxRadiusMeters)
     .sort((a, b) => (a.distance_meters ?? 0) - (b.distance_meters ?? 0));
 
-  // 2. Fetch Candidate Addresses via R*Tree
   const addressCandidates = db
     .prepare(
       `
@@ -198,6 +206,21 @@ export function reverseGeocode(
     }))
     .filter((a) => (a.distance_meters ?? Infinity) <= maxRadiusMeters)
     .sort((a, b) => (a.distance_meters ?? 0) - (b.distance_meters ?? 0));
+
+  return { places: scoredPlaces, addresses: scoredAddresses };
+}
+
+/** Resolve a pin against the ranked address and place candidates in its radius. */
+export function reverseGeocode(
+  lat: number,
+  lon: number,
+  options: { maxRadiusMeters?: number; includeNearby?: boolean } = {}
+): ReverseGeocodeResult {
+  const startTime = performance.now();
+  const maxRadiusMeters = options.maxRadiusMeters ?? 250;
+  const includeNearby = options.includeNearby ?? true;
+
+  const { places: scoredPlaces, addresses: scoredAddresses } = withinRadius(lat, lon, maxRadiusMeters);
 
   // Headline POI join radius. MUST mirror the Go service
   // (internal/geo/store.go headlinePoiRadiusMeters = 25.0): a POI only
@@ -258,74 +281,6 @@ export function reverseGeocode(
   };
 }
 
-const STREET_ABBREVS: Record<string, string[]> = {
-  rd: ["road", "rd"],
-  road: ["road", "rd"],
-  st: ["street", "st"],
-  street: ["street", "st"],
-  ave: ["avenue", "ave", "av"],
-  av: ["avenue", "ave", "av"],
-  avenue: ["avenue", "ave", "av"],
-  dr: ["drive", "dr"],
-  drive: ["drive", "dr"],
-  cl: ["close", "cl"],
-  close: ["close", "cl"],
-  cres: ["crescent", "cres", "cr"],
-  cr: ["crescent", "cres", "cr"],
-  crescent: ["crescent", "cres", "cr"],
-  ct: ["court", "ct"],
-  court: ["court", "ct"],
-  hwy: ["highway", "hwy"],
-  highway: ["highway", "hwy"],
-  pde: ["parade", "pde"],
-  parade: ["parade", "pde"],
-  pl: ["place", "pl"],
-  place: ["place", "pl"],
-  tce: ["terrace", "tce"],
-  terrace: ["terrace", "tce"],
-  ln: ["lane", "ln"],
-  lane: ["lane", "ln"],
-  bvd: ["boulevard", "bvd", "blvd"],
-  blvd: ["boulevard", "bvd", "blvd"],
-  boulevard: ["boulevard", "bvd", "blvd"],
-  esp: ["esplanade", "esp"],
-  esplanade: ["esplanade", "esp"],
-  cct: ["circuit", "cct"],
-  circuit: ["circuit", "cct"],
-  way: ["way"],
-  sq: ["square", "sq"],
-  square: ["square", "sq"],
-};
-
-function damerauLevenshtein(s1: string, s2: string): number {
-  const len1 = s1.length;
-  const len2 = s2.length;
-  if (len1 === 0) return len2;
-  if (len2 === 0) return len1;
-  if (s1 === s2) return 0;
-
-  const d: number[][] = Array.from({ length: len1 + 1 }, () =>
-    Array(len2 + 1).fill(0)
-  );
-  for (let i = 0; i <= len1; i++) d[i][0] = i;
-  for (let j = 0; j <= len2; j++) d[0][j] = j;
-
-  for (let i = 1; i <= len1; i++) {
-    for (let j = 1; j <= len2; j++) {
-      const cost = s1[i - 1] === s2[j - 1] ? 0 : 1;
-      d[i][j] = Math.min(
-        d[i - 1][j] + 1,
-        d[i][j - 1] + 1,
-        d[i - 1][j - 1] + cost
-      );
-      if (i > 1 && j > 1 && s1[i - 1] === s2[j - 2] && s1[i - 2] === s2[j - 1]) {
-        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
-      }
-    }
-  }
-  return d[len1][len2];
-}
-
 /**
  * Unified Search across POIs and Addresses with elastic autocomplete and typo tolerance
  */
@@ -335,7 +290,7 @@ export function search(
 ): SearchResultItem[] {
   const db = getDb();
   const limit = options.limit ?? 15;
-  const cleanQuery = query.trim().toLowerCase().replace(/[^\w\s-]/g, " ");
+  const cleanQuery = query.trim().toLowerCase().replace(/[^a-z0-9\s]/g, " ");
   if (!cleanQuery) return [];
 
   const rawTokens = cleanQuery.split(/\s+/).filter((w) => w.length > 0);
@@ -590,52 +545,11 @@ export function getNearby(
   radiusMeters = 500,
   limit = 40
 ): { places: Place[]; addresses: Address[] } {
-  const db = getDb();
-  const latDelta = radiusMeters / 111000;
-  const lonDelta = radiusMeters / (111000 * Math.cos((lat * Math.PI) / 180));
-
-  const boxMinX = lon - lonDelta;
-  const boxMaxX = lon + lonDelta;
-  const boxMinY = lat - latDelta;
-  const boxMaxY = lat + latDelta;
-
-  const places = (
-    db
-      .prepare(
-        `
-      SELECT p.id, p.uuid, p.name, p.category, p.brand, p.address_text,
-             p.suburb, p.state, p.postcode, p.lat, p.lon, p.phone, p.website, p.confidence
-      FROM places_rtree r
-      JOIN places p ON p.id = r.id
-      WHERE r.minX <= ? AND r.maxX >= ? AND r.minY <= ? AND r.maxY >= ?
-      LIMIT ?
-    `
-      )
-      .all(boxMaxX, boxMinX, boxMaxY, boxMinY, limit) as unknown as Place[]
-  ).map((p) => ({
-    ...p,
-    distance_meters: haversineDistance(lat, lon, p.lat, p.lon),
-  }));
-
-  const addresses = (
-    db
-      .prepare(
-        `
-      SELECT a.id, a.uuid, a.unit, a.number, a.street, a.suburb,
-             a.state, a.postcode, a.full_address, a.lat, a.lon
-      FROM addresses_rtree r
-      JOIN addresses a ON a.id = r.id
-      WHERE r.minX <= ? AND r.maxX >= ? AND r.minY <= ? AND r.maxY >= ?
-      LIMIT ?
-    `
-      )
-      .all(boxMaxX, boxMinX, boxMaxY, boxMinY, limit) as unknown as Address[]
-  ).map((a) => ({
-    ...a,
-    distance_meters: haversineDistance(lat, lon, a.lat, a.lon),
-  }));
-
-  return { places, addresses };
+  // Match the Go service. R-tree traversal order is unrelated to distance,
+  // so limiting the SQL result can omit even the point the user selected.
+  const { places, addresses } = withinRadius(lat, lon, radiusMeters > 0 ? radiusMeters : 500);
+  const count = limit > 0 ? limit : 40;
+  return { places: places.slice(0, count), addresses: addresses.slice(0, count) };
 }
 
 /**

@@ -53,9 +53,9 @@ try {
   assert.equal(await text("#scene-choice option"), "Loading scenes…", "the rail reports the list request while it is in flight");
   assert.equal(await page.$eval("#scene-choice", e => e.disabled), false, "the rail select stays usable on the hub");
   assert(await page.$('.scene-start a[href="/scenes/new"]'), "Capture map area is available while loading");
-  assert(await page.$('.scene-start a[href="/?selectScene=1"]'), "Choose on the map is available while loading");
+  assert(await page.$('.scene-start a[href="/map?selectScene=1"]'), "Choose on the map is available while loading");
   assert(await page.$('nav[aria-label="Workspaces"]'), "the shared workspace nav is the header");
-  assert.equal(await page.$eval('nav[aria-label="Workspaces"] a', a => a.getAttribute("href")), "/", "without a scene the Map link goes to the plain map");
+  assert.equal(await page.$eval('nav[aria-label="Workspaces"] a', a => a.getAttribute("href")), "/map", "without a scene the Map link goes to the plain map");
   assert.equal(await page.$eval('nav[aria-label="Workspaces"] a[aria-current="page"]', a => a.textContent), "Scene review");
 
   // 2. Empty result: named empty state, and the rail only now says there are no scenes.
@@ -122,7 +122,7 @@ try {
   await page.goto(`${base}/scenes?scene=house-30286&kind=building&status=all&object=37ff5c02f77869d5&layer=edited`, { waitUntil: "networkidle2", timeout: 120000 });
   await page.waitForSelector(".scene-svg");
   const mapHref = await page.$eval('nav[aria-label="Workspaces"] a', a => a.getAttribute("href"));
-  assert(mapHref.startsWith("/?lat="), `Map link returns to the captured location (got ${mapHref})`);
+  assert(mapHref.startsWith("/map?lat="), `Map link returns to the captured location (got ${mapHref})`);
   assert(await page.$('nav[aria-label="Workspaces"] a[href="/scenes/processing"]') && await page.$('nav[aria-label="Workspaces"] a[href="/scenes/training"]'), "processing and training are nav links");
   assert.deepEqual(await h1s().then(list => list.length), 1, "exactly one h1 in the editor");
   assert(!(await text("body")).includes("Review your surroundings"), "no workspace slogan");
@@ -155,7 +155,10 @@ try {
   await page.waitForFunction(() => location.pathname === "/scenes" && !new URL(location.href).searchParams.has("scene") && [...document.querySelectorAll("h1")].some(h => h.textContent.trim() === "Open a scene"), { timeout: 15000 });
   assert.equal(await page.evaluate(() => window.__sceneStartProbe), 1, "returning to the hub is a client-side transition");
   assert.equal(await page.$(".scene-svg"), null, "the editor leaves when the URL has no scene");
+  // The header can return before the independent list request finishes.
+  await includes("#scene-choice option", "Choose a scene");
   assert.equal(await text("#scene-choice option"), "Choose a scene");
+  assert.equal(await page.$eval("#scene-choice", e => e.value), "", "returning to the hub clears the selection");
   await page.goBack();
   await page.waitForFunction(() => new URL(location.href).searchParams.get("scene") === "house-30286", { timeout: 15000 });
   await page.waitForSelector(".scene-svg", { timeout: 120000 });

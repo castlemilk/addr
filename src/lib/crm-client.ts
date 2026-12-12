@@ -24,12 +24,13 @@ const authInterceptor: Interceptor = (next) => async (request) => {
   return next(request);
 };
 
-const transport = createConnectTransport({
-  baseUrl: process.env.NEXT_PUBLIC_GEO_SERVICE_URL || "http://localhost:8085",
-  interceptors: [authInterceptor],
-});
+const baseUrl = process.env.NEXT_PUBLIC_GEO_SERVICE_URL || "http://localhost:8085";
+const transport = createConnectTransport({ baseUrl, interceptors: [authInterceptor] });
 
 export const crmClient = createPromiseClient(CrmService, transport);
+// A probe must not temporarily remove credentials used by another tab or a pending drawing.
+const anonymous = createPromiseClient(CrmService, createConnectTransport({ baseUrl }));
+export const probeCrm = () => anonymous.whoAmI({}, { timeoutMs: 5000 });
 
 /** Boundary drawing modes. "box" is a drag-a-rectangle roof proposal saved as
  *  an OBJECT feature labelled "roof-box proposal" (feedback for the review

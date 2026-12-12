@@ -1,8 +1,8 @@
 import { ShapeUtils, Vector2 } from "three";
 
 /**
- * Shared roof geometry: decomposes an extracted roof footprint (metres, x=east,
- * y=north) into convex sections and emits vertex positions (east, north, up)
+ * Shared roof geometry: fits planes to an extracted roof footprint (metres, x=east,
+ * y=north) and emits vertex positions (east, north, up)
  * for walls and pitched/flat roof planes. Used by the MapLibre RealRoofLayer
  * and the Deep 3D Studio so both render the same building shape.
  */
@@ -25,138 +25,6 @@ export function roofColorFor(
 ): number {
   if (!material) return fallback;
   return ROOF_MATERIAL_COLORS[material.trim().toLowerCase()] ?? fallback;
-}
-
-interface LocalPoint {
-  x: number;
-  y: number;
-  t: number;
-}
-
-function addQuad(
-  out: number[],
-  a: RoofRing[number],
-  b: RoofRing[number],
-  z0: number,
-  z1: number
-): void {
-  out.push(a[0], a[1], z0, b[0], b[1], z0, b[0], b[1], z1);
-  out.push(a[0], a[1], z0, b[0], b[1], z1, a[0], a[1], z1);
-}
-
-function crossOf(o: RoofRing[number], a: RoofRing[number], b: RoofRing[number]): number {
-  return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-}
-
-function pointInRing(point: RoofRing[number], ring: RoofRing): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i];
-    const b = ring[j];
-    if (
-      a[1] > point[1] !== b[1] > point[1] &&
-      point[0] < ((b[0] - a[0]) * (point[1] - a[1])) / (b[1] - a[1]) + a[0]
-    ) {
-      inside = !inside;
-    }
-  }
-  return inside;
-}
-
-function segmentsProperlyIntersect(
-  p1: RoofRing[number],
-  p2: RoofRing[number],
-  p3: RoofRing[number],
-  p4: RoofRing[number]
-): boolean {
-  const d1 = crossOf(p3, p4, p1);
-  const d2 = crossOf(p3, p4, p2);
-  const d3 = crossOf(p1, p2, p3);
-  const d4 = crossOf(p1, p2, p4);
-  return d1 * d2 < 0 && d3 * d4 < 0;
-}
-
-function diagonalInside(ring: RoofRing, i: number, j: number): boolean {
-  const a = ring[i];
-  const b = ring[j];
-  const mid: RoofRing[number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  if (!pointInRing(mid, ring)) return false;
-  for (let k = 0; k < ring.length; k++) {
-    const c = ring[k];
-    const d = ring[(k + 1) % ring.length];
-    if (k === i || (k + 1) % ring.length === i) continue;
-    if (k === j || (k + 1) % ring.length === j) continue;
-    if (segmentsProperlyIntersect(a, b, c, d)) return false;
-  }
-  return true;
-}
-
-function ringIsConvex(ring: RoofRing): boolean {
-  let sign = 0;
-  for (let i = 0; i < ring.length; i++) {
-    const value = crossOf(ring[i], ring[(i + 1) % ring.length], ring[(i + 2) % ring.length]);
-    if (Math.abs(value) < 1e-9) continue;
-    const current = Math.sign(value);
-    if (sign === 0) sign = current;
-    else if (current !== sign) return false;
-  }
-  return true;
-}
-
-/** Splits a concave footprint into convex roof sections (max 32 pieces). */
-export function decomposeConvexRing(ring: RoofRing): RoofRing[] {
-  const pieces: RoofRing[] = [];
-  const stack: RoofRing[] = [ring];
-  let signedArea = 0;
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i];
-    const b = ring[(i + 1) % ring.length];
-    signedArea += a[0] * b[1] - b[0] * a[1];
-  }
-  const orientation = signedArea >= 0 ? 1 : -1;
-
-  while (stack.length > 0 && pieces.length < 32) {
-    const piece = stack.pop() as RoofRing;
-    if (piece.length < 3) continue;
-    if (piece.length <= 4 || ringIsConvex(piece)) {
-      pieces.push(piece);
-      continue;
-    }
-    let reflex = -1;
-    for (let i = 0; i < piece.length; i++) {
-      const value = crossOf(piece[i], piece[(i + 1) % piece.length], piece[(i + 2) % piece.length]);
-      if (value * orientation < -1e-9) {
-        reflex = i;
-        break;
-      }
-    }
-    if (reflex < 0) {
-      pieces.push(piece);
-      continue;
-    }
-    let target = -1;
-    for (let step = 2; step < piece.length - 1; step++) {
-      const j = (reflex + step) % piece.length;
-      if (diagonalInside(piece, reflex, j)) {
-        target = j;
-        break;
-      }
-    }
-    if (target < 0) {
-      pieces.push(piece);
-      continue;
-    }
-    const partA =
-      target > reflex
-        ? piece.slice(reflex, target + 1)
-        : piece.slice(reflex).concat(piece.slice(0, target + 1));
-    const partB =
-      target > reflex
-        ? piece.slice(target).concat(piece.slice(0, reflex + 1))
-        : piece.slice(target, reflex + 1);
-    stack.push(partA, partB);
-  }
-  return pieces;
 }
 
 export function minAreaRect(ring: RoofRing): { angle: number; aspect: number } {
@@ -235,82 +103,6 @@ export function minAreaRectRing(ring: RoofRing): RoofRing {
   return best ? best.corners : ring;
 }
 
-function addRoofTent(
-  out: number[],
-  ring: RoofRing,
-  eave: number,
-  ridgeHeight: number,
-  axisAngle: number,
-  roofType: string
-): void {
-  const count = ring.length;
-  if (count < 3) return;
-
-  const centroid = ring.reduce(
-    (acc, [x, y]) => [acc[0] + x / count, acc[1] + y / count],
-    [0, 0]
-  );
-
-  const dir = [Math.cos(axisAngle), Math.sin(axisAngle)];
-  const normal = [-dir[1], dir[0]];
-  const points: LocalPoint[] = ring.map(([x, y]) => {
-    const dx = x - centroid[0];
-    const dy = y - centroid[1];
-    return { x, y, t: dx * dir[0] + dy * dir[1] };
-  });
-
-  const sValues = ring.map(([x, y]) => {
-    const dx = x - centroid[0];
-    const dy = y - centroid[1];
-    return dx * normal[0] + dy * normal[1];
-  });
-  const minT = Math.min(...points.map((point) => point.t));
-  const maxT = Math.max(...points.map((point) => point.t));
-  const minS = Math.min(...sValues);
-  const maxS = Math.max(...sValues);
-
-  const halfWidth = Math.max(0.2, (maxS - minS) / 2);
-  const ridgeMid = (minT + maxT) / 2;
-  const ridgeHalf =
-    roofType === "gabled"
-      ? Math.max(0.05, (maxT - minT) / 2)
-      : Math.max(0, (maxT - minT) / 2 - halfWidth);
-
-  const project = (t: number): RoofRing[number] => {
-    const clamped = Math.max(ridgeMid - ridgeHalf, Math.min(ridgeMid + ridgeHalf, t));
-    return [centroid[0] + dir[0] * clamped, centroid[1] + dir[1] * clamped];
-  };
-
-  for (let index = 0; index < count; index++) {
-    const current = points[index];
-    const next = points[(index + 1) % count];
-    const currentRidge = project(current.t);
-    const nextRidge = project(next.t);
-    const length = Math.hypot(nextRidge[0] - currentRidge[0], nextRidge[1] - currentRidge[1]);
-    out.push(
-      current.x, current.y, eave,
-      next.x, next.y, eave,
-      nextRidge[0], nextRidge[1], ridgeHeight
-    );
-    if (length < 0.05) continue;
-    out.push(
-      current.x, current.y, eave,
-      nextRidge[0], nextRidge[1], ridgeHeight,
-      currentRidge[0], currentRidge[1], ridgeHeight
-    );
-  }
-}
-
-function addFlatCap(out: number[], ring: RoofRing, height: number): void {
-  const contour = ring.map(([x, y]) => ({ x, y }));
-  const faces = triangulateRing(contour);
-  for (const [a, b, c] of faces) {
-    out.push(ring[a][0], ring[a][1], height);
-    out.push(ring[b][0], ring[b][1], height);
-    out.push(ring[c][0], ring[c][1], height);
-  }
-}
-
 export function triangulateRing(points: { x: number; y: number }[]): [number, number, number][] {
   // Quantised partition junctions may duplicate consecutive vertices. The old
   // ear clipper treated those duplicates as points inside every candidate ear,
@@ -333,10 +125,16 @@ export function triangulateRing(points: { x: number; y: number }[]): [number, nu
 
 /** Triangulate a footprint without covering courtyard or occlusion gaps. */
 export function triangulateFootprint(ring: RoofRing, holes: RoofRing[] = []) {
-  const points = [ring,...holes].flat();
-  if(!holes.length)return {points,triangles:triangulateRing(ring.map(([x,y])=>({x,y})))};
-  const contours=[ring,...holes].map(r=>r.map(p=>new Vector2(...p)));
-  return {points,triangles:ShapeUtils.triangulateShape(contours[0],contours.slice(1)) as [number,number,number][]};
+  if (!holes.length) return { points: ring, triangles: triangulateRing(ring.map(([x,y]) => ({ x,y }))) };
+  // ShapeUtils removes a repeated last point. Open each contour before
+  // flattening or all following hole indices move by one.
+  const rings = [ring, ...holes].map(boundary => {
+    const last = boundary[boundary.length - 1];
+    return last && last[0] === boundary[0][0] && last[1] === boundary[0][1] ? boundary.slice(0,-1) : boundary;
+  });
+  const contours = rings.map(boundary => boundary.map(p => new Vector2(...p)));
+  const triangles = ShapeUtils.triangulateShape(contours[0], contours.slice(1)) as [number,number,number][];
+  return { points: rings.flat(), triangles };
 }
 
 export function buildWallStrip(
@@ -391,6 +189,41 @@ export interface RooflinePart {
   slope_deg?: number;
 }
 
+/** A single plane can have two lobes touching at a roof junction. Earcut
+ * expects simple contours, so split there first, without inventing a new XYZ.
+ * Both the XY location and interpolated height must agree to a micrometre. */
+export function triangulateRoofFace(ring: RoofRing, z: number[]) {
+  const faces: [number, number, number][] = [];
+  const pending = [ring.map((_, i) => i)];
+  while (pending.length) {
+    const indices = pending.pop()!;
+    const n = indices.length;
+    if (n < 3) continue;
+    let split = false;
+    for (let i = 0; i < n && !split && n >= 4; i++) {
+      const k = indices[i], p = ring[k];
+      for (let offset = 1; offset < n - 1; offset++) {
+        const j = (i + offset) % n;
+        const from = indices[j], to = indices[(j + 1) % n];
+        const a = ring[from], b = ring[to];
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const t = ((p[0]-a[0])*dx + (p[1]-a[1])*dy) / (dx*dx + dy*dy);
+        if (!(t > 1e-8 && t < 1 - 1e-8) ||
+            Math.hypot(p[0] - a[0] - t*dx, p[1] - a[1] - t*dy) > 1e-6 ||
+            Math.abs(z[k] - z[from] - t*(z[to] - z[from])) > 1e-6) continue;
+        const rotated = indices.slice(i).concat(indices.slice(0, i));
+        pending.push(rotated.slice(0,offset+1), [k, ...rotated.slice(offset+1)]);
+        split = true;
+        break;
+      }
+    }
+    if (split) continue;
+    const contour = indices.map(i => ({ x: ring[i][0], y: ring[i][1] }));
+    for (const [a,b,c] of triangulateRing(contour)) faces.push([indices[a], indices[b], indices[c]]);
+  }
+  return faces;
+}
+
 /**
  * Builds per-plane roof surfaces from a roofline partition: each part ring is
  * triangulated (earcut-style, concave-safe) and lifted to its per-vertex plane
@@ -398,7 +231,7 @@ export interface RooflinePart {
  * quads are generated to produce a watertight LoD2 solid model.
  * Positions are metres, x east / y north / z up.
  */
-export function buildRooflineMesh(parts: RooflinePart[]): number[] {
+export function buildRooflineMesh(parts: RooflinePart[], connectSteps = true): number[] {
   const roof: number[] = [];
   const normalizedParts: { ring: RoofRing; z: number[] }[] = [];
 
@@ -415,7 +248,7 @@ export function buildRooflineMesh(parts: RooflinePart[]): number[] {
     const z = flip ? [...part.z].reverse() : part.z;
     normalizedParts.push({ ring, z });
 
-    const faces = triangulateRing(ring.map(([x, y]) => ({ x, y })));
+    const faces = triangulateRoofFace(ring, z);
     for (const [a, b, c] of faces) {
       roof.push(ring[a][0], ring[a][1], z[a]);
       roof.push(ring[b][0], ring[b][1], z[b]);
@@ -423,44 +256,56 @@ export function buildRooflineMesh(parts: RooflinePart[]): number[] {
     }
   }
 
-  // Detect shared edge height steps between parts and emit vertical connector walls
-  for (let i = 0; i < normalizedParts.length; i++) {
-    const partA = normalizedParts[i];
-    for (let eA = 0; eA < partA.ring.length; eA++) {
-      const p1A = partA.ring[eA];
-      const p2A = partA.ring[(eA + 1) % partA.ring.length];
-      const z1A = partA.z[eA];
-      const z2A = partA.z[(eA + 1) % partA.ring.length];
-      const avgA = (z1A + z2A) / 2;
+  if (connectSteps) addRoofSteps(roof, normalizedParts);
+  return roof;
+}
 
-      for (let j = 0; j < normalizedParts.length; j++) {
-        if (i === j) continue;
-        const partB = normalizedParts[j];
-        for (let eB = 0; eB < partB.ring.length; eB++) {
-          const p1B = partB.ring[eB];
-          const p2B = partB.ring[(eB + 1) % partB.ring.length];
-          const z1B = partB.z[eB];
-          const z2B = partB.z[(eB + 1) % partB.ring.length];
-
-          // Check if edge A matches reversed edge B (p1A ~= p2B and p2A ~= p1B)
-          const d1 = Math.hypot(p1A[0] - p2B[0], p1A[1] - p2B[1]);
-          const d2 = Math.hypot(p2A[0] - p1B[0], p2A[1] - p1B[1]);
-
-          if (d1 < 0.15 && d2 < 0.15) {
-            const avgB = (z1B + z2B) / 2;
-            // Only emit from higher edge to lower edge to prevent duplicate walls
-            if (avgA - avgB > 0.25) {
-              // Quad: (p1A, z1A) -> (p2A, z2A) -> (p2A, z1B) -> (p1A, z2B)
-              roof.push(p1A[0], p1A[1], z1A, p2A[0], p2A[1], z2A, p2A[0], p2A[1], z1B);
-              roof.push(p1A[0], p1A[1], z1A, p2A[0], p2A[1], z1B, p1A[0], p1A[1], z2B);
-            }
-          }
-        }
+/** Close only a shared interval of two opposite edges. A ridge can end
+ * halfway along its neighbour after a plane is cut to a courtyard. Matching
+ * whole edges by endpoint proximity misses those joins and bridges gaps. */
+function addRoofSteps(roof: number[], faces: RooflinePart[]) {
+  const edges = faces.flatMap(({ring, z}, face) => ring.map(([x,y], i) => {
+    const j = (i+1) % ring.length;
+    const [ex,ey] = ring[j];
+    return { x, y, dx: ex-x, dy: ey-y, z: z[i], dz: z[j]-z[i], face,
+      left: Math.min(x,ex), right: Math.max(x,ex), bottom: Math.min(y,ey), top: Math.max(y,ey) };
+  })).sort((a,b) => a.left-b.left);
+  const tolerance = 1e-6;
+  for (let i = 0; i < edges.length; i++) {
+    const a = edges[i];
+    const length = Math.hypot(a.dx, a.dy);
+    if (length < tolerance) continue;
+    for (let j = i+1; j < edges.length; j++) {
+      const b = edges[j];
+      if (b.left > a.right + tolerance) break;
+      if (b.face === a.face || b.top < a.bottom - tolerance || b.bottom > a.top + tolerance) continue;
+      const dot = a.dx*b.dx + a.dy*b.dy;
+      if (dot >= 0) continue;
+      const cross = a.dx*(b.y-a.y) - a.dy*(b.x-a.x);
+      if (Math.abs(cross) > tolerance*length || Math.abs(cross + a.dx*b.dy - a.dy*b.dx) > tolerance*length) continue;
+      // Parameterise both height profiles on edge A, then compare on their overlap.
+      const t = (a.dx*(b.x-a.x) + a.dy*(b.y-a.y)) / (length*length);
+      const span = dot / (length*length);
+      const start = Math.max(0, t + span), end = Math.min(1, t);
+      if ((end-start)*length <= tolerance) continue;
+      const at = (u: number) => ({
+        x: a.x+a.dx*u, y: a.y+a.dy*u, first: a.z + u*a.dz, second: b.z + (u-t)*b.dz/span,
+      });
+      const left = at(start), right = at(end);
+      const l = left.first-left.second, r = right.first-right.second;
+      if (Math.max(Math.abs(l), Math.abs(r)) < .001) continue;
+      // If the two pitches exchange sides, split at their meeting point.
+      const cuts = l*r < 0 ? [left, at(start+(end-start)*l/(l-r)), right] : [left,right];
+      for (let k = 1; k < cuts.length; k++) {
+        const p = cuts[k-1], q = cuts[k];
+        const [u,v] = p.first+q.first >= p.second+q.second ? [p,q] : [q,p];
+        const bottom = Math.min(u.first,u.second), top = Math.max(u.first,u.second);
+        const low = Math.min(v.first,v.second), high = Math.max(v.first,v.second);
+        if (high-low > tolerance) roof.push(u.x,u.y,bottom, v.x,v.y,low, v.x,v.y,high);
+        if (top-bottom > tolerance) roof.push(u.x,u.y,bottom, v.x,v.y,high, u.x,u.y,top);
       }
     }
   }
-
-  return roof;
 }
 
 export interface RoofSectionOptions {
@@ -469,119 +314,85 @@ export interface RoofSectionOptions {
   ridge: number;
   roofType: string;
   ridgeAngleDeg: number | null;
-  minSectionArea?: number;
+  holes?: RoofRing[];
   /** Extends walls below ground so sloped terrain never shows a gap. */
   baseDrop?: number;
-  /**
-   * Douglas-Peucker tolerance (metres) applied before roof decomposition.
-   * Smooths detector jitter so blobby rings produce fewer, cleaner planes.
-   */
-  simplifyTolerance?: number;
-  /**
-   * When convex decomposition yields more sections than this, fall back to a
-   * single fitted rectangle for the roof so blobby rings render as one clean
-   * plane instead of a jagged multi-gable mesh.
-   */
-  maxSections?: number;
 }
 
-function perpendicularDistance(
-  point: RoofRing[number],
-  start: RoofRing[number],
-  end: RoofRing[number]
-): number {
-  const dx = end[0] - start[0];
-  const dy = end[1] - start[1];
-  const length = Math.hypot(dx, dy);
-  if (length < 1e-9) return Math.hypot(point[0] - start[0], point[1] - start[1]);
-  return Math.abs(dy * point[0] - dx * point[1] + end[0] * start[1] - end[1] * start[0]) / length;
+/** Clip one convex patch to a half-plane. Cutting the footprint before lifting
+ * it keeps every gable end, courtyard and small return on the original eaves. */
+function below(polygon: RoofRing, difference: (point: RoofRing[number]) => number): RoofRing {
+  const out: RoofRing = [];
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i], b = polygon[(i + 1) % polygon.length];
+    const da = difference(a), db = difference(b);
+    if (da <= 0) out.push(a);
+    if (da * db < 0) {
+      const t = da / (da - db);
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  return out;
 }
 
-function simplifyRing(ring: RoofRing, tolerance: number): RoofRing {
-  if (tolerance <= 0 || ring.length < 5) return ring;
-  const keep = new Array<boolean>(ring.length).fill(false);
-  keep[0] = true;
-  keep[ring.length - 1] = true;
-  const stack: [number, number][] = [[0, ring.length - 1]];
-  while (stack.length > 0) {
-    const [first, last] = stack.pop() as [number, number];
-    let maxDistance = 0;
-    let index = -1;
-    for (let i = first + 1; i < last; i++) {
-      const distance = perpendicularDistance(ring[i], ring[first], ring[last]);
-      if (distance > maxDistance) {
-        maxDistance = distance;
-        index = i;
+/** A continuous fallback for footprints without registered roof planes.
+ * The fitted axes define pitches only. Never substitute the support rectangle
+ * for the actual silhouette, or build a separate pyramid on each convex piece. */
+function fittedParts({ ring, holes = [], eave, ridge, roofType, ridgeAngleDeg }: RoofSectionOptions) {
+  const { points, triangles } = triangulateFootprint(ring, holes);
+  const level = roofType === "flat" || ridge - eave < .05;
+  const angle = ridgeAngleDeg !== null && Number.isFinite(ridgeAngleDeg)
+    ? ridgeAngleDeg * Math.PI / 180 : minAreaRect(ring).angle;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  type Plane = (point: RoofRing[number]) => number;
+  const across: Plane = ([x, y]) => -x * sin + y * cos;
+  const along: Plane = ([x, y]) => x * cos + y * sin;
+  const planes: Plane[] = [];
+  if (level) planes.push(() => ridge);
+  else {
+    const axes = roofType === "gabled" ? [across] : [across, along];
+    const limits = axes.map(axis => {
+      const values = ring.map(axis);
+      return { axis, lo: Math.min(...values), hi: Math.max(...values) };
+    });
+    const slope = (ridge - eave) * 2 / Math.max(.01, Math.min(...limits.map(l => l.hi - l.lo)));
+    for (const { axis, lo, hi } of limits) {
+      planes.push(p => eave + (axis(p) - lo) * slope, p => eave + (hi - axis(p)) * slope);
+    }
+  }
+  const parts: RooflinePart[] = [];
+  for (const indices of triangles) {
+    const triangle = indices.map(index => points[index]);
+    for (const plane of planes) {
+      let patch = triangle;
+      for (const other of planes) {
+        if (plane !== other) patch = below(patch, p => plane(p) - other(p));
+        if (patch.length < 3) break;
       }
-    }
-    if (index !== -1 && maxDistance > tolerance) {
-      keep[index] = true;
-      stack.push([first, index], [index, last]);
+      if (patch.length >= 3) parts.push({ ring: patch, z: patch.map(plane) });
     }
   }
-  const simplified = ring.filter((_, index) => keep[index]);
-  return simplified.length >= 3 ? simplified : ring;
+  return parts;
 }
 
-/**
- * Builds wall and roof vertex positions (metres, x=east, y=north, z=up) for a
- * single footprint. Concave footprints are split into convex roof sections.
- */
-export function buildRoofSections(options: RoofSectionOptions): {
-  wall: number[];
-  roof: number[];
-} {
-  const { ring, eave, ridge, roofType, ridgeAngleDeg } = options;
-  const minSectionArea = options.minSectionArea ?? 3;
-  const simplifiedRing = simplifyRing(ring, options.simplifyTolerance ?? 0);
-  const baseDrop = options.baseDrop ?? 0;
-  const wall: number[] = [];
-  const roof: number[] = [];
-  if (ring.length < 3) return { wall, roof };
-
-  for (let index = 0; index < simplifiedRing.length; index++) {
-    addQuad(
-      wall,
-      simplifiedRing[index],
-      simplifiedRing[(index + 1) % simplifiedRing.length],
-      -baseDrop,
-      eave
-    );
-  }
-
-  if (roofType === "flat" || ridge - eave < 0.4) {
-    addFlatCap(roof, simplifiedRing, ridge);
-    return { wall, roof };
-  }
-
-  let pieces = decomposeConvexRing(simplifiedRing);
-  const maxSections = options.maxSections ?? 0;
-  if (maxSections > 0 && pieces.length > maxSections) {
-    const rect = minAreaRectRing(simplifiedRing);
-    if (rect.length >= 3) {
-      pieces = [rect];
+/** Keep the courtyard normals facing the void irrespective of source winding. */
+export function roofWalls(ring: RoofRing, holes: RoofRing[], base: number, eave: number, parts: RooflinePart[]) {
+  const walls = buildWallStrip(ring, base, eave, parts);
+  for (const hole of holes) {
+    const inner = buildWallStrip(hole, base, eave, parts);
+    for (let i = 0; i < inner.length; i += 9) {
+      walls.push(...inner.slice(i + 6, i + 9), ...inner.slice(i + 3, i + 6), ...inner.slice(i, i + 3));
     }
   }
-  for (const piece of pieces) {
-    if (piece.length < 3) continue;
-    let doubleArea = 0;
-    for (let index = 0; index < piece.length; index++) {
-      const a = piece[index];
-      const b = piece[(index + 1) % piece.length];
-      doubleArea += a[0] * b[1] - b[0] * a[1];
-    }
-    if (Math.abs(doubleArea) / 2 < minSectionArea) continue;
-    const fitted = minAreaRect(piece);
-    const axis =
-      pieces.length === 1 && ridgeAngleDeg !== null
-        ? (ridgeAngleDeg * Math.PI) / 180
-        : fitted.angle;
-    const sectionType =
-      pieces.length === 1 ? roofType : fitted.aspect >= 1.7 ? "gabled" : "hipped";
-    addRoofTent(roof, piece, eave, ridge, axis, sectionType);
-  }
-  if (roof.length === 0) {
-    addFlatCap(roof, ring, ridge);
-  }
-  return { wall, roof };
+  return walls;
+}
+
+export function buildRoofSections(options: RoofSectionOptions) {
+  const { ring, holes = [], eave, baseDrop = 0 } = options;
+  if (ring.length < 3) return { wall: [], roof: [] };
+  const parts = fittedParts(options);
+  return {
+    wall: roofWalls(ring, holes, -baseDrop, eave, parts),
+    roof: buildRooflineMesh(parts, false),
+  };
 }

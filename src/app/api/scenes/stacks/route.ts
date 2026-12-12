@@ -44,7 +44,7 @@ function summarise(stack: string, report: Report): StackSummary {
   };
 }
 
-export async function listStacks(scene: string, imageSha256: string): Promise<StackSummary[]> {
+async function listStacks(scene: string, imageSha256: string): Promise<StackSummary[]> {
   const folder = path.join(process.cwd(), STACKS_FOLDER);
   let names: string[] = [];
   try { names = await readdir(folder); } catch { return []; }

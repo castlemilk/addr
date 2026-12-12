@@ -11,16 +11,15 @@ export default function McpConnect() {
     useState<Awaited<ReturnType<typeof firebaseConnection>>>(null);
   const [details, setDetails] = useState<Details | null>(null),
     [email, setEmail] = useState(""),
-    [error, setError] = useState(""),
+    [requestError, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const state = new URLSearchParams(window.location.search).get("state") ?? "";
+  const validState = /^[A-Za-z0-9_-]{32,256}$/.test(state);
+  const error = validState ? requestError : "Start a new connection from the intended assistant account.";
   useEffect(() => {
+    if (!validState) return;
     let active = true;
     let unsubscribe: (() => void) | undefined;
-    if (!/^[A-Za-z0-9_-]{32,256}$/.test(state)) {
-      setError("Start a new connection from the intended assistant account.");
-      return;
-    }
     Promise.all([
       firebaseConnection(),
       fetch(`${mcpOrigin}/connect/info?state=${encodeURIComponent(state)}`, {
@@ -62,7 +61,7 @@ export default function McpConnect() {
       active = false;
       unsubscribe?.();
     };
-  }, [state]);
+  }, [state, validState]);
   async function approve() {
     const user = connection?.auth.currentUser;
     if (!user || !details) return;
@@ -150,6 +149,8 @@ export default function McpConnect() {
                 </button>
               </>
             )}
+            {/* Standalone Vite page. Leaving the authorisation flow requires a full navigation. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a href="/">Cancel and return to Fieldwork</a>
           </>
         ) : (

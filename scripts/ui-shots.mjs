@@ -5,8 +5,9 @@ import puppeteer from "puppeteer-core";
 const appUrl = process.env.APP_URL || "http://localhost:3008";
 const chromePath = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const pages = [
-  ["home-map", "/"],
-  ["home-studio", "/?lat=-37.79044&lon=145.31252&studio=1"],
+  ["landing", "/"],
+  ["home-map", "/map"],
+  ["home-studio", "/map?address=29790&studio=1"],
   ["reviews", "/reviews?cohort=roof_training_250"],
   ["scenes-hub", "/scenes"],
   ["scene-editor", "/scenes?scene=house-30286&object=37ff5c02f77869d5&kind=building&status=all&layer=edited"],
@@ -39,5 +40,5 @@ const shoot = async (name, path, vw, vh, tag) => {
   await page.close();
 };
 for (const [name, path] of pages) await shoot(name, path, 1440, 900, "desktop");
-for (const [name, path] of pages.filter(([n]) => ["home-map","scenes-hub","scene-editor","processing","queues"].includes(n))) await shoot(name, path, 390, 844, "mobile");
+for (const [name, path] of pages.filter(([n]) => ["landing","home-map","scenes-hub","scene-editor","processing","queues"].includes(n))) await shoot(name, path, 390, 844, "mobile");
 await browser.close();

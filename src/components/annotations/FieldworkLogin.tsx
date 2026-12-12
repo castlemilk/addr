@@ -1,13 +1,13 @@
 "use client";
 
-import { Layers3, LoaderCircle, LockKeyhole, RefreshCw, Settings2 } from "lucide-react";
+import { ArrowLeft, Layers3, LoaderCircle, LockKeyhole, RefreshCw, Settings2 } from "lucide-react";
 import AsciiNeighbourhood from "./AsciiNeighbourhood";
 import GoogleSignIn from "./GoogleSignIn";
 import EmailSignIn from "./EmailSignIn";
 import "./login.css";
 
-export default function FieldworkLogin({ server, loading, unavailable, onConnected, onSettings, onRetry }: {
-  server: string; loading: boolean; unavailable: boolean;
+export default function FieldworkLogin({ mapHref, server, loading, unavailable, onConnected, onSettings, onRetry }: {
+  mapHref?: string; server: string; loading: boolean; unavailable: boolean;
   onConnected: () => void; onSettings: () => void; onRetry: () => void;
 }) {
   return <main className="fw-login">
@@ -24,7 +24,10 @@ export default function FieldworkLogin({ server, loading, unavailable, onConnect
         {!loading && !unavailable && <p className="fw-login-access"><LockKeyhole size={14} aria-hidden="true" />Your signed-in account controls workspace access.</p>}
         <button type="button" className="fw-login-settings" onClick={onSettings}><Settings2 size={15} />Connection settings</button>
       </div>
-      <footer className="fw-login-footer"><span>Fieldwork</span><span>Image review workspace</span></footer>
+      <footer className="fw-login-footer">
+        {mapHref ? <a className="fw-login-settings" href={mapHref}><ArrowLeft size={15} />Back to the property map</a>
+          : <><span>Fieldwork</span><span>Image review workspace</span></>}
+      </footer>
     </div>
     <AsciiNeighbourhood />
   </main>;

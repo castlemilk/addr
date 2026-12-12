@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { reverseGeocode } from "@/lib/geo-engine";
+import { districtNearby } from "@/lib/address-catalogue";
+import { includeDistrict } from "@/lib/address-matches";
 
 export const dynamic = "force-dynamic";
 
@@ -16,11 +18,11 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const lat = parseFloat(latStr);
-  const lon = parseFloat(lonStr);
-  const maxRadiusMeters = radiusStr ? parseFloat(radiusStr) : 300;
+  const lat = Number(latStr.trim() || NaN);
+  const lon = Number(lonStr.trim() || NaN);
+  const maxRadiusMeters = radiusStr ? Number(radiusStr) : 300;
 
-  if (isNaN(lat) || isNaN(lon)) {
+  if (!(Math.abs(lat)<=90 && Math.abs(lon)<=180 && Number.isFinite(maxRadiusMeters) && maxRadiusMeters>0)) {
     return NextResponse.json(
       { error: "Invalid coordinates format for 'lat' or 'lon'" },
       { status: 400 }
@@ -29,7 +31,8 @@ export async function GET(request: NextRequest) {
 
   try {
     const result = reverseGeocode(lat, lon, { maxRadiusMeters });
-    return NextResponse.json(result);
+    const extra = districtNearby({lat,lon},maxRadiusMeters,8);
+    return NextResponse.json(includeDistrict(result,extra,maxRadiusMeters),{headers:{"Cache-Control":"private, no-store"}});
   } catch (err: unknown) {
     console.error("Reverse geocoding error:", err);
     return NextResponse.json(

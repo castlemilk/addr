@@ -1,6 +1,46 @@
-# GeoAU: Offline Australian GPS Address & POI Engine
+# addr
 
-A 100% offline, high-performance reverse geocoding engine and interactive frontend micro-UI for Australian cadastral addresses and commercial Points of Interest (POIs).
+Explore Australian property data by address. Compare roof geometry, building
+footprints, lot boundaries and tree crowns on a map, inspect a site in 3D,
+and use Fieldwork to record corrections.
+
+- The [landing page](http://localhost:3008/) lets visitors compare two layers over
+  an [illustrated site](docs/design/addr-illustrations.md). Shadows and flood
+  extents are examples. The demo does not assess flood risk.
+- The [property map](http://localhost:3008/map) searches the local register
+  and active, numbered Mooroolbark Vicmap addresses. Try
+  [27 Cambridge Road](http://localhost:3008/map?address=29790) or
+  [32 Sheldon Avenue](http://localhost:3008/map?address=50998190&addressUuid=vicmap-addr-50998190&street=1).
+  Open a [shared lookup](http://localhost:3008/?q=32+Sheldon+Ave) to see its matches without choosing an address.
+  Type a street name, unit such as `1309/241 Harbour`, number range such as
+  `188–190 Hull Rd`, or decimal latitude and longitude. Select a search result
+  or click a house number to inspect the site. Dark circles group nearby points.
+  **Copy link** keeps the selected record, elevation and nature strip settings. **Compare area**
+  opens the [property explorer](docs/design/property-explorer.md).
+  A [shared address point](http://localhost:3008/map?lat=-37.81317329406738&lon=144.94316864013672)
+  lets you page through the units or filter by unit and street number, such as
+  `1309/241`. Existing links with map parameters on `/` redirect to `/map`.
+- Turn on **Elevation** at [27 Cambridge Road](http://localhost:3008/map?address=29790&addressUuid=32db808e-1bd3-454c-a020-8512ee05b6e5&elevation=1)
+  to follow the fall from the street. Select **View profile** for point readings
+  or **3D Studio → Slope view** for the building on the hill. The
+  [terrain guide](docs/design/ground-elevation.md) explains how to install,
+  check and interpret the historical Vicmap estimates.
+- **Review analysed layers** opens the linked building in its saved scan.
+  Switch between the aerial and 3D views, use **Filters** to explore objects
+  or open **Tools** on a phone to edit an outline. **Map** returns to the
+  selected address, including when a scan covers neighbouring properties.
+- The [Fieldwork editor](#fieldwork-annotation-workspace) has a separate service and
+  sign-in. Set `NEXT_PUBLIC_FIELDWORK_URL` before building to link to a self-hosted
+  workspace. The default opens the hosted Fieldwork app.
+
+The local and district registers overlap. The lookup skips district rows that
+already have an exact local link. Several remaining records can describe the
+same site. District identifiers stay separate from local editing and review IDs.
+Run `task verify:lookup` against the running app and installed registers to check
+the search, pin selection, history and mobile screens.
+
+Address and place searches can use a local index. Aerial images, hosted
+workspaces and optional services need access to their respective providers.
 
 Built as a **Go 1.27 microservice** using **Buf v2** and **Connect-Go**, serving a **Connect-ES** Next.js frontend with embedded **SQLite R\*Tree & FTS5**.
 
@@ -46,9 +86,9 @@ Built as a **Go 1.27 microservice** using **Buf v2** and **Connect-Go**, serving
 
 ### 2. Start the Connect-ES Frontend
 ```bash
-NEXT_PUBLIC_GEO_SERVICE_URL=http://localhost:8085 pnpm run start -p 3004
+NEXT_PUBLIC_GEO_SERVICE_URL=http://localhost:8085 pnpm run start -p 3008
 ```
-Open [http://localhost:3004](http://localhost:3004) in your browser.
+Open [http://localhost:3008](http://localhost:3008) in your browser.
 
 ---
 
@@ -75,19 +115,26 @@ task models         # download ONNX models, e.g. task models -- --presets hot-bu
 task tiles          # batch-build building tiles, e.g. task tiles -- --bbox 145.308,-37.797,145.320,-37.786 --zooms 16 --heights
 task addresses      # extract per-address roof records, e.g. task addresses -- --bbox 145.308,-37.797,145.320,-37.786
 task verify:ui      # headless Chrome smoke test: tiles, roof meshes, Deep 3D Studio (screenshots in /tmp/addr-verify)
+task verify:journey # desktop and mobile search, outline inspection, sharing, 3D and scene selection
+task verify:boundaries # synthetic CRM edits, touch drawing and save recovery
+task verify:fieldwork-editing  # local browser fixtures for image, map and scene editing
 task ml             # run the realtime tile generator in the foreground
 ```
 
-Ports default to Go `8085`, ML `8090`, web `3004` and can be overridden per run:
+Ports default to Go `8085`, ML `8090`, web `3008` and can be overridden per run:
 `SERVER_PORT=9000 ML_PORT=9001 WEB_PORT=9002 task start`. PID files and logs live in `.run/`.
 `task start` wires the Go service to the ML sidecar automatically via
 `TILE_GENERATOR_URL`, so new tiles are generated on demand.
 
 > **Data & models are local-only.** `data/` (tiles, geo DB, scenes, imagery
-> caches — tens of GB), ONNX/SAM3 weights, `bin/` binaries and external
+> caches — about 81 GB), ONNX/SAM3 weights, `bin/` binaries and external
 > reference checkouts are gitignored and regenerated by the tasks below.
+> Since 2026-11-20 the bulk of `data/` and the model weights live on the
+> external drive `/Volumes/gamma-systems-1/addr/`, reached through symlinks, so
+> **that drive must be mounted** before running the pipeline.
 > See [docs/data-and-models.md](docs/data-and-models.md) for the layout,
-> producers and what little is tracked (`data/imagery/*/provenance.json`).
+> where each path now lives, producers, and what little is tracked
+> (`data/imagery/*/provenance.json`).
 
 ---
 
@@ -228,32 +275,32 @@ them into a rebuild with `--sam3` (roofs) and `--sam3-trees` (canopies, prompt
 ### 4. Serve and view
 
 Restart the Go microservice with the generated archive (see above), reload the
-frontend, and enable **3D Building Extrusions** in the layers menu. The
+frontend, and enable **3D buildings** in **Layers**. The
 `local-vector` source exposes a `building` layer with `height`, `min_height`,
 `render_height`, `render_min_height`, `source`, `levels`, `area_m2`, `kind`,
 `roof_type`, `eave_height`, `ridge_height`, and `ridge_angle`, plus a `tree`
-layer (AI trees toggle) with the same height fields. In 3D the roof mesh layer
+layer (**Vegetation** toggle) with the same height fields. In 3D the roof mesh layer
 constructs walls plus hipped/gabled/flat roofs from those parameters. Clicking a
 rendered building or canopy shows estimated height, roof model, floors,
 footprint area, and volume, labelled by provenance (AI / OSM / OSM+AI).
 
-The **Deep 3D Studio** (opened from the map controls) resolves the selected
-address against `address-roofs.json` (falling back to tile features), then
-renders the real extracted roof mesh — convex-section decomposition of the roof
-footprint with walls at eave height and hipped/gabled/flat planes — alongside the
-satellite-displaced heightfield. The heightfield and the roof mesh share one
-scene scale and vertical gain; the heightfield is carved flat under the
-footprint so the reconstruction never z-fights the displacement, and the mesh
-is the roof you see (the bump remains for footprints without a mesh). The metrics panel reports the
-extracted roof area, eave, ridge, pitch, and volume for that address, and the
-kind badge (`HOUSE`, `UNITS`, `BUSINESS`, ...) comes from the per-address
-classification. If the map selection did not resolve a footprint, the studio
-itself falls back to the nearest per-address record (45 m), and when nothing
-exists it says so instead of silently rendering terrain (presets always show
-that notice; roof-mesh triangle counts are logged as `[Deep3D]`). Drag with the
-left mouse button to orbit (or use the rotate/auto-orbit buttons below the
-viewport); the main map rotates with the new rotate buttons or right-drag, in
-both 2D and 3D modes.
+[Deep 3D Studio](http://localhost:3008/map?address=29790&studio=1) resolves the
+selected address against `address-roofs.json`. If the selected unit has no extracted
+roof, the viewer explains the gap and keeps the site imagery available. An
+unlabelled map point can use a nearby record within 45 m or a mapped footprint.
+The viewer identifies the source.
+
+Drag to orbit, use **Top** to compare the roof with the aerial, or hide the model
+to inspect the imagery. **Try a different roof** previews shape and height changes
+in memory. **Restore extracted model** returns to the saved geometry. The model footprint
+and the area estimated from a saved scene can differ. Optional vegetation and
+surface relief are visual estimates. The vertical scale changes the rendering
+without changing the source measurements.
+
+Use **Tree crown outlines** to see the mapped crowns overlapping the lot, including
+those with centres outside it. **Sun and shadows** lets you change the sun's
+bearing and elevation. Select **Clay** to see the building's shadow without
+the shadows in the photo. This is an illustrative preview for a single building.
 
 ### 5. Realtime generation (no pre-build required)
 
@@ -475,7 +522,7 @@ record, CRM state, tile context, and renders:
   roof (red), canopies (teal), CRM overrides (orange/green/blue), neighbouring
   footprints (grey), address pin, and scale bar
 - `data/reviews/<address_id>/3d.png` — the Deep 3D Studio view of the extracted
-  roof mesh (via the `/?lat=&lon=&studio=1` deep link and `scripts/studio-shot.mjs`)
+  roof mesh (via the `/map?lat=&lon=&studio=1` deep link and `scripts/studio-shot.mjs`)
 - `metadata.json` — the full record + CRM metadata/overrides/POIs
 
 ```bash
@@ -558,11 +605,15 @@ Local development needs no keys: `task start` runs the Go service with
 audited as `local`). Keys above are for deployments or for exercising RBAC
 locally — restart the server without the flag to require them again.
 
-In the web UI open **Address CRM** from the address card, paste the key, and
-edit metadata, POIs, and boundaries. Drawing hides the panel, lets you click
-the boundary on the map (Finish / Esc), and saves to `crm_features`; the tile
-archive is never mutated — overrides live in SQLite (`crm_*` tables) alongside
-G-NAF addresses.
+Open **Address CRM** from the address card. Sign in under **CRM access** if
+required. Use the shortcuts to reach the address details, boundaries or places.
+To draw, place points on the map, then select the first point or **Finish** to
+save. Backspace removes the last point and Escape cancels the drawing.
+
+The pencil opens a boundary on the aerial. Choose the building part or interior
+gap, then drag or nudge individual points. You can switch to the street map,
+undo or redo, and retry a failed save with the draft still open. Overrides are
+stored in `crm_features` in SQLite. The tile archive stays unchanged.
 
 ## 🧪 Testing the Go Microservice
 
@@ -576,7 +627,7 @@ fails on page errors or missing tile requests:
 
 ```bash
 task verify:ui                 # screenshots written to /tmp/addr-verify
-APP_URL=http://localhost:3004 CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node scripts/verify-map.mjs
+APP_URL=http://localhost:3008 CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node scripts/verify-map.mjs
 ```
 
 Tests adhere to `skunkworq-skills/go-best-practices` using Go 1.27 `t.Attr` structured attributes:
@@ -738,3 +789,18 @@ imagery, saved reviews and analysis. See the [handover](docs/annotation/handover
 for login and final validation, the [sync guide](docs/annotation/sync.md) for
 resumable uploads and incremental feedback retrieval, and the
 [parity report](docs/annotation/mooroolbark-parity.md) for verification evidence.
+
+Select a mark and use **Focus** to fit it in the canvas or **Isolate** to hide
+other marks. Toggle **Marks** to compare with the source image. In the image
+editor, hold Space to pan while drawing. Finish a polygon with Enter or by
+selecting its first point. Drag a midpoint to add a vertex, or Shift-drag to
+move the edge. Select a vertex to edit its coordinates, nudge it with the arrow
+keys or remove it with Backspace. From a focused vertex, Page Up and Page Down
+move between points. Home and End jump to the first and last points. Tab moves
+to the next midpoint when visible, then to the point editor. Escape cancels a
+drag. Save with Ctrl/Cmd+S.
+
+On a phone, expand the canvas from the item header. Use two fingers to zoom
+and pan the image without changing a mark. Open the inspector for
+labels, review notes and item navigation. Original predictions and preserved
+revisions remain read-only. Human decisions and agent assessments are separate.

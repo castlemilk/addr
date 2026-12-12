@@ -1,4 +1,6 @@
 "use client";
+
+import { EaveCornerMarks, FieldworkEave, GableJoinMarks, ParallelFoldMarks, RaisedStepMarks, RoofDrawingOptions, WingReviewMarks, WingReviewToggle, RoofFaceMarks, RoofFaceSummary, TerraceStepMarks } from "./RoofNetworkComparison";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import MetricInput from "@/components/reviews/MetricInput";
 import { carPlan } from "@/lib/scene-car";
@@ -11,6 +13,7 @@ import { initialImageFrame, initialViewRings, windowLotPfi } from "@/lib/scene-i
 import { currentRoofLineEdits } from "@/lib/roof-line-edits";
 import { minAreaRectRing, type RoofRing } from "@/lib/roof-geometry";
 import { ROOF_LINE_COLORS, roofImageLines } from "@/lib/scene-roof-lines";
+import { isShapeDrawing, type RoofNetworkView } from "./useSceneRoofNetwork";
 import type { SquaredCandidate } from "@/lib/queues";
 import { PARCEL_SOURCE, parcelBoundsIssue, parcelGeometryGroups, parcelImagePolygons, parcelLabelPoint, parcelLotLabel, parcelLotSentence, parcelNearOutline, parcelOutlineSummary, parcelsTouchingOutline, sceneGeoBounds, sceneParcelBounds } from "@/lib/property-parcels";
 import { usePropertyParcels } from "./usePropertyParcels";
@@ -27,6 +30,8 @@ import {
   type ScenePoint,
 } from "@/lib/scene-types";
 interface Props {
+  foldNetwork?: RoofNetworkView;
+  imageFirst?: boolean;
   scene: SceneModelSnapshot;
   image: string;
   objects: SceneObject[];
@@ -56,6 +61,8 @@ interface Props {
 /** localStorage key of the squared-candidate overlay toggle; default off (Step 6 of the CP20 spec: default-on is decided by numbers later). */
 export const SQUARED_CANDIDATE_KEY = "scene.showSquaredCandidate";
 export default function SceneCanvas({
+  foldNetwork,
+  imageFirst = false,
   scene,
   image,
   objects,
@@ -175,10 +182,24 @@ export default function SceneCanvas({
     const pending=ringGesture.current;showPreview(null);
     if(pending&&current&&pending.id===current.id&&pending.boundary===activeBoundary&&JSON.stringify(pending.ring)!==JSON.stringify(committedRing))updateBoundary(pending.ring);
   };
-  const displayed=layer==="model"?original.find(o=>o.id===selected):current;
-  const roofLines=roofImageLines(displayed,scene.meters_to_pixel);
+  const selectedObject=layer==="model"?original.find(o=>o.id===selected):current;
+  const modelNetwork=layer==="model" && selectedObject && !currentRoofLineEdits(selectedObject) ? foldNetwork : undefined;
+  const networkDrawing=modelNetwork?.drawing;
+  // This transform belongs to the photographed view only. Saved objects,
+  // parcel comparisons and all editable vertices stay in their map frame.
+  const registration=modelNetwork?.view==="shadoweaves" || modelNetwork?.view==="layeredpitches" || modelNetwork?.view==="sidepitches" || modelNetwork?.view==="jointpitches" || modelNetwork?.view==="branchplanes" || modelNetwork?.view==="shadowplanes" || modelNetwork?.view==="planeintersections" ? networkDrawing?.modelRetrace?.planeIntersections?.alignment : null;
+  const roofTransform=registration ? `translate(${registration.offset.join(" ")})` : undefined;
+  const eave=networkDrawing?.outlineBasis;
+  const automaticEave=networkDrawing?.automaticEave;
+  const fittedEave=modelNetwork?.eaveKeypoints?.applied ? modelNetwork.eaveKeypoints : undefined;
+  const activeEave=eave?.ring ? eave : fittedEave ?? automaticEave;
+  const displayed=selectedObject && activeEave?.ring ? {...selectedObject, ring:activeEave.ring, holes:activeEave.holes ?? []} : selectedObject;
+  const savedRoofLines=roofImageLines(displayed,scene.meters_to_pixel);
+  const roofLines=modelNetwork?.lines?.map(l=>({a:l.points[0],b:l.points[1],kind:l.kind,reviewOnly:l.reviewOnly,inferredUnderCanopy:l.inferredUnderCanopy}))
+    ?? (modelNetwork?.loading ? [] : savedRoofLines);
   const roofVisible=mode==="review"&&!drawing&&!!displayed&&visible.has(displayed.kind)
-    &&(!objectIds||objectIds.has(displayed.id))&&!["rejected","superseded"].includes(displayed.status)&&roofLines.length>0;
+    &&(!objectIds||objectIds.has(displayed.id))&&!["rejected","superseded"].includes(displayed.status)
+    &&(roofLines.length>0 || modelNetwork?.canCompare || modelNetwork?.loading);
   const solar=useMemo(()=>{
     const items=layer==="model"?original:objects,object=items.find(o=>o.id===selected);
     return object?.kind==="solar_panel"?roofMount(object,items,scene.pixel_to_meters).solar:null;
@@ -207,7 +228,7 @@ export default function SceneCanvas({
   const nearbyParcel=parcelNearOutline(parcels.data?.features||[],displayed?.ring||[],scene);
   // Unit rows sit across several lots: list every lot under the outline (allocation context, not ownership)
   // and draw each distinct polygon once, so stacked strata lots do not pretend to be unit cuts.
-  const touchingLots=parcelsTouchingOutline(parcels.data?.features||[],displayed?.ring||[],scene);
+  const touchingLots=parcelsTouchingOutline(parcels.data?.features||[],displayed?.ring||[],scene,.02,displayed?.holes);
   const parcelGroups=parcelGeometryGroups(parcels.data?.features||[]);
   const touchingIds=new Set(touchingLots.map(t=>t.feature.id));
   const outlineSummary=parcelOutlineSummary(touchingLots);
@@ -255,14 +276,15 @@ export default function SceneCanvas({
   // `root` is the scene svg, taken from the event (never the ref, which render must not read).
   const objectBeneath = (e: React.MouseEvent, root: Element | null) =>
     root ? sceneObjectBeneath(sceneObjectStack(document.elementsFromPoint(e.clientX, e.clientY), root), selected) : undefined;
-  const echoSource = layer === "model" ? original.find(o => o.id === selected) : current && previewRing ? withRing(current, previewRing) : current;
+  const echoSource = layer === "model" ? displayed : current && previewRing ? withRing(current, previewRing) : current;
   const selectedEcho = echoSource && paintable(echoSource) ? echoSource : null;
   const render = (items: SceneObject[], baseline = false) =>
     scenePaintOrder(items.filter(paintable), baseline || layer === "model" ? paintAreas.model : paintAreas.edited)
       .map((o) => (
         <path
           key={`${baseline ? "model" : "edit"}-${o.id}`}
-          d={scenePathData(o)}
+          transform={o.id===selected && !baseline ? roofTransform : undefined}
+          d={scenePathData(o.id === selected && activeEave?.ring && displayed ? displayed : o)}
           fillRule="evenodd"
           fill={
             baseline
@@ -295,6 +317,80 @@ export default function SceneCanvas({
           </title>
         </path>
       ));
+  const overlays = (
+    <>
+      {parcelQuery&&<div className="scene-parcel-controls" data-parcel-registration={geo?.registration}>
+        <label><input type="checkbox" checked={showParcels} onChange={e=>{setShowParcels(e.target.checked);setParcelFocus(null);}}/>Property boundaries <span aria-hidden="true">┄</span></label>
+        {showParcels&&<>
+          <span role="status">{parcels.pending?"Loading Vicmap…":parcels.error?"Boundaries unavailable":nearbyParcel?`Nearby lot ${nearbyParcel.properties.spi}`:outlineSummary?outlineSummary:parcels.data?.features.length?"Surrounding parcels":"No parcels in this area"}{fittedFrame&&!parcels.pending&&!parcels.error?" Boundaries placed from the fitted cohort frame; alignment unverified.":""}</span>
+          {lotSentence&&<p className="scene-lot-sentence" data-testid="scene-lot-sentence">{lotSentence}</p>}
+          {fittedFrame&&lotFrameSentence&&<p className="scene-lot-sentence scene-lot-frame" data-testid="scene-lot-frame">{lotFrameSentence}</p>}
+          {canFitParcel&&<button className="review-button" disabled={mode!=="review"||drawing||disabled} aria-pressed={fittingParcel} onClick={()=>{setInitialView(false);setParcelFocus(fittingParcel?null:selected);setZoom(1);}}>{touchingLots.length>1&&!nearbyParcel?"Fit lots":"Fit parcel"}</button>}
+          {contextUrl&&onExpand&&canFitParcel&&<button className="review-button" disabled={mode!=="review"||drawing||disabled} onClick={onExpand}>Analyse surrounding area</button>}
+          {parcels.error&&<button className="review-button" onClick={parcels.retry}>Retry boundaries</button>}
+          <details><summary>Source</summary><div>
+            <a href={PARCEL_SOURCE.url} target="_blank" rel="noreferrer">Vicmap Parcel</a> · {PARCEL_SOURCE.attribution} · <a href={PARCEL_SOURCE.license_url} target="_blank" rel="noreferrer">CC BY 4.0</a>.
+            <p>Approved surface parcels. Land boundaries, separate from roof outlines. Proximity is a viewing aid; shared lots can contain multiple addresses.</p>
+            {parcels.data&&<p>Retrieved {new Date(parcels.data.retrieved_at).toLocaleDateString("en-AU")}. Geometry reprojected to the saved image frame.</p>}
+            {fittedFrame&&<p data-testid="scene-parcel-fitted-note">Cohort frame registration is fitted from the CRM roof by least squares, not from a tile capture; boundaries may sit a few pixels off.</p>}
+            <p>Vicmap Parcel carries separate unit polygons but no stacked-strata cuts, fence lines, party walls, building envelopes or easements. Fence lines are not a data download; they would need an imagery line detector.</p>
+            {nearbyParcel&&<p>PFI {nearbyParcel.properties.pfi} · {nearbyParcel.properties.horizontal_uncertainty_m===null?"Source positional uncertainty unavailable":`Source positional uncertainty: ${nearbyParcel.properties.horizontal_uncertainty_m} m`}. Imagery alignment may differ.</p>}
+            {touchingLots.length>1&&<p>{touchingLots.length} lots under this outline: {touchingLots.map(t=>`${parcelLotLabel([t.feature])} ${Math.round(t.share*100)}%`).join(", ")}. Lot cuts are allocation edges, not roof folds; stacked lots share one polygon in Vicmap Parcel and carry no unit cuts.</p>}
+            {parcels.error&&<p role="alert">{parcels.error}</p>}
+          </div></details>
+        </>}
+      </div>}
+      {roofVisible && <div className="scene-roof-legend">
+        <label><input type="checkbox" checked={showRoofStructure} onChange={e=>setShowRoofStructure(e.target.checked)} /> Show roof structure</label>
+        {showRoofStructure && <span aria-label="Roof structure legend">
+          <span style={{color:ROOF_LINE_COLORS.ridge}}>{modelNetwork?.crests ? "Ridges" : "Ridges / apexes"}</span>
+          {modelNetwork?.crests && <span style={{color:"#ffd65a"}}>Apex points</span>}
+          <span style={{color:ROOF_LINE_COLORS.hip}}>Hips</span>
+          <span style={{color:ROOF_LINE_COLORS.valley}}>Valleys</span>
+        </span>}
+        {modelNetwork && <RoofDrawingOptions network={modelNetwork} label="Main roof drawing"/>}
+          {registration && <small>Photo alignment · {Math.hypot(...registration.metres).toFixed(2)} m · map unchanged</small>}
+        {modelNetwork && <FieldworkEave network={modelNetwork}/>}
+        {modelNetwork?.shadowEave && <small data-shadow-eave>Showing the main pitched roof only. Adjoining surfaces need review. The saved building outline is unchanged.</small>}
+        {!!modelNetwork?.eaveKeypoints?.corners?.length && <small data-corner-legend>Squares mark eave corners. {fittedEave?.inferredSpans?.length ? "Dashed green eaves meet at an estimated corner beneath foliage. " : fittedEave ? "Orange marks corners moved off shadow. " : ""}Dark squares need review.</small>}
+        {modelNetwork && <WingReviewToggle network={modelNetwork}/>}
+        {modelNetwork?.hasCrestReview && <label><input type="checkbox" data-crest-review checked={modelNetwork.reviewingCrests}
+          onChange={e=>modelNetwork.setReviewingCrests(e.target.checked)}/> Include lower-confidence candidates</label>}
+        {!!modelNetwork?.gableJoins.length && <span>Dotted white · Gable abutment</span>}
+        {!!modelNetwork?.parallelChecks.length && <span style={{color:"#ffac5e"}}>Amber diamond · Check nearby roof lines</span>}
+        {!!modelNetwork?.availableSeams?.length && <label><input type="checkbox" aria-label={modelNetwork.competingTraces ? "Competing review traces" : "Unclassified seams"} checked={modelNetwork.showSeams}
+          onChange={e=>modelNetwork.setShowSeams(e.target.checked)}/> {modelNetwork.competingTraces ? "Competing review traces" : "Unclassified seams"}</label>}
+        {!!modelNetwork?.valleyCheckCount && <span style={{color:"#ffb85a"}}>Dashed amber · {modelNetwork.valleyCheckCount} possible {modelNetwork.valleyCheckCount === 1 ? "valley" : "valleys"}</span>}
+        <small>{displayed && currentRoofLineEdits(displayed) ? "Your roof line feedback · 3D surfaces remain estimates"
+          : modelNetwork?.loading ? "Checking the original aerial…"
+          : modelNetwork?.error ? (modelNetwork.view === "direct" || modelNetwork.crests ? "Model drawing unavailable" : "Saved estimate · aerial check unavailable")
+          : modelNetwork?.view === "model" && modelNetwork.roofForm && modelNetwork.roofForm.family !== "pitched" ? <RoofFaceSummary network={modelNetwork}/>
+          : isShapeDrawing(modelNetwork?.view) || modelNetwork?.view==="continuousv44" || modelNetwork?.view==="continuousvalleys" || modelNetwork?.view==="gablelength" || modelNetwork?.view==="simplegables" || modelNetwork?.view==="bendguard" || modelNetwork?.view==="bendvalleys" || modelNetwork?.view==="crestproposal" || modelNetwork?.view==="crestrepair" || modelNetwork?.view==="jointroof" || modelNetwork?.view==="facequality" || modelNetwork?.view==="facevalleys" || modelNetwork?.view==="creaseroles" || modelNetwork?.view==="roofjoins" || modelNetwork?.view==="roofgeometry" || modelNetwork?.view==="faces" || modelNetwork?.view==="segments" || modelNetwork?.view==="wingaxes" || modelNetwork?.view==="wingridges" || modelNetwork?.view==="wingguard" || modelNetwork?.view==="valleyends" || modelNetwork?.view==="valleyjoins" || modelNetwork?.view==="valleyspan" || modelNetwork?.view==="valleyguard" || modelNetwork?.view==="valleyedges" || modelNetwork?.view==="valleycoverage" || modelNetwork?.view==="missingvalleys" || modelNetwork?.view==="missingvalleywide" ? <RoofFaceSummary network={modelNetwork}/>
+          : modelNetwork?.view==="gables" ? "Gable junctions · v23.1"
+          : modelNetwork?.view==="weighted" ? "Learned valleys · v24"
+          : modelNetwork?.view==="steps" ? "Stepped roof ridges · v19"
+          : modelNetwork?.view==="axes" ? "Single ridge and valley lines · v18"
+          : modelNetwork?.view==="guarded" ? "Nearby lines with endpoint checks · v17.1"
+          : modelNetwork?.view==="consensus" ? "Parallel lines with endpoint review · v17"
+          : modelNetwork?.view==="endpoints" ? "Endpoint-checked lines · v16"
+          : modelNetwork?.view==="distinct" ? "Parallel-line review · v15"
+          : modelNetwork?.view==="recovery" ? "Ridges and valleys · v14"
+          : modelNetwork?.view==="continuity" ? "Ridges and valleys · v13"
+          : modelNetwork?.view==="wings" ? "Roof wing ridges · v11"
+          : modelNetwork?.view==="detail" ? "Detailed ridge, hip and apex detector · v10"
+          : modelNetwork?.view==="crests" ? "Ridge, hip and apex detector · v9"
+          : modelNetwork?.view==="direct" ? "Direct valley detector · experimental"
+          : modelNetwork?.view==="model" ? networkDrawing?.modelDrawing?.strategy==="augmented"
+            ? "AI model · image-supported additions to the earlier geometry" : networkDrawing?.modelDrawing?.strategy==="geometry"
+            ? "Image-only comparison · earlier geometry retained" : "AI model · visible folds from this aerial · partial drawing"
+          : networkDrawing?.foldAudit?.needsRetrace ? "Junction needs a fresh trace · several branches have weak image support"
+          : networkDrawing?.status==="image_reviewed" && modelNetwork?.view==="proposal" ? "AI retrace · dashed white seams need a human check"
+          : modelNetwork?.canCompare && modelNetwork.view==="saved" ? "Earlier model estimate"
+          : networkDrawing?.status==="optical_fit" ? "Estimated from the original aerial"
+          : "Roof shape estimate · adjust with Edit roof lines"}</small>
+      </div>}
+    </>
+  );
   return (
     <div className={`scene-canvas-panel${contextUrl ? " has-map-context" : ""}${parcelQuery ? " has-parcel-context" : ""}`}>
       <div className="scene-canvas-tools">
@@ -335,36 +431,7 @@ export default function SceneCanvas({
           </button>
         </div>
       </div>
-      {parcelQuery&&<div className="scene-parcel-controls" data-parcel-registration={geo?.registration}>
-        <label><input type="checkbox" checked={showParcels} onChange={e=>{setShowParcels(e.target.checked);setParcelFocus(null);}}/>Property boundaries <span aria-hidden="true">┄</span></label>
-        {showParcels&&<>
-          <span role="status">{parcels.pending?"Loading Vicmap…":parcels.error?"Boundaries unavailable":nearbyParcel?`Nearby lot ${nearbyParcel.properties.spi}`:outlineSummary?outlineSummary:parcels.data?.features.length?"Surrounding parcels":"No parcels in this area"}{fittedFrame&&!parcels.pending&&!parcels.error?" Boundaries placed from the fitted cohort frame; alignment unverified.":""}</span>
-          {lotSentence&&<p className="scene-lot-sentence" data-testid="scene-lot-sentence">{lotSentence}</p>}
-          {fittedFrame&&lotFrameSentence&&<p className="scene-lot-sentence scene-lot-frame" data-testid="scene-lot-frame">{lotFrameSentence}</p>}
-          {canFitParcel&&<button className="review-button" disabled={mode!=="review"||drawing||disabled} aria-pressed={fittingParcel} onClick={()=>{setInitialView(false);setParcelFocus(fittingParcel?null:selected);setZoom(1);}}>{touchingLots.length>1&&!nearbyParcel?"Fit lots":"Fit parcel"}</button>}
-          {contextUrl&&onExpand&&canFitParcel&&<button className="review-button" disabled={mode!=="review"||drawing||disabled} onClick={onExpand}>Analyse surrounding area</button>}
-          {parcels.error&&<button className="review-button" onClick={parcels.retry}>Retry boundaries</button>}
-          <details><summary>Source</summary><div>
-            <a href={PARCEL_SOURCE.url} target="_blank" rel="noreferrer">Vicmap Parcel</a> · {PARCEL_SOURCE.attribution} · <a href={PARCEL_SOURCE.license_url} target="_blank" rel="noreferrer">CC BY 4.0</a>.
-            <p>Approved surface parcels. Land boundaries, separate from roof outlines. Proximity is a viewing aid; shared lots can contain multiple addresses.</p>
-            {parcels.data&&<p>Retrieved {new Date(parcels.data.retrieved_at).toLocaleDateString("en-AU")}. Geometry reprojected to the saved image frame.</p>}
-            {fittedFrame&&<p data-testid="scene-parcel-fitted-note">Cohort frame registration is fitted from the CRM roof by least squares, not from a tile capture; boundaries may sit a few pixels off.</p>}
-            <p>Vicmap Parcel carries separate unit polygons but no stacked-strata cuts, fence lines, party walls, building envelopes or easements. Fence lines are not a data download; they would need an imagery line detector.</p>
-            {nearbyParcel&&<p>PFI {nearbyParcel.properties.pfi} · {nearbyParcel.properties.horizontal_uncertainty_m===null?"Source positional uncertainty unavailable":`Source positional uncertainty: ${nearbyParcel.properties.horizontal_uncertainty_m} m`}. Imagery alignment may differ.</p>}
-            {touchingLots.length>1&&<p>{touchingLots.length} lots under this outline: {touchingLots.map(t=>`${parcelLotLabel([t.feature])} ${Math.round(t.share*100)}%`).join(", ")}. Lot cuts are allocation edges, not roof folds; stacked lots share one polygon in Vicmap Parcel and carry no unit cuts.</p>}
-            {parcels.error&&<p role="alert">{parcels.error}</p>}
-          </div></details>
-        </>}
-      </div>}
-      {roofVisible && <div className="scene-roof-legend">
-        <label><input type="checkbox" checked={showRoofStructure} onChange={e=>setShowRoofStructure(e.target.checked)} /> Show roof structure</label>
-        {showRoofStructure && <span aria-label="Roof structure legend">
-          <span style={{color:ROOF_LINE_COLORS.ridge}}>Ridges / apexes</span>
-          <span style={{color:ROOF_LINE_COLORS.hip}}>Hips</span>
-          <span style={{color:ROOF_LINE_COLORS.valley}}>Valleys</span>
-        </span>}
-        <small>{displayed && currentRoofLineEdits(displayed) ? "Your roof line feedback · 3D surfaces remain estimates" : "Roof shape estimate · adjust with Edit roof lines"}</small>
-      </div>}
+      {!imageFirst && overlays}
       <div className="scene-image-scroll" ref={scroll}>
         <div
           className="scene-swipe-surface"
@@ -481,17 +548,43 @@ export default function SceneCanvas({
             {render(layer === "model" ? original : previewRing && current ? objects.map(o => o.id === current.id ? withRing(o, previewRing) : o) : objects)}
             {/* The selected outline again on top of the stack: an echo that never takes a click (no data-object-id, pointer-events none),
                 so a selected road reads above the cars and trees painted over it while they stay clickable. */}
-            {selectedEcho && <path className="scene-selected-echo" d={scenePathData(selectedEcho)} fill="none" stroke={CLASS_COLORS[selectedEcho.kind]}
+            {selectedEcho && <path className="scene-selected-echo" transform={roofTransform} d={scenePathData(selectedEcho)} fill="none" stroke={CLASS_COLORS[selectedEcho.kind]}
               strokeWidth={2.7} vectorEffect="non-scaling-stroke" pointerEvents="none" aria-hidden="true" />}
             {candidateVisible&&candidateRing&&<path className="scene-squared-candidate" data-testid="scene-squared-candidate" pointerEvents="none" fill="none" stroke="#67d7e7" strokeWidth={2} strokeDasharray="7 4" vectorEffect="non-scaling-stroke"
               d={`M${candidateRing.map(p=>p.join(",")).join("L")}Z`}>
               <title>{`Squared candidate · model estimate, not applied${squaredCandidate?.iou!=null?` · IoU ${squaredCandidate.iou.toFixed(2)} with the stored outline`:""}${squaredCandidate?.hausdorff_m!=null?` · largest offset ${squaredCandidate.hausdorff_m.toFixed(1)} m`:""}`}</title>
             </path>}
-            {roofVisible && showRoofStructure && <g pointerEvents="none" aria-label="Selected roof structure">
-              {roofLines.map((line,i)=><line key={i} x1={line.a[0]} y1={line.a[1]} x2={line.b[0]} y2={line.b[1]}
+            {roofVisible && showRoofStructure && <g pointerEvents="none" transform={roofTransform} aria-label="Selected roof structure"
+              data-drawing={modelNetwork?.loading ? "loading" : eave && !networkDrawing?.modelRetrace ? "awaiting-eave-fit" : modelNetwork?.view==="direct" || modelNetwork?.crests
+                ? modelNetwork.error ? "unavailable" : networkDrawing ? modelNetwork.view : "loading"
+                : modelNetwork?.view==="model" ? "learned" : modelNetwork?.view==="proposal" && networkDrawing ? networkDrawing.status : "saved"}>
+              <RoofFaceMarks faces={modelNetwork?.roofFaces}/>
+              <TerraceStepMarks steps={modelNetwork?.terraceSteps}/>
+              <TerraceStepMarks steps={modelNetwork?.terraceReview} review/>
+              {modelNetwork?.roofAttachments?.map(cover=><polygon key={cover.id} data-roof-attachment={cover.form}
+                points={cover.ring.map(p=>p.join(",")).join(" ")} fill="#e8c57b" fillOpacity={0.17} pointerEvents="none">
+                <title>Likely single-plane cover · {cover.areaM2.toFixed(1)} m² in plan · pitch unmeasured</title>
+              </polygon>)}
+              <RaisedStepMarks network={modelNetwork} radius={4 / imageScale}/>
+              {automaticEave && <path data-automatic-eave d={scenePathData(automaticEave)} fill="none" stroke="#ffcd65"
+                strokeDasharray="5 4" strokeWidth={2} vectorEffect="non-scaling-stroke"><title>Automatic eave from the aerial</title></path>}
+              {roofLines.map((line,i)=><line key={i} data-fold-kind={line.kind} data-inferred-end={"inferredUnderCanopy" in line && line.inferredUnderCanopy || undefined} data-review-only={"reviewOnly" in line && line.reviewOnly || undefined} x1={line.a[0]} y1={line.a[1]} x2={line.b[0]} y2={line.b[1]}
                 stroke={ROOF_LINE_COLORS[line.kind]} strokeWidth={line.kind==="ridge"?2.8:1.8}
-                strokeDasharray={line.kind==="valley"?"5 3":undefined} vectorEffect="non-scaling-stroke">
-                <title>{line.kind === "valley" ? "Valley / saddle line" : line.kind === "ridge" ? "Ridge / apex line" : "Hip line"}</title>
+                strokeDasharray={"reviewOnly" in line && line.reviewOnly ? "3 4" : line.kind==="valley" && !isShapeDrawing(modelNetwork?.view) && modelNetwork?.view!=="continuousv44" && modelNetwork?.view!=="continuousvalleys" ? "5 3" : undefined} vectorEffect="non-scaling-stroke">
+                <title>{"inferredUnderCanopy" in line && line.inferredUnderCanopy ? "Hip inferred from the triangular roof end near tree cover" : line.kind === "valley" ? "Valley / saddle line" : line.kind === "ridge" ? "Ridge / apex line" : "Hip line"}</title>
+              </line>)}
+              {modelNetwork && <EaveCornerMarks network={modelNetwork} radius={3 / imageScale}/>}
+              {modelNetwork?.apexes?.map(p=><circle key={p.id} data-apex-id={p.id} cx={p.point[0]} cy={p.point[1]}
+                r={3.2/imageScale} fill="#ffd65a" stroke="#24221b" strokeWidth={1.2} vectorEffect="non-scaling-stroke">
+                <title>Predicted roof apex</title></circle>)}
+              {modelNetwork?.showWingSuggestions && <WingReviewMarks suggestions={modelNetwork.wingSuggestions} radius={4/imageScale}/>}
+              {modelNetwork && <GableJoinMarks joins={modelNetwork.gableJoins}/>}
+              {modelNetwork && <ParallelFoldMarks pairs={modelNetwork.parallelChecks} size={6/imageScale}/>}
+              {modelNetwork?.seams?.map(seam=><line key={seam.id} data-unclassified={seam.id}
+                x1={seam.points[0][0]} y1={seam.points[0][1]} x2={seam.points[1][0]} y2={seam.points[1][1]}
+                data-possible-valley={seam.possibleKind === "valley" || undefined}
+                stroke={seam.possibleKind === "valley" ? "#ffb85a" : "#f0f1f3"} strokeWidth={1.7} strokeDasharray="3 3" vectorEffect="non-scaling-stroke">
+                <title>{seam.reviewReason ?? (seam.possibleKind === "valley" ? "Possible valley · check the roof step" : "Visible seam · fold type needs a human check")}</title>
               </line>)}
             </g>}
             {directionVisible && frontStart && frontEnd && <g pointerEvents="none" aria-label={`${directionLabel} ${Math.round(directionHeading)} degrees`}>
@@ -752,6 +845,7 @@ export default function SceneCanvas({
           )}
         </div>
       )}
+      {imageFirst && overlays}
     </div>
   );
 }

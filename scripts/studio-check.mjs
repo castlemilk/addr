@@ -12,6 +12,7 @@
 // Requires the web app (task start) and system Chrome. APP_URL/CHROME_PATH env
 // vars override the defaults.
 import puppeteer from "puppeteer-core";
+import { openStudio } from "./open-studio.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -30,7 +31,7 @@ if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
   process.exit(1);
 }
 
-const appUrl = process.env.APP_URL || "http://localhost:3004";
+const appUrl = process.env.APP_URL || "http://localhost:3008";
 const chromePath =
   process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
@@ -58,23 +59,7 @@ try {
     if (message.type() === "error") errors.push(text);
   });
 
-  await page.goto(`${appUrl}/?lat=${lat}&lon=${lon}&studio=1`, {
-    waitUntil: "networkidle2",
-    timeout: 120000,
-  });
-  await page.waitForFunction(
-    () => document.body.textContent?.includes("Deep 3D Satellite Studio") ?? false,
-    { timeout: 60000 }
-  );
-  // Wait for the heightfield pass to finish and the mesh to be rebuilt
-  await page.waitForFunction(
-    () => !(document.body.textContent ?? "").includes("Computing Heightfield"),
-    { timeout: 120000 }
-  );
-  await new Promise((resolve) => setTimeout(resolve, 9000));
-
-  const canvas = await page.$("canvas:not(.maplibregl-canvas)");
-  if (!canvas) throw new Error("studio canvas not found");
+  const canvas = await openStudio(page, appUrl, lat, lon);
   mkdirSync(dirname(out), { recursive: true });
   await canvas.screenshot({ path: out });
   const wallTris = meshLine ? Number(/(\d+) wall tris/.exec(meshLine)?.[1] ?? 0) : 0;

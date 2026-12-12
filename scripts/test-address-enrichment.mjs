@@ -37,7 +37,7 @@ const doc = {
     { scene_id: 'house-29790', object_id: 's1', sub_kind: 'shed', confidence: 'weak', area_m2: 9.2, review_url: 'https://evil.example/phish' },
     { scene_id: 'house-29790', object_id: 'c1', sub_kind: 'container-stack', confidence: 'moderate', area_m2: 60, review_url: null },
   ],
-  solar: { count: 2, area_m2: 18.4 }, trees: { count_on_lot: 3 }, pool: { present: false }, roofs_total: 4, computed_at: '2026-09-26T09:00:00+00:00',
+  solar: { count: 2, area_m2: 18.4 }, trees: { count_on_lot: 3 }, pool: { present: false }, scene_coverage:{tree:'partial',pool:'full'}, roofs_total: 4, computed_at: '2026-09-26T09:00:00+00:00',
 };
 let parsed = lib.parseEnrichment(doc);
 assert.equal(parsed.address_id, 29790); assert.equal(parsed.version, 'address-enrichment-v1'); assert.equal(parsed.property_pfi, '1348074');
@@ -71,7 +71,11 @@ assert.equal(lib.primaryRoofLine(null), null);
 assert.equal(lib.solarLine(parsed.solar), 'Solar: 2 detections, 18 m²');
 assert.equal(lib.solarLine({ count: 1, area_m2: 0 }), 'Solar: 1 detection');
 assert.equal(lib.solarLine({ count: 0, area_m2: 0 }), null, 'no solar means no line');
-assert.deepEqual(lib.lotLines(parsed), ['Trees on the lot: 3', 'Pool: none detected']);
+assert.deepEqual(lib.lotLines(parsed), ['Detected tree crowns centred inside the mapped boundary: 3', 'Pool: none detected']);
+const legacy=lib.parseEnrichment({...doc,scene_coverage:undefined,trees:{count_on_lot:0},roofs_total:0});
+assert.deepEqual(lib.lotLines(legacy),[],'an old zero without a class survey is unknown');
+assert.equal(lib.propertyReviewUrl('/scenes?scene=house-30286&object=roof&address=30286',29790),'/scenes?scene=house-30286&object=roof&address=29790');
+assert.equal(lib.propertyReviewUrl('https://elsewhere.example/',29790),null);
 assert.deepEqual(lib.lotLines({ ...parsed, trees: { count_on_lot: null }, pool: { present: true } }), ['Pool: present (model estimate)']);
 assert.deepEqual(lib.lotLines({ ...parsed, trees: { count_on_lot: null }, pool: { present: null } }), []);
 assert.equal(lib.structureSummary(parsed), '4 roofs: 1 garage, 1 shed, 1 container stack');
@@ -131,12 +135,17 @@ for (const missing of ['1', '0', '999999999999999']) {
   response = await route.GET(request({ address: missing }));
   assert.equal(response.status, 404, `no document means 404 (${missing})`);
   body = await clean(response); assert.match(body.error, /no enrichment/i);
+  const probe = await route.GET(request({ address: missing, optional: "1" }));
+  assert.equal(probe.status, 200, 'the map can check coverage without a failing request');
+  assert.equal(await clean(probe), null);
+
 }
 response = await route.GET(request({ address: '7' })); assert.equal(response.status, 500, 'unparseable JSON is a 500, not a 404');
 body = await clean(response); assert.match(body.error, /malformed/i); assert.match(body.error, /unchanged/i);
 response = await route.GET(request({ address: '8' })); assert.equal(response.status, 500, 'a document without an address id is malformed');
 response = await route.GET(request({ address: '9' })); assert.equal(response.status, 500, 'a directory in place of the file cannot be read');
 body = await clean(response); assert.match(body.error, /could not be read/i);
+assert.equal((await route.GET(request({ address: '7', optional: '1' }))).status, 500, 'optional reads still reject damaged analysis');
 const absent = loadRoute(`${folder}/does-not-exist/addresses`);
 response = await absent.GET(request({ address: '29790' })); assert.equal(response.status, 404, 'an unbuilt enrichment folder answers 404 like a missing file');
 console.log('address enrichment: lenient parser over valid and malformed documents, plain-words allocation, roof, structure, solar and lot copy, and GET /api/address/enrichment (GET-only, force-dynamic, no-store, 400/404/500 without leaks, 200 validated) passed.');

@@ -1,17 +1,73 @@
 import { triangulateFootprint } from "./roof-geometry";
-import type { SceneModel, ScenePoint } from "./scene-types";
+import { ringArea, type SceneModel, type ScenePoint } from "./scene-types";
 
 /** Closed crown surfaces over a conforming triangulation of the captured canopy. */
-export function treeSurfaces(ring: ScenePoint[], model: SceneModel, holes: ScenePoint[][] = []) {
+export function treeSurfaces(ring: ScenePoint[], model: SceneModel, holes: ScenePoint[][] = [], detail: "map" | "editor" = "editor") {
   const points: ScenePoint[] = [], indices = new Map<string, number>(), triangles: number[][] = [];
+  const boundaries=[ring,...holes];
+  const distance = (p: ScenePoint) => {
+    let nearest=Infinity;
+    for(const boundary of boundaries)for(let i=0;i<boundary.length;i++) {
+      const a=boundary[i],b=boundary[(i+1)%boundary.length],dx=b[0]-a[0],dy=b[1]-a[1];
+      const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy || 1)));
+      nearest=Math.min(nearest,(p[0]-a[0]-t*dx)**2+(p[1]-a[1]-t*dy)**2);
+    }
+    return Math.sqrt(nearest);
+  };
+  // Roundoff on boundary subdivision points must not open a hairline seam
+  // between the upper and lower crown surfaces after taking a square root.
+  const distances: number[] = [];
   const add = (p: ScenePoint) => {
     const key = p.map(v => v.toFixed(9)).join(":");
     let index = indices.get(key);
-    if (index === undefined) { index = points.length; indices.set(key, index); points.push(p); }
+    if (index === undefined) {
+      index = points.length;
+      indices.set(key, index);
+      points.push(p);
+      const d = distance(p);
+      distances.push(d < 1e-8 ? 0 : d);
+    }
     return index;
   };
   const middle = (a: ScenePoint, b: ScenePoint): ScenePoint => [(a[0]+b[0])/2, (a[1]+b[1])/2];
+  // A short leaf edge needs no extra samples on a moving map. Split long
+  // interior chords consistently from both sides instead of creating tall,
+  // thin triangles across a crown. Only tessellation changes, never the mask.
+  const map = detail === "map";
+  const subdivisions = map ? 10 : 2;
+  const spacing = map ? Math.max(1.9, Math.sqrt(ringArea(ring)) / 5) : 0;
+  const length2 = (a: ScenePoint, b: ScenePoint) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
   const divide = (a: ScenePoint, b: ScenePoint, c: ScenePoint, depth: number) => {
+    if (map && depth) {
+      const ab = length2(a,b), bc = length2(b,c), ca = length2(c,a);
+      const longest = Math.max(ab,bc,ca);
+      if (longest > spacing * spacing) {
+        const [p,q,r] = ab === longest ? [a,b,c] : bc === longest ? [b,c,a] : [c,a,b];
+        const mid = middle(p,q);
+        divide(p,mid,r,depth-1); divide(mid,q,r,depth-1);
+        return;
+      }
+    }
+    if (map) {
+      // Only a chord joining two boundary vertices needs another height
+      // sample. This edge-local rule makes adjacent faces split identically.
+      const corners = [a,b,c].map(add);
+      const border: number[] = [];
+      for (let i = 0; i < 3; i++) {
+        const p = corners[i], q = corners[(i+1)%3];
+        border.push(p);
+        if (!distances[p] && !distances[q]) border.push(add(middle(points[p],points[q])));
+      }
+      if (border.length === 3 && corners.every(i => distances[i] > 0)) {
+        triangles.push(corners);
+      } else {
+        const center = add([(a[0]+b[0]+c[0])/3, (a[1]+b[1]+c[1])/3]);
+        for (let i = 0; i < border.length; i++) {
+          triangles.push([border[i],border[(i+1)%border.length],center]);
+        }
+      }
+      return;
+    }
     if (depth) {
       const ab=middle(a,b), bc=middle(b,c), ca=middle(c,a);
       divide(a,ab,ca,depth-1); divide(ab,b,bc,depth-1);
@@ -62,25 +118,13 @@ export function treeSurfaces(ring: ScenePoint[], model: SceneModel, holes: Scene
       const a=face[i],b=face[(i+1)%3],split=breaks.get(edgeKey(a,b));
       border.push(...(split?(split[0]===a?split:[...split].reverse()).slice(0,-1):[a]));
     }
-    if(border.length===3)divide(source[face[0]],source[face[1]],source[face[2]],2);
+    if(border.length===3)divide(source[face[0]],source[face[1]],source[face[2]],subdivisions);
     else {
       const center:ScenePoint=[face.reduce((sum,i)=>sum+source[i][0],0)/3,face.reduce((sum,i)=>sum+source[i][1],0)/3];
-      for(let i=0;i<border.length;i++)divide(center,source[border[i]],source[border[(i+1)%border.length]],2);
+      for(let i=0;i<border.length;i++)divide(center,source[border[i]],source[border[(i+1)%border.length]],subdivisions);
     }
   }
-  const boundaries=[ring,...holes];
-  const distance = (p: ScenePoint) => {
-    let nearest=Infinity;
-    for(const boundary of boundaries)for(let i=0;i<boundary.length;i++) {
-      const a=boundary[i],b=boundary[(i+1)%boundary.length],dx=b[0]-a[0],dy=b[1]-a[1];
-      const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy || 1)));
-      nearest=Math.min(nearest,(p[0]-a[0]-t*dx)**2+(p[1]-a[1]-t*dy)**2);
-    }
-    return Math.sqrt(nearest);
-  };
-  // Roundoff on boundary subdivision points must not open a hairline seam
-  // between the upper and lower crown surfaces after taking a square root.
-  const distances=points.map(p=>{const d=distance(p);return d<1e-8?0:d;}), peak=Math.max(0,...distances);
+  const peak=distances.reduce((m,d)=>Math.max(m,d),0);
   if (!peak) return null;
   const anchor=points[distances.indexOf(peak)];
   const height=model.height_m, base=model.base_m, ratio=model.tree?.crown_base_ratio ?? .25;

@@ -1,35 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { search } from "@/lib/geo-engine";
+import { addressSuggestions } from "@/lib/address-catalogue";
+import { combineMatches } from "@/lib/address-matches";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams;
-  const q = searchParams.get("q");
-  const latStr = searchParams.get("lat");
-  const lonStr = searchParams.get("lon");
-  const limitStr = searchParams.get("limit");
-
-  if (!q || q.trim().length === 0) {
-    return NextResponse.json({ results: [] });
-  }
-
-  const lat = latStr ? parseFloat(latStr) : undefined;
-  const lon = lonStr ? parseFloat(lonStr) : undefined;
-  const limit = limitStr ? parseInt(limitStr, 10) : 15;
-
+  const params=request.nextUrl.searchParams;
+  const q=params.get("q")?.trim() ?? "";
+  const send=(results:unknown[],status=200)=>NextResponse.json({results},{status,headers:{"Cache-Control":"private, no-store"}});
+  if (!q) return send([]);
+  const limit=Number(params.get("limit") ?? 15);
+  const point=params.has("lat") || params.has("lon")
+    ? {lat:Number(params.get("lat")?.trim() || NaN),lon:Number(params.get("lon")?.trim() || NaN)} : undefined;
+  if (q.length>128 || !Number.isSafeInteger(limit) || limit<1 ||
+      (point && !(Math.abs(point.lat)<=90 && Math.abs(point.lon)<=180))) return send([],400);
   try {
-    const results = search(q, {
-      lat: !isNaN(lat as number) ? lat : undefined,
-      lon: !isNaN(lon as number) ? lon : undefined,
-      limit,
-    });
-    return NextResponse.json({ results });
-  } catch (err: unknown) {
-    console.error("Search error:", err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to search" },
-      { status: 500 }
-    );
+    const exact=addressSuggestions(q,point);
+    const results=search(q,{ ...point,limit });
+    return send(combineMatches(q,exact,results).slice(0,limit));
+  } catch {
+    return send([],503);
   }
 }

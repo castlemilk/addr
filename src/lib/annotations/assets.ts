@@ -83,3 +83,23 @@ export function useAssetImage(ref?: AssetRef) {
   }, [key]);
   return state.key === key ? state : {};
 }
+
+/** Content-addressed Fieldwork images use the signed-in connection. Public images and editor previews use their own URL. */
+type ImageSource = { url?: string; [key: string]: unknown };
+function imageAsset(source?: ImageSource): AssetRef | "invalid" | undefined {
+  if (!source?.url || typeof window === "undefined") return;
+  const base = new URL(connectionSettings().url || window.location.origin);
+  let address: URL;
+  try { address = new URL(source.url, base); } catch { return; }
+  const match = /^\/api\/v1\/assets\/([a-f0-9]{64})$/.exec(address.pathname);
+  if (address.origin !== base.origin || !match) return;
+  if (address.search || address.hash || (source.sha256 !== undefined && source.sha256 !== match[1])) return "invalid";
+  // The canonical URL also identifies the bytes on older records with no separate hash.
+  return asAsset({ ...source, sha256: match[1] });
+}
+export function useAnnotationImage(source?: ImageSource): { url?: string; error?: string } {
+  const ref = imageAsset(source);
+  const asset = useAssetImage(ref === "invalid" ? undefined : ref);
+  if (ref === "invalid") return { error: "The image address and the saved source do not match." };
+  return ref ? asset : { url: source?.url };
+}

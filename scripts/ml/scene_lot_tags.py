@@ -47,8 +47,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
-from shapely import make_valid
-from shapely.geometry import Point, Polygon, box, shape
+from shapely import make_valid, set_precision
+from shapely.geometry import Point, Polygon, box, mapping, shape
 from shapely.ops import transform, unary_union
 
 from . import eyes_index
@@ -289,10 +289,11 @@ def _polygon_coordinates(geometry):
 
 
 def geometry_key(geometry, digits=DESIGN['coordinate_round']):
-    """Rounded-coordinate key so stacked strata lots (one polygon, several lots) collapse to one group."""
+    """Group coincident parcels across ring starts, winding and multi-part ordering."""
     factor = 10**digits
+    normalized = set_precision(shape(geometry), 1/factor, mode='pointwise').normalize()
     return json.dumps([[[[round(p[0]*factor), round(p[1]*factor)] for p in ring] for ring in polygon]
-                       for polygon in _polygon_coordinates(geometry)])
+                       for polygon in _polygon_coordinates(mapping(normalized))])
 
 
 def lot_label(lots):
@@ -339,7 +340,7 @@ def parcel_groups(scene, parcels):
             entry = groups[key] = {'key': key, 'lots': [], 'polygon': transform(project, geo), 'geometry': geo}
         entry['lots'].append({'pfi': str(props.get('pfi')), 'lot': lot_text(props), 'plan': props.get('plan')})
     for entry in groups.values():
-        entry['lots'].sort(key=lambda lot: lot_order(lot['lot']))
+        entry['lots'].sort(key=lambda lot: (lot_order(lot['lot']), lot['plan'] or '', lot['pfi']))
         entry['lead'] = entry['lots'][0]
         entry['plans'] = sorted({lot['plan'] for lot in entry['lots'] if lot['plan']})
     return list(groups.values())
@@ -363,17 +364,25 @@ def _pct(share):
 
 
 def address_context(groups, seed, frame):
-    """The address lot: lots covering > 10% of the CRM seed roof, else the lot containing the address point."""
+    """Locate an address on the map. Competing evidence may identify only a plan or a stack."""
     context = {'plan': None, 'group_key': None, 'lot': None, 'method': None, 'unit_number': None}
     if seed and seed.get('title'):
         match = re.search(r'\bUNIT\s+(\d+[A-Za-z]?)\b', str(seed['title']), re.I)
         if match:
             context['unit_number'] = match.group(1)
+    groups = [g for g in groups if frame.intersects(g['polygon']) and frame.intersection(g['polygon']).area > 0]
     if not groups or not seed:
         return context
-    def choose(group, method, **extra):
-        numbered = [lot for lot in group['lots'] if is_numbered(lot['lot'])] or group['lots']
-        context.update(plan=numbered[0]['plan'], group_key=group['key'], lot=numbered[0]['lot'], method=method, **extra)
+    def describe(candidates, method, **extra):
+        parcels = sorted({(lot['plan'] or '', lot['lot'], lot['pfi']) for g in candidates for lot in g['lots']})
+        plans = {plan for plan, _, _ in parcels}
+        common_plan = plans.pop() if len(plans) == 1 else None
+        resolved_lot = (parcels[0][1] if len(parcels) == 1 and is_numbered(parcels[0][1])
+                        and method in ('crm-seed', 'address-point') else None)
+        context.update(plan=common_plan or None, lot=resolved_lot,
+                       group_key=candidates[0]['key'] if len(candidates) == 1 else None,
+                       candidates=[{'plan': plan or None, 'lot': lot, 'pfi': pfi} for plan, lot, pfi in parcels],
+                       method=method, **extra)
         return context
 
     overlaps = []
@@ -387,20 +396,19 @@ def address_context(groups, seed, frame):
             overlaps = sorted(((_share(polygon, g['polygon']), g) for g in groups if polygon.intersects(g['polygon'])),
                               key=lambda item: -item[0])
             overlaps = [(share, g) for share, g in overlaps if share > DESIGN['seed_overlap']]
-    # A CRM roof that straddles several lots (a shared roof over three units) names no lot on its own: the address
-    # point decides when one lot holds less than half of the seed, and the straddle is recorded.
-    if overlaps and overlaps[0][0] > DESIGN['seed_dominant']:
-        return choose(overlaps[0][1], 'crm-seed', seed_share=round(overlaps[0][0], 4))
     point = seed.get('point')
-    if point:
-        pin = Point(point)
-        containing = [g for g in groups if g['polygon'].covers(pin)]
-        if containing:
-            straddle = [g['lead']['lot'] for _, g in overlaps]
-            return choose(containing[0], 'address-point', seed_straddles=straddle)
+    containing = [g for g in groups if g['polygon'].covers(Point(point))] if point else []
+    dominant = [g for share, g in overlaps if share > DESIGN['seed_dominant']]
+    if len(dominant) == 1 and (not containing or all(g['key'] == dominant[0]['key'] for g in containing)):
+        return describe(dominant, 'crm-seed', seed_share=round(overlaps[0][0], 4))
+    weak = [g for _, g in overlaps]
+    if len(containing) == 1 and not dominant and (not weak or any(g['key'] == containing[0]['key'] for g in weak)):
+        return describe(containing, 'address-point', seed_straddles=[g['lead']['lot'] for _, g in overlaps])
+    if dominant or containing:
+        choices = {g['key']: g for g in [*(dominant or weak), *containing]}
+        return describe(list(choices.values()), 'ambiguous')
     if overlaps:
-        return choose(overlaps[0][1], 'crm-seed', seed_share=round(overlaps[0][0], 4),
-                      seed_straddles=[g['lead']['lot'] for _, g in overlaps])
+        return describe([g for _, g in overlaps], 'ambiguous')
     return context
 
 
@@ -499,6 +507,7 @@ def analyse(scene, parcels, *, seed=None, review_objects=None):
             tag['lots'].append({'pfi': g['lead']['pfi'], 'lot': g['lead']['lot'], 'plan': g['lead']['plan'], 'share': round(share, 4),
                                 'kind': 'common_property' if is_common(g['lead']['lot']) else 'lot', 'key': g['key'],
                                 'stacked_lots': [lot['lot'] for lot in g['lots']] if len(g['lots']) > 1 else [],
+                                **({'parcel_members': g['lots']} if len(g['lots']) > 1 else {}),
                                 'complete_in_image': bool(frame.covers(g['polygon']))})
         noun = KIND_NOUNS.get(obj.get('kind'), 'object')
         if frame_cut:
@@ -516,18 +525,21 @@ def analyse(scene, parcels, *, seed=None, review_objects=None):
         dominant = tag['lots'][0]
         tag['dominant'] = {k: dominant[k] for k in ('pfi', 'lot', 'plan', 'share', 'kind')}
         tag['lot_complete_in_image'] = dominant['complete_in_image']
-        same_group = dominant['key'] == context['group_key']
         same_block = bool(context['plan']) and dominant['plan'] == context['plan'] and address_plan_common
-        tag['on_address_lot'] = same_group if context['plan'] else None
+        address_resolved = context['lot'] is not None and context['group_key'] is not None
+        touches_address = any(lot['key'] == context['group_key'] for lot in tag['lots'])
+        tag['on_address_lot'] = touches_address if address_resolved else None
         tag['lot_members'] = list(members.get(dominant['key'], []))
         tag['lot_primary'] = tag['lot_members'][0]['object_id'] if tag['lot_members'] else None
         label = f"{lot_label([dominant['lot']])} {dominant['plan']}".strip()
         if not dominant['complete_in_image']:
             tag['flags'].append('lot_incomplete_in_frame')
-        if context['plan'] and not same_group and not same_block and not dominant['complete_in_image']:
+        if dominant['stacked_lots']:
+            tag['sentences'].append('Several parcel records share this mapped footprint. The unit is unresolved.')
+        elif address_resolved and not touches_address and not same_block and not dominant['complete_in_image']:
             tag['flags'].append('lot_unassociated')
             tag['sentences'].append(f"On neighbouring {label}, not the address lot; " + ('cut by the frame.' if frame_cut else 'the lot leaves this image.'))
-        elif same_block and not same_group and dominant['kind'] == 'lot':
+        elif address_resolved and same_block and not touches_address and dominant['kind'] == 'lot':
             # Another numbered lot of the address plan on a unit site: the block is the address's, the unit is a neighbour's.
             tag['neighbouring_unit'] = True
             tag['sentences'].append(f"On Lot {dominant['lot']} of the address plan {dominant['plan']}: a neighbouring unit of the same block.")
@@ -548,7 +560,8 @@ def analyse(scene, parcels, *, seed=None, review_objects=None):
         tags[obj['id']] = tag
         counted.update(tag['flags'])
     scene_tag = {'address_id': scene.get('address_id'), 'address_plan': context['plan'], 'address_lot': context['lot'],
-                 'address_method': context['method'], 'address_group_key': context['group_key'], 'registration': registration(scene),
+                 'address_method': context['method'], 'address_candidates': context.get('candidates', []),
+                 'address_group_key': context['group_key'], 'registration': registration(scene),
                  'unit_site': False, 'unit_site_sentence': None, 'title_mismatch_sentence': title_mismatch_sentence(context),
                  'groups': len(groups), 'objects': len(live), 'review_objects': len(review), 'flag_counts': dict(sorted(counts.items()))}
     sentence = unit_site_sentence(groups, context['plan'], frame)
@@ -658,6 +671,35 @@ def _report_path(root, report):
     return path
 
 
+def focused_lots(root, scene_id, address_id, model_signature, layer='model', revision=0):
+    """Serve the geometry in the requested frame against the selected address, including neighbours' captures."""
+    scene = load_scene(root, scene_id)
+    unknown = {'address': {'lot': None, 'plan': None, 'address_id': address_id, 'lot_unresolved': True},
+               'objects': {}, 'stale': False}
+    if scene['model_signature'] != model_signature:
+        return {**unknown, 'stale': True}
+    if layer == 'edited':
+        path = Path(root)/'data/scenes'/scene_id/'review.json'
+        review = json.loads(path.read_bytes()) if path.exists() else None
+        if (review or {}).get('revision', 0) != revision or (review and review.get('model_signature') != model_signature):
+            return {**unknown, 'stale': True}
+        if review:
+            scene = {**scene, 'objects': review['objects']}
+    if not address_row(root, address_id):
+        return unknown
+    seed = address_seed({**scene, 'address_id': address_id}, root)
+    parcels, _, _ = parcels_for_scene(scene, root, offline=True)
+    tags, subject = analyse(scene, parcels, seed=seed)
+    objects = {}
+    for oid, tag in tags.items():
+        shares = [{k: v for k, v in lot.items() if k in ('lot', 'plan', 'share', 'kind', 'stacked_lots', 'parcel_members')}
+                  for lot in tag['lots']]
+        objects[oid] = {'dominant': tag['dominant'], 'flags': tag['flags'], 'lots': shares}
+    return {'address': {'plan': subject['address_plan'], 'lot': subject['address_lot'], 'address_id': address_id,
+                        **({'lot_unresolved': True} if subject['address_lot'] is None else {})},
+            'objects': objects, 'stale': False}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Per-object lot tags from Vicmap Parcel: frame cuts, neighbouring lots, unit sites (agent hints, not labels).')
     parser.add_argument('--root', default='.')
@@ -666,8 +708,18 @@ def main(argv=None):
     parser.add_argument('--write', action='store_true', help='Replace the scenes\' lot-tags-v1 rows in the eyes index (sidecar only).')
     parser.add_argument('--report', help='Also write the full tags as JSON to this path (under data/reviews/eyes).')
     parser.add_argument('--quiet', action='store_true')
+    parser.add_argument('--for-address', type=int, help='Read one scene for this explicit G-NAF address')
+    parser.add_argument('--signature')
+    parser.add_argument('--layer', choices=('model', 'edited'), default='model')
+    parser.add_argument('--revision', type=int, default=0)
     args = parser.parse_args(argv)
     root = Path(args.root)
+    if args.for_address is not None:
+        if len(args.scenes) != 1 or not args.signature or args.write or args.report:
+            parser.error('--for-address needs one scene and its model signature')
+        result = focused_lots(root, args.scenes[0], args.for_address, args.signature, args.layer, args.revision)
+        print(json.dumps(result))
+        return 0
     report = _report_path(root, args.report) if args.report else None
     log = None if args.quiet else (lambda text: print(text, file=sys.stderr, flush=True))
     rows, summary = run(args.scenes, root, offline=args.offline, write=args.write, log=log)

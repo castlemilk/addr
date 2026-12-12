@@ -1,0 +1,132 @@
+/* An address link opens the selected property first. Queue and area reviews
+   keep the standard filter grid and their existing canvas dimensions. */
+.property-review .review-header.workbench-header {
+  min-height: 52px;
+  padding-block: 0;
+}
+.scene-mode-bar .scene-edit-tools { display: contents; }
+.property-review .scene-mobile-tools { display: none; }
+.property-review .scene-main { padding: 14px 20px 20px; }
+.property-review .scene-heading { gap: 12px; margin-bottom: 12px; }
+.property-review .scene-heading h1 { font-size: 20px; overflow-wrap: anywhere; }
+.property-review .scene-heading p { max-width: none; }
+.property-review .scene-heading-actions { gap: 7px; flex: none; }
+.property-review .scene-heading-actions .review-view-switch button {
+  min-height: 32px;
+  font-size: 12px;
+}
+.property-review .scene-heading-actions .review-view-switch button[aria-pressed="true"],
+.property-review .scene-mobile-tools[aria-expanded="true"],
+.property-review .scene-filter-toggle[aria-expanded="true"] {
+  background: #b0efe7;
+  color: #0d3437;
+}
+.property-review .scene-queue-controls[hidden] { display: none; }
+.property-review .scene-main > .scene-lot-note { margin: 0 0 8px; font-size: 12px; }
+.property-review .scene-card-heading { padding: 6px 12px; }
+.property-review .scene-card-heading .review-muted { font-size: 11px; }
+.property-review .scene-mode-bar { gap: 5px 10px; }
+.property-review .scene-mode-bar .scene-layer-scope { margin: 0; }
+.property-review .scene-outline-version {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 7px 12px;
+}
+.property-review .scene-card .scene-canvas-panel .scene-image-scroll {
+  --scene-viewport-height: clamp(320px, calc(100dvh - 378px), 760px);
+}
+.property-review .scene-review-column .scene-3d-canvas {
+  height: clamp(320px, calc(100dvh - 390px), 740px);
+}
+.property-review .scene-3d > fieldset { padding: 6px 12px; }
+.property-review .scene-3d > fieldset > label,
+.property-review .scene-imagery-controls > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0;
+  min-width: 0;
+}
+.property-review .scene-imagery-controls select,
+.property-review .scene-3d > fieldset select { width: auto; min-width: 0; max-width: 100%; }
+.property-review .scene-parcel-controls .scene-lot-sentence { flex-basis: auto; }
+.property-review .scene-parcel-controls label,
+.property-review .scene-roof-legend label { margin: 0; }
+
+@media (max-width: 1100px) {
+  .property-review .scene-heading { align-items: flex-start; flex-wrap: wrap; }
+  .property-review .scene-heading-actions { flex: auto; }
+  .property-review .scene-heading-actions .review-view-switch { margin-left: auto; }
+}
+
+@media (max-width: 820px) {
+  .property-review .review-header.workbench-header { position: relative; z-index: 5; }
+  .property-review .scene-card .scene-canvas-panel .scene-image-scroll {
+    --scene-viewport-height: clamp(286px, 50dvh, 530px);
+  }
+}
+
+@media (max-width: 650px) {
+  .property-review .review-header.workbench-header {
+    padding-inline: 10px;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .property-review .review-header .review-header-actions { width: auto; padding: 0; flex: none; }
+  .property-review .scene-layers { padding: 8px 10px; }
+  .property-review .scene-layers:not(.is-expanded) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .property-review .scene-layers:not(.is-expanded) label[for="scene-choice"] {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .property-review .scene-layers:not(.is-expanded) .scene-layer-count-note { display: none; }
+  .property-review .scene-layers .scene-layers-toggle { margin: 0; padding-inline: 8px; }
+  .property-review .scene-main { padding: 10px; }
+  .property-review .scene-heading { position: relative; gap: 8px; margin-bottom: 8px; }
+  .property-review .scene-heading > div:first-child { min-height: 32px; padding-right: 42px; }
+  .property-review .scene-heading h1 { font-size: 17px; }
+  .property-review .scene-aerial-summary,
+  .property-review .scene-link-confirmation { display: none; }
+  .property-review .scene-heading-actions { flex-basis: 100%; gap: 5px; }
+  .property-review .scene-heading-actions .review-button { padding-inline: 8px; }
+  .property-review .scene-heading-actions .review-view-switch button { padding-inline: 8px; }
+  .property-review .scene-heading .scene-review-jump {
+    position: absolute;
+    top: -4px;
+    right: 0;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+  .property-review .scene-card-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
+  .property-review .scene-card-heading > div:first-child {
+    display: grid;
+    grid-template-columns: 7px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 3px 6px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .property-review .scene-card-heading .review-muted { grid-column: 2; }
+  .property-review .scene-card-step { gap: 3px; }
+  .property-review .scene-mode-bar { padding: 6px 8px; gap: 6px; }
+  .property-review .scene-mode-bar .review-button { padding-inline: 8px; }
+  .property-review .scene-mode-bar .review-view-switch button { min-height: 30px; padding-inline: 7px; }
+  .property-review .scene-mobile-tools { display: inline-flex; }
+  .property-review .scene-mobile-tools[aria-expanded="false"] + .scene-edit-tools { display: none; }
+  .property-review .scene-outline-version { display: block; padding: 6px 10px; }
+  .property-review .scene-outline-version strong { margin-right: 6px; }
+  .property-review .scene-canvas-tools { padding: 6px 8px; gap: 4px; }
+  .property-review .scene-canvas-tools > div { margin-left: auto; gap: 6px; }
+  .property-review .scene-canvas-tools .review-button { min-width: 36px; min-height: 36px; font-size: 12px; }
+  .property-review .scene-card .scene-canvas-panel .scene-image-scroll {
+    --scene-viewport-height: clamp(292px, 40dvh, 440px);
+  }
+  .property-review .scene-review-column .scene-3d-canvas { height: clamp(292px, 40dvh, 440px); }
+  .property-review .scene-parcel-controls details { margin-left: 0; }
+}

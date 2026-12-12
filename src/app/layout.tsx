@@ -13,14 +13,14 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "GeoAU - Offline Australian Address & POI Engine",
-  description: "High-performance offline Australian address (G-NAF) and POI search engine built with SQLite R*Tree.",
+  title: "addr | Australian property intelligence",
+  description: "Explore Australian properties in 2D and 3D. Inspect roof geometry, building footprints, solar arrays, tree canopy and ground cover from an address.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="en"
+      lang="en-AU"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>

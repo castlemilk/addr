@@ -127,6 +127,14 @@ try {
  assert.deepEqual(allows('all',address),Object.keys(rows),'all filters nothing');
  for(const scope of ['land','lot','all'])assert.deepEqual(allows(scope,null),Object.keys(rows),`${scope} without an address is inert: nothing hidden silently`);
  assert.equal(lotScopeAllows(row(3,'PS631347'),address,'lot'),true,'a numeric lot compares as text');
+ const crossing={...other,lots:[{lot:'1',plan:'TP334258',share:.8},{lot:'3',plan:'PS631347',share:.2}]};
+ assert(lotScopeAllows(crossing,address,'lot') && lotScopeAllows(crossing,address,'land'),'a crown or shared roof stays visible on both sides');
+ const shared={...other,lots:[{...other.lots[0],parcel_members:[{lot:'3',plan:'PS631347'},{lot:'1',plan:'TP334258'}]}]};
+ assert(lotScopeAllows(shared,address,'lot'),'coincident lots retain each plan');
+ assert(!lotScopeAllows(shared,{source:'address',lots:[{lot:'3',plan:'DIFFERENT'}]},'lot'));
+ assert(lotScopeAllows({...other,lots:[{...other.lots[0],stacked_lots:['1','3']}]},address,'lot'),'legacy unqualified units remain available for review');
+ assert(lotScopeAllows(samePlan,{source:'address',lots:[{lot:null,plan:'PS631347'}]},'lot'),'an unresolved unit stays at plan scope');
+ assert.equal(resolveLotAnchor({plan:null,lot_unresolved:true},planned,takeover,takeoverRows),null,'conflicting address evidence cannot fall back to a planned window');
  assert.equal(lotScopeAllows(row('3','PS631347'),{source:'planned',lots:[{lot:3,plan:'PS631347'}]},'lot'),true);
  assert.equal(lotScopeAllows(row('1','TP334258'),{source:'address',lots:[]},'land'),true,'an anchor without lots is inert, like no anchor');
  assert.equal(lotScopeAllows(row('3','ps631347'),address,'land'),false,'plans compare exactly');
@@ -214,7 +222,7 @@ try {
  assert(page.includes('if (lotScope !== "land") params.set("lots", lotScope);'),'written to the URL only when not the default');
  assert.equal((page.match(/setLotScope\("all"\)/g)||[]).length,4,'the three deliberate opens (related, grouped, replacement) and Show it anyway widen the lot scope as they widen the frame filter');
  assert.equal((page.match(/setFrameFilter\("all"\)/g)||[]).length,4,'and still widen the frame filter');
- assert(page.includes('fetch(`/api/scenes/lots?scene=${encodeURIComponent(id)}&signature=${encodeURIComponent(modelSignature)}`'),'one lots request per scene and model signature');
+ assert(page.includes('fetch(lotRequest,') && page.includes('signature=${encodeURIComponent(modelSignature)}${targetQuery}') && page.includes('&address=${targetAddress}&layer=${targetLayer}&revision='),'the lots request retains the selected property and geometry version');
  assert(page.includes('const queue = useMemo(() => unframed.filter((o) => frameFilterAllows(o, data?.model, frameFilter) && lotScopeAllows(sceneLotRows[o.id], lotAnchor, lotScope)),'),'the queue applies the lot scope after the frame filter, from the same unframed list that keeps an opened object in view');
  assert(page.includes('const lotAnchor = useMemo(() => (loadedLots ? resolveLotAnchor(loadedLots.address, data?.model, draft?.objects ?? data?.model.objects, sceneLotRows) : null), [loadedLots, data?.model, draft?.objects, sceneLotRows]);'),'the anchor memo reads the route address, the model, the draft objects (review layer: takeovers and carried slices) and the lot rows');
  assert(!page.includes('addressLot')&&!page.includes('resolveAddressLot'),'the single address lot is gone from the page: the anchor replaces it everywhere');
@@ -273,7 +281,8 @@ assert.equal((page.match(/setRequested\(null\)/g)||[]).length,12,'exactly those 
  assert(page.includes('const urlObject = requestedHiddenId ?? selectedId;'),'the URL names the hidden object while the notice is up, else the shown one');
  assert(page.includes('if (urlObject) params.set("object", urlObject);'),'written as object=');
  assert(!page.includes('if(selectedId)params.set("object",selectedId);'),'the old shown-object-only write is gone');
- assert(page.includes('}, [id, query, kind, status, issue, frameFilter, lotScope, selectedId, requestedHiddenId, loading, data?.model.id, addressCheck, layer, urlRestore]);'),'and the effect re-runs when the notice comes or goes');
+ const urlDependencies = page.match(/window\.history\.replaceState\(null, "", `\/scenes\?\${params}`\);\s*}, \[([^\]]+)\]\);/)?.[1]?.split(/,\s*/);
+ assert(urlDependencies?.includes('requestedHiddenId') && urlDependencies.includes('directRoof'),'URL updates follow both the hidden-object notice and direct valley selection');
  // The page's own replaceState cannot re-enter: applyUrl acts on a changed scene param only and never reads object= for the current scene.
  assert(page.includes('if (requested === urlScene.current || requested === id) return;'),'applyUrl ignores the page\'s own writes for the current scene');
  // (c) A related open widens the frame filter and the lot scope to all; Return to <object> brings each back only when the returned object

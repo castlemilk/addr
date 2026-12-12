@@ -9,7 +9,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 const require = createRequire(import.meta.url);
-let pathname = '/';
+let pathname = '/map';
 const load = (file, extra = {}) => {
   const exports = {};
   const code = ts.transpileModule(readFileSync(file, 'utf8'), {
@@ -19,7 +19,7 @@ const load = (file, extra = {}) => {
     if (id.endsWith('.css')) return {};
     if (id === 'next/link') return { __esModule: true, default: ({ href, children, onClick, ...rest }) => React.createElement('a', { href, 'data-guarded': onClick ? 'yes' : 'no', ...rest }, children) };
     if (id === 'next/navigation') return { usePathname: () => pathname };
-    if (id === 'lucide-react') return { Layers3: () => React.createElement('svg') };
+    if (id === 'lucide-react') return { ChevronDown: () => React.createElement('svg'), Layers3: () => React.createElement('svg') };
     if (id === './WorkbenchNav') return extra.nav;
     return require(id);
   });
@@ -33,8 +33,8 @@ const current = html => links(html).filter(l => l.attrs.includes('aria-current="
 
 let html = renderToStaticMarkup(React.createElement(nav.WorkbenchNav));
 assert.deepEqual(links(html).map(l => l.text), ['Map', 'Scene review', 'Review queues', 'Processing', 'Training'], 'five workspaces in nav order');
-assert.deepEqual(current(html), ['Map'], 'the map is current at /');
-assert(html.includes('aria-label="Workspaces"') && html.includes('GeoAU'), 'nav landmark and wordmark');
+assert.deepEqual(current(html), ['Map'], 'the map is current at /map');
+assert(html.includes('aria-label="Workspaces"') && html.includes('aria-label="addr home"') && html.includes('href="/"') && links(html)[0].attrs.includes('href="/map"'), 'nav landmark and wordmark');
 assert(links(html).every(l => l.attrs.includes('data-guarded="no"')), 'no guard unless the page passes one');
 
 for (const [path, expected] of [['/scenes?scene=x', 'Scene review'], ['/scenes/new', 'Scene review'], ['/scenes/imagery', 'Scene review'], ['/scenes/processing', 'Processing'], ['/scenes/training', 'Training'], ['/scenes/candidates', 'Training'], ['/reviews', 'Training'], ['/queues/checkpoints/CP2', 'Review queues']]) {
@@ -42,10 +42,11 @@ for (const [path, expected] of [['/scenes?scene=x', 'Scene review'], ['/scenes/n
   assert.deepEqual(current(renderToStaticMarkup(React.createElement(nav.WorkbenchNav))), [expected], `${path} -> ${expected}`);
 }
 pathname = '/scenes';
-html = renderToStaticMarkup(React.createElement(nav.WorkbenchNav, { hrefs: { map: '/?lat=-37.79&lon=145.31' }, onNavigate: () => {}, current: 'training', tone: 'light' }));
-assert(links(html)[0].attrs.includes('href="/?lat=-37.79&amp;lon=145.31"'), 'href override for the map link');
+html = renderToStaticMarkup(React.createElement(nav.WorkbenchNav, { hrefs: { map: '/map?lat=-37.79&lon=145.31' }, onNavigate: () => {}, current: 'training', tone: 'light' }));
+assert(links(html)[0].attrs.includes('href="/map?lat=-37.79&amp;lon=145.31"'), 'href override for the map link');
 assert.deepEqual(current(html), ['Training'], 'explicit current wins over the pathname');
 assert(links(html).every(l => l.attrs.includes('data-guarded="yes"')), 'the page guard is wired to every link');
+assert(/<a [^>]*data-guarded="yes"[^>]*aria-label="addr home"/.test(html), 'the guard also covers the home link');
 assert(html.includes('workbench-nav-light'), 'light tone class');
 
 html = renderToStaticMarkup(React.createElement(header.WorkbenchHeader, { actions: React.createElement('button', null, 'Export') }));

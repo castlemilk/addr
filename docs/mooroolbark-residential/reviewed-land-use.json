@@ -1,0 +1,286 @@
+[
+  {
+    "address": "32A Kirkford Drive",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "parcel-land-use-51238826-358756ac34",
+    "inventoryId": "M34147",
+    "kind": "municipal_reserve",
+    "label": "Municipal reserve",
+    "landUseCategory": "Parkland and garden",
+    "ownerCategory": "Municipal",
+    "parcels": [
+      "RES2\\LP204854",
+      "RES2\\LP204855"
+    ],
+    "pfi": 51238826,
+    "property": "VIC:2028615",
+    "source": "https://opendata.maps.vic.gov.au/geoserver/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=open-data-platform%3Aveac_metro_open_space&outputFormat=application%2Fjson&cql_filter=veac_id%3D%27M34147%27&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84",
+    "sourceCouncil": "Yarra Ranges shire",
+    "summary": "The through-path crosses two registered reserve parcels. Yarra Ranges supplied the municipal parkland record."
+  },
+  {
+    "address": "26-26A Diane Crescent",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-207392458-4781e187f3",
+    "kind": "common_access",
+    "label": "Common access",
+    "parcels": [
+      "CM1\\PS545924"
+    ],
+    "pfi": 207392458,
+    "property": "VIC:207392457",
+    "source": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/ArcGIS/rest/services/Vicmap_Parcel/FeatureServer/0/query?where=parcel_pfi+IN+%28%27207392454%27%29&outFields=parcel_pfi%2Cparcel_spi%2Cparv_z_level&returnGeometry=false&f=pjson",
+    "summary": "This registered property is shared access for the adjoining dwellings."
+  },
+  {
+    "address": "6-6A Kathy Court",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-219167564-a43657053e",
+    "kind": "common_access",
+    "label": "Common access",
+    "parcels": [
+      "CM1\\PS705931"
+    ],
+    "pfi": 219167564,
+    "property": "VIC:219167563",
+    "source": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/ArcGIS/rest/services/Vicmap_Parcel/FeatureServer/0/query?where=parcel_pfi+IN+%28%27219167560%27%29&outFields=parcel_pfi%2Cparcel_spi%2Cparv_z_level&returnGeometry=false&f=pjson",
+    "summary": "This registered property is shared access for the adjoining dwellings."
+  },
+  {
+    "address": "10-10A Daymar Drive",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-420487034-34cad97091",
+    "kind": "common_access",
+    "label": "Common access",
+    "parcels": [
+      "CM1\\PS712841"
+    ],
+    "pfi": 420487034,
+    "property": "VIC:420487049",
+    "source": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/ArcGIS/rest/services/Vicmap_Parcel/FeatureServer/0/query?where=parcel_pfi+IN+%28%27420487045%27%29&outFields=parcel_pfi%2Cparcel_spi%2Cparv_z_level&returnGeometry=false&f=pjson",
+    "summary": "This registered property is shared access for the adjoining dwellings."
+  },
+  {
+    "address": "1-4 Ode Place",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-426921054-dd26061855",
+    "kind": "common_access",
+    "label": "Common access",
+    "parcels": [
+      "CM1\\PS813507"
+    ],
+    "pfi": 426921054,
+    "property": "VIC:426921080",
+    "source": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/ArcGIS/rest/services/Vicmap_Parcel/FeatureServer/0/query?where=parcel_pfi+IN+%28%27426921074%27%29&outFields=parcel_pfi%2Cparcel_spi%2Cparv_z_level&returnGeometry=false&f=pjson",
+    "summary": "This registered property is shared access for the adjoining dwellings."
+  },
+  {
+    "address": "62-62A Blackburn Road",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-429708440-489357fd62",
+    "kind": "common_access",
+    "label": "Common access",
+    "parcels": [
+      "CM1\\PS830605"
+    ],
+    "pfi": 429708440,
+    "property": "VIC:429708454",
+    "source": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/ArcGIS/rest/services/Vicmap_Parcel/FeatureServer/0/query?where=parcel_pfi+IN+%28%27429708450%27%29&outFields=parcel_pfi%2Cparcel_spi%2Cparv_z_level&returnGeometry=false&f=pjson",
+    "summary": "This registered property is shared access for the adjoining dwellings."
+  },
+  {
+    "address": "75-75A Highview Drive",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-433878579-7c482401fc",
+    "kind": "common_access",
+    "label": "Common access",
+    "parcels": [
+      "CM1\\PS849103"
+    ],
+    "pfi": 433878579,
+    "property": "VIC:433878593",
+    "source": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/ArcGIS/rest/services/Vicmap_Parcel/FeatureServer/0/query?where=parcel_pfi+IN+%28%27433878589%27%29&outFields=parcel_pfi%2Cparcel_spi%2Cparv_z_level&returnGeometry=false&f=pjson",
+    "summary": "This registered property is shared access for the adjoining dwellings."
+  },
+  {
+    "address": "1-7/46 Newman Road",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-455164305-99e3293dce",
+    "kind": "common_access",
+    "label": "Common access",
+    "parcels": [
+      "CM1\\PS917992"
+    ],
+    "pfi": 455164305,
+    "property": "VIC:455164339",
+    "source": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/ArcGIS/rest/services/Vicmap_Parcel/FeatureServer/0/query?where=parcel_pfi+IN+%28%27455164330%27%29&outFields=parcel_pfi%2Cparcel_spi%2Cparv_z_level&returnGeometry=false&f=pjson",
+    "summary": "This registered property is shared access for the adjoining dwellings."
+  },
+  {
+    "address": "11-11A Esther Crescent",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-420882060-9678eee485",
+    "kind": "common_access",
+    "label": "Common access",
+    "parcels": [
+      "CM1\\PS710225"
+    ],
+    "pfi": 420882060,
+    "property": "VIC:420882075",
+    "source": "https://opendata.maps.vic.gov.au/geoserver/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=open-data-platform%3Av_parcel_mp&outputFormat=application%2Fjson&cql_filter=parcel_pfi+IN+%28420882071%29&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84",
+    "summary": "Common-property lot CM1 on PS710225 serves Nos. 11 and 11A. Original, Google, Vicmap and dated Esri all show the paved tongue and turning head. The yellow cadastral edge passes close to the eaves of each dwelling. The red roof to the south is No. 9."
+  },
+  {
+    "address": "33 Felix Grove",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-202067663-86deb2d6d6",
+    "kind": "common_access",
+    "label": "Common access",
+    "parcels": [
+      "CM\\SP28010"
+    ],
+    "pfi": 202067663,
+    "property": "VIC:202067662",
+    "source": "https://opendata.maps.vic.gov.au/geoserver/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=open-data-platform%3Av_parcel_mp&outputFormat=application%2Fjson&cql_filter=parcel_pfi+IN+%28202067658%29&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84",
+    "summary": "The address is common property on SP28010. No address-linked dwelling on the subject common parcel. The common area curves from Felix Grove through planting, driveway and parking aprons. The four numbered units occupy two nearby groups of roofs."
+  },
+  {
+    "address": "25-27 Larbert Road",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-53757040-a587952b53",
+    "inventoryId": "M34340",
+    "kind": "municipal_reserve",
+    "label": "Municipal reserve",
+    "landUseCategory": "Parkland and garden",
+    "ownerCategory": "Municipal",
+    "parcels": [
+      "RES2\\PS432930"
+    ],
+    "pfi": 53757040,
+    "property": "VIC:52670867",
+    "source": "https://opendata.maps.vic.gov.au/geoserver/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=open-data-platform%3Aveac_metro_open_space&outputFormat=application%2Fjson&cql_filter=veac_id%3D%27M34340%27&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84",
+    "sourceCouncil": "Yarra Ranges shire",
+    "summary": "Yarra Ranges supplied municipal parkland feature M34340. It covers 97.9% of the address property, reserve lot RES2 on PS432930. The property contains a broad lawn, circular change in grass colour, a short path and a low ground installation. The red roof and blue pool north of the fence and the long grey roof west of the boundary belong to neighbouring properties."
+  },
+  {
+    "address": "25-25A Diane Crescent",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-216797611-39ec47d667",
+    "kind": "common_access",
+    "label": "Common driveway",
+    "parcels": [
+      "CM1\\PS621514"
+    ],
+    "pfi": 216797611,
+    "property": "VIC:216797610",
+    "source": "https://opendata.maps.vic.gov.au/geoserver/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=open-data-platform%3Av_parcel_mp&outputFormat=application%2Fjson&cql_filter=parcel_pfi+IN+%28216797607%29&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84",
+    "summary": "This record follows the drive from Diane Crescent to a paved turning area. The adjacent dark and pale dwelling roofs belong to separately numbered properties. Small green ancillary roofs meet the edge of the turning area."
+  },
+  {
+    "address": "5-6 Glenn Court",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-211383960-473f40d50a",
+    "kind": "common_access",
+    "label": "Common driveway",
+    "parcels": [
+      "CM1\\PS619137"
+    ],
+    "pfi": 211383960,
+    "property": "VIC:211383959",
+    "source": "https://opendata.maps.vic.gov.au/geoserver/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=open-data-platform%3Av_parcel_mp&outputFormat=application%2Fjson&cql_filter=parcel_pfi+IN+%28211383956%29&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84",
+    "summary": "The narrow strip extends from Glenn Court past lawn, hedges and parked vehicles to a shared driveway. Adjacent roofs south and north belong to other parcels."
+  },
+  {
+    "address": "66-66A Blackburn Road",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-202688004-dcc8e8d662",
+    "kind": "common_access",
+    "label": "Common driveway",
+    "parcels": [
+      "CM1\\PS534749"
+    ],
+    "pfi": 202688004,
+    "property": "VIC:202688003",
+    "source": "https://opendata.maps.vic.gov.au/geoserver/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=open-data-platform%3Av_parcel_mp&outputFormat=application%2Fjson&cql_filter=parcel_pfi+IN+%28202688000%29&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84",
+    "summary": "The slim paved strip runs east from Blackburn Road between mapped dwelling lots. No roof crosses the interior of the common driveway."
+  },
+  {
+    "address": "48 Newman Road",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-202067802-0584e996c3",
+    "kind": "multi_unit_parent",
+    "label": "Parent address for two dwellings",
+    "parcels": [
+      "1\\RP17304",
+      "2\\RP17304",
+      "CM\\RP17304"
+    ],
+    "pfi": 202067802,
+    "property": "VIC:202067801",
+    "source": "https://opendata.maps.vic.gov.au/geoserver/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=open-data-platform%3Av_parcel_mp&outputFormat=application%2Fjson&cql_filter=parcel_pfi+IN+%28202067761%2C202067777%2C202067786%29&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84",
+    "summary": "The western and eastern brown dwelling roofs stand on their own registered lots. A pale rectangular cover bridges the gap across the two lots. The common-land address point falls in the paved or open approach."
+  },
+  {
+    "address": "5A Freshfield Avenue",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-54018047-5bcd824e2c",
+    "inventoryId": "M34340",
+    "kind": "registered_reserve",
+    "label": "Registered reserve · owner unconfirmed",
+    "openSpaceIntersection": 0.188847,
+    "ownerCategory": "Unconfirmed",
+    "parcels": [
+      "RES4\\PS432930"
+    ],
+    "pfi": 54018047,
+    "property": "VIC:52736683",
+    "source": "https://opendata.maps.vic.gov.au/geoserver/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=open-data-platform%3Av_parcel_mp&outputFormat=application%2Fjson&cql_filter=parcel_pfi+IN+%2852736683%29&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84",
+    "summary": "5A occupies the whole small RES4 parcel beside the larger mown basin at Larbert Road. The red house and attached red cover immediately north are on Lot 115, No. 7. A low pale rectangular installation and surrounding hardstand are visible inside a fenced compound on RES4. No dwelling roof is apparent. Municipal open-space M34340 has RES2 as its majority parcel and overlaps just about 19% of the current official RES4 property polygon (18.8847%). The older register outline gives 18.0068%. Owner, purpose and public access across RES4 are unresolved."
+  },
+  {
+    "address": "10-10A Diane Crescent",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-213224302-e3f7fbae74",
+    "kind": "common_access",
+    "label": "Common driveway",
+    "parcels": [
+      "CM1\\PS624415"
+    ],
+    "pfi": 213224302,
+    "property": "VIC:213224301",
+    "source": "https://opendata.maps.vic.gov.au/geoserver/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=open-data-platform%3Av_parcel_mp&outputFormat=application%2Fjson&cql_filter=parcel_pfi+IN+%28213224298%29&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84",
+    "summary": "The range identifies the short common entrance from Diane Crescent. Paving is continuous through the street crossover and spreads toward No. 10. It narrows into a longer drive on Lot 2 toward the rear house at No. 10A. Flanking house roofs belong to separate lots, including No. 12 to the west. No roof covers CM1."
+  },
+  {
+    "address": "32-34 Felix Grove",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-imagery-214863627-fb25c47f5d",
+    "kind": "multi_unit_parent",
+    "label": "Range address for the front duplex",
+    "parcels": [
+      "1\\PS900598",
+      "2\\PS900598",
+      "CM1\\PS900598"
+    ],
+    "pfi": 214863627,
+    "property": "VIC:214863626",
+    "source": "https://opendata.maps.vic.gov.au/geoserver/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=open-data-platform%3Av_parcel_mp&outputFormat=application%2Fjson&cql_filter=parcel_pfi+IN+%28433964983%2C433964984%2C433964987%29&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84",
+    "summary": "The range address identifies an active mapped property of about 185 m² at the frontage. It crosses parts of two residential lots and common land. Vicmap also links the property to the much larger set of Lots 1, 2 and CM1. One front roof spans the separately addressed homes 34 and 1/32. A narrow detached cover stands behind them. Rear Lots 3 and 4, addressed 2/32 and 3/32, show cleared or vegetated ground in the archived source and roofed in the dated November 2025 image. These rear homes have separate records. The range has no uniquely assignable dwelling roof. Their adjoining later roof envelope is preserved as neighbour context. The internal division is approximate."
+  },
+  {
+    "address": "9 Valley Park Drive",
+    "dwellingRoofApplicable": false,
+    "fieldworkItem": "residential-roof-54520315",
+    "kind": "registered_reserve",
+    "label": "Registered reserve",
+    "openSpaceIntersection": 0,
+    "ownerCategory": "Unconfirmed",
+    "parcels": [
+      "RES2\\PS437174"
+    ],
+    "pfi": 54520315,
+    "property": "VIC:52852635",
+    "source": "https://opendata.maps.vic.gov.au/geoserver/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=open-data-platform%3Av_parcel_mp&outputFormat=application%2Fjson&cql_filter=parcel_pfi+IN+%2852852635%29&srsName=urn%3Aogc%3Adef%3Acrs%3AOGC%3A1.3%3ACRS84",
+    "summary": "Vicmap Address 54520315 → official property 52852635 → RES2\\PS437174, ground parcel 52852635. Reserve 2 is the small paved rectangle beside No. 11 and the separately registered Reserve 1 at 5–7 Valley Park Drive. The regional open-space inventory returns one nearby feature and zero overlap on Reserve 2. Ownership, asset function and any public-access rights remain unverified. Reserve 2 is the small paved rectangle beside No. 11 and the separately registered Reserve 1 at 5–7 Valley Park Drive. The regional open-space inventory returns one nearby feature and zero overlap on Reserve 2. Ownership, asset function and any public-access rights remain unverified."
+  }
+]

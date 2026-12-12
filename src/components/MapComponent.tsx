@@ -1,23 +1,29 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useEffectEvent, useRef, useState, useCallback } from "react";
 import * as maplibregl from "maplibre-gl";
+import { addressMapLabel } from "@/lib/address-matches";
+import { boundaryIssue } from "@/lib/crm-boundary";
+import { regionIssue } from "@/lib/scene-region";
+import { useMapTerrain } from "./property/useMapTerrain";
+import NearbyMarkers from "./property/NearbyMarkers";
+import { outlinePopup } from "./property/outlinePopup";
+import { modelPopup } from "./property/modelPopup";
+import { QuickModels, ModelLayers } from "./property/ModelLayers";
+import { useMapDisplay, useNeighbourhood } from "./property/useNeighbourhood";
+import { PROPERTY_LAYERS, type PropertyLayer } from "@/lib/property-layers";
 import type { FeatureCollection } from "geojson";
-import { Place, Address } from "@/lib/geo-engine";
+import type { Place, Address, AddressSelection } from "@/lib/geo-engine";
 import { createGoogleMapsStyle, MapLayerMode, SatelliteVintage } from "@/lib/google-maps-style";
 import { registerAiSatelliteProtocol } from "@/lib/ml-satellite-enhancer";
-import { RealRoofLayer } from "@/lib/real-roof-layer";
+import { RealRoofLayer, type MeshStatus } from "@/lib/real-roof-layer";
 import {
   Layers,
   Box,
   Crosshair,
-  Globe,
-  Check,
-  Building2,
-  Sparkles,
+  X,
+  Scan,
   Trees,
-  Home,
-  Clock,
   RotateCw,
   RotateCcw,
   Utensils,
@@ -26,17 +32,35 @@ import {
   MapPin,
 } from "lucide-react";
 import SceneMapOverlay from "@/components/scenes/SceneMapOverlay";
-import Deep3DStudio from "@/components/Deep3DStudio";
-import { Deep3DBuildingData } from "@/lib/deep-3d-model";
+import dynamic from "next/dynamic";
+import type { Site } from "@/lib/studio-site";
+import type { AerialRoof, Deep3DBuildingData } from "@/lib/deep-3d-model";
+import { aerialName, propertyRoof, type SelectedRoof } from "@/lib/property-roof";
+import { buildingSurface, planArea } from "@/lib/roof-surface";
 import { findAddressRoof, loadAddressRoofs } from "@/lib/address-roofs";
 import type { AddressRoofRecord } from "@/lib/address-roofs";
 import { crmClient, ROOF_BOX_LABEL } from "@/lib/crm-client";
 import type { CrmDrawKind } from "@/lib/crm-client";
 import { FeatureKind } from "@/gen/crm/v1/crm_pb";
 
+const BoundaryEditor = dynamic(() => import("./property/BoundaryEditor"), { ssr: false });
+const Deep3DStudio = dynamic(() => import("@/components/Deep3DStudio"), { ssr: false });
+
 interface MapComponentProps {
   selectedLocation: { lat: number; lon: number } | null;
-  onLocationSelect: (lat: number, lon: number) => void;
+  onLocationSelect: AddressSelection;
+  selectedAddress?: Address | null;
+  explicitId?: number;
+  sharedPin?: boolean;
+  unitAddress?: Address;
+  propertyOutlines?: FeatureCollection;
+  elevation?: import("@/lib/elevation").SiteElevation;
+  aerialRoof?: AerialRoof;
+  canopyScene?: string;
+  currentRoof?: SelectedRoof | null;
+  onRoofReady?: (roof: SelectedRoof | null) => void;
+  hiddenLayers?: PropertyLayer[];
+  lookupPending?: boolean;
   nearbyPlaces: Place[];
   nearbyAddresses: Address[];
   showPois: boolean;
@@ -45,11 +69,12 @@ interface MapComponentProps {
   onToggleTheme?: () => void;
   onQuickFilter?: (category: string) => void;
   isDeep3DStudioOpen?: boolean;
+  inspectPhoto?: boolean;
   setIsDeep3DStudioOpen?: (open: boolean) => void;
   crmDraw?: { kind: CrmDrawKind | "scene" } | null;
   onRequestScene?: () => void;
   crmEdit?: { id: bigint; geojson: string } | null;
-  onCrmEditSave?: (ring: [number, number][]) => void;
+  onCrmEditSave?: (geojson: string) => Promise<void>;
   onCrmEditCancel?: () => void;
   onCrmDrawComplete?: (ring: [number, number][]) => void;
   onCrmDrawCancel?: () => void;
@@ -111,16 +136,18 @@ export function rectAreaM2(corners: [number, number][]): number {
 }
 
 function buildingFromFeature(
-  polygon: { 0: [number, number][] },
+  polygon: [number, number][][],
   properties: Record<string, unknown>
 ): Deep3DBuildingData | null {
-  const ring = polygon[0];
+  const open = (r: [number, number][]) => r.length && r[0][0] === r.at(-1)?.[0] && r[0][1] === r.at(-1)?.[1] ? r.slice(0, -1) : r;
+  const ring = open(polygon[0]);
   if (!ring || ring.length < 3) return null;
   const centroidLon = ring.reduce((sum, [x]) => sum + x / ring.length, 0);
   const centroidLat = ring.reduce((sum, [, y]) => sum + y / ring.length, 0);
   const ringMeters = ring.map(([x, y]) =>
     lngLatToMetres(x, y, centroidLon, centroidLat)
   );
+  const holesMeters = polygon.slice(1).map(hole => open(hole).map(([x,y]) => lngLatToMetres(x, y, centroidLon, centroidLat)));
   const xs = ringMeters.map(([x]) => x);
   const ys = ringMeters.map(([, y]) => y);
   const widthMeters = Math.max(1, Math.max(...xs) - Math.min(...xs));
@@ -141,13 +168,14 @@ function buildingFromFeature(
     roofType,
     ridgeAngle:
       properties.ridge_angle != null && Number.isFinite(Number(properties.ridge_angle))
-        ? Number(properties.ridge_angle)
+        ? -Number(properties.ridge_angle)
         : null,
-    areaM2: numeric(properties.area_m2, widthMeters * depthMeters),
+    areaM2: planArea(ringMeters, holesMeters),
     levels: properties.levels != null ? numeric(properties.levels, 0) || null : null,
     kind: properties.kind != null ? String(properties.kind) : null,
     centroid: { lat: centroidLat, lon: centroidLon },
     ringMeters,
+    holesMeters,
     widthMeters,
     depthMeters,
   };
@@ -185,11 +213,11 @@ function findBuildingAt(
       if (seen.has(key)) continue;
       seen.add(key);
       const building = buildingFromFeature(
-        polygon as unknown as { 0: [number, number][] },
+        polygon,
         feature.properties ?? {}
       );
       if (!building) continue;
-      if (ringContains(lon, lat, ring)) {
+      if (ringContains(lon, lat, ring) && !polygon.slice(1).some(hole => ringContains(lon, lat, hole))) {
         return building;
       }
       let minDistance = Infinity;
@@ -206,9 +234,36 @@ function findBuildingAt(
   return null;
 }
 
+const propertyColours = ["match", ["get", "role"], ...PROPERTY_LAYERS.flatMap(({ role, colour }) => [role, colour]),
+  "elevation", ["to-color",["get","colour"],"#06768a"],
+  "nature_strip", ["to-color", ["get", "colour"], "#009b88"], "#51627c"] as unknown as maplibregl.ExpressionSpecification;
+
+function cameraParam(key: string, fallback: number, max: number) {
+  if (typeof window === "undefined") return fallback;
+  const raw = new URLSearchParams(window.location.search).get(key);
+  const value = Number(raw);
+  return raw && value >= 0 && value <= max ? value : fallback;
+}
+
+function propertyZoom(container: HTMLElement) {
+  return container.clientWidth < 550 ? 18.3 : 19.1;
+}
+
 export default function MapComponent({
   selectedLocation,
   onLocationSelect,
+  selectedAddress,
+  explicitId,
+  sharedPin = false,
+  unitAddress,
+  propertyOutlines,
+  elevation,
+  aerialRoof,
+  canopyScene,
+  currentRoof,
+  onRoofReady,
+  hiddenLayers,
+  lookupPending,
   nearbyPlaces,
   nearbyAddresses,
   showPois,
@@ -217,6 +272,7 @@ export default function MapComponent({
   onToggleTheme: externalToggleTheme,
   onQuickFilter,
   isDeep3DStudioOpen: externalDeep3DOpen,
+  inspectPhoto = false,
   setIsDeep3DStudioOpen: externalSetDeep3DOpen,
   crmDraw,
   onRequestScene,
@@ -230,30 +286,25 @@ export default function MapComponent({
 }: MapComponentProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<maplibregl.Map | null>(null);
-  const selectedMarkerRef = useRef<maplibregl.Marker | null>(null);
-  const poiMarkersRef = useRef<maplibregl.Marker[]>([]);
-  const addressMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const selectedDot = useRef<HTMLDivElement | null>(null);
   const roofLayerRef = useRef<RealRoofLayer | null>(null);
   const [sceneMap, setSceneMap] = useState<maplibregl.Map | null>(null);
   const addressRecordsRef = useRef<AddressRoofRecord[]>([]);
   const crmDrawRef = useRef<{ kind: CrmDrawKind | "scene" } | null>(null);
-  const crmEditMarkersRef = useRef<maplibregl.Marker[]>([]);
-  const crmEditRingRef = useRef<[number, number][]>([]);
   const crmEditRef = useRef(false);
-  const onCrmEditSaveRef = useRef(onCrmEditSave);
-  const onCrmEditCancelRef = useRef(onCrmEditCancel);
-  const [crmEditVertices, setCrmEditVertices] = useState(0);
   const draftRingRef = useRef<[number, number][]>([]);
   const onCrmDrawCompleteRef = useRef<((ring: [number, number][]) => void) | undefined>(undefined);
   const onCrmDrawCancelRef = useRef<(() => void) | undefined>(undefined);
   const clearDraftRef = useRef<(() => void) | null>(null);
   const finishDraftRef = useRef<(() => void) | null>(null);
+  const undoPointRef = useRef<(() => void) | null>(null);
   const cancelBoxRef = useRef<(() => void) | null>(null);
   const lastClickRef = useRef<{ time: number; x: number; y: number } | null>(null);
   const [draftPoints, setDraftPoints] = useState(0);
   // Roof-box proposal drag state (draw kind "box"): anchor corner + live area.
   const boxAnchorRef = useRef<[number, number] | null>(null);
   const [boxAreaM2, setBoxAreaM2] = useState(0);
+  const [boxIssue, setBoxIssue] = useState("");
   // Saved roof-box proposals (CRM OBJECT features) for the target address.
   const proposalsRef = useRef<
     {
@@ -264,16 +315,29 @@ export default function MapComponent({
   >([]);
   const renderProposalsRef = useRef<(() => void) | null>(null);
 
-  // Layer mode state: streets | satellite | topography | dark
-  const [layerMode, setLayerMode] = useState<MapLayerMode>("streets");
+  // A scene capture temporarily needs a flat aerial view. Keep the user's choices intact.
+  const capturing = crmDraw?.kind === "scene";
+  const [basemap, setLayerMode] = useState<MapLayerMode>("streets");
+  const [editAerial, setEditAerial] = useState(true);
+  const layerMode = capturing ? "satellite"
+    : crmEdit ? editAerial ? "satellite" : externalDarkMode ? "dark" : "streets"
+    : basemap === "satellite" || basemap === "topography" ? basemap
+    : externalDarkMode === undefined ? basemap : externalDarkMode ? "dark" : "streets";
   const [satelliteVintage, setSatelliteVintage] = useState<SatelliteVintage>("google-latest");
-  const [show3DBuildings, setShow3DBuildings] = useState(true);
-  const [enableAiSatellite, setEnableAiSatellite] = useState(true);
+  const controls = useMapDisplay();
+  const { display } = controls;
+  const [reviewing, setReviewing] = useState(false);
+  const [meshes, setMeshes] = useState<MeshStatus>();
+  const [override, setOverride] = useState<{ address: Address; source: "aerial" | "correction" }>();
+  const roofSource = override && override.address === selectedAddress ? override.source : null;
+  const [enableAiSatellite, setEnableAiSatellite] = useState(false);
   const [enableLoD2Houses, setEnableLoD2Houses] = useState(true);
   const [enableRooflines, setEnableRooflines] = useState(false);
-  const [enableTrees, setEnableTrees] = useState(true);
+  const [flatTrees, setFlatTrees] = useState(true);
   const [isLayersMenuOpen, setIsLayersMenuOpen] = useState(false);
-  const [deep3DBuilding, setDeep3DBuilding] = useState<Deep3DBuildingData | null>(null);
+  const [studioSite, setStudioSite] = useState<Site | null>(null);
+  const [studioCrowns, setStudioCrowns] = useState(false);
+  const [inspectAerial, setInspectAerial] = useState(false);
 
   // Deep 3D Studio modal state
   const [internalDeep3DOpen, setInternalDeep3DOpen] = useState(false);
@@ -281,7 +345,42 @@ export default function MapComponent({
   const setIsDeep3DOpen = externalSetDeep3DOpen || setInternalDeep3DOpen;
 
   // 3D Tilt state (Default to 3D perspective ON so buildings and trees are immediately visible)
-  const [is3DMode, setIs3DMode] = useState(true);
+  const [is3DMode, setIs3DMode] = useState(() => cameraParam("pitch", 50, 60) !== 0);
+  const [mapUnavailable, setMapUnavailable] = useState(false);
+  const [mapAttempt, setMapAttempt] = useState(0);
+  const layerButton = useRef<HTMLButtonElement>(null);
+  const layerMenu = useRef<HTMLElement>(null);
+  const drawing = Boolean(crmDraw || crmEdit);
+  const extrude = is3DMode && !drawing;
+  const visibleElevation = !drawing && !reviewing && !lookupPending && !hiddenLayers?.includes("elevation")
+    ? elevation : undefined;
+  const { status:terrain, retry:retryTerrain } = useMapTerrain(sceneMap, roofLayerRef, visibleElevation, extrude);
+  const area = useNeighbourhood(sceneMap, (extrude || isDeep3DOpen) && !reviewing && !drawing && !lookupPending,
+    canopyScene, aerialRoof?.photo.scene);
+  const data = reviewing || lookupPending ? null : area.data;
+  const busy = !reviewing && (lookupPending || area.phase === "pending" || (!!data && meshes?.data !== data));
+  const simpleBuildings = !enableLoD2Houses && display.kinds.includes("building");
+  const simpleTrees = display.kinds.includes("tree") && (reviewing || area.phase === "overview" ||
+    (area.phase === "error" && !data) || meshes?.failed || (area.phase === "ready" && !data?.captures.length));
+
+  useEffect(() => {
+    if (!isLayersMenuOpen) return;
+    const outside = (event: PointerEvent) => {
+      const element = event.target as Node;
+      if (!layerMenu.current?.contains(element) && !layerButton.current?.contains(element)) setIsLayersMenuOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setIsLayersMenuOpen(false);
+      layerButton.current?.focus();
+    };
+    window.addEventListener("pointerdown", outside);
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("pointerdown", outside);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [isLayersMenuOpen]);
 
   const tileServiceUrl = process.env.NEXT_PUBLIC_GEO_SERVICE_URL || "http://localhost:8085";
 
@@ -294,62 +393,98 @@ export default function MapComponent({
   // Keep drawing refs in sync with props
   useEffect(() => {
     crmDrawRef.current = crmDraw ?? null;
-    onCrmEditSaveRef.current = onCrmEditSave;
-    onCrmEditCancelRef.current = onCrmEditCancel;
+    crmEditRef.current = Boolean(crmEdit);
     onCrmDrawCompleteRef.current = onCrmDrawComplete;
     onCrmDrawCancelRef.current = onCrmDrawCancel;
-  }, [crmDraw, onCrmDrawComplete, onCrmDrawCancel]);
-
-  // Sync external dark mode with layerMode
-  useEffect(() => {
-    if (externalDarkMode !== undefined) {
-      setLayerMode(externalDarkMode ? "dark" : "streets");
-    }
-  }, [externalDarkMode]);
+  }, [crmDraw, crmEdit, onCrmDrawComplete, onCrmDrawCancel]);
 
   // Ensure the real roof-mesh layer is attached and rebuilt from vector tiles
+  const focusRoof = useRef<SelectedRoof | null>(null);
   const ensureRoofLayerRef = useRef<() => void>(() => {});
+  const retryLayer = useCallback(() => ensureRoofLayerRef.current(), []);
   const ensureRoofLayer = useCallback(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
 
-    if (!map.isStyleLoaded()) {
-      map.once("idle", () => ensureRoofLayerRef.current());
-      return;
-    }
-
     if (!roofLayerRef.current) {
       roofLayerRef.current = new RealRoofLayer();
-      roofLayerRef.current.setRooflines(enableRooflines);
+      roofLayerRef.current.onModels = setMeshes;
     }
+    roofLayerRef.current.setRooflines(enableRooflines);
     roofLayerRef.current.setAddressRecords(addressRecordsRef.current);
+    roofLayerRef.current.setSelection(focusRoof.current);
+    roofLayerRef.current.setNeighbourhood(data);
+    roofLayerRef.current.setDisplay({
+      ...display, texture: display.texture && layerMode === "satellite",
+      treePhotos: display.treePhotos && layerMode === "satellite",
+      sun: { ...display.sun, shadows: !reviewing && !!data?.captures.length &&
+        (layerMode === "satellite" ? display.satelliteShadows : display.sun.shadows) },
+      kinds: enableLoD2Houses ? display.kinds : display.kinds.filter(k => k !== "building"),
+    });
 
-    if (!map.getLayer(roofLayerRef.current.id)) {
+    if (roofLayerRef.current.isVisible !== extrude) roofLayerRef.current.setVisible(extrude);
+    map.off("idle", retryLayer);
+    if (!map.isStyleLoaded()) {
+      map.once("idle", retryLayer);
+      return;
+    }
+    const detached = !map.getLayer(roofLayerRef.current.id);
+    if (detached) {
       try {
         map.addLayer(roofLayerRef.current);
       } catch (err) {
         console.warn("Could not attach real roof layer:", err);
-        map.once("idle", () => ensureRoofLayerRef.current());
+        map.once("idle", retryLayer);
         return;
       }
     }
 
-    const visible = show3DBuildings && enableLoD2Houses;
-    roofLayerRef.current.setVisible(visible);
-    if (visible) {
-      roofLayerRef.current.rebuild();
+    if (detached && extrude) roofLayerRef.current.rebuild();
+    for (const [id, enabled] of [["tree-3d-vector", simpleTrees], ["building-3d-vector", simpleBuildings]] as const) {
+      const visibility = extrude && enabled ? "visible" : "none";
+      if (map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== visibility) {
+        map.setLayoutProperty(id, "visibility", visibility);
+      }
     }
-  }, [show3DBuildings, enableLoD2Houses]);
+  }, [extrude, reviewing, enableLoD2Houses, enableRooflines, data, display, layerMode, simpleBuildings, simpleTrees, retryLayer]);
 
   useEffect(() => {
     ensureRoofLayerRef.current = ensureRoofLayer;
   }, [ensureRoofLayer]);
 
-  // Initialize MapLibre GL instance
+  const currentPopup = useRef<maplibregl.Popup | null>(null);
   useEffect(() => {
-    if (!mapContainerRef.current || mapInstanceRef.current) return;
+    currentPopup.current?.remove();
+    currentPopup.current = null;
+  }, [selectedAddress, hiddenLayers, layerMode, drawing, extrude, display.kinds, display.historicalHeights, reviewing, roofSource]);
+  const inspect = useEffectEvent((map: maplibregl.Map, event: maplibregl.MapMouseEvent) => {
+    currentPopup.current?.remove();
+    const openStudio = (role: PropertyLayer) => {
+      setStudioCrowns(role === "canopy");
+      setInspectAerial(role === "aerial_roof");
+      setIsDeep3DOpen(true);
+    };
+    const model = !reviewing && !lookupPending && roofLayerRef.current?.pick(event.point.x, event.point.y);
+    if (model) {
+      const crown = model.kind === "tree" && selectedAddress ? propertyOutlines?.features.find(({ properties: p }) =>
+        p?.role === "canopy" && p.scene === model.scene && p.id === model.id)?.properties : null;
+      currentPopup.current = modelPopup(map, event, model, () => {
+        if (crown) openStudio("canopy");
+        else if (model.selected) openStudio("building");
+        else if (model.address && model.pin) onLocationSelect(model.pin.lat, model.pin.lon, model.address, model.pin);
+      }, crown);
+      return true;
+    }
+    if (!selectedAddress || !propertyOutlines || lookupPending) return false;
+    currentPopup.current = outlinePopup(map, event, propertyOutlines, selectedAddress, openStudio, visibleElevation?.version);
+    return Boolean(currentPopup.current);
+  });
 
-    registerAiSatelliteProtocol(maplibregl);
+  const styleInitializedRef = useRef(false);
+  const selectPoint = useEffectEvent((lat: number, lon: number) => onLocationSelect(lat, lon));
+  // Snapshot the current camera and style when a WebGL context is actually created.
+  // Later prop changes update that same map via the effects below.
+  const mountMap = useEffectEvent((container: HTMLDivElement) => {
 
     const initialLat = selectedLocation?.lat ?? -37.79044; // Default: 27 Cambridge Rd, Mooroolbark VIC
     const initialLon = selectedLocation?.lon ?? 145.31252;
@@ -357,29 +492,37 @@ export default function MapComponent({
     const style = createGoogleMapsStyle(
       tileServiceUrl,
       layerMode,
-      show3DBuildings,
+      extrude,
       enableAiSatellite,
       satelliteVintage,
-      enableTrees,
-      enableLoD2Houses
+      !extrude && flatTrees,
+      true
     );
 
-    const map = new maplibregl.Map({
-      container: mapContainerRef.current,
-      style: style,
-      center: [initialLon, initialLat],
-      zoom: 17,
-      pitch: 58,
-      bearing: -24,
-      attributionControl: false,
-    });
+    const pitch = cameraParam("pitch", 50, 60);
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container, style,
+        center: [initialLon, initialLat],
+        zoom: cameraParam("zoom", propertyZoom(container), 22),
+        pitch,
+        bearing: pitch ? -24 : 0,
+        attributionControl: false,
+        canvasContextAttributes: { antialias: true },
+      });
+    } catch {
+      setMapUnavailable(true);
+      return;
+    }
+    const resize = new ResizeObserver(() => map.resize());
+    resize.observe(container);
 
     // Add navigation controls (Zoom + Bearing)
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), "bottom-right");
     map.addControl(
       new maplibregl.AttributionControl({
         compact: true,
-        customAttribution: "Google Maps Style • AI Satellite • LoD2 3D • 100% Offline",
       }),
       "bottom-left"
     );
@@ -388,6 +531,7 @@ export default function MapComponent({
     map.on("click", (e) => {
       if (crmDrawRef.current || crmEditRef.current) return;
       if (map.getLayer("scene-review-fill") && map.queryRenderedFeatures(e.point, { layers: ["scene-review-fill"] }).length) return;
+      if (inspect(map, e)) return;
       const upliftLayers = [
         "building-3d-vector",
         "building-2d",
@@ -398,7 +542,7 @@ export default function MapComponent({
         ? map.queryRenderedFeatures(e.point, { layers: upliftLayers })
         : [];
       if (features.length > 0) {
-        onLocationSelect(e.lngLat.lat, e.lngLat.lng);
+        selectPoint(e.lngLat.lat, e.lngLat.lng);
         const props = features[0].properties ?? {};
         const isTree = String(props.kind ?? "") === "tree";
         const height = Number(props.render_height ?? props.height ?? 0);
@@ -416,29 +560,33 @@ export default function MapComponent({
             : source === "osm+ml"
             ? "OSM + AI height"
             : "AI (imagery + topography)";
-        new maplibregl.Popup({ offset: 14, closeButton: true })
+        const content = document.createElement("div");
+        content.className = "map-feature-info";
+        const title = document.createElement("strong");
+        title.textContent = isTree ? "Tree canopy" : "Building footprint";
+        content.append(title);
+        const measurements = [
+          sourceLabel,
+          height > 0 && `Estimated height ${height.toFixed(1)} m`,
+          !isTree && roofType && `Roof model ${roofType}`,
+          !isTree && eaveHeight > 0 && `Eave ${eaveHeight.toFixed(1)} m, ridge ${ridgeHeightValue.toFixed(1)} m`,
+          !isTree && levels > 0 && `Estimated floors ${levels}`,
+          area > 0 && `Footprint ${area.toFixed(0)} m²`,
+          !isTree && area > 0 && height > 0 && `Estimated volume ${(area * height).toFixed(0)} m³`,
+        ];
+        for (const value of measurements) {
+          if (!value) continue;
+          const line = document.createElement("p");
+          line.textContent = value;
+          content.append(line);
+        }
+        new maplibregl.Popup({ offset: 14 })
           .setLngLat(e.lngLat)
-          .setHTML(`
-            <div style="font-family: system-ui, -apple-system, sans-serif; min-width: 200px;">
-              <div style="font-weight: 700; color: #202124; font-size: 14px; margin-bottom: 2px;">
-                ${isTree ? "🌳 Tree canopy" : "🏢 Building footprint"}
-              </div>
-              <div style="display: inline-block; font-size: 10px; font-weight: 600; background: #e8f0fe; color: #1a73e8; padding: 2px 8px; border-radius: 12px; margin-bottom: 6px;">
-                ${sourceLabel}
-              </div>
-              <div style="font-size: 12px; color: #3c4043; line-height: 1.6;">
-                ${height > 0 ? `<div><b>Est. height:</b> ${height.toFixed(1)} m</div>` : ""}
-                ${!isTree && roofType ? `<div><b>Roof model:</b> ${roofType}${eaveHeight > 0 ? ` (eave ${eaveHeight.toFixed(1)} m, ridge ${ridgeHeightValue.toFixed(1)} m)` : ""}</div>` : ""}
-                ${!isTree && levels > 0 ? `<div><b>Est. floors:</b> ~${levels} (${(height ? height / 3.1 : 3).toFixed(1)} m/level)</div>` : ""}
-                ${area > 0 ? `<div><b>Footprint area:</b> ${area.toFixed(0)} m²</div>` : ""}
-                ${area > 0 && height > 0 && !isTree ? `<div><b>Est. volume:</b> ~${(area * height).toFixed(0)} m³</div>` : ""}
-              </div>
-            </div>
-          `)
+          .setDOMContent(content)
           .addTo(map);
         return;
       }
-      onLocationSelect(e.lngLat.lat, e.lngLat.lng);
+      selectPoint(e.lngLat.lat, e.lngLat.lng);
     });
 
     // CRM boundary drawing mode: click adds vertices, double-click finishes
@@ -460,10 +608,16 @@ export default function MapComponent({
         source: "crm-draft",
         paint: { "line-color": "#0284c7", "line-width": 2.5 },
       });
+      map.addLayer({
+        id: "crm-draft-points", source: "crm-draft", type: "circle",
+        paint: { "circle-radius": 5, "circle-color": "#03657e", "circle-stroke-width": 2, "circle-stroke-color": "#fff" },
+      });
     };
     const renderDraft = () => {
-      ensureDraftLayers();
       const ring = draftRingRef.current;
+      setDraftPoints(ring.length);
+      if (!map.getStyle()) return;
+      ensureDraftLayers();
       const features =
         ring.length >= 3
           ? [
@@ -486,8 +640,9 @@ export default function MapComponent({
             ]
           : [];
       const source = map.getSource("crm-draft") as maplibregl.GeoJSONSource | undefined;
-      source?.setData({ type: "FeatureCollection", features } as FeatureCollection);
-      setDraftPoints(ring.length);
+      const data: FeatureCollection = { type: "FeatureCollection", features };
+      if (ring.length) data.features.push({ type: "Feature", properties: {}, geometry: { type: "MultiPoint", coordinates: ring } });
+      source?.setData(data);
     };
     const clearDraft = () => {
       draftRingRef.current = [];
@@ -497,115 +652,123 @@ export default function MapComponent({
       source?.setData({ type: "FeatureCollection", features: [] } as FeatureCollection);
     };
     clearDraftRef.current = clearDraft;
-    const finishDraft = (lngLat?: { lng: number; lat: number }) => {
-      let ring = [...draftRingRef.current];
-      if (lngLat) {
-        // The two clicks of the terminating double-click also fire click events;
-        // drop the vertices they added at the finish location.
-        const near = (point: [number, number]) =>
-          Math.abs(point[0] - lngLat.lng) < 1e-6 && Math.abs(point[1] - lngLat.lat) < 1e-6;
-        while (ring.length > 0 && near(ring[ring.length - 1])) {
-          ring = ring.slice(0, -1);
-        }
-      } else {
-        // Native dblclick: collapse duplicate trailing vertices
-        while (
-          ring.length >= 2 &&
-          Math.hypot(ring[ring.length - 1][0] - ring[ring.length - 2][0],
-            ring[ring.length - 1][1] - ring[ring.length - 2][1]) < 2e-6
-        ) {
-          ring = ring.slice(0, -1);
-        }
-      }
+    const undoPoint = () => {
+      lastClickRef.current = null;
+      setBoxIssue("");
+      draftRingRef.current = draftRingRef.current.slice(0, -1);
+      renderDraft();
+    };
+    undoPointRef.current = undoPoint;
+    const finishDraft = () => {
+      const ring = draftRingRef.current;
+      if (!ring.length) return;
+      const issue = boundaryIssue({ type: "Polygon", parts: [[ring]] });
+      if (issue) { setBoxIssue(issue); return; }
       clearDraft();
-      if (ring.length >= 3 && onCrmDrawCompleteRef.current) {
-        onCrmDrawCompleteRef.current(ring);
-      } else if (onCrmDrawCancelRef.current) {
-        onCrmDrawCancelRef.current();
-      }
+      onCrmDrawCompleteRef.current?.(ring);
     };
     finishDraftRef.current = finishDraft;
-    map.on("click", (e) => {
-      if (!crmDrawRef.current || ["box","scene"].includes(crmDrawRef.current.kind)) return;
-      const now = Date.now();
+    map.on("click", e => {
+      if (!crmDrawRef.current || ["box", "scene"].includes(crmDrawRef.current.kind)) return;
+      const ring = draftRingRef.current;
       const previous = lastClickRef.current;
-      lastClickRef.current = { time: now, x: e.point.x, y: e.point.y };
-      // Detect the terminating double-click ourselves: MapLibre's dblclick
-      // event is suppressed while double-click zoom is disabled.
-      if (
-        previous &&
-        now - previous.time < 400 &&
-        Math.hypot(e.point.x - previous.x, e.point.y - previous.y) < 12
-      ) {
-        finishDraft(e.lngLat);
+      const now = Date.now();
+      // Preserve the first click of the final double-click. The second ends the ring.
+      const doubleClick = previous && now - previous.time < 400 &&
+        Math.hypot(e.point.x - previous.x, e.point.y - previous.y) < 10;
+      if (doubleClick || (ring.length >= 3 && map.project(ring[0]).dist(e.point) < 10)) {
+        finishDraft();
         return;
       }
-      draftRingRef.current = [...draftRingRef.current, [e.lngLat.lng, e.lngLat.lat]];
+      lastClickRef.current = { time: now, x: e.point.x, y: e.point.y };
+      setBoxIssue("");
+      draftRingRef.current = [...ring, [e.lngLat.lng, e.lngLat.lat]];
       renderDraft();
-    });
-    map.on("dblclick", (e) => {
-      if (!crmDrawRef.current || ["box","scene"].includes(crmDrawRef.current.kind)) return;
-      e.preventDefault();
-      finishDraft(e.lngLat);
     });
     // Roof-box proposal mode: press-drag-release draws an axis-aligned
     // rectangle, completed as a 4-corner ring (SW, SE, NE, NW). Reuses the
     // crm-draft source for the live preview and the standard draw-complete
     // pipeline for saving.
+    const inBoxMode = () => crmDrawRef.current?.kind === "box" || crmDrawRef.current?.kind === "scene";
     const cancelBox = () => {
+      if (boxAnchorRef.current) map.dragPan.enable();
       boxAnchorRef.current = null;
       setBoxAreaM2(0);
-      map.dragPan.enable();
+      setBoxIssue("");
     };
     cancelBoxRef.current = cancelBox;
-    map.on("mousedown", (e) => {
-      if (["box","scene"].includes(crmDrawRef.current?.kind || "") && e.originalEvent.button === 0) {
-        e.preventDefault();
-        boxAnchorRef.current = [e.lngLat.lng, e.lngLat.lat];
-        map.dragPan.disable();
-        return;
-      }
-      if (crmDrawRef.current && e.originalEvent.button === 2) {
-        cancelBox();
-        clearDraft();
-        onCrmDrawCancelRef.current?.();
-      }
-    });
-    map.on("mousemove", (e) => {
+    const startBox = (event: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
+      if (!inBoxMode()) return;
+      event.preventDefault();
+      setBoxIssue("");
+      boxAnchorRef.current = [event.lngLat.lng, event.lngLat.lat];
+      map.dragPan.disable();
+    };
+    const previewBox = (event: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
       const anchor = boxAnchorRef.current;
-      if (!anchor || !["box","scene"].includes(crmDrawRef.current?.kind || "")) return;
-      const corners = rectCorners(anchor, [e.lngLat.lng, e.lngLat.lat]);
+      if (!anchor || !inBoxMode()) return;
+      const corners = rectCorners(anchor, [event.lngLat.lng, event.lngLat.lat]);
       draftRingRef.current = corners;
       renderDraft();
       setBoxAreaM2(rectAreaM2(corners));
-    });
-    map.on("mouseup", (e) => {
+    };
+    const endBox = (event: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
       const anchor = boxAnchorRef.current;
-      if (!anchor || !["box","scene"].includes(crmDrawRef.current?.kind || "")) return;
+      if (!anchor || !inBoxMode()) return;
+      if (event.type === "touchend" && event.originalEvent.cancelable) event.originalEvent.preventDefault();
+      const corners = rectCorners(anchor, [event.lngLat.lng, event.lngLat.lat]);
       cancelBox();
-      const corners = rectCorners(anchor, [e.lngLat.lng, e.lngLat.lat]);
       clearDraft();
-      // Ignore accidental clicks (sub-building-size drags).
-      if (rectAreaM2(corners) >= 4 && onCrmDrawCompleteRef.current) {
-        onCrmDrawCompleteRef.current(corners);
-      } else {
-        onCrmDrawCancelRef.current?.();
+      if (crmDrawRef.current?.kind === "scene") {
+        const issue = regionIssue([...corners[0], ...corners[2]]);
+        if (issue) { setBoxIssue(issue); return; }
+      } else if (rectAreaM2(corners) < 4) {
+        setBoxIssue("Drag a larger box to include the roof.");
+        return;
       }
-    });
-    const onDrawKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && crmDrawRef.current) {
+      onCrmDrawCompleteRef.current?.(corners);
+    };
+    const abandonBox = () => {
+      if (!boxAnchorRef.current) return;
+      cancelBox();
+      clearDraft();
+    };
+    map.on("mousedown", event => {
+      if (event.originalEvent.button === 0) startBox(event);
+      if (crmDrawRef.current && event.originalEvent.button === 2) {
         cancelBox();
         clearDraft();
         onCrmDrawCancelRef.current?.();
       }
+    });
+    map.on("mousemove", previewBox);
+    map.on("mouseup", endBox);
+    map.on("touchstart", event => {
+      if (event.points.length === 1) startBox(event);
+      else abandonBox();
+    });
+    map.on("touchmove", previewBox);
+    map.on("touchend", endBox);
+    map.on("touchcancel", abandonBox);
+    map.getCanvas().addEventListener("mouseleave", abandonBox);
+    window.addEventListener("blur", abandonBox);
+    const onDrawKeyDown = (event: KeyboardEvent) => {
+      if (!crmDrawRef.current || event.defaultPrevented) return;
+      if (event.key === "Escape") {
+        cancelBox();
+        clearDraft();
+        onCrmDrawCancelRef.current?.();
+      } else if (!inBoxMode()) {
+        if (event.key === "Backspace" || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z")) {
+          event.preventDefault();
+          undoPoint();
+        } else if (event.key === "Enter" && !(event.target as HTMLElement).closest?.("button")) {
+          event.preventDefault();
+          finishDraft();
+        }
+      }
     };
     window.addEventListener("keydown", onDrawKeyDown);
-    const onCanvasDblClick = (event: MouseEvent) => {
-      if (!crmDrawRef.current || ["box","scene"].includes(crmDrawRef.current.kind)) return;
-      event.preventDefault();
-      finishDraft();
-    };
-    map.getCanvas().addEventListener("dblclick", onCanvasDblClick);
 
     // Saved roof-box proposals: dashed magenta outlines from proposalsRef
     // (repainted on idle so style reloads don't drop them).
@@ -643,15 +806,19 @@ export default function MapComponent({
 
     // Load initial 3D layers and rebuild roof meshes after panning settles
     map.on("load", () => {
-      ensureRoofLayer();
+      ensureRoofLayerRef.current();
     });
     let roofsNeedRefresh = true;
     map.on("moveend", () => { roofsNeedRefresh = true; });
+    map.on("pitchend", event => {
+      if (event.originalEvent && !crmDrawRef.current && !crmEditRef.current) setIs3DMode(map.getPitch() > 0);
+    });
     map.on("sourcedata", event => { if (event.sourceId === "local-vector" && event.isSourceLoaded) roofsNeedRefresh = true; });
     map.on("idle", () => {
+      if (draftRingRef.current.length && !map.getSource("crm-draft")) renderDraft();
       const roofLayer = roofLayerRef.current;
       if (!roofLayer || !map.getLayer(roofLayer.id)) {
-        ensureRoofLayer();
+        ensureRoofLayerRef.current();
         return;
       }
       if (roofsNeedRefresh) { roofsNeedRefresh = false; roofLayer.rebuild(); }
@@ -665,26 +832,46 @@ export default function MapComponent({
 
     return () => {
       window.removeEventListener("keydown", onDrawKeyDown);
-      map.remove();
+      window.removeEventListener("blur", abandonBox);
+      map.getCanvas().removeEventListener("mouseleave", abandonBox);
+      resize.disconnect();
+      delete (window as Window & { __addrMap?: maplibregl.Map }).__addrMap;
       mapInstanceRef.current = null;
+      // MapLibre removes the whole style on teardown. Release the custom
+      // renderer and queued frames before the map loses its WebGL context.
+      roofLayerRef.current?.onRemove();
+      roofLayerRef.current = null;
+      map.remove();
+      styleInitializedRef.current = false;
     };
-  }, []);
+  });
 
-  // CRM draw mode affordances (cursor + blocked double-click zoom)
   useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
-    if (crmDraw) {
-      if(crmDraw.kind === "scene") {map.jumpTo({pitch:0,bearing:0});setLayerMode("satellite");setIs3DMode(false);}
-      map.getCanvas().style.cursor = "crosshair";
-      if (map.doubleClickZoom) map.doubleClickZoom.disable();
-    } else {
-      map.getCanvas().style.cursor = "";
-      if (map.doubleClickZoom) map.doubleClickZoom.enable();
+    const container = mapContainerRef.current;
+    if (!container) return;
+    let dispose: (() => void) | undefined;
+    const frame = requestAnimationFrame(() => { dispose = mountMap(container); });
+    return () => {
+      cancelAnimationFrame(frame);
+      dispose?.();
+    };
+  }, [mapAttempt]);
+
+  useEffect(() => {
+    if (!sceneMap || !crmDraw) return;
+    const pitch = sceneMap.getPitch(), bearing = sceneMap.getBearing();
+    sceneMap.jumpTo({ pitch: 0, bearing: 0 });
+    sceneMap.getCanvas().style.cursor = "crosshair";
+    sceneMap.doubleClickZoom.disable();
+    return () => {
+      if (mapInstanceRef.current !== sceneMap) return;
+      sceneMap.getCanvas().style.cursor = "";
+      sceneMap.doubleClickZoom.enable();
       clearDraftRef.current?.();
       cancelBoxRef.current?.();
-    }
-  }, [crmDraw]);
+      sceneMap.jumpTo({ pitch, bearing });
+    };
+  }, [sceneMap, crmDraw]);
 
   // Fetch saved roof-box proposals for the CRM target address (rendered by
   // renderProposals; failures clear silently, e.g. CRM unreachable).
@@ -732,179 +919,7 @@ export default function MapComponent({
     };
   }, [proposalAddressId, proposalRefresh]);
 
-  // CRM boundary edit mode: draggable vertex handles, edge-click insert,
-  // right-click vertex removal; Enter saves, Escape cancels.
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
-
-    const clearOverlay = () => {
-      for (const marker of crmEditMarkersRef.current) marker.remove();
-      crmEditMarkersRef.current = [];
-      if (map.getLayer("crm-edit-line")) map.removeLayer("crm-edit-line");
-      if (map.getLayer("crm-edit-fill")) map.removeLayer("crm-edit-fill");
-      if (map.getSource("crm-edit")) map.removeSource("crm-edit");
-    };
-
-    crmEditRef.current = Boolean(crmEdit);
-    if (!crmEdit) {
-      clearOverlay();
-      return;
-    }
-
-    let ring: [number, number][] = [];
-    try {
-      const geometry = JSON.parse(crmEdit.geojson) as {
-        coordinates: number[][][];
-      };
-      const coordinates = geometry.coordinates?.[0] ?? [];
-      ring = coordinates
-        .slice(0, coordinates.length > 1 ? -1 : undefined)
-        .map(([lon, lat]) => [lon, lat] as [number, number]);
-    } catch {
-      return;
-    }
-    if (ring.length < 3) return;
-    crmEditRingRef.current = ring;
-    setCrmEditVertices(ring.length);
-
-    const toFeatureCollection = (points: [number, number][]): FeatureCollection =>
-      ({
-        type: "FeatureCollection",
-        features:
-          points.length >= 3
-            ? [
-                {
-                  type: "Feature",
-                  properties: {},
-                  geometry: {
-                    type: "Polygon",
-                    coordinates: [[...points, points[0]]],
-                  },
-                },
-              ]
-            : [],
-      }) as FeatureCollection;
-
-    if (!map.getSource("crm-edit")) {
-      map.addSource("crm-edit", {
-        type: "geojson",
-        data: toFeatureCollection(ring),
-      });
-      map.addLayer({
-        id: "crm-edit-fill",
-        type: "fill",
-        source: "crm-edit",
-        paint: { "fill-color": "#38bdf8", "fill-opacity": 0.18 },
-      });
-      map.addLayer({
-        id: "crm-edit-line",
-        type: "line",
-        source: "crm-edit",
-        paint: { "line-color": "#38bdf8", "line-width": 2 },
-      });
-    }
-
-    const updateSource = () => {
-      const source = map.getSource("crm-edit") as maplibregl.GeoJSONSource | undefined;
-      source?.setData(toFeatureCollection(crmEditRingRef.current));
-    };
-
-    const rebuildMarkers = () => {
-      for (const marker of crmEditMarkersRef.current) marker.remove();
-      crmEditMarkersRef.current = crmEditRingRef.current.map((point, index) => {
-        const element = document.createElement("div");
-        element.style.width = "13px";
-        element.style.height = "13px";
-        element.style.borderRadius = "9999px";
-        element.style.background = "#38bdf8";
-        element.style.border = "2px solid white";
-        element.style.boxShadow = "0 1px 4px rgba(2,6,23,0.6)";
-        element.style.cursor = "grab";
-        element.dataset.crmVertex = String(index);
-        const marker = new maplibregl.Marker({ element, draggable: true })
-          .setLngLat(point)
-          .addTo(map);
-        marker.on("drag", () => {
-          const position = marker.getLngLat();
-          crmEditRingRef.current[index] = [position.lng, position.lat];
-          updateSource();
-        });
-        element.addEventListener("contextmenu", (event) => {
-          event.preventDefault();
-          if (crmEditRingRef.current.length <= 3) return;
-          crmEditRingRef.current.splice(index, 1);
-          setCrmEditVertices(crmEditRingRef.current.length);
-          updateSource();
-          rebuildMarkers();
-        });
-        return marker;
-      });
-    };
-
-    const onClick = (event: maplibregl.MapMouseEvent) => {
-      const points = crmEditRingRef.current;
-      if (points.length < 3) return;
-      const projected = points.map((point) => map.project(point));
-      let best = { index: 0, distance: Infinity, lng: 0, lat: 0 };
-      for (let index = 0; index < points.length; index++) {
-        const a = projected[index];
-        const b = projected[(index + 1) % points.length];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const lengthSq = dx * dx + dy * dy || 1;
-        const t = Math.max(
-          0,
-          Math.min(1, ((event.point.x - a.x) * dx + (event.point.y - a.y) * dy) / lengthSq)
-        );
-        const px = a.x + dx * t;
-        const py = a.y + dy * t;
-        const distance = Math.hypot(event.point.x - px, event.point.y - py);
-        if (distance < best.distance) {
-          const lngLat = map.unproject([px, py]);
-          best = { index, distance, lng: lngLat.lng, lat: lngLat.lat };
-        }
-      }
-      if (best.distance > 20) return;
-      points.splice(best.index + 1, 0, [best.lng, best.lat]);
-      setCrmEditVertices(points.length);
-      updateSource();
-      rebuildMarkers();
-      event.preventDefault();
-    };
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onCrmEditCancelRef.current?.();
-      } else if (event.key === "Enter") {
-        onCrmEditSaveRef.current?.(crmEditRingRef.current);
-      }
-    };
-
-    // Frame the feature so handles are comfortably clickable.
-    const lons = ring.map((point) => point[0]);
-    const lats = ring.map((point) => point[1]);
-    map.fitBounds(
-      [
-        [Math.min(...lons), Math.min(...lats)],
-        [Math.max(...lons), Math.max(...lats)],
-      ],
-      { padding: 160, duration: 400, pitch: 0, bearing: 0 }
-    );
-
-    rebuildMarkers();
-    map.on("click", onClick);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      map.off("click", onClick);
-      window.removeEventListener("keydown", onKeyDown);
-      clearOverlay();
-      crmEditRef.current = false;
-    };
-  }, [crmEdit]);
-
   // Update style when layer mode, 3D toggles, or satellite settings change
-  const styleInitializedRef = useRef(false);
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
@@ -917,27 +932,91 @@ export default function MapComponent({
       createGoogleMapsStyle(
         tileServiceUrl,
         layerMode,
-        show3DBuildings,
+        extrude,
         enableAiSatellite,
         satelliteVintage,
-        enableTrees,
-        enableLoD2Houses
+        !extrude && flatTrees,
+        true
       )
     );
     map.once("idle", () => {
-      ensureRoofLayer();
+      ensureRoofLayerRef.current();
     });
-  }, [layerMode, show3DBuildings, enableLoD2Houses, enableAiSatellite, satelliteVintage, enableTrees, tileServiceUrl, ensureRoofLayer]);
+  }, [sceneMap, layerMode, extrude, enableAiSatellite, satelliteVintage, flatTrees, tileServiceUrl]);
 
   // Rebuild the roof mesh layer when visibility toggles
   useEffect(() => {
     ensureRoofLayer();
   }, [ensureRoofLayer]);
 
-  // Experimental roofline reconstruction for every record (default off)
   useEffect(() => {
-    roofLayerRef.current?.setRooflines(enableRooflines);
-  }, [enableRooflines]);
+    if (!sceneMap) return;
+    const data: FeatureCollection = {
+      type: "FeatureCollection",
+      features: drawing ? [] : propertyOutlines?.features.filter(f => !hiddenLayers?.includes(f.properties?.role)) ?? [],
+    };
+    // Only the active elevation layer makes the lot interior inspectable.
+    // A normal click elsewhere must still be able to select another address.
+    if (visibleElevation) {
+      data.features = data.features.map(f => f.properties?.role === "property"
+        ? { ...f, properties: { ...f.properties, tapGround: true } } : f);
+    }
+    const sourceId = "selected-property-evidence";
+    const layerId = "selected-property-lines";
+    let updated: maplibregl.GeoJSONSource | undefined;
+    let rendering = false;
+    const render = () => {
+      if (rendering) return;
+      const source = sceneMap.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
+      if (!source && !sceneMap.getStyle()) return;
+      rendering = true;
+      try {
+        if (!source) {
+          sceneMap.addSource(sourceId, { type: "geojson", data });
+          updated = sceneMap.getSource(sourceId) as maplibregl.GeoJSONSource;
+        } else if (source !== updated) {
+          updated = source;
+          source.setData(data);
+        }
+        const beforeRoof = sceneMap.getLayer("real-roof-3d") ? "real-roof-3d" : undefined;
+        if (!sceneMap.getLayer("selected-property-fill")) {
+          sceneMap.addLayer({
+            id: "selected-property-fill", type: "fill", source: sourceId,
+            filter: ["all", ["!=", ["get","role"], "elevation"],
+              ["any", ["!=", ["get","role"], "property"], ["has", "tapGround"]]],
+            paint: { "fill-color": propertyColours,
+              "fill-opacity": ["case", ["==", ["get", "role"], "property"], 0,
+                ["==", ["get", "role"], "nature_strip"], .29, .10] },
+          }, beforeRoof);
+        }
+        if (!sceneMap.getLayer(layerId)) {
+          sceneMap.addLayer({
+            id: layerId, type: "line", source: sourceId,
+            paint: {
+              "line-color": propertyColours,
+              "line-width": ["case", ["==", ["get", "role"], "property"], 3.5, ["==",["get","id"],"profile-0"],3,
+                ["==", ["get","role"], "elevation"],1.7,2.5],
+            },
+          }, beforeRoof);
+        }
+      } finally {
+        rendering = false;
+      }
+    };
+    render();
+    // A style change can discard custom layers. Property evidence is ready even while base tiles load.
+    sceneMap.on("styledata", render);
+    const pointer = () => { if (!crmDrawRef.current && !crmEditRef.current) sceneMap.getCanvas().style.cursor = "pointer"; };
+    const leave = () => { if (sceneMap.getCanvas().style.cursor === "pointer") sceneMap.getCanvas().style.cursor = ""; };
+    sceneMap.on("mouseenter", "selected-property-fill", pointer);
+    sceneMap.on("mouseleave", "selected-property-fill", leave);
+    return () => {
+      sceneMap.off("styledata", render);
+      sceneMap.off("mouseenter", "selected-property-fill", pointer);
+      sceneMap.off("mouseleave", "selected-property-fill", leave);
+      leave();
+    };
+  }, [sceneMap, propertyOutlines, hiddenLayers, drawing, visibleElevation]);
 
   // CRM-corrected roofs are rendered by the map layer, replacing the stale
   // extracted footprints they replaced.
@@ -953,27 +1032,73 @@ export default function MapComponent({
     };
   }, []);
 
-  // Feed the selected address's extracted roof record (per-address pipeline)
-  // into the Deep 3D Studio, falling back to the tile footprint lookup.
+  // Only the resolved address may supply a selected mesh. A new lookup clears it immediately.
   useEffect(() => {
-    if (!isDeep3DOpen) return;
-    const map = mapInstanceRef.current;
-    const lat = selectedLocation?.lat ?? -37.79044;
-    const lon = selectedLocation?.lon ?? 145.31252;
     let cancelled = false;
-    loadAddressRoofs().then((records) => {
+    focusRoof.current = null;
+    roofLayerRef.current?.setSelection(null);
+    if (!selectedAddress || sharedPin || lookupPending) return;
+    void loadAddressRoofs().then(records => {
       if (cancelled) return;
-      const match = findAddressRoof(records, lon, lat);
-      if (match) {
-        setDeep3DBuilding(match.building);
+      const match = propertyRoof(selectedAddress, records, aerialRoof, propertyOutlines);
+      if (roofSource && match?.aerial && match.correction) {
+        match.building = roofSource === "aerial" ? match.aerial.building : match.correction;
+        match.source = roofSource === "aerial" ? aerialName(match.aerial) : "Saved correction";
+      }
+      focusRoof.current = match ? { ...match, address: selectedAddress, surface: buildingSurface(match.building) } : null;
+      roofLayerRef.current?.setSelection(focusRoof.current);
+      onRoofReady?.(focusRoof.current);
+    });
+    return () => { cancelled = true; };
+  }, [selectedAddress, aerialRoof, propertyOutlines, sharedPin, lookupPending, onRoofReady, roofSource]);
+
+  const studioAddressId = lookupPending ? undefined : explicitId ?? selectedAddress?.id;
+
+  // An exact unit must never inherit a neighbouring roof. Only an unlabelled pin
+  // can fall back to a nearby roof, with the actual matched address identified.
+  useEffect(() => {
+    if (!isDeep3DOpen || lookupPending || !selectedLocation) return;
+    const map = mapInstanceRef.current;
+    const { lat, lon } = selectedAddress ?? selectedLocation;
+    const title = selectedAddress?.full_address ?? "Selected map location";
+    const outlines = selectedAddress && !sharedPin ? propertyOutlines : undefined;
+    let cancelled = false;
+    void loadAddressRoofs().then(records => {
+      if (cancelled) return;
+      const resolved = selectedAddress && !sharedPin && selectedAddress.id === studioAddressId
+        ? propertyRoof(selectedAddress, records, aerialRoof, outlines) : null;
+      if (resolved) {
+        const { aerial, correction } = resolved;
+        const selected = (inspectAerial || inspectPhoto || roofSource === "aerial") && aerial
+          ? { building: aerial.building, source: aerialName(aerial) }
+          : roofSource === "correction" && correction ? { building: correction, source: "Saved correction" } : resolved;
+        setStudioSite({ lat, lon, title, building: selected.building, source: selected.source,
+          outlines, elevation, showCrowns: studioCrowns, aerial, correction, mappedSupport: resolved.mappedSupport,
+          inspectPhoto: inspectPhoto && !!aerial });
         return;
       }
-      setDeep3DBuilding(map ? findBuildingAt(map, lon, lat) : null);
+      const nearby = studioAddressId === undefined && !sharedPin;
+      const match = nearby ? findAddressRoof(records, lon, lat, 45) : null;
+      if (match) {
+        setStudioSite({
+          lat, lon, title: match.record.full_address, source: "Nearby roof",
+          notice: "Showing a nearby roof within 45 m of the pin.",
+          building: match.building, outlines, showCrowns: studioCrowns,
+        });
+        return;
+      }
+      const building = nearby && map ? findBuildingAt(map, lon, lat) : null;
+      setStudioSite({
+        lat, lon, title, building, outlines, elevation: sharedPin ? undefined : elevation, showCrowns: studioCrowns,
+        source: building ? "Map footprint" : "Site imagery",
+        notice: building ? "The model uses the mapped footprint at the pin." : sharedPin
+          ? "Select an individual address before inspecting a roof at this point."
+          : studioAddressId !== undefined ? "This address has no extracted 3D roof record."
+          : "No building footprint was found at this location.",
+      });
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [isDeep3DOpen, selectedLocation]);
+    return () => { cancelled = true; };
+  }, [isDeep3DOpen, selectedLocation, selectedAddress, studioAddressId, sharedPin, lookupPending, propertyOutlines, elevation, studioCrowns, aerialRoof, inspectAerial, inspectPhoto, roofSource]);
 
   // Toggle 3D building perspective
   const toggle3D = () => {
@@ -982,14 +1107,10 @@ export default function MapComponent({
     const next3D = !is3DMode;
     setIs3DMode(next3D);
     map.easeTo({
-      pitch: next3D ? 58 : 0,
+      pitch: next3D ? 50 : 0,
       bearing: next3D ? -24 : 0,
-      duration: 800,
+      duration: 480,
     });
-    if (next3D) {
-      setShow3DBuildings(true);
-      setEnableLoD2Houses(true);
-    }
   };
 
   // Rotate the camera bearing (works in both 2D and 3D modes)
@@ -999,7 +1120,6 @@ export default function MapComponent({
     map.easeTo({
       bearing: map.getBearing() + deltaDegrees,
       duration: 350,
-      essential: true,
     });
   };
 
@@ -1007,607 +1127,174 @@ export default function MapComponent({
   const recenterMap = () => {
     const map = mapInstanceRef.current;
     if (!map || !selectedLocation) return;
-    map.flyTo({
+    map.easeTo({
       center: [selectedLocation.lon, selectedLocation.lat],
-      zoom: 16.5,
-      essential: true,
+      zoom: propertyZoom(map.getContainer()),
+      duration: 450,
     });
   };
 
-  // Sync selected location marker & camera
+  // A precise dot leaves the roof visible. Nearby results are real buttons so the
+  // keyboard and pointer follow the same verified address selection path.
   useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !selectedLocation) return;
-
-    if (!selectedMarkerRef.current) {
-      const el = document.createElement("div");
-      el.className = "google-pin-container google-pin-drop";
-      el.style.cursor = "pointer";
-      el.innerHTML = `
-        <div style="position: relative; width: 36px; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;">
-          <!-- Realistic ground contact shadow -->
-          <div style="position: absolute; bottom: 0; width: 16px; height: 6px; background: rgba(0, 0, 0, 0.35); border-radius: 50%; filter: blur(1.5px);"></div>
-          <!-- Google Maps Iconic Red Pin -->
-          <svg width="34" height="46" viewBox="0 0 34 46" fill="none" style="filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
-            <path d="M17 0C7.61 0 0 7.61 0 17C0 29.75 17 46 17 46C17 46 34 29.75 34 17C34 7.61 26.39 0 17 0Z" fill="url(#google_pin_grad)"/>
-            <circle cx="17" cy="17" r="6.8" fill="#FFFFFF"/>
-            <circle cx="17" cy="17" r="3.4" fill="#B31412"/>
-            <defs>
-              <linearGradient id="google_pin_grad" x1="17" y1="0" x2="17" y2="46" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#EA4335"/>
-                <stop offset="1" stop-color="#D93025"/>
-              </linearGradient>
-            </defs>
-          </svg>
-        </div>
-      `;
-      selectedMarkerRef.current = new maplibregl.Marker({
-        element: el,
-        anchor: "bottom",
-      })
-        .setLngLat([selectedLocation.lon, selectedLocation.lat])
-        .addTo(map);
-    } else {
-      selectedMarkerRef.current.setLngLat([selectedLocation.lon, selectedLocation.lat]);
-    }
-
-    const currentCenter = map.getCenter();
-    const dist = Math.hypot(
-      currentCenter.lat - selectedLocation.lat,
-      currentCenter.lng - selectedLocation.lon
-    );
-    if (dist > 0.002) {
-      map.flyTo({
-        center: [selectedLocation.lon, selectedLocation.lat],
-        zoom: Math.max(map.getZoom(), 16.5),
-        essential: true,
+    if (!sceneMap || !selectedLocation || drawing) return;
+    const centre: [number, number] = [selectedLocation.lon, selectedLocation.lat];
+    const element = document.createElement("div");
+    element.className = "map-selected";
+    selectedDot.current = element;
+    element.setAttribute("aria-hidden", "true");
+    const marker = new maplibregl.Marker({ element }).setLngLat(centre).addTo(sceneMap);
+    const distance = sceneMap.getCenter().distanceTo(new maplibregl.LngLat(...centre));
+    if (distance > 0.2) {
+      const zoom = propertyZoom(sceneMap.getContainer());
+      sceneMap.easeTo({
+        center: centre, duration: distance > 1500 ? 0 : 420,
+        zoom: explicitId !== undefined || distance > 500 ? zoom : sceneMap.getZoom(),
       });
     }
-  }, [selectedLocation]);
+    return () => { marker.remove(); selectedDot.current = null; };
+  }, [selectedLocation, explicitId, drawing, sceneMap]);
 
-  // Render POI markers
   useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
+    const dot = selectedDot.current;
+    if (!dot) return;
+    const number = selectedAddress && addressMapLabel(selectedAddress);
+    // A reverse lookup can be many metres from its match. Only label the actual pin.
+    if (showAddresses && selectedLocation && selectedAddress && number && !unitAddress && !sharedPin &&
+        Math.abs(selectedAddress.lat - selectedLocation.lat) < 0.00001 &&
+        Math.abs(selectedAddress.lon - selectedLocation.lon) < 0.00001) dot.dataset.number = number;
+    else delete dot.dataset.number;
+  }, [sceneMap, selectedLocation, selectedAddress, explicitId, drawing, showAddresses, unitAddress, sharedPin]);
 
-    poiMarkersRef.current.forEach((m) => m.remove());
-    poiMarkersRef.current = [];
-
-    if (!showPois) return;
-
-    nearbyPlaces.forEach((place) => {
-      const isFood = place.category && /cafe|restaurant|coffee|bar|bakery|food|dining/i.test(place.category);
-      const isShop = place.category && /shop|store|retail|supermarket|clothing/i.test(place.category);
-      const isPark = place.category && /park|garden|reserve|recreation/i.test(place.category);
-      const isHealth = place.category && /hospital|doctor|clinic|pharmacy|medical/i.test(place.category);
-
-      const bgColor = isFood ? "#ea4335" : isShop ? "#1a73e8" : isPark ? "#1e8e3e" : isHealth ? "#e37400" : "#8ab4f8";
-      const iconEmoji = isFood ? "🍽️" : isShop ? "🛍️" : isPark ? "🌳" : isHealth ? "⚕️" : "📍";
-
-      const el = document.createElement("div");
-      el.className = "custom-poi-marker cursor-pointer transition-transform hover:scale-125 duration-150";
-      el.innerHTML = `
-        <div style="background: ${bgColor}; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid #ffffff; box-shadow: 0 2px 8px rgba(0,0,0,0.25); font-size: 12px;">
-          ${iconEmoji}
-        </div>
-      `;
-
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        onLocationSelect(place.lat, place.lon);
-      });
-
-      const popup = new maplibregl.Popup({ offset: [0, -14], closeButton: true }).setHTML(`
-        <div style="font-family: system-ui, -apple-system, sans-serif; min-width: 190px;">
-          <div style="font-weight: 700; color: #202124; font-size: 15px; margin-bottom: 2px; line-height: 1.3;">${place.name}</div>
-          ${place.category ? `<div style="display: inline-block; font-size: 11px; font-weight: 600; background: #e8f0fe; color: #1a73e8; padding: 2px 8px; border-radius: 12px; text-transform: capitalize; margin-bottom: 6px;">${place.category.replace(/_/g, " ")}</div>` : ""}
-          <div style="color: #5f6368; font-size: 12px; margin-bottom: 4px;">${place.address_text || "Australia"}</div>
-          ${place.distance_meters != null ? `<div style="color: #1a73e8; font-weight: 500; font-size: 11px; background: #f1f3f4; padding: 2px 6px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">📍 ${place.distance_meters}m from pin</div>` : ""}
-        </div>
-      `);
-
-      const marker = new maplibregl.Marker({ element: el })
-        .setLngLat([place.lon, place.lat])
-        .setPopup(popup)
-        .addTo(map);
-
-      poiMarkersRef.current.push(marker);
-    });
-  }, [nearbyPlaces, showPois, onLocationSelect]);
-
-  // Render Address markers
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
-
-    addressMarkersRef.current.forEach((m) => m.remove());
-    addressMarkersRef.current = [];
-
-    if (!showAddresses) return;
-
-    nearbyAddresses.forEach((addr) => {
-      const el = document.createElement("div");
-      el.className = "custom-address-marker cursor-pointer transition-transform hover:scale-150 duration-150";
-      el.innerHTML = `
-        <div style="background: #10b981; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.3);"></div>
-      `;
-
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        onLocationSelect(addr.lat, addr.lon);
-      });
-
-      const popup = new maplibregl.Popup({ offset: [0, -8], closeButton: true }).setHTML(`
-        <div style="font-family: system-ui, -apple-system, sans-serif; min-width: 180px;">
-          <div style="font-weight: 700; color: #059669; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px;">G-NAF Cadastral Address</div>
-          <div style="color: #202124; font-weight: 600; font-size: 14px; margin-bottom: 4px;">${addr.full_address}</div>
-          ${addr.distance_meters != null ? `<div style="color: #5f6368; font-size: 11px;">📍 ${addr.distance_meters}m from pin</div>` : ""}
-        </div>
-      `);
-
-      const marker = new maplibregl.Marker({ element: el })
-        .setLngLat([addr.lon, addr.lat])
-        .setPopup(popup)
-        .addTo(map);
-
-      addressMarkersRef.current.push(marker);
-    });
-  }, [nearbyAddresses, showAddresses, onLocationSelect]);
-
-  const isDark = layerMode === "dark";
+  function setBasemap(value: MapLayerMode) {
+    setLayerMode(value);
+    if (value === "dark" && !externalDarkMode || value === "streets" && externalDarkMode) externalToggleTheme?.();
+  }
 
   return (
-    <div className="w-full h-full relative overflow-hidden">
-      {/* MapLibre Canvas */}
-      <div ref={mapContainerRef} className="w-full h-full" />
-      {sceneMap && <SceneMapOverlay map={sceneMap} roofLayer={roofLayerRef} threeDimensional={is3DMode && show3DBuildings} onShow3D={() => {
-        setIs3DMode(true); setShow3DBuildings(true); setEnableLoD2Houses(true);
-        sceneMap.easeTo({ pitch: 58, bearing: -24, duration: 800 });
-      }} onSelectLocation={onLocationSelect} interactive={!crmDraw && !crmEdit} />}
+    <div className="map-stage" data-terrain={terrain}>
+      {terrain && terrain!=="ready" && <div className="terrain-status" role="status">
+        {terrain==="loading" ? "Loading terrain…" : terrain==="zoom" ? "Zoom in for terrain" :
+          <>Terrain unavailable here · Level map <button type="button" onClick={retryTerrain}>Retry</button></>}
+      </div>}
+      <div ref={mapContainerRef} className="w-full h-full" aria-label="Property map" />
+      {mapUnavailable && <div className="map-unavailable" role="status">
+        <strong>The map needs WebGL.</strong><p>Check hardware acceleration. Address search and property details are still available.</p>
+        <button onClick={() => { setMapUnavailable(false); setMapAttempt(n => n + 1); }}>Retry map</button>
+      </div>}
 
-      {/* CRM boundary edit toolbar */}
-      {crmEdit && (
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex items-center space-x-3 px-4 py-2.5 rounded-2xl bg-slate-900/95 backdrop-blur border border-sky-700/60 shadow-2xl text-slate-100">
-          <div className="text-xs">
-            <div className="font-semibold text-sky-300">Editing boundary</div>
-            <div className="text-[10px] text-slate-400">
-              {crmEditVertices} vertices · drag to move · click an edge to add ·
-              right-click a vertex to remove
-            </div>
-          </div>
-          <button
-            onClick={() => onCrmEditSaveRef.current?.(crmEditRingRef.current)}
-            className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold"
-          >
-            Save edit
-          </button>
-          <button
-            onClick={() => onCrmEditCancelRef.current?.()}
-            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs"
-          >
-            Cancel
-          </button>
-        </div>
+      {crmEdit && onCrmEditCancel && onCrmEditSave && (
+        sceneMap && !mapUnavailable ? <BoundaryEditor key={crmEdit.id.toString()} map={sceneMap} geojson={crmEdit.geojson}
+          onSave={onCrmEditSave} onCancel={onCrmEditCancel} aerial={editAerial} toggleAerial={() => setEditAerial(value => !value)} />
+          : <div className="map-edit-toolbar"><button onClick={onCrmEditCancel}>Return to CRM</button></div>
       )}
 
-      {/* Floating Google Maps Quick Category Filter Chips */}
-      <div className="absolute top-4 left-4 z-10 flex items-center space-x-2 overflow-x-auto max-w-[calc(100%-240px)] scrollbar-none py-0.5">
-        {[
+      {!drawing && !mapUnavailable && <>
+        {sceneMap && <NearbyMarkers map={sceneMap} addresses={showAddresses ? nearbyAddresses : undefined}
+          unitAddress={showAddresses ? unitAddress : undefined}
+          places={showPois ? nearbyPlaces : undefined} origin={selectedLocation} selectedUuid={selectedAddress?.uuid} onSelect={onLocationSelect} />}
+        <div className="map-toolbar" role="group" aria-label="Map view">
+          <div className="map-segment">
+            <button type="button" aria-pressed={layerMode !== "satellite"} onClick={() => setBasemap(externalDarkMode ? "dark" : "streets")}>Map</button>
+            <button type="button" title="Toggle Satellite Imagery" aria-pressed={layerMode === "satellite"}
+              onClick={() => setBasemap("satellite")}>Satellite</button>
+          </div>
+          <div className="map-segment">
+            <button type="button" onClick={toggle3D} title="Toggle 3D Buildings & Tilt Perspective"
+              aria-label={is3DMode ? "Switch to 2D" : "Switch to 3D"}>{is3DMode ? "2D" : "3D"}</button>
+            <button type="button" ref={layerButton} aria-label="Layers" aria-expanded={isLayersMenuOpen}
+              aria-controls="map-layers" title="Choose Map Layers & Styles" onClick={() => setIsLayersMenuOpen(open => !open)}>
+              <Layers size={16} /><span>Layers</span>
+            </button>
+          </div>
+          <button type="button" className="map-studio" disabled={lookupPending} onClick={() => setIsDeep3DOpen(true)}
+            title="Launch Deep 3D Satellite Studio" aria-label="Open 3D Studio">
+            <Box size={16} />3D<span>Studio</span>
+          </button>
+        </div>
+        {extrude && !reviewing && <QuickModels {...controls} busy={!!busy}
+          counts={!busy && meshes?.data === data ? meshes?.counts : undefined} />}
+        <div className="map-camera" role="group" aria-label="Map camera">
+          <button onClick={recenterMap} title="Recenter on active pin" aria-label="Centre on selected property"><Crosshair size={17} /></button>
+          <button onClick={() => rotateMap(-30)} title="Rotate map counter-clockwise" aria-label="Rotate map left"><RotateCcw size={17} /></button>
+          <button onClick={() => rotateMap(30)} title="Rotate map clockwise" aria-label="Rotate map right"><RotateCw size={17} /></button>
+        </div>
+        {onRequestScene && <button className="map-review" onClick={() => { setIsLayersMenuOpen(false); onRequestScene(); }}
+          aria-label="Select a scene area for object review" title="Review scene area"><Scan size={16}/><span>Review scene area</span></button>}
+      </>}
+
+      {/* Keep the map sources mounted when the controls are closed. */}
+      <section ref={layerMenu} id="map-layers" aria-label="Map settings" className="map-layer-menu" hidden={!isLayersMenuOpen || drawing}>
+        <div className="map-menu-heading"><h2>Map layers</h2>
+          <button aria-label="Close map settings" onClick={() => { setIsLayersMenuOpen(false); layerButton.current?.focus(); }}><X size={17} /></button>
+        </div>
+        <label>Basemap
+          <select value={layerMode} onChange={event => setBasemap(event.target.value as MapLayerMode)}>
+            <option value="streets">Streets</option><option value="satellite">Satellite</option>
+            <option value="topography">Topography</option><option value="dark">Dark</option>
+          </select>
+        </label>
+        {layerMode === "satellite" && <>
+          <label>Imagery
+            <select value={satelliteVintage} onChange={event => setSatelliteVintage(event.target.value as SatelliteVintage)}>
+              <option value="google-latest">Google aerial</option><option value="google-hybrid">Google with roads</option>
+              <option value="esri-recent">Esri World Imagery</option><option value="esri-wayback">Esri Wayback</option>
+            </select>
+          </label>
+          <label><input type="checkbox" checked={enableAiSatellite} onChange={event => setEnableAiSatellite(event.target.checked)} />Enhance satellite image</label>
+        </>}
+        <label><input type="checkbox" checked={is3DMode} onChange={toggle3D} />3D perspective</label>
+        {is3DMode && !reviewing && <>
+          <ModelLayers {...controls} area={area} status={meshes} busy={!!busy} selected={currentRoof}
+            onSource={source => { if (selectedAddress) setOverride({ address: selectedAddress, source }); }}
+            satellite={layerMode === "satellite"} terrain={terrain==="ready"} />
+          <label><input type="checkbox" checked={enableLoD2Houses} disabled={!display.kinds.includes("building")}
+            onChange={event => setEnableLoD2Houses(event.target.checked)} />Pitched roofs (LoD2 3D)</label>
+          <label><input type="checkbox" checked={enableRooflines} disabled={!display.kinds.includes("building") || !enableLoD2Houses}
+            onChange={event => setEnableRooflines(event.target.checked)} />Experimental rooflines</label>
+        </>}
+        {!is3DMode && <label><input type="checkbox" checked={flatTrees} onChange={event => setFlatTrees(event.target.checked)} />Vegetation</label>}
+        {sceneMap && <SceneMapOverlay map={sceneMap} roofLayer={roofLayerRef} threeDimensional={extrude}
+          enabled={reviewing} setEnabled={setReviewing} onShow3D={() => {
+          setIs3DMode(true); setEnableLoD2Houses(true);
+          sceneMap.easeTo({ pitch: 50, bearing: -24, duration: 480 });
+        }} onSelectLocation={onLocationSelect} interactive={!drawing} />}
+
+        {/* Quick Category Filter Chips */}
+        <h3>Find nearby</h3>
+        <div className="map-shortcuts">{[
           { label: "Restaurants", icon: Utensils, filter: "restaurant" },
           { label: "Cafes", icon: Coffee, filter: "cafe" },
           { label: "Shopping", icon: ShoppingBag, filter: "shop" },
           { label: "Parks", icon: Trees, filter: "park" },
           { label: "Mooroolbark", icon: MapPin, coords: { lat: -37.79044, lon: 145.31252 } },
           { label: "Melbourne", icon: MapPin, coords: { lat: -37.8136, lon: 144.9631 } },
-        ].map((chip, idx) => (
-          <button
-            key={idx}
-            onClick={() => {
-              if (chip.coords) {
-                onLocationSelect(chip.coords.lat, chip.coords.lon);
-              } else if (chip.filter && onQuickFilter) {
-                onQuickFilter(chip.filter);
-              }
-            }}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium shadow-md transition-all whitespace-nowrap flex items-center space-x-1.5 ${
-              isDark
-                ? "bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80"
-                : "bg-white/95 hover:bg-white text-slate-700 hover:text-blue-600 border border-slate-200/90 hover:border-blue-300"
-            }`}
-          >
-            <chip.icon className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{chip.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Floating Satellite Vintage Timeline Bar (Active when in Satellite mode) */}
-      {layerMode === "satellite" && (
-        <div className="absolute top-16 left-4 z-10 flex items-center bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-200/90 dark:border-slate-700/80 p-1 space-x-1 max-w-[calc(100%-32px)] overflow-x-auto scrollbar-none">
-          <div className="px-2.5 py-1 flex items-center space-x-1.5 border-r border-slate-200/60 dark:border-slate-700/60 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-            <Clock className="w-3.5 h-3.5 text-blue-500" />
-            <span>Age:</span>
-          </div>
-          {[
-            { id: "google-latest", label: "✈️ Google HD", sub: "~2022 (Sub-30cm)" },
-            { id: "esri-recent", label: "🛰️ ESRI Recent", sub: "~2024 (Newer)" },
-            { id: "google-hybrid", label: "🏷️ Hybrid", sub: "Aerial + Roads" },
-            { id: "esri-wayback", label: "🕰️ Wayback", sub: "Historical Archive" },
-          ].map((v) => (
-            <button
-              key={v.id}
-              onClick={() => setSatelliteVintage(v.id as SatelliteVintage)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap flex items-center space-x-1.5 ${
-                satelliteVintage === v.id
-                  ? "bg-blue-600 text-white shadow-md"
-                  : isDark
-                  ? "text-slate-300 hover:bg-slate-800"
-                  : "text-slate-700 hover:bg-slate-100"
-              }`}
-            >
-              <span>{v.label}</span>
-              <span
-                className={`text-[9px] px-1.5 py-0.5 rounded-full ${
-                  satelliteVintage === v.id
-                    ? "bg-white/20 text-white"
-                    : "bg-slate-200/60 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
-                }`}
-              >
-                {v.sub}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {onRequestScene && <button disabled={!!crmDraw || !!crmEdit} onClick={()=>{mapInstanceRef.current?.jumpTo({pitch:0,bearing:0});setIs3DMode(false);setLayerMode("satellite");onRequestScene();}} className="absolute bottom-20 left-4 z-20 flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-xs font-semibold text-slate-800 shadow-md hover:bg-slate-100 disabled:opacity-50 disabled:cursor-default" aria-label="Select a scene area for object review"><Sparkles size={16}/>Review scene area</button>}
-
-      {/* Floating Action Tools (Top Right) */}
-      <div className="absolute top-4 right-4 z-10 flex items-center space-x-2">
-        {/* Recenter Pin Button */}
-        <button
-          onClick={recenterMap}
-          className={`p-2 rounded-xl shadow-md transition-all flex items-center justify-center ${
-            isDark
-              ? "bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700"
-              : "bg-white/95 hover:bg-white text-slate-700 hover:text-blue-600 border border-slate-200"
-          }`}
-          title="Recenter on active pin"
-        >
-          <Crosshair className="w-4 h-4 text-blue-500" />
-        </button>
-
-        {/* Map Rotation (2D & 3D) */}
-        <button
-          onClick={() => rotateMap(-20)}
-          className={`p-2 rounded-xl shadow-md transition-all flex items-center justify-center ${
-            isDark
-              ? "bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700"
-              : "bg-white/95 hover:bg-white text-slate-700 hover:text-blue-600 border border-slate-200"
-          }`}
-          title="Rotate map counter-clockwise"
-        >
-          <RotateCcw className="w-4 h-4" />
-        </button>
-        <button
-          onClick={() => rotateMap(20)}
-          className={`p-2 rounded-xl shadow-md transition-all flex items-center justify-center ${
-            isDark
-              ? "bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700"
-              : "bg-white/95 hover:bg-white text-slate-700 hover:text-blue-600 border border-slate-200"
-          }`}
-          title="Rotate map clockwise"
-        >
-          <RotateCw className="w-4 h-4" />
-        </button>
-
-        {/* 3D Perspective Tilt Button */}
-        <button
-          onClick={toggle3D}
-          className={`p-2 rounded-xl shadow-md transition-all flex items-center space-x-1 text-xs font-medium ${
-            is3DMode ? "ring-2 ring-blue-500" : ""
-          } ${
-            isDark
-              ? "bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700"
-              : "bg-white/95 hover:bg-white text-slate-700 border border-slate-200"
-          }`}
-          title="Toggle 3D Buildings & Tilt Perspective"
-          aria-pressed={is3DMode && show3DBuildings}
-        >
-          <Box className={`w-4 h-4 ${is3DMode ? "text-blue-500" : "text-slate-500"}`} />
-          <span className="hidden sm:inline">3D</span>
-        </button>
-
-        {/* Quick Satellite Toggle Pill */}
-        <button
-          onClick={() => setLayerMode(layerMode === "satellite" ? "streets" : "satellite")}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-xl shadow-md transition-all flex items-center space-x-1.5 ${
-            layerMode === "satellite"
-              ? "bg-blue-600 text-white ring-2 ring-blue-400 border-transparent"
-              : isDark
-              ? "bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700"
-              : "bg-white/95 hover:bg-white text-slate-800 border border-slate-200"
-          }`}
-          title="Toggle Satellite Imagery"
-        >
-          <Globe className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Satellite</span>
-        </button>
-
-        {/* Deep 3D Studio Launcher Button */}
-        <button
-          onClick={() => setIsDeep3DOpen(true)}
-          className="px-3.5 py-1.5 text-xs font-semibold rounded-xl shadow-lg transition-all flex items-center space-x-1.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white border border-blue-400/50 shadow-blue-500/20 active:scale-95"
-          title="Launch Deep 3D Satellite Studio (Height Displacement & Roof Model)"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-yellow-300 animate-pulse" />
-          <span>Deep 3D Studio</span>
-          <span className="text-[9px] px-1.5 py-0.2 rounded bg-white/20 font-mono font-bold">3D</span>
-        </button>
-      </div>
-
-      {/* Floating Google Maps Style Layer Switcher (Bottom Left) */}
-      <div className="absolute bottom-6 left-4 z-20">
-        <div className="relative">
-          {/* Main Layers Button */}
-          <button
-            onClick={() => setIsLayersMenuOpen(!isLayersMenuOpen)}
-            className={`flex items-center space-x-2 px-3.5 py-2 rounded-2xl shadow-xl transition-all border ${
-              isDark
-                ? "bg-slate-900/95 hover:bg-slate-800 text-white border-slate-700"
-                : "bg-white/95 hover:bg-white text-slate-800 border-slate-200 hover:border-blue-300"
-            }`}
-            title="Choose Map Layers & Styles"
-          >
-            <Layers className="w-4 h-4 text-blue-500" />
-            <span className="text-xs font-bold capitalize">{layerMode}</span>
-          </button>
-
-          {/* Layer Popover Menu */}
-          {isLayersMenuOpen && (
-            <div
-              className={`absolute bottom-full left-0 mb-3 w-72 rounded-2xl shadow-2xl p-3.5 border transition-all z-30 ${
-                isDark
-                  ? "bg-slate-900/95 backdrop-blur-md border-slate-700 text-white"
-                  : "bg-white/95 backdrop-blur-md border-slate-200 text-slate-900"
-              }`}
-            >
-              <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-200/40">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Map Type
-                </span>
-                <button
-                  onClick={() => setIsLayersMenuOpen(false)}
-                  className="text-xs text-slate-400 hover:text-slate-200 p-1"
-                >
-                  ✕
-                </button>
-              </div>
-
-              {/* 4 Map Style Tiles */}
-              <div className="grid grid-cols-2 gap-2 mb-3">
-                {[
-                  { id: "streets", label: "Default", icon: "🗺️", desc: "Google Light" },
-                  { id: "satellite", label: "Satellite", icon: "🛰️", desc: "Google Ultra-HD" },
-                  { id: "topography", label: "Terrain", icon: "⛰️", desc: "Contours & DEM" },
-                  { id: "dark", label: "Dark Mode", icon: "🌙", desc: "Night Vector" },
-                ].map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      setLayerMode(item.id as MapLayerMode);
-                      if (item.id === "dark" && externalToggleTheme && !externalDarkMode) {
-                        externalToggleTheme();
-                      } else if (item.id === "streets" && externalToggleTheme && externalDarkMode) {
-                        externalToggleTheme();
-                      }
-                    }}
-                    className={`p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
-                      layerMode === item.id
-                        ? "border-blue-500 ring-2 ring-blue-500/30 bg-blue-50/20"
-                        : isDark
-                        ? "border-slate-700/80 hover:bg-slate-800"
-                        : "border-slate-200 hover:bg-slate-50"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-lg">{item.icon}</span>
-                      {layerMode === item.id && (
-                        <Check className="w-3.5 h-3.5 text-blue-500" />
-                      )}
-                    </div>
-                    <div className="mt-1.5">
-                      <div className="text-xs font-bold leading-tight">{item.label}</div>
-                      <div className="text-[10px] text-slate-400">{item.desc}</div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-
-              {/* Map Details Section */}
-              <div className="pt-2 border-t border-slate-200/40 space-y-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Map Enhancements
-                </span>
-
-                {/* 3D Buildings Extrusions Toggle */}
-                <button
-                  onClick={() => setShow3DBuildings(!show3DBuildings)}
-                  className={`w-full p-2 rounded-xl border flex items-center justify-between text-xs transition ${
-                    show3DBuildings
-                      ? "bg-blue-500/10 border-blue-500/40 text-blue-600 font-semibold"
-                      : isDark
-                      ? "bg-slate-800/40 border-slate-700 text-slate-400"
-                      : "bg-slate-50 border-slate-200 text-slate-500"
-                  }`}
-                >
-                  <div className="flex items-center space-x-2">
-                    <Building2 className="w-4 h-4 text-blue-500" />
-                    <span>3D Building Extrusions</span>
-                  </div>
-                  <span className="text-[10px] font-mono font-bold">
-                    {show3DBuildings ? "ON" : "OFF"}
-                  </span>
-                </button>
-
-                {/* Experimental roofline reconstruction toggle */}
-                <button
-                  onClick={() => setEnableRooflines(!enableRooflines)}
-                  className={`w-full p-2 rounded-xl border flex items-center justify-between text-xs transition ${
-                    enableRooflines
-                      ? "bg-amber-500/10 border-amber-500/40 text-amber-600 font-semibold"
-                      : isDark
-                      ? "bg-slate-800/40 border-slate-700 text-slate-400"
-                      : "bg-slate-50 border-slate-200 text-slate-500"
-                  }`}
-                >
-                  <div className="flex items-center space-x-2">
-                    <Home className="w-4 h-4 text-amber-500" />
-                    <span>Rooflines (experimental)</span>
-                  </div>
-                  <span className="text-[10px] font-mono font-bold">
-                    {enableRooflines ? "ON" : "OFF"}
-                  </span>
-                </button>
-
-                {/* LoD2 3D Architecture & Volumetric Trees Toggle */}
-                <button
-                  onClick={() => setEnableLoD2Houses(!enableLoD2Houses)}
-                  className={`w-full p-2 rounded-xl border flex items-center justify-between text-xs transition ${
-                    enableLoD2Houses
-                      ? "bg-blue-500/10 border-blue-500/40 text-blue-600 font-semibold"
-                      : isDark
-                      ? "bg-slate-800/40 border-slate-700 text-slate-400"
-                      : "bg-slate-50 border-slate-200 text-slate-500"
-                  }`}
-                >
-                  <div className="flex items-center space-x-2">
-                    <Home className="w-4 h-4 text-blue-500" />
-                    <span>LoD2 Pitched Roofs & 3D Trees</span>
-                  </div>
-                  <span className="text-[10px] font-mono font-bold">
-                    {enableLoD2Houses ? "ON" : "OFF"}
-                  </span>
-                </button>
-
-                {/* AI Satellite Remote Sensing Enhancer Toggle */}
-                <button
-                  onClick={() => setEnableAiSatellite(!enableAiSatellite)}
-                  className={`w-full p-2 rounded-xl border flex items-center justify-between text-xs transition ${
-                    enableAiSatellite
-                      ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-600 font-semibold"
-                      : isDark
-                      ? "bg-slate-800/40 border-slate-700 text-slate-400"
-                      : "bg-slate-50 border-slate-200 text-slate-500"
-                  }`}
-                >
-                  <div className="flex items-center space-x-2">
-                    <Sparkles className="w-4 h-4 text-emerald-500" />
-                    <span>AI Satellite (ExG + CAS 3x3)</span>
-                  </div>
-                  <span className="text-[10px] font-mono font-bold">
-                    {enableAiSatellite ? "ON" : "OFF"}
-                  </span>
-                </button>
-
-                {/* AI Trees & Vegetation Canopies Toggle */}
-                <button
-                  onClick={() => setEnableTrees(!enableTrees)}
-                  className={`w-full p-2 rounded-xl border flex items-center justify-between text-xs transition ${
-                    enableTrees
-                      ? "bg-green-500/10 border-green-500/40 text-green-600 font-semibold"
-                      : isDark
-                      ? "bg-slate-800/40 border-slate-700 text-slate-400"
-                      : "bg-slate-50 border-slate-200 text-slate-500"
-                  }`}
-                >
-                  <div className="flex items-center space-x-2">
-                    <Trees className="w-4 h-4 text-green-500" />
-                    <div className="text-left">
-                      <div>AI Trees & Vegetation</div>
-                      <div className="text-[10px] text-slate-400 font-normal">Depth-derived 3D canopies</div>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono font-bold">
-                    {enableTrees ? "ON" : "OFF"}
-                  </span>
-                </button>
-
-                {/* Deep 3D Studio (Satellite to 3D Relief) Launcher */}
-                <button
-                  onClick={() => {
-                    setIsLayersMenuOpen(false);
-                    setIsDeep3DOpen(true);
-                  }}
-                  className="w-full p-2.5 rounded-xl border flex items-center justify-between text-xs transition bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-indigo-500/15 hover:from-blue-500/25 hover:to-purple-500/25 border-blue-500/40 text-blue-600 dark:text-blue-400 font-semibold"
-                >
-                  <div className="flex items-center space-x-2">
-                    <Sparkles className="w-4 h-4 text-purple-500 animate-pulse" />
-                    <div className="text-left">
-                      <div className="font-bold">✨ Deep 3D Studio</div>
-                      <div className="text-[10px] text-slate-400 font-normal">Turn satellite photos into 3D relief</div>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-500">
-                    OPEN
-                  </span>
-                </button>
-              </div>
-
-              {/* Satellite Vintage & Age Selection (Only when in Satellite mode) */}
-              {layerMode === "satellite" && (
-                <div className="pt-2 border-t border-slate-200/40 space-y-1.5">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Satellite Vintage & Age
-                  </span>
-                  <div className="grid grid-cols-1 gap-1">
-                    {[
-                      { id: "google-latest", label: "✈️ Google Ultra-HD", sub: "~2022 (Fixed-Wing Ortho 15-30cm)" },
-                      { id: "esri-recent", label: "🛰️ ESRI Recent", sub: "~2024 (Orbital Satellite Mosaic)" },
-                      { id: "google-hybrid", label: "🏷️ Google Hybrid", sub: "Ultra-HD Aerial with Roads & Names" },
-                      { id: "esri-wayback", label: "🕰️ ESRI Wayback", sub: "Historical Flight Archive" },
-                    ].map((v) => (
-                      <button
-                        key={v.id}
-                        onClick={() => setSatelliteVintage(v.id as SatelliteVintage)}
-                        className={`p-1.5 rounded-lg border text-left transition flex items-center justify-between text-xs ${
-                          satelliteVintage === v.id
-                            ? "border-blue-500 bg-blue-500/10 text-blue-600 font-semibold"
-                            : isDark
-                            ? "border-slate-700/80 hover:bg-slate-800 text-slate-300"
-                            : "border-slate-200 hover:bg-slate-50 text-slate-700"
-                        }`}
-                      >
-                        <div>
-                          <div className="text-xs font-semibold">{v.label}</div>
-                          <div className="text-[10px] text-slate-400">{v.sub}</div>
-                        </div>
-                        {satelliteVintage === v.id && <Check className="w-3.5 h-3.5 text-blue-500" />}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+        ].map(chip => <button key={chip.label} onClick={() => {
+          setIsLayersMenuOpen(false);
+          if (chip.coords) onLocationSelect(chip.coords.lat, chip.coords.lon);
+          else onQuickFilter?.(chip.filter);
+        }}><chip.icon size={15}/>{chip.label}</button>)}</div>
+      </section>
 
       {/* CRM boundary drawing hint */}
       {crmDraw && (
-        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-3 px-4 py-2 rounded-full bg-sky-600/95 text-white text-xs font-semibold shadow-xl">
+        <div className="map-edit-toolbar">
           {["box","scene"].includes(crmDraw.kind) ? (
             <span>
-              {crmDraw.kind === "scene" ? "Select scene area (10–250 m)" : "Proposing roof box"} · press-drag-release a rectangle · Esc to cancel
-              {boxAreaM2 > 0 && <> · ~{boxAreaM2.toFixed(0)} m²</>}
+              {crmDraw.kind === "scene" ? "Drag to select a scene (10–250 m per side)." : "Drag a box around the roof."}
+              {boxAreaM2 > 0 && <> About {boxAreaM2.toFixed(0)} m²</>}
+              {boxIssue && <strong role="alert" className="block text-amber-200">{boxIssue}</strong>}
             </span>
           ) : (
             <span>
-              Drawing {crmDraw.kind} boundary · click to add points · Finish (or double-click) to
-              save · Esc to cancel ({draftPoints} {draftPoints === 1 ? "point" : "points"})
+              Drawing {crmDraw.kind} boundary. {draftPoints} {draftPoints === 1 ? "point" : "points"}. Tap the first point or finish to save.
+              {boxIssue && <strong role="alert" className="block text-amber-200">{boxIssue}</strong>}
             </span>
           )}
           {!["box","scene"].includes(crmDraw.kind) && (
+            <>
+            <button onClick={() => undoPointRef.current?.()} disabled={!draftPoints}
+              className="bg-white/15 rounded-lg disabled:opacity-40">Undo point</button>
             <button
               onClick={() => finishDraftRef.current?.()}
               disabled={draftPoints < 3}
@@ -1615,6 +1302,7 @@ export default function MapComponent({
             >
               Finish
             </button>
+            </>
           )}
           <button
             onClick={() => onCrmDrawCancel?.()}
@@ -1625,59 +1313,10 @@ export default function MapComponent({
         </div>
       )}
 
-      {/* Floating AI & 3D Status Badges (Clickable to open Deep 3D Studio) */}
-      <div className="absolute bottom-6 right-20 z-10 hidden md:flex items-center space-x-2">
-        {layerMode === "satellite" && (
-          <button
-            onClick={() => setIsDeep3DOpen(true)}
-            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-slate-900/85 backdrop-blur-md text-white text-[11px] font-medium shadow-lg border border-slate-700/60 hover:border-blue-500/80 transition cursor-pointer"
-          >
-            <Clock className="w-3.5 h-3.5 text-blue-400" />
-            <span>
-              {satelliteVintage === "esri-recent"
-                ? "ESRI ~2024 (Newer)"
-                : satelliteVintage === "esri-wayback"
-                ? "ESRI Wayback (Archive)"
-                : satelliteVintage === "google-hybrid"
-                ? "Hybrid Aerial + Roads"
-                : "Google Ortho ~2022 (High-Res)"}
-            </span>
-          </button>
-        )}
-        {layerMode === "satellite" && enableAiSatellite && (
-          <button
-            onClick={() => setIsDeep3DOpen(true)}
-            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-slate-900/85 backdrop-blur-md text-white text-[11px] font-medium shadow-lg border border-slate-700/60 hover:border-emerald-500/80 transition cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-            <span>AI Super-Resolution 2x + CAS</span>
-          </button>
-        )}
-        {is3DMode && enableLoD2Houses && (
-          <button
-            onClick={() => setIsDeep3DOpen(true)}
-            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-slate-900/85 backdrop-blur-md text-white text-[11px] font-medium shadow-lg border border-slate-700/60 hover:border-blue-500/80 transition cursor-pointer"
-          >
-            <Home className="w-3.5 h-3.5 text-blue-400" />
-            <span>LoD2 3D: Pitched Roofs & Canopies</span>
-          </button>
-        )}
-      </div>
-
       {/* Deep 3D Satellite Studio Modal */}
-      <Deep3DStudio
-        isOpen={isDeep3DOpen}
-        onClose={() => setIsDeep3DOpen(false)}
-        targetLat={selectedLocation?.lat ?? -37.79044}
-        targetLon={selectedLocation?.lon ?? 145.31252}
-        addressTitle={
-          nearbyAddresses.length > 0
-            ? nearbyAddresses[0].full_address
-            : "27 Cambridge Road, Mooroolbark VIC 3138"
-        }
-        initialVintage={satelliteVintage}
-        building={deep3DBuilding}
-      />
+      {isDeep3DOpen && <Deep3DStudio site={studioSite} initialVintage={satelliteVintage}
+        neighbourhood={selectedAddress && !sharedPin ? data : null} mapDisplay={display}
+        onClose={() => { setIsDeep3DOpen(false); setStudioSite(null); setStudioCrowns(false); setInspectAerial(false); }} />}
     </div>
   );
 }

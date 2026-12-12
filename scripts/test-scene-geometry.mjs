@@ -636,12 +636,12 @@ try {
     {ring:courtyardRing,holes,area:336},
     {ring:digitizedCanopy,holes:[digitizedGap],area:ringArea(digitizedCanopy)-ringArea(digitizedGap)},
     ...pointContactCases.map(holes=>({ring:courtyardRing,holes,area:footprintMetrics(courtyardRing,frame,holes).area_m2}))];
-  for(const treeCase of treeCases)for(const reverse of [false,true])for(const reverseHoles of [false,true]) {
+  for(const detail of ['editor','map'])for(const treeCase of treeCases)for(const reverse of [false,true])for(const reverseHoles of [false,true]) {
     const canopy=reverse?[...treeCase.ring].reverse():treeCase.ring;
     const gaps=treeCase.holes.map(h=>reverseHoles?[...h].reverse():h),before=JSON.stringify([canopy,gaps]);
     let previous;
     for(const profile of ['conical','rounded','spreading']) {
-      const tree=treeSurfaces(canopy,{...template.model,height_m:12,tree:{crown_profile:profile,crown_base_ratio:.4}},gaps);
+      const tree=treeSurfaces(canopy,{...template.model,height_m:12,tree:{crown_profile:profile,crown_base_ratio:.4}},gaps,detail);
       assert.equal(JSON.stringify([canopy,gaps]),before,'Crown generation preserves the saved annotation');
       assert(pointInRoof(tree.anchor,canopy,gaps),'A canopy must not place its trunk in a notch or gap');
       for(let step=0;step<64;step++) {

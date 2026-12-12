@@ -20,7 +20,10 @@ const load = (file, stubs = {}) => {
   }).outputText;
   new Function('exports', 'require', code)(exports, id => {
     if (id.endsWith('.css')) return {};
-    if (id === 'next/link') return { __esModule: true, default: ({ href, children, onClick, ...rest }) => React.createElement('a', { href, ...rest }, children) };
+    if (id === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }) => {
+      delete rest.prefetch;
+      return React.createElement('a', { href, ...rest }, children);
+    } };
     if (id === 'next/navigation') return { usePathname: () => '/', useRouter: () => ({ push() {} }) };
     if (id === 'lucide-react') return lucide;
     if (id in stubs) return stubs[id];
@@ -32,7 +35,7 @@ const load = (file, stubs = {}) => {
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u;
 const sidebarSource = read('src/components/Sidebar.tsx');
 const mapSource = read('src/components/MapComponent.tsx');
-const pageSource = read('src/app/page.tsx');
+const pageSource = read('src/app/map/page.tsx');
 const overlaySource = read('src/components/scenes/SceneMapOverlay.tsx');
 const globals = read('src/app/globals.css');
 
@@ -54,7 +57,30 @@ for (const kept of ['Address CRM', 'Inspect in Deep 3D Studio', 'G-NAF Rooftop A
 
 // --- Sidebar: render -------------------------------------------------------------------------
 const nav = load('src/components/shell/WorkbenchNav.tsx');
+const matches = load('src/lib/address-matches.ts', { './address-terms': load('src/lib/address-terms.ts') });
+const lookup = load('src/lib/location-lookup.ts', { './connect-client': {}, './address-matches': matches });
+assert.equal(lookup.addressLabel('Unit UNIT 1 29 CAMBRIDGE ROAD'), 'Unit 1 29 CAMBRIDGE ROAD');
+assert.equal(lookup.addressLabel('Unit 2 37 CAMBRIDGE ROAD'), 'Unit 2 37 CAMBRIDGE ROAD');
 const sidebar = load('src/components/Sidebar.tsx', {
+  './property/GroundProfile': load('src/components/property/GroundProfile.tsx', {
+    '@/lib/elevation':load('src/lib/elevation.ts'),'./GroundProfile.module.css':{},
+  }),
+  '@/lib/address-matches': matches,
+  '@/lib/explorer/street': load('src/lib/explorer/street.ts'),
+  '@/lib/location-lookup': lookup,
+  '@/lib/property-layers': load('src/lib/property-layers.ts'),
+  '@/lib/fieldwork-url': load('src/lib/fieldwork-url.ts'),
+  '@/components/property/AddressSearch': load('src/components/property/AddressSearch.tsx', {
+    '@/lib/explorer/street': load('src/lib/explorer/street.ts'),
+    '@/lib/connect-client': {}, '@/lib/location-lookup': lookup, '@/lib/address-matches': matches,
+  }),
+  '@/components/property/PinAddresses': load('src/components/property/PinAddresses.tsx', {
+    '@/lib/explorer/street': load('src/lib/explorer/street.ts'), '@/lib/address-matches': matches,
+    '@/lib/location-lookup': lookup,
+  }),
+  '@/components/property/PropertyHighlights': load('src/components/property/PropertyHighlights.tsx', {
+    '@/lib/property-layers': load('src/lib/property-layers.ts'),
+  }),
   '@/components/shell/WorkbenchNav': nav,
   '@/lib/connect-client': { geoClient: { getStats: async () => ({ regions: [] }), search: async () => ({ results: [] }) } },
   '@/components/scenes/HouseReviewLink': { __esModule: true, default: ({ addressId }) => React.createElement('section', { 'data-house-review-link': String(addressId) }, 'Review analysed layers') },
@@ -84,7 +110,7 @@ assert(html.includes('<nav aria-label="Workspaces" class="workbench-nav workbenc
 const currentLinks = [...html.matchAll(/<a ([^>]*aria-current="page"[^>]*)>([^<]*)<\/a>/g)].map(m => m[2]);
 assert.deepEqual(currentLinks, ['Map'], 'Map is the only current workspace');
 assert.equal(count(html, /href="\/scenes\/training"/g), 1, 'Training is reached only through the nav (no separate pill)');
-assert(html.includes('GeoAU') && !plain.includes('GeoAU Offline'), 'the nav carries the wordmark');
+assert(html.includes('aria-label="addr home"') && !plain.includes('GeoAU Offline'), 'the nav carries the wordmark');
 assert(html.includes('aria-label="Switch to dark map"') && html.includes('aria-label="Manage offline index"'), 'theme and index are labelled icon buttons');
 assert.equal(count(html, /<h1[\s>]/g), 1, 'exactly one h1: the address');
 assert(/<h1[^>]*>27 CAMBRIDGE ROAD<\/h1>/.test(html), 'the address heading is printed as stored');
@@ -98,6 +124,8 @@ assert(/<button[^>]*>(?:(?!<\/button>).)*Address CRM(?:(?!<\/button>).)*<\/butto
 assert(/<button[^>]*>(?:(?!<\/button>).)*Inspect in Deep 3D Studio(?:(?!<\/button>).)*<\/button>/s.test(html), 'Deep 3D Studio button text kept');
 assert(/font-mono[^>]*>[^<]*<span>-37\.790440, 145\.312520<\/span>/.test(html) || /-37\.790440, 145\.312520/.test(plain), 'coordinates remain visible');
 assert(plain.includes('Copy'), 'coordinates keep the Copy action');
+assert(html.includes('href="/explore?address=30286&amp;addressUuid=a1"'), 'default explorer link keeps the exact address and source');
+assert(!html.includes('Nature strip'), 'a missing frontage adds no disabled layer');
 assert(/<h2[^>]*>(?:(?!<\/h2>).)*Map layers(?:(?!<\/h2>).)*<\/h2>/s.test(html), 'Map layers is an h2');
 assert.equal(count(html, /<input type="checkbox"/g), 2, 'two native layer checkboxes');
 assert(/<input type="checkbox" checked=""[^>]*\/>(?:(?!<\/label>).)*Places<\/label>/s.test(html), 'Places checkbox reflects the on state');
@@ -122,21 +150,28 @@ assert(plain.includes('4.0 m from the pin'), 'place distance names its reference
 html = render({ reverseResult: null, isLoadingReverse: true });
 plain = text(html);
 assert.equal(count(html, /<h1[\s>]/g), 0, 'no heading before an address is read');
-assert(plain.includes('Reading the nearest G-NAF address point'), 'loading state names what is being read');
+assert(plain.includes('Finding the nearest registered address'), 'loading state names what is being read');
 
 html = render({ reverseResult: { query: { lat: 0, lon: 0 }, match_type: 'address_only', place: null, address: null, nearby_places: [], nearby_addresses: [], execution_time_ms: 2 } });
-assert(text(html).includes('No G-NAF address point within 300 m of the pin'), 'empty state names the missing source and radius');
+assert(text(html).includes('No registered address point within 300 m of the pin'), 'empty state names the missing source and radius');
 
 html = render({ isDarkMode: true });
 assert(html.includes('workbench-nav-dark') && html.includes('aria-label="Switch to light map"'), 'dark map keeps a readable dark-tone nav and a labelled toggle');
 
 // --- Sidebar: degenerate payloads --------------------------------------------------------------
 const empty = { query: { lat: 0, lon: 0 }, place: null, address: null, nearby_places: [], nearby_addresses: [], execution_time_ms: 2 };
+const units = [14, 13, 12, 11, 10, 9, 2].map(id => ({ id, uuid: String(id), full_address: `Unit UNIT ${id} 1 ROAD, Melbourne` }));
+html = render({ reverseResult: { ...empty, match_type: 'approximate' }, sharedPin: { count: units.length, options: units } });
+assert(html.includes('7 addresses share this point') && html.includes('Filter addresses at this point'));
+assert(html.includes('1–6 of 7') && !html.includes('Unit 14 1 ROAD'));
+assert(html.indexOf('Unit 2 1 ROAD') < html.indexOf('Unit 10 1 ROAD') && !html.includes('Unit UNIT'));
+assert(!html.includes('data-house-review-link'), 'a shared pin has no implied property analysis');
+assert(!html.includes('Explore property data'), 'choose a unit before opening property data');
 for (const match_type of ['none', 'approximate']) {
   html = render({ reverseResult: { ...empty, match_type } });
   plain = text(html);
   assert.equal(count(html, /<h1[\s>]/g), 0, `${match_type}: no h1 without an address`);
-  assert(plain.includes('No G-NAF address point within 300 m of the pin'), `${match_type}: the empty state names the missing source`);
+  assert(plain.includes('No registered address point within 300 m of the pin'), `${match_type}: the empty state names the missing source`);
   assert(!/Nearest map point|G-NAF Rooftop Address|POI/.test(plain), `${match_type}: no match label is claimed when nothing matched`);
   assert(!html.includes('data-icon="MapPin"'), `${match_type}: no provenance pin beside the empty state`);
   assert(plain.includes('2 ms lookup'), `${match_type}: the lookup time is still reported`);
@@ -157,7 +192,7 @@ assert.equal(sidebar.formatCount(1234).replace(/\D/g, ''), '1234', 'counts forma
 assert(sidebarSource.includes('formatCount(stats?.placeCount)'), 'the footer uses the crash-safe count formatter');
 
 // --- Map chips -------------------------------------------------------------------------------
-const chips = mapSource.slice(mapSource.indexOf('Quick Category Filter Chips'), mapSource.indexOf('Floating Satellite Vintage Timeline Bar'));
+const chips = mapSource.slice(mapSource.indexOf('Quick Category Filter Chips'), mapSource.indexOf('CRM boundary drawing hint'));
 assert(chips.length > 200, 'found the chip block');
 assert(!EMOJI.test(chips), 'no emoji in the map chip labels');
 for (const icon of ['Utensils', 'Coffee', 'ShoppingBag', 'Trees', 'MapPin']) {
@@ -182,7 +217,7 @@ assert(popup.includes('String(p.status ?? "")'), 'a popup feature without a stat
 // --- Deep link + font --------------------------------------------------------------------------
 assert(/params\.get\("crm"\) === "1"/.test(pageSource), 'page reads ?crm=1 like studio=1 / selectScene=1');
 assert(/finally \{[\s\S]{0,400}crmDeepLink\.current = false/.test(pageSource), 'a failed or empty lookup consumes the ?crm=1 deep link so a later click never opens the panel');
-assert(/if \(!address \|\| !Number\.isFinite\(address\.id\)\) return;/.test(pageSource), 'the deep link only opens the CRM for an address with a usable id');
+assert(/if \(!address \|\| isDistrictAddress\(address\.uuid\) \|\| !Number\.isFinite\(address\.id\)\) return;/.test(pageSource), 'the deep link only opens the CRM for an address with a usable id');
 assert(!/•|Connect-Go|reverse-geocode|Loading Offline Map Engine/.test(pageSource), 'map badge and loading copy are plain sentences that name the job');
 const verifySource = read('scripts/verify-map-shell.mjs');
 assert(verifySource.includes(`.filter(a => !a.closest('nav[aria-label="Workspaces"]'))`), "verify-map-shell excludes the nav's own Processing link from the Open processing check");

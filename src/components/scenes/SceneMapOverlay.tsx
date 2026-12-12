@@ -9,12 +9,13 @@ import { sceneMapWindow } from "@/lib/scene-map-view";
 import PropertyMapLayer from "./PropertyMapLayer";
 import RoofConfidenceMap from "./RoofConfidenceMap";
 
-export default function SceneMapOverlay({ map, roofLayer, threeDimensional, onShow3D, onSelectLocation, interactive }: {
+export default function SceneMapOverlay({ map, roofLayer, threeDimensional, onShow3D, onSelectLocation, interactive, enabled, setEnabled }: {
+  enabled: boolean; setEnabled: (enabled: boolean) => void;
   map: MapLibreMap; roofLayer: React.RefObject<RealRoofLayer | null>; threeDimensional: boolean; interactive: boolean;
   onShow3D: () => void;
   onSelectLocation: (lat: number, lon: number) => void;
 }) {
-  const [enabled, setEnabled] = useState(true), [layer, setLayer] = useState("edited"), [kind, setKind] = useState("all");
+  const [layer, setLayer] = useState("edited"), [kind, setKind] = useState("all");
   const [confidence, setConfidence] = useState(false), [overview, setOverview] = useState(false);
   const [data, setData] = useState<SceneMapData | null>(null), [pending, setPending] = useState(false), [error, setError] = useState(""), [refresh, setRefresh] = useState(0);
   const mesh = useRef<SceneMapLayer | null>(null), filters = useRef(new Map<string, FilterSpecification | null>()), popup = useRef<Popup | null>(null);
@@ -42,7 +43,7 @@ export default function SceneMapOverlay({ map, roofLayer, threeDimensional, onSh
   useEffect(() => {
     let applied = false, coveredRoof: RealRoofLayer | null = null;
     const install = () => {
-      if (!map.isStyleLoaded()) return;
+      if (!map.isStyleLoaded() || (!enabled && !map.getSource("scene-review"))) return;
       if (!map.getSource("scene-review")) {
         map.addSource("scene-review", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         const colors = ["match", ["get", "kind"], ...SCENE_CLASSES.flatMap(k => [k, CLASS_COLORS[k]]), "#67d7e7"] as unknown as import("maplibre-gl").ExpressionSpecification;
@@ -100,14 +101,14 @@ export default function SceneMapOverlay({ map, roofLayer, threeDimensional, onSh
     return () => { map.off("click", select); popup.current?.remove(); };
   }, [map, onSelectLocation, interactive, confidence]);
   useEffect(() => () => { mesh.current?.onRemove(); }, []);
-  return <details className="absolute bottom-36 left-4 z-20 max-h-[calc(100%_-_180px)] w-[300px] max-w-[calc(100%_-_32px)] overflow-y-auto rounded-lg border border-slate-300 bg-white p-3 text-slate-800 shadow-sm" open>
-    <summary className="cursor-pointer text-xs font-semibold">Analysed scene layers</summary>
+  return <details className="map-analysis-options">
+    <summary className="cursor-pointer text-xs font-semibold">Neighbourhood analysis and parcels</summary>
     <div className="mt-2 space-y-2 text-xs">
       <a href="/scenes/processing" className="block rounded border border-cyan-700 bg-cyan-50 px-2 py-2 font-semibold text-cyan-900">Open processing</a>
       {data?.scenes[0] && <a href={`/scenes/imagery?scene=${encodeURIComponent(data.scenes[0].model.id)}`} className="block rounded border border-slate-300 px-2 py-2">Compare imagery dates for this area</a>}
       <p className="text-[11px] text-slate-600">Live scan progress, roof inventory and confidence review.</p>
-      <label className="flex items-center gap-2"><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)}/>Show CRM layers on map</label>
-      {enabled && <><div className="flex gap-2">
+      <label className="flex items-center gap-2"><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)}/>Show analysed scenes</label>
+      {enabled && <><p>Review mode pauses the navigation estimates. Untick to restore your 3D layers.</p><div className="flex gap-2">
         <label className="min-w-0 flex-1">Source<select aria-label="Map analysis source" disabled={confidence} className="mt-1 w-full rounded border border-slate-300 p-1.5 disabled:bg-slate-100" value={layer} onChange={e => { setData(null); setLayer(e.target.value); }}><option value="edited">Saved feedback</option><option value="model">Model estimates</option></select></label>
         <label className="min-w-0 flex-1">Objects<select aria-label="Map analysed object class" className="mt-1 w-full rounded border border-slate-300 p-1.5" value={kind} onChange={e => setKind(e.target.value)}><option value="all">All classes</option>{SCENE_CLASSES.map(k => <option key={k} value={k}>{CLASS_NAMES[k]}</option>)}</select></label>
       </div><p role="status" className="text-[11px] text-slate-600">{pending ? "Loading roof models for this area…" : data ? `${roofCount} roof models loaded as ${threeDimensional ? "3D" : "2D outlines"} from ${data.scenes.length} captures` : "Roof models load as you navigate the map."}</p>

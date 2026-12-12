@@ -268,8 +268,12 @@ export function parseLotTag(payload: unknown): LotTag | null {
 export const LOT_TAG_LIST_SQL = "SELECT object_id, payload, model_signature FROM object_quality WHERE version = ? AND scene_id = ? ORDER BY object_id";
 /** The address of a scene as its lot-tags-v1 "_scene" row records it: the lot and plan the address point resolved to (null on a
  *  subject window that has no plan) and the address id. */
-export interface SceneLotAddress { lot: string | null; plan: string | null; address_id: number | null }
-export interface SceneLotShare extends LotShare { kind: "lot" | "common_property" | null }
+export interface SceneLotAddress { lot: string | null; plan: string | null; address_id: number | null; lot_unresolved?: true }
+export interface SceneLotShare extends LotShare {
+  kind: "lot" | "common_property" | null;
+  parcel_members?: { lot: string | null; plan: string | null; pfi: string | null }[];
+  stacked_lots?: string[];
+}
 /** The part of one object's lot tag the editor's lot scope reads: the dominant lot, the flags and the lot shares with their kind. */
 export interface SceneLotEntry { dominant: LotTag["dominant"]; flags: string[]; lots: SceneLotShare[] }
 export interface SceneLotTags { address: SceneLotAddress | null; objects: Record<string, SceneLotEntry>; stale: boolean }
@@ -281,7 +285,11 @@ export function parseSceneLotAddress(payload: unknown): SceneLotAddress | null {
   const doc = typeof payload === "string" ? parseJson(payload) : payload;
   if (!isRecord(doc) || !isRecord(doc.scene)) return null;
   const id = typeof doc.scene.address_id === "string" ? Number(doc.scene.address_id) : doc.scene.address_id;
-  return { lot: lotText(doc.scene.address_lot), plan: text(doc.scene.address_plan), address_id: Number.isSafeInteger(id) && (id as number) > 0 ? id as number : null };
+  const unresolved = doc.scene.address_method === "ambiguous" || doc.scene.lot_unresolved === true
+    || (doc.scene.address_lot == null && Array.isArray(doc.scene.address_candidates) && doc.scene.address_candidates.length > 0);
+  return { lot: unresolved ? null : lotText(doc.scene.address_lot), plan: text(doc.scene.address_plan),
+    address_id: Number.isSafeInteger(id) && (id as number) > 0 ? id as number : null,
+    ...(unresolved ? { lot_unresolved: true as const } : {}) };
 }
 /** {dominant, flags, lots} from a lot-tags-v1 object payload (object or JSON text): parseLotTag's dominant and flags, with the lot
  *  shares read again so each keeps its kind (lot or common property). A payload without a tag is null, never a throw. */
@@ -290,7 +298,18 @@ export function parseSceneLotEntry(payload: unknown): SceneLotEntry | null {
   if (!isRecord(doc) || !isRecord(doc.tag)) return null;
   const tag = parseLotTag(doc);
   if (!tag) return null;
-  const lots: SceneLotShare[] = Array.isArray(doc.tag.lots) ? doc.tag.lots.flatMap(lot => (isRecord(lot) && unitOrNull(lot.share) !== null ? [{ lot: lotText(lot.lot), plan: text(lot.plan), share: unitOrNull(lot.share) as number, kind: lotKind(lot.kind) }] : [])) : [];
+  const lots: SceneLotShare[] = [];
+  for (const lot of Array.isArray(doc.tag.lots) ? doc.tag.lots : []) {
+    if (!isRecord(lot)) continue;
+    const share = unitOrNull(lot.share);
+    if (share === null || share <= 0) continue;
+    const members = Array.isArray(lot.parcel_members) ? lot.parcel_members.filter(isRecord).map(member => ({
+      lot: lotText(member.lot), plan: text(member.plan), pfi: text(member.pfi),
+    })) : [];
+    const stacked = strings(lot.stacked_lots);
+    lots.push({ lot: lotText(lot.lot), plan: text(lot.plan), share, kind: lotKind(lot.kind),
+      ...(members.length ? { parcel_members: members } : {}), ...(stacked.length ? { stacked_lots: stacked } : {}) });
+  }
   return { dominant: tag.dominant, flags: tag.flags, lots };
 }
 /** Object ids the lots map may carry as keys: the scene-path character set, so a row named "__proto__" or "a/b" never reaches the map. */
@@ -326,8 +345,8 @@ export function readSceneLotTags(db: DatabaseLike, sceneId: string, currentSigna
 /** A lots route body read back on the client: null when the index was unavailable or the body is not the route's shape; the
  *  address and each object entry are re-parsed, so a malformed entry is dropped rather than trusted and unsafe keys never land. */
 export function coerceSceneLotTags(document: unknown): SceneLotTags | null {
-  if (!isRecord(document) || document.source !== "eyes-index" || !isRecord(document.objects)) return null;
-  const address = isRecord(document.address) ? parseSceneLotAddress({ scene: { address_lot: document.address.lot, address_plan: document.address.plan, address_id: document.address.address_id } }) : null;
+  if (!isRecord(document) || (document.source !== "eyes-index" && document.source !== "parcel-overlay") || !isRecord(document.objects)) return null;
+  const address = isRecord(document.address) ? parseSceneLotAddress({ scene: { address_lot: document.address.lot, address_plan: document.address.plan, address_id: document.address.address_id, lot_unresolved: document.address.lot_unresolved } }) : null;
   const objects: Record<string, SceneLotEntry> = {};
   for (const [objectId, entry] of Object.entries(document.objects)) {
     if (!LOT_MAP_KEY.test(objectId)) continue;

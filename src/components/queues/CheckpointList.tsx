@@ -51,7 +51,7 @@ export function CheckpointReport({ id, entry, markdown, address }: { id: string;
   return <article className="queues-report">
     <nav className="queues-report-actions" aria-label="Checkpoint links">
       <Link href="/queues"><ArrowLeft size={14} aria-hidden="true" />Back to queues</Link>
-      {location ? <Link href={`/?lat=${location.lat}&lon=${location.lon}&crm=1`}><MapPin size={14} aria-hidden="true" />Open on map</Link> : null}
+      {location ? <Link href={`/map?lat=${location.lat}&lon=${location.lon}&crm=1`}><MapPin size={14} aria-hidden="true" />Open on map</Link> : null}
     </nav>
     <h1>{title}</h1>
     <p className="queues-report-meta">

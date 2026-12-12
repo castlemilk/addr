@@ -5,8 +5,9 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ArrowLeft, ArrowRight, Check, CheckCheck, ChevronDown, Circle, Crop, Download, FolderOpen, Globe2, ImagePlus, Layers3, List, LoaderCircle, MapPin, PanelRight, Plus, Redo2, RefreshCw, Save, Search, Settings2, Shapes, Tag, Trash2, Undo2, WifiOff, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCheck, ChevronDown, Circle, Crop, Download, FolderOpen, Globe2, ImagePlus, Layers3, List, LoaderCircle, MapPin, Maximize2, Minimize2, PanelRight, Plus, Redo2, RefreshCw, Save, Search, Settings2, Shapes, Tag, Trash2, Undo2, WifiOff, X } from "lucide-react";
 import { getAnnotationAdapter, getAnnotationAdapters } from "../../lib/annotations/adapters";
+import { useAnnotationImage } from "../../lib/annotations/assets";
 import { api, apiError, connectionSettings, setConnection } from "../../lib/annotations/api";
 import { downloadJson, readDraft, reconcileDraft, removeDraft, writeDraft, type LocalDraft } from "../../lib/annotations/drafts";
 import { cloneItem, isDirty, LABEL_COLORS, normaliseItem, replaceVertex, STATUSES, uid, vertices, type AdapterInfo, type Geometry, type Item, type Label, type Position, type Project, type Tool } from "../../lib/annotations/model";
@@ -27,7 +28,24 @@ const queueKey = (projectId: string, text: string, tag: string) => JSON.stringif
 /** A deep link's item that could not be opened (unknown id, or an item of another project). */
 class LinkMiss extends Error {}
 
-export default function AnnotationWorkspace() {
+function ImageThumbnail({ source }: { source: Item["source"] }) {
+  const element = useRef<HTMLImageElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!element.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setVisible(true); observer.disconnect(); }
+    });
+    observer.observe(element.current);
+    return () => observer.disconnect();
+  }, []);
+  const image = useAnnotationImage(visible ? source : undefined);
+  return <img ref={element} src={image.url} alt="" loading="lazy" />;
+}
+
+export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = {}) {
+  const [wideCanvas, setWideCanvas] = useState(false);
+  const inspectorScroll = useRef<HTMLDivElement>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
   const [items, setItems] = useState<Item[]>([]);
@@ -57,6 +75,21 @@ export default function AnnotationWorkspace() {
   const [filter, setFilter] = useState("all");
   const [modal, setModal] = useState<ModalKind>(null);
   const [panel, setPanel] = useState<"queue" | "inspector" | null>(null);
+  const workspace = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!panel || !workspace.current) return;
+    const trigger = workspace.current.querySelector<HTMLButtonElement>(`.fw-${panel}-toggle`);
+    const drawer = workspace.current.querySelector<HTMLElement>(`.fw-${panel}.is-open`);
+    drawer?.querySelector<HTMLButtonElement>(".fw-panel-close")?.focus({ preventScroll: true });
+    const closeIfDocked = () => {
+      if (!trigger?.getClientRects().length) setPanel(null);
+    };
+    window.addEventListener("resize", closeIfDocked);
+    return () => {
+      window.removeEventListener("resize", closeIfDocked);
+      trigger?.focus({ preventScroll: true });
+    };
+  }, [panel]);
   const [pendingNav, setPendingNav] = useState<{ run: () => void; label: string } | null>(null);
   const [viewState, setViewState] = useState<Record<string, unknown>>({});
   // The list position of the last list item opened: Next from an item opened outside the list continues from there.
@@ -67,8 +100,13 @@ export default function AnnotationWorkspace() {
 
   const searchText = parseQueueSearch(query).text;
   const item = session?.draft;
+  const sourceImage = useAnnotationImage(item?.adapter === "image" ? item.source : undefined);
+  const sourceHref = item?.adapter === "image" ? sourceImage.url : item?.source.url;
   const dirty = !!session && isDirty(session.saved, session.draft);
   const project = projects.find((entry) => entry.id === projectId);
+  useEffect(() => {
+    if (inspectorScroll.current) inspectorScroll.current.scrollTop = 0;
+  }, [selectedId, item?.id]);
   const selected = item?.annotations.find((annotation) => annotation.id === selectedId);
   const itemIndex = items.findIndex((entry) => entry.id === item?.id);
   if (itemIndex >= 0 && itemIndex !== listAnchor) setListAnchor(itemIndex);
@@ -79,6 +117,7 @@ export default function AnnotationWorkspace() {
   // list); at the end of the loaded list a non-empty cursor still means there is a next item: openNext() loads the following page of
   // the same search first.
   const anchorIndex = itemIndex >= 0 ? itemIndex : Math.min(listAnchor, items.length - 1);
+  const previousId = items.slice(0, Math.max(0, itemIndex)).reverse().find(matchesFilter)?.id;
   const directNextId = items.slice(anchorIndex + 1).find((entry) => entry.id !== item?.id && matchesFilter(entry))?.id;
   const hasNext = !!item && (!!directNextId || !!cursor);
   const adapter = item ? getAnnotationAdapter(item.adapter) : undefined;
@@ -275,17 +314,30 @@ export default function AnnotationWorkspace() {
   useEffect(() => {
     const shortcuts = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
-      if (event.defaultPrevented || modal || pendingNav || target.closest("input,textarea,select,[contenteditable=true]")) return;
+      if (event.defaultPrevented || event.isComposing || modal || pendingNav) return;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (!loading && !accessRequired && !event.repeat) void save();
+        return;
+      }
+      if (event.key === "Escape" && panel) { setPanel(null); return; }
+      if (target.closest("input,textarea,select,[contenteditable=true]") || !item || drawing || loading || accessRequired) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return; }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") { event.preventDefault(); void save(); return; }
       if (event.metaKey || event.ctrlKey || event.altKey || saving || recovery) return;
+      if (event.key === "Escape" && wideCanvas) { setWideCanvas(false); return; }
       const tools: Record<string, Tool> = { v: "select", h: "pan", p: "point", l: "line", r: "rectangle", g: "polygon", c: "crop" };
       const next = tools[event.key.toLowerCase()];
-      if (next && (next !== "crop" || item?.adapter === "image")) { setTool(next); event.preventDefault(); }
+      if (!next || (next === "crop" && item.adapter !== "image")) return;
+      if (item.adapter === "addr-scene" && (!["select", "pan", "rectangle", "polygon"].includes(next)
+          || (viewState.sceneView && viewState.sceneView !== "image"))) return;
+      if (item.adapter === "addr-report") return;
+      setTool(next);
+      event.preventDefault();
+      document.querySelector<SVGSVGElement>(".fw-drawing-surface")?.focus({ preventScroll: true });
     };
     window.addEventListener("keydown", shortcuts);
     return () => window.removeEventListener("keydown", shortcuts);
-  }, [undo, redo, save, modal, pendingNav, saving, recovery, item?.adapter]);
+  }, [undo, redo, save, modal, pendingNav, saving, recovery, item, panel, wideCanvas, loading, accessRequired, drawing, viewState.sceneView]);
 
   function navigate(run: () => void, label: string) {
     if (saving) return;
@@ -303,7 +355,7 @@ export default function AnnotationWorkspace() {
   function addGeometry(geometry: Geometry, shape?: string) {
     const id = uid();
     commit((draft) => ({ ...draft, annotations: [...draft.annotations, { id, labelId: activeLabelId, geometry, properties: shape ? { shape } : {} }] }));
-    setSelectedId(id);
+    setSelectedId(id); setTool("select");
   }
   // The next page of the loaded search (same title text and tag), appended; null when superseded or failed.
   async function loadMore(from = cursor): Promise<QueuePage | null> {
@@ -352,28 +404,34 @@ export default function AnnotationWorkspace() {
   // An unopened or clean signed-out workspace gets the dedicated login. An
   // expired session with a draft keeps its recovery/navigation guards available.
   if ((!session && !projectsLoaded) || (accessRequired && !dirty && !drawing && !recovery)) return <>
-    <FieldworkLogin server={connectionSettings().url} loading={loading} unavailable={!loading && !accessRequired}
+    <FieldworkLogin mapHref={mapHref} server={connectionSettings().url} loading={loading} unavailable={!loading && !accessRequired}
       onConnected={() => { setConnection(connectionSettings().url, ""); void refresh(); }}
       onSettings={() => setModal("connection")} onRetry={() => void refresh()} />
     {modal === "connection" && <ConnectionDialog onClose={() => setModal(null)} onSave={() => { setModal(null); void refresh(); }} />}
   </>;
 
-  return <main className="fw-app">
-    <header className="fw-topbar">
-      <a className="fw-brand" href="#" onClick={(event) => event.preventDefault()} aria-label="Fieldwork annotation workspace"><span className="fw-brand-mark"><Layers3 size={21} strokeWidth={1.8} /></span>Fieldwork</a>
+  return <main ref={workspace} className="fw-app" data-drawing={drawing} data-dirty={dirty}>
+    <header className="fw-topbar" inert={!!panel}>
+      <span className="fw-brand" aria-label="Fieldwork annotation workspace"><span className="fw-brand-mark"><Layers3 size={21} strokeWidth={1.8} /></span>Fieldwork</span>
       <div className="fw-topbar-divider" /><span className="fw-workspace-name">Annotation workspace</span>
       <div className="fw-topbar-actions">
+        {mapHref && <a className="fw-button fw-quiet fw-back-map" href={mapHref} aria-label="Back to property map"
+          onClick={event => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            navigate(() => window.location.assign(mapHref), "return to the map");
+          }}><MapPin size={15} /><span>Property map</span></a>}
         {!online && <span className="fw-offline"><WifiOff size={14} /><span>Offline</span></span>}
         {project && <button className="fw-button fw-quiet fw-export" disabled={exporting} onClick={async () => { setExporting(true); try { downloadJson(await api.exportProject(project.id), `${project.name.replace(/[^a-z0-9]/gi, "-")}.json`); } catch (failure) { setError(apiError(failure)); } finally { setExporting(false); } }}><Download size={15} />{exporting ? "Exporting…" : "Export"}</button>}
         <button className="fw-button fw-quiet" aria-label="Connection settings" onClick={() => navigate(() => setModal("connection"), "change connection settings")}><Settings2 size={17} /><span className="fw-connection-text">Connection</span></button>
       </div>
     </header>
-    <div className="fw-layout">
-      {panel && <button className="fw-panel-backdrop" aria-label="Close side panel" onClick={() => setPanel(null)} />}
-      <aside className={`fw-queue ${panel === "queue" ? "is-open" : ""}`} aria-label="Project and item queue">
+    <div className="fw-layout" data-wide={!!item && wideCanvas}>
+      {panel && <button className="fw-panel-backdrop" tabIndex={-1} aria-label="Close side panel" onClick={() => setPanel(null)} />}
+      <aside className={`fw-queue ${panel === "queue" ? "is-open" : ""}`} aria-label="Project and item queue" inert={panel === "inspector"}>
         <div className="fw-project-heading"><div className="fw-overline">Project</div><button className="fw-icon-button fw-panel-close" aria-label="Close item queue" onClick={() => setPanel(null)}><X size={18} /></button></div>
         <div className="fw-project-picker"><select aria-label="Current project" value={workspaceReady ? projectId : ""} onChange={(event) => { const id = event.target.value; navigate(() => void openProject(id), "switch projects"); }} disabled={saving || !workspaceReady}>{(!workspaceReady || !projects.length) && <option value="">{loading ? "Loading projects…" : accessRequired ? "Connection required" : projectsLoaded ? "No projects yet" : "Projects unavailable"}</option>}{workspaceReady && projects.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select><ChevronDown size={16} /><button className="fw-icon-button" aria-label="Create project" title="Create project" disabled={!workspaceReady} onClick={() => navigate(() => setModal("project"), "create a project")}><Plus size={18} /></button></div>
-        {workspaceReady && project?.description && <p className="fw-project-description">{project.description}</p>}
+        {workspaceReady && project?.description && <details className="fw-project-info"><summary>Project details</summary><p className="fw-project-description">{project.description}</p></details>}
         <div className="fw-queue-heading"><h2>Items {workspaceReady && <span>{items.length}{cursor ? "+" : ""}</span>}</h2><button className="fw-button fw-add-button" disabled={!workspaceReady || !projectId || saving} onClick={() => navigate(() => setModal("item"), "add an item")}><Plus size={15} />Add item</button></div>
         <label className="fw-search"><Search size={15} /><input placeholder="Search titles, or tag:name…" aria-label="Find an item" title="Type words from item titles. tag:name followed by a space or Enter shows only items with that tag." disabled={!workspaceReady || restoring} value={query}
           onChange={(event) => { const value = event.target.value, parsed = parseQueueSearch(value); if (!parsed.tag) { setQuery(value); return; } setTag(parsed.tag); setQuery([parsed.text, parsed.pendingTag && `tag:${parsed.pendingTag}`].filter(Boolean).join(" ") + (parsed.text && /\s$/.test(value) ? " " : "")); }}
@@ -388,8 +446,8 @@ export default function AnnotationWorkspace() {
             const capture = typeof entry.source.sceneId === "string" ? entry.source.sceneId : "";
             const tags = (entry.tags ?? []).filter((value) => value.trim() && !commonTags.has(normaliseTag(value)));
             return <div key={entry.id} className="fw-item-row"><button className={`fw-item ${item?.id === entry.id ? "is-active" : ""}`} title={capture ? `${entry.title} · ${capture}` : entry.title} aria-current={item?.id === entry.id ? "true" : undefined} disabled={saving} onClick={() => { if (entry.id !== item?.id) navigate(() => void openItem(entry.id), "open another item"); else setPanel(null); }}>
-            <span className={`fw-thumbnail fw-thumbnail-${entry.adapter}`}>{entry.adapter === "image" && entry.source.url ? <img src={entry.source.url} alt="" loading="lazy" /> : <ItemIcon size={22} strokeWidth={1.3} />}</span>
-            <span className="fw-item-copy"><strong>{entry.title}</strong><span>{definition?.name || entry.adapter} <span aria-hidden="true">·</span> {entry.annotationCount ?? entry.annotations?.length ?? 0} marks</span>{capture && <small className="fw-capture-id">{capture}</small>}</span>
+            <span className={`fw-thumbnail fw-thumbnail-${entry.adapter}`}>{entry.adapter === "image" && entry.source.url ? <ImageThumbnail source={entry.source} /> : <ItemIcon size={22} strokeWidth={1.3} />}</span>
+            <span className="fw-item-copy"><strong>{entry.title}</strong><span>{definition?.name || entry.adapter} <span aria-hidden="true">·</span> {entry.annotationCount ?? entry.annotations?.length ?? 0} {(entry.annotationCount ?? entry.annotations?.length) === 1 ? "mark" : "marks"}</span>{capture && <small className="fw-capture-id">{capture}</small>}</span>
             <span className={`fw-status-dot fw-status-${entry.status}`} title={STATUSES.find((status) => status.value === entry.status)?.label}><span className="sr-only">{STATUSES.find((status) => status.value === entry.status)?.label}</span></span>
           </button>{tags.length > 0 && <div className="fw-item-tags" aria-label={`Tags of ${entry.title}`}>{tags.slice(0, 4).map((value) => <button key={value} type="button" className={`fw-tag-chip ${normaliseTag(value) === normaliseTag(tag) ? "is-active" : ""}`} aria-pressed={normaliseTag(value) === normaliseTag(tag)} title={`Show only items tagged ${value}`} disabled={!workspaceReady} onClick={() => setTag(value.trim())}>{value}</button>)}{tags.length > 4 && <span className="fw-tag-more" title={tags.slice(4).join(", ")}>+{tags.length - 4}</span>}</div>}</div>; })}
           {!loading && !queueLoading && (!workspaceReady || !visibleItems.length) && <div className="fw-queue-empty"><FolderOpen size={24} /><p>{accessRequired ? "Connect to load your projects and items." : !projectsLoaded ? "Projects could not be loaded." : query || tag || items.length ? "No matching items." : projectId ? "Add an image or map area to begin." : "Create a project to organise your annotations."}</p>{workspaceReady && !projectId && <button className="fw-button" onClick={() => setModal("project")}>Create project</button>}</div>}
@@ -397,11 +455,16 @@ export default function AnnotationWorkspace() {
         </div>
         <div className="fw-queue-footer"><Layers3 size={14} /><span>{!workspaceReady ? "Waiting for a connection" : queueLoading ? (tag ? "Reading project items for this tag…" : "Searching project items…") : cursor ? "More matches available · use Load more" : "All search results loaded"}</span></div>
       </aside>
-      <section className="fw-main" aria-label="Annotation editor">
+      <section className="fw-main" aria-label="Annotation editor" inert={!!panel}>
         <div className="fw-item-heading">
-          <button className="fw-icon-button fw-queue-toggle" aria-label="Open item queue" onClick={() => setPanel("queue")}><List size={20} /></button>
-          <div className="fw-item-title"><div className="fw-breadcrumb">{project?.name || "Your workspace"}{item && <><span>/</span>{adapter?.name || item.adapter}</>}</div><h1>{accessRequired ? "Connect to your workspace" : item?.title || (project ? "Your project" : "Your annotation workspace")}</h1></div>
-          {item && <div className="fw-editor-actions"><div className="fw-history"><button className="fw-icon-button" aria-label="Undo edit" title="Undo (⌘/Ctrl Z)" disabled={!session?.past.length || blocked || drawing} onClick={undo}><Undo2 size={17} /></button><button className="fw-icon-button" aria-label="Redo edit" title="Redo (⌘/Ctrl Shift Z)" disabled={!session?.future.length || blocked || drawing} onClick={redo}><Redo2 size={17} /></button></div><button className="fw-button fw-primary fw-save" disabled={!dirty || blocked || drawing} onClick={() => void save()}>{saving ? <LoaderCircle size={16} className="fw-spin" /> : dirty ? <Save size={16} /> : <Check size={16} />}<span>{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</span></button><button className="fw-icon-button fw-inspector-toggle" aria-label="Open inspector" onClick={() => setPanel("inspector")}><PanelRight size={19} /></button></div>}
+          <button className="fw-icon-button fw-queue-toggle" aria-label="Open item queue" aria-expanded={panel === "queue"} onClick={() => setPanel("queue")}><List size={20} /></button>
+          <div className="fw-item-title"><div className="fw-breadcrumb">{project?.name || "Your workspace"}{item && <><span>/</span>{adapter?.name || item.adapter}</>}</div><h1 title={item?.title}>{accessRequired ? "Connect to your workspace" : item?.title || (project ? "Your project" : "Your annotation workspace")}</h1></div>
+          {item && <div className="fw-editor-actions">
+            <button className="fw-icon-button fw-expand" aria-pressed={wideCanvas} title={wideCanvas ? "Restore panels" : "Expand canvas"}
+              aria-label={wideCanvas ? "Restore panels" : "Expand canvas"} onClick={() => setWideCanvas(!wideCanvas)}>
+              {wideCanvas ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+            </button>
+            <div className="fw-history"><button className="fw-icon-button" aria-label="Undo edit" title="Undo (⌘/Ctrl Z)" disabled={!session?.past.length || blocked || drawing} onClick={undo}><Undo2 size={17} /></button><button className="fw-icon-button" aria-label="Redo edit" title="Redo (⌘/Ctrl Shift Z)" disabled={!session?.future.length || blocked || drawing} onClick={redo}><Redo2 size={17} /></button></div><button className="fw-button fw-primary fw-save" aria-label={saving ? "Saving changes" : dirty ? "Save changes" : "Saved"} title="Save changes (⌘/Ctrl S)" disabled={!dirty || blocked || drawing} onClick={() => void save()}>{saving ? <LoaderCircle size={16} className="fw-spin" /> : dirty ? <Save size={16} /> : <Check size={16} />}<span>{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</span></button><button className="fw-icon-button fw-inspector-toggle" aria-label="Open inspector" aria-expanded={panel === "inspector"} data-selected={!!selectedId} onClick={() => setPanel("inspector")}><PanelRight size={19} /></button></div>}
         </div>
         {(error || storageError) && <div className="fw-notice fw-error" role="alert"><div><strong>{accessRequired ? "Connection required" : storageError ? "Recovery copy unavailable" : "Could not complete the request"}</strong><p>{error || storageError}</p></div><div className="fw-notice-actions">{item && <button className="fw-button" onClick={() => downloadJson(item, `${item.id}-draft.json`)}>Download draft</button>}{accessRequired ? <button className="fw-button" onClick={() => navigate(() => setModal("connection"), "change connection settings")}>Open Connection</button> : <button className="fw-button" onClick={() => navigate(() => { if (item) void openItem(item.id); else if (projectId) void openProject(projectId); else void refresh(); }, "reload from the server")}><RefreshCw size={14} />Retry load</button>}<button className="fw-icon-button" aria-label="Dismiss error" onClick={() => { setError(""); setStorageError(""); }}><X size={16} /></button></div></div>}
         {notice && <div className="fw-notice fw-link-notice" role="status" data-testid="fw-link-notice"><div><strong>Link opened differently</strong><p>{notice}</p></div><div className="fw-notice-actions"><button className="fw-icon-button" aria-label="Dismiss notice" onClick={() => setNotice("")}><X size={16} /></button></div></div>}
@@ -414,19 +477,22 @@ export default function AnnotationWorkspace() {
         </div>}
         <div className="fw-statusbar" role="status"><span>{loading ? <LoaderCircle size={13} className="fw-spin" /> : dirty ? <Circle size={8} fill="currentColor" /> : <CheckCheck size={14} />}{loading ? "Loading…" : accessRequired ? "Connect to load your workspace" : !projectsLoaded ? "Workspace not loaded" : drawing ? "Finish or cancel your drawing" : dirty ? (storageError ? "Unsaved changes · recovery copy unavailable" : "Unsaved changes · recovery copy on this device") : message || (item ? `All changes saved · revision ${item.revision}` : "Ready when you are")}</span>{item && <span>{item.annotations.length} {item.annotations.length === 1 ? "annotation" : "annotations"}</span>}</div>
       </section>
-      <aside className={`fw-inspector ${panel === "inspector" ? "is-open" : ""}`} aria-label="Annotation inspector">
-        <div className="fw-inspector-title"><h2>Inspector</h2><button className="fw-icon-button fw-panel-close" aria-label="Close inspector" onClick={() => setPanel(null)}><X size={18} /></button><span className="fw-shortcut-hint">Details & review</span></div>
+      <aside className={`fw-inspector ${panel === "inspector" ? "is-open" : ""}`} aria-label="Annotation inspector" inert={panel === "queue"}>
+        <div className="fw-inspector-title"><h2>Inspector</h2><button className="fw-icon-button fw-panel-close" aria-label="Close inspector" onClick={() => setPanel(null)}><X size={18} /></button><span className="fw-shortcut-hint">{selectedId ? "Selection" : "Details & review"}</span></div>
         {item && !accessRequired ? <>
-          <div className="fw-inspector-scroll"><AgentReviews item={item} annotationId={selectedId || undefined} />{Inspector ? <Inspector key={item.id} {...editorProps!} disabled={blocked || drawing} /> : <><fieldset disabled={blocked || !supported} className="fw-inspector-fields">
-            <section className="fw-inspector-section"><div className="fw-section-heading"><h3><Tag size={15} />Labels</h3><button className="fw-text-button" onClick={() => setModal("labels")}>Manage</button></div><p className="fw-field-help">{selected ? "Label for the selected annotation." : "Choose a label for your next mark."}</p><div className="fw-label-list"><button className={`fw-label-choice ${!(selected?.labelId ?? activeLabelId) ? "is-active" : ""}`} aria-pressed={!(selected?.labelId ?? activeLabelId)} onClick={() => { setActiveLabelId(""); if (selected) commit((draft) => ({ ...draft, annotations: draft.annotations.map((annotation) => annotation.id === selected.id ? { ...annotation, labelId: "" } : annotation) })); }}><span className="fw-label-dot fw-unlabelled" />Unlabelled{!(selected?.labelId ?? activeLabelId) && <Check size={15} />}</button>{labels.map((label) => <button key={label.id} className={`fw-label-choice ${(selected?.labelId ?? activeLabelId) === label.id ? "is-active" : ""}`} aria-pressed={(selected?.labelId ?? activeLabelId) === label.id} onClick={() => { setActiveLabelId(label.id); if (selected) commit((draft) => ({ ...draft, annotations: draft.annotations.map((annotation) => annotation.id === selected.id ? { ...annotation, labelId: label.id } : annotation) })); }}><span className="fw-label-dot" style={{ background: label.color }} />{label.name}{(selected?.labelId ?? activeLabelId) === label.id && <Check size={15} />}</button>)}</div>{!labels.length && <button className="fw-button fw-full" onClick={() => setModal("labels")}><Plus size={14} />Create a label</button>}</section>
-            <section className="fw-inspector-section"><div className="fw-section-heading"><h3><Shapes size={15} />Annotations <span>{item.annotations.length}</span></h3></div>{!item.annotations.length ? <p className="fw-field-help">Choose a drawing tool to add your first mark.</p> : <div className="fw-annotation-list">{item.annotations.map((annotation, index) => <button key={annotation.id} className={selectedId === annotation.id ? "is-active" : ""} onClick={() => { setSelectedId(annotation.id); setTool("select"); }}><span className="fw-label-dot" style={{ background: labels.find((label) => label.id === annotation.labelId)?.color || "#64748b" }} /><span>{labels.find((label) => label.id === annotation.labelId)?.name || `Mark ${index + 1}`}</span><small>{annotation.geometry.type === "LineString" ? "Line" : annotation.geometry.type}</small></button>)}</div>}
-              {selected && <div className="fw-selection-detail"><div className="fw-selection-heading"><strong>Selected mark</strong><button className="fw-icon-button fw-danger" title="Delete selected annotation" aria-label="Delete selected annotation" onClick={removeAnnotation}><Trash2 size={15} /></button></div><label className="fw-field">Annotation note<textarea rows={2} placeholder="Describe this mark…" value={selected.notes ?? ""} onChange={(event) => commit((draft) => ({ ...draft, annotations: draft.annotations.map((annotation) => annotation.id === selected.id ? { ...annotation, notes: event.target.value } : annotation) }))} /></label><details className="fw-coordinate-details"><summary>Edit coordinates</summary><p className="fw-field-help">{item.adapter === "image" ? "X and Y are fractions of the original image (0–1)." : "Longitude and latitude in decimal degrees."}</p><div className="fw-vertices">{vertices(selected.geometry).map((point, index) => <CoordinateRow key={`${selected.id}-${index}`} index={index} value={point} image={item.adapter === "image"} onChange={(position) => updateGeometry(selected.id, replaceVertex(selected.geometry, index, position))} />)}</div></details></div>}
+          <div ref={inspectorScroll} className="fw-inspector-scroll">{Inspector ? <Inspector key={item.id} {...editorProps!} disabled={blocked || drawing}
+            onSelect={id => { setSelectedId(id); setPanel(null); }} /> : <><fieldset disabled={blocked || !supported || drawing} className="fw-inspector-fields">
+              {selected && <div className="fw-inspector-section fw-selection-detail"><div className="fw-selection-heading"><strong>Selected mark</strong><span>{vertices(selected.geometry).length} {selected.geometry.type === "Point" ? "point" : "vertices"}</span><button className="fw-icon-button fw-danger" title="Delete selected annotation" aria-label="Delete selected annotation" onClick={removeAnnotation}><Trash2 size={15} /></button></div><label className="fw-field">Annotation note<textarea rows={2} placeholder="Describe this mark…" value={selected.notes ?? ""} onChange={(event) => commit((draft) => ({ ...draft, annotations: draft.annotations.map((annotation) => annotation.id === selected.id ? { ...annotation, notes: event.target.value } : annotation) }))} /></label><details className="fw-coordinate-details"><summary>Edit coordinates</summary><p className="fw-field-help">{item.adapter === "image" ? "X and Y are fractions of the original image (0–1)." : "Longitude and latitude in decimal degrees."}</p><div className="fw-vertices">{vertices(selected.geometry).map((point, index) => <CoordinateRow key={`${selected.id}-${index}`} index={index} value={point} image={item.adapter === "image"} onChange={(position) => updateGeometry(selected.id, replaceVertex(selected.geometry, index, position))} />)}</div></details></div>}
+            <section className="fw-inspector-section"><div className="fw-section-heading"><h3><Tag size={15} />Labels</h3><button className="fw-text-button" onClick={() => setModal("labels")}>Manage</button></div><p className="fw-field-help">{selected ? "Label for the selected annotation." : "Choose a label for your next mark."}</p><div className="fw-label-list"><button className={`fw-label-choice ${!(selected ? selected.labelId : activeLabelId) ? "is-active" : ""}`} aria-pressed={!(selected ? selected.labelId : activeLabelId)} onClick={() => { setActiveLabelId(""); if (selected) commit((draft) => ({ ...draft, annotations: draft.annotations.map((annotation) => annotation.id === selected.id ? { ...annotation, labelId: "" } : annotation) })); }}><span className="fw-label-dot fw-unlabelled" />Unlabelled{!(selected ? selected.labelId : activeLabelId) && <Check size={15} />}</button>{labels.map((label) => <button key={label.id} className={`fw-label-choice ${(selected ? selected.labelId : activeLabelId) === label.id ? "is-active" : ""}`} aria-pressed={(selected ? selected.labelId : activeLabelId) === label.id} onClick={() => { setActiveLabelId(label.id); if (selected) commit((draft) => ({ ...draft, annotations: draft.annotations.map((annotation) => annotation.id === selected.id ? { ...annotation, labelId: label.id } : annotation) })); }}><span className="fw-label-dot" style={{ background: label.color }} />{label.name}{(selected ? selected.labelId : activeLabelId) === label.id && <Check size={15} />}</button>)}</div>{!labels.length && <button className="fw-button fw-full" onClick={() => setModal("labels")}><Plus size={14} />Create a label</button>}</section>
+            <section className="fw-inspector-section"><div className="fw-section-heading"><h3><Shapes size={15} />Annotations <span>{item.annotations.length}</span></h3></div>{!item.annotations.length ? <p className="fw-field-help">Choose a drawing tool to add your first mark.</p> : <div className="fw-annotation-list">{item.annotations.map((annotation, index) => <button key={annotation.id} aria-pressed={selectedId === annotation.id} className={selectedId === annotation.id ? "is-active" : ""} onClick={() => { setSelectedId(annotation.id); setTool("select"); setPanel(null); }}><span className="fw-label-dot" style={{ background: labels.find((label) => label.id === annotation.labelId)?.color || "#64748b" }} /><span>{labels.find((label) => label.id === annotation.labelId)?.name || `Mark ${index + 1}`}</span><small>{annotation.geometry.type === "LineString" ? "Line" : annotation.geometry.type}</small></button>)}</div>}
               <details className="fw-coordinate-details fw-add-coordinates"><summary>Add a point by coordinates</summary><CoordinateRow index={0} value={item.adapter === "image" ? [.5, .5] : item.source.center ?? [0, 20]} image={item.adapter === "image"} add onChange={(position) => addGeometry({ type: "Point", coordinates: position })} /></details>
             </section>
             {item.crop && <section className="fw-inspector-section"><div className="fw-section-heading"><h3><Crop size={15} />Image crop</h3><button className="fw-text-button" onClick={() => commit((draft) => ({ ...draft, crop: undefined }))}>Reset crop</button></div><p className="fw-field-help">The original image and annotation coordinates are preserved.</p></section>}
             <section className="fw-inspector-section"><div className="fw-section-heading"><h3><CheckCheck size={15} />Human review</h3></div><label className="fw-field">Status<select value={item.status} onChange={(event) => commit((draft) => ({ ...draft, status: event.target.value as Item["status"] }))}>{STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label><label className="fw-field">Review notes<textarea rows={4} placeholder="What should the next reviewer know?" value={item.notes} onChange={(event) => commit((draft) => ({ ...draft, notes: event.target.value }))} /></label><label className="fw-field">Tags<input value={item.tags.join(", ")} placeholder="Add tags, separated by commas" onChange={(event) => commit((draft) => ({ ...draft, tags: event.target.value.split(",").map((value) => value.trimStart()) }))} /><span className="fw-field-help">Separate tags with commas.</span></label></section>
-          </fieldset><section className="fw-inspector-section fw-source-details"><h3>Source</h3><p>{item.adapter === "map" ? "OpenStreetMap" : "Original image"}</p>{item.source.url && <a href={item.source.url} target="_blank" rel="noreferrer">Open source <ArrowRight size={12} /></a>}<p className="fw-field-help">{item.adapter === "map" ? "Map marks are stored as geographic coordinates." : "Image marks are stored against the original image dimensions."}</p></section></>}</div>
-          <div className="fw-inspector-footer"><span data-testid="fw-queue-counter" title={queueCounter(itemIndex, items.length, !!cursor)}>{queueCounter(itemIndex, items.length, !!cursor)}</span><div><button className="fw-icon-button" aria-label="Previous item" disabled={itemIndex <= 0 || saving} onClick={() => navigate(() => void openItem(items[itemIndex - 1].id), "open the previous item")}><ArrowLeft size={17} /></button><button className="fw-button" data-testid="fw-next-item" title={directNextId ? "Open the next item" : "Load the next page of this list, then open its first item"} disabled={!hasNext || saving || queueLoading} onClick={() => navigate(() => void openNext(), "open the next item")}>Next item<ArrowRight size={16} /></button><button className="fw-button fw-primary" data-testid="fw-save-next" title="Save this item, then open the next one (⌘/Ctrl S saves without moving on)" disabled={!dirty || blocked || drawing || !hasNext || queueLoading} onClick={async () => { if (hasNext && await save()) void openNext(); }}>Save & next item</button></div></div>
+          </fieldset><section className="fw-inspector-section fw-source-details"><h3>Source</h3><p>{item.adapter === "map" ? "OpenStreetMap" : "Original image"}</p>{sourceHref && <a href={sourceHref} target="_blank" rel="noreferrer">Open source <ArrowRight size={12} /></a>}<p className="fw-field-help">{item.adapter === "map" ? "Map marks are stored as geographic coordinates." : "Image marks are stored against the original image dimensions."}</p></section></>}
+            <AgentReviews item={item} annotationId={selectedId || undefined} />
+          </div>
+          <div className="fw-inspector-footer"><span data-testid="fw-queue-counter" title={queueCounter(itemIndex, items.length, !!cursor)}>{queueCounter(itemIndex, items.length, !!cursor)}</span><div><button className="fw-icon-button" aria-label="Previous item" disabled={!previousId || saving} onClick={() => previousId && navigate(() => void openItem(previousId), "open the previous item")}><ArrowLeft size={17} /></button><button className="fw-button" data-testid="fw-next-item" title={directNextId ? "Open the next item" : "Load the next page of this list, then open its first item"} disabled={!hasNext || saving || queueLoading} onClick={() => navigate(() => void openNext(), "open the next item")}>Next item<ArrowRight size={16} /></button><button className="fw-button fw-primary" data-testid="fw-save-next" title="Save this item, then open the next one (⌘/Ctrl S saves without moving on)" disabled={!dirty || blocked || drawing || !hasNext || queueLoading} onClick={async () => { if (hasNext && await save()) void openNext(); }}>Save & next item</button></div></div>
           <div className="fw-inspector-save"><div role="status"><strong>{saving ? "Saving feedback…" : recovery ? "Local draft available" : drawing ? "Finish your drawing" : dirty ? "Unsaved changes" : `Saved · revision ${item.revision}`}</strong><span>{saving ? "Sending to the workspace" : recovery ? "Review the recovery copy before saving." : drawing ? "Finish or cancel before saving." : error ? error : storageError ? storageError : dirty ? "Your feedback is not saved yet." : "All changes saved to the workspace."}</span></div><button className="fw-button fw-primary" disabled={!dirty || blocked || drawing} onClick={() => void save()}>{saving ? <LoaderCircle size={16} className="fw-spin" /> : dirty ? <Save size={16} /> : <Check size={16} />}{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</button></div>
         </> : <div className="fw-inspector-empty"><Shapes size={28} strokeWidth={1.3} /><p>Select an item to inspect its annotations and review notes.</p></div>}
       </aside>
