@@ -2,15 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { ArrowUpRight, Box, ChartNoAxesCombined, Check, Copy, Download, Search } from "lucide-react";
+import { ArrowUpRight, Box, ChartNoAxesCombined, Check, Copy, Download, Search, Waves } from "lucide-react";
 import { addressParts, changeQuery, comparisonFor, defaultItem, filterLayer, format, mapLink, metricLayer, nice, resetFilters, saveGeometry, saveItems } from "@/lib/explorer/display";
 import { activeProfile, ELEVATION_SOURCE } from "@/lib/elevation";
 import { colour } from "@/lib/explorer/plan";
+import { scenarioLink } from "@/lib/scenarios/types";
 import { DISTRICT, explorerLink, LICENCE, RESERVE_SOURCE, ROAD_SOURCE } from "@/lib/explorer/street";
 import { LAYERS, METRICS, type Item, type Layer, type Metric, type PropertyData } from "@/lib/explorer/types";
 import { VICMAP_TREES } from "@/lib/map-estimates/types";
 import Insights, { Facts } from "./Insights";
 import Plan from "./Plan";
+import DataAccess from "./DataAccess";
 
 const Studio = dynamic(()=>import("../Deep3DStudio"),{ssr:false,loading:()=> <p role="status">Opening 3D Studio…</p>});
 
@@ -107,6 +109,7 @@ function Sources({ data }: { data:PropertyData }) {
     </details>
     {data.saved.length>0 && <details><summary>Earlier address analysis</summary>
       <p>These figures belong to an earlier saved analysis. The current map can use a different roof outline or photo.</p><Facts facts={data.saved}/></details>}
+    <DataAccess uuid={data.address.uuid}/>
     {data.study && <a className="ex-text" href="/explore/study">Read the tree height study <ArrowUpRight size={15}/></a>}
   </section>;
 }
@@ -169,6 +172,7 @@ export default function PropertyView({ data,layer,selection,pending }: { data:Pr
         </p>
       </div>
       <div className="ex-actions">
+        <Link className="ex-btn" href={scenarioLink(address,layer==="trees" ? "heat" : "flood")}><Waves size={16}/>Scenarios</Link>
         <button type="button" className="ex-btn" onClick={copy}>{copied ? <Check size={16}/> : <Copy size={15}/>}{copied || "Copy link"}</button>
         {!official && !data.items.length && !pending ? <Link className="ex-btn" href={mapLink(data)}>View on map</Link>
           : !official ? <Link className="ex-btn ex-primary" href={mapLink(data,true,layer==="street" && !!data.street.length,layer==="elevation")}><Box size={17}/>3D Studio</Link>

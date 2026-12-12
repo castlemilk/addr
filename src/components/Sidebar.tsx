@@ -34,6 +34,7 @@ import { addressLabel } from "@/lib/location-lookup";
 import { canopyView, type PropertyLayer } from "@/lib/property-layers";
 import { addressPartsForLookup, sameAddressLabel } from "@/lib/address-matches";
 import { DISTRICT, explorerLink, isDistrictAddress } from "@/lib/explorer/street";
+import { scenarioLink } from "@/lib/scenarios/types";
 import HouseReviewLink from "@/components/scenes/HouseReviewLink";
 import type { PropertyMapping } from "@/lib/property-register";
 import type { AddressEnrichment } from "@/lib/address-enrichment";
@@ -505,6 +506,7 @@ export default function Sidebar({
                 <Link prefetch={false} href={explorerLink(address, elevationVisible ? "elevation" : streetVisible ? "street" : undefined)}>
                   Explore property data <ArrowRight size={15} aria-hidden/>
                 </Link>
+                {elevation && <Link prefetch={false} href={scenarioLink(address,"flood")}>Flood, heat &amp; wind <ArrowRight size={15} aria-hidden/></Link>}
               </div>
             </>}
 

@@ -136,7 +136,7 @@ def test_missing_resource_reads_are_expected_protocol_errors(saved_resources, ur
 
 def test_resource_templates_and_empty_argument_entrypoints(saved_resources):
     templates = {template.uri_template for template in asyncio.run(server.list_resource_templates())}
-    assert templates == {'addr://addresses/{address_id}', 'addr://scenes/{scene_id}'}
+    assert templates == {'addr://addresses/{address_id}', 'addr://scenes/{scene_id}', 'addr://properties/{key}'}
     tool = next(tool for tool in asyncio.run(server.list_tools()) if tool.name == 'open_review_workspace')
     assert tool.title == 'Address reviews' and tool.icons
     assert tool.meta['ui']['resourceUri'] == WORKSPACE_URI

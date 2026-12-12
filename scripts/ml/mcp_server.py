@@ -67,6 +67,7 @@ from .address_review import (
     render_site_image,
 )
 from .mcp_resources import read_address, read_scene, search_resources
+from .property_mcp import register_property_tools
 
 openai_extensions = OpenAIExtensions()
 apps = Apps()
@@ -267,7 +268,8 @@ server = MCPServer(
     "addr-review",
     title='Addr', version='0.3.0', icons=[REVIEW_ICON], extensions=[apps, openai_extensions],
     instructions=(
-        "Per-address review for the addr offline geo engine. Use address_id from "
+        "For property data use find_properties then get_property with a UUID. "
+        "For saved roof reviews in the offline geo engine use address_id from "
         "search_addresses, or pass an address substring / lat+lon. site_image and "
         "image_3d write PNGs under data/reviews/<address_id>/ and return the image. "
         "For low-evidence scene roofs, use low_confidence_roofs, then scene_roof_review "
@@ -282,6 +284,8 @@ server = MCPServer(
         "value is a model estimate or an agreement record, never a human label. Tokens stay in files."
     ),
 )
+
+register_property_tools(server)
 
 
 @server.tool(

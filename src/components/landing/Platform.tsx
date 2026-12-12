@@ -7,6 +7,8 @@ import {
   MapPinned, Sun, Trees, Waves,
 } from "lucide-react";
 import { SAMPLE_ADDRESS } from "@/lib/explorer/street";
+import { examples,scenarioLink } from "@/lib/scenarios/types";
+import ScenarioExamples from "../explorer/ScenarioExamples";
 import { FIELDWORK_URL } from "@/lib/fieldwork-url";
 import AddressSearch from "../property/AddressSearch";
 import PropertyScan from "./PropertyScan";
@@ -52,8 +54,8 @@ const layers = [
   },
   {
     id: "flood", name: "Flood maps", icon: Waves,
-    title: "Does a flood extent cross the site?",
-    text: "A project can pair property boundaries with a flood map from the relevant authority. This example shows how an extent might overlap the lot. Live flood data is not included.",
+    title: "Where does a flood overlay cross the lot?",
+    text: "This illustration shows how to read an overlap. Open Hyde Park Walk to compare a real Vicmap planning overlay with a water level you choose.",
     legend: "Example extent only, no flood assessment",
   },
 ] as const;
@@ -106,6 +108,7 @@ export default function Platform({ street, slope, initialQuery }: { street: Stre
             <Link href="/explore">Explorer</Link>
             <a href="#layers">Data layers</a>
             <a href="#studio">3D Studio</a>
+            <a href="#scenarios">Scenarios</a>
             <a href="#neighbourhood">Neighbourhood</a>
             <a href="#workflows">Workflows</a>
             <a href={FIELDWORK_URL}>Fieldwork <ArrowUpRight size={15} aria-hidden /></a>
@@ -150,13 +153,16 @@ export default function Platform({ street, slope, initialQuery }: { street: Stre
                     <option key={entry.id} value={entry.id}>{entry.name}</option>)}
                 </select>
               </label>
-              <Link href={`/explore?address=29790&layer=${active === "trees" ? "trees" : active === "landscape" ? "street" : ["roofs","buildings"].includes(active) ? "roofs" : "overview"}`}>
-                {active === "landscape" ? "Inspect the nature strip" : "Explore the property data"} <ArrowRight size={17} aria-hidden />
+              <Link href={active === "flood" ? scenarioLink(examples[0],"flood") : `/explore?address=29790&layer=${active === "trees" ? "trees" : active === "landscape" ? "street" : ["roofs","buildings"].includes(active) ? "roofs" : "overview"}`}>
+                {active === "flood" ? "Explore Hyde Park Walk" : active === "landscape" ? "Inspect the nature strip" : "Explore the property data"} <ArrowRight size={17} aria-hidden />
               </Link>
             </div>
           </div>
         </section>
         <StudioShowcase href={sample} slope={slope} showPhoto={!street.illustrated} />
+        <section id="scenarios" className={styles.bounds} aria-labelledby="scenario-examples">
+          <ScenarioExamples landing/>
+        </section>
         <Neighbourhood sample={street} />
         <FieldworkShowcase />
         <section id="workflows" className={styles.workflows} aria-labelledby="workflows-title">

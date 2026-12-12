@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ArrowDown, ChevronDown, Focus, Layers3, Minus, Plus } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
+import { ArrowDown, ChevronDown, Eye, EyeOff, Focus, Layers3, Minus, Plus } from "lucide-react";
 import { bounds, colour, contextPhotos, focusPoints, mainOutlines, rankedPhotos } from "@/lib/explorer/plan";
 import { format } from "@/lib/explorer/display";
 import { localPoint } from "@/lib/explorer/geometry";
@@ -122,8 +122,8 @@ function SurfaceGrid({ data }: { data:PropertyData }) {
 }
 
 const identity = { x:0, y:0, zoom:1 };
-export default function Plan({ data,layer,selected,onSelect,hover,cover,profilePoint }: {
-  profilePoint:number;
+export default function Plan({ data,layer,selected,onSelect,hover,cover,profilePoint,overlay }: {
+  profilePoint:number; overlay?:{drawing:ReactNode;description:string;visible:boolean;onToggle:()=>void};
   data:PropertyData; layer:Layer; selected?:Item; hover?:string; onSelect:(key:string)=>void; cover:boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -134,7 +134,8 @@ export default function Plan({ data,layer,selected,onSelect,hover,cover,profileP
   const [failed,setFailed] = useState<string[]>([]);
   const [loaded,setLoaded] = useState("");
   const [overrides,setOverrides] = useState<Partial<Record<LayerKey,boolean>>>({});
-  const [show,setShow] = useState(true);
+  const [outlinesVisible,setShow] = useState(true);
+  const show=overlay?.visible ?? outlinesVisible;
   const drag = useRef<{ x:number; y:number; start:typeof identity; moved:boolean } | null>(null);
   const settings = useRef<HTMLDetailsElement>(null);
   const points = useMemo(() => focusPoints(data.items,layer),[data.items,layer]);
@@ -153,10 +154,10 @@ export default function Plan({ data,layer,selected,onSelect,hover,cover,profileP
   const disabledHighlight = selected && overrides[category(selected)]===false;
   const shapes = data.items.filter(i=>visible(i) || (i.key===highlighted && overrides[category(i)]!==false))
     .sort((a,b)=>priority(a)-priority(b) || Number(a.key===highlighted)-Number(b.key===highlighted) || (b.area??0)-(a.area??0));
-  const margin = size.w<520 ? 158 : 132;
+  const margin = size.w<520 ? overlay ? 102 : 158 : 132;
   const scale = Math.min((size.w-56)/Math.max(12,box.width),Math.max(64,size.h-margin)/Math.max(12,box.height))*view.zoom;
   const ox = size.w/2 - (box.x+view.x)*scale;
-  const oy = size.h/2 - (size.w<520 ? 12 : 0) + (box.y+view.y)*scale;
+  const oy = size.h/2 - (size.w<520 ? overlay ? -5 : 12 : 0) + (box.y+view.y)*scale;
   const context = useMemo(()=> image && !scene ? contextPhotos(data.photos,image,size.w,size.h,ox,oy,scale) : [],
     [image,scene,data.photos,size.w,size.h,ox,oy,scale]);
   const scaleMetres = [1000,500,200,100,50,25,20,10,5,2,1,.5].find(m=>m*scale<=92) ?? .25;
@@ -187,7 +188,7 @@ export default function Plan({ data,layer,selected,onSelect,hover,cover,profileP
   const numberLabels = layer==="trees" && shapes.filter(i=>i.kind==="tree").length<=32;
   const project = ([x,y]:ScenePoint) => [ox+x*scale,oy-y*scale];
   return <div className="ex-plan" ref={host} data-photo={aerial} data-scene={aerial ? image?.scene : undefined}>
-    <svg viewBox={"0 0 "+size.w+" "+size.h} role="img" aria-label="North-up site plan. Select a feature here or in the list."
+    <svg viewBox={"0 0 "+size.w+" "+size.h} role="img" aria-label={overlay?.description ?? "North-up site plan. Select a feature here or in the list."}
       style={{touchAction:view.zoom>1 ? "none" : "pan-y"}}
       onPointerDown={event=>{
         if (event.button!==0) return;
@@ -218,12 +219,12 @@ export default function Plan({ data,layer,selected,onSelect,hover,cover,profileP
           transform={"matrix("+image.pixelToMeters.flat().join(" ")+")"}
           onLoad={()=>setLoaded(image.sha)} onError={()=>setFailed(prev=>[...prev,image.sha])}/>}
         {aerial && <rect x={(-ox)/scale} y={(oy-size.h)/scale} width={size.w/scale} height={size.h/scale} fill="#092722" opacity={show ? .13 : 0}/>}
-        {show && shapes.map((i,index)=><g key={i.key}>
+        {show && (overlay ? overlay.drawing : shapes.map((i,index)=><g key={i.key}>
           <Mark item={i} active={i.key===highlighted} photo={aerial} scale={scale} select={()=>onSelect(i.key)}/>
           {cover && i.kind==="strip" && shapes[index+1]?.kind!=="strip" && <g data-surface=""><SurfaceGrid data={data}/></g>}
-        </g>)}
+        </g>))}
       </g>
-      {show && layer==="elevation" && <>
+      {show && !overlay && layer==="elevation" && <>
         {contourLabels(shapes,project,transect,size,aerial)}
         {transect && <g pointerEvents="none">
           {transect.map(([x,y],i)=><g key={i} transform={"translate("+(ox+x*scale)+","+(oy-y*scale)+")"}>
@@ -252,7 +253,9 @@ export default function Plan({ data,layer,selected,onSelect,hover,cover,profileP
         {(["Plan","Aerial"] as const).map(opt=><button type="button" key={opt} disabled={opt==="Aerial" && !photo}
           aria-pressed={opt==="Aerial" ? !!image : !image} onClick={()=>setMode(opt)}>{opt}</button>)}
       </div>
-      <details ref={settings} className="ex-layers" onKeyDown={e=>{if(e.key==="Escape") { e.currentTarget.open=false; e.currentTarget.querySelector("summary")?.focus(); }}}>
+      {overlay ? <button type="button" className="ex-btn" aria-pressed={show} onClick={overlay.onToggle}>
+        {show ? <Eye size={16}/> : <EyeOff size={16}/>}Overlay
+      </button> : <details ref={settings} className="ex-layers" onKeyDown={e=>{if(e.key==="Escape") { e.currentTarget.open=false; e.currentTarget.querySelector("summary")?.focus(); }}}>
         <summary><Layers3 size={16}/>Layers<ChevronDown size={14}/></summary>
         <div>
           <label><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)}/>Show outlines</label>
@@ -264,7 +267,7 @@ export default function Plan({ data,layer,selected,onSelect,hover,cover,profileP
           </select></label>}
           <button type="button" onClick={()=>{setShow(true);setOverrides({});setScene("");reset();}}>Reset layers</button>
         </div>
-      </details>
+      </details>}
     </div>
     <div className="ex-zoom">
       <button type="button" aria-label="Zoom in" onClick={()=>zoom(1.35)}><Plus size={18}/></button>

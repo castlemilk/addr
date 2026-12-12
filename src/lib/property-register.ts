@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -5,11 +6,12 @@ import type { Feature, FeatureCollection, Geometry } from "geojson";
 import type { Address } from "./geo-engine";
 import type { AerialRoof } from "./deep-3d-model";
 import type { Frontage } from "./explorer/street";
-import { elevationForGeometry } from "./elevation-store";
+import { elevationForSurface } from "./elevation-store";
 import type { SiteElevation } from "./elevation";
 import { streetForGeometry } from "./explorer/street-read";
 
 export interface PropertyMapping {
+  surfaceKey?: string;
   status: string;
   district?: { pfi: number; result: string; hasAerialOutline: boolean; zoneCodes?: string[] };
   aerialRoof?: AerialRoof;
@@ -84,8 +86,9 @@ export function propertyMapping(address: Address, file = path.join(process.cwd()
     const lot = properties.length === 1 && surfaces.length === 1 && properties[0].startsWith("VIC:")
       ? surfaces[0].geometry : undefined;
     const street = lot ? streetForGeometry(lot, file) : undefined;
-    const elevation = lot ? elevationForGeometry(lot) : undefined;
-    return { status: row.status, elevation, pinCount: row.pin_count, propertyIds: properties, buildingCount: row.footprint_count, street,
+    const surfaceKey = lot ? createHash("sha256").update(lot).digest("hex") : undefined;
+    const elevation = surfaceKey ? elevationForSurface(surfaceKey) : undefined;
+    return { status: row.status, surfaceKey, elevation, pinCount: row.pin_count, propertyIds: properties, buildingCount: row.footprint_count, street,
       buildingCoverage: Boolean(row.footprint_coverage), canopy, outlines: { type: "FeatureCollection", features },
       sources: db.prepare("SELECT provider,date,url,sha256 FROM source WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id")
         .all(JSON.stringify([...sources])) as PropertyMapping["sources"] };

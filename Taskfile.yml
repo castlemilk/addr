@@ -108,6 +108,7 @@ tasks:
       - node scripts/test-explorer.mjs
       - node scripts/test-address-lookup.mjs
       - node scripts/test-elevation.mjs
+      - node scripts/test-scenarios.mjs
       - node scripts/test-tree-height-import.mjs
       - node scripts/test-scene-geometry.mjs
       - node scripts/test-shade-sail.mjs
@@ -203,6 +204,24 @@ tasks:
     cmds:
       - node scripts/test-elevation.mjs --register
       - APP_URL="http://localhost:{{.WEB_PORT}}" node scripts/verify-elevation.mjs
+
+  map:planning:
+    desc: Intersect Vicmap flood planning controls with registered lots (use --refresh to fetch both published layers)
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.flood_planning {{.CLI_ARGS}}'
+
+  mcp:properties:
+    desc: Serve the local read-only property MCP over stdio
+    silent: true
+    cmds:
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.property_mcp'
+
+  verify:properties:
+    desc: Check read-only HTTP, MCP and interactive scenarios against the running app and installed data
+    cmds:
+      - node scripts/test-scenarios.mjs
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_property_api'
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-scenarios.mjs
 
   map:elevation-sources:
     desc: Fetch Vicmap contours and ground heights by study area or verify them with --offline

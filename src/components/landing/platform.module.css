@@ -22,6 +22,7 @@
 .brand svg { color: var(--accent); }
 .header nav { display: flex; gap: clamp(16px, 2vw, 36px); margin-left: auto; font-size: 15px; font-weight: 500; }
 .header nav a { gap: 4px; }
+.header nav a, .header .open { white-space: nowrap; }
 .header nav a:hover { color: var(--accent); }
 .open { background: var(--ink); color: white; padding: 11px 19px; border-radius: 8px; font-size: 15px; font-weight: 550; }
 .platform .open:hover { background: var(--accent); text-decoration: none; }
@@ -210,7 +211,7 @@
   .example { font-size: 12px; }
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1240px) {
   .menu { display: grid; width: 42px; height: 42px; place-items: center; margin-left: auto; border: 1px solid var(--line); border-radius: 8px; }
   .menu[aria-expanded=true] { background: #dceee8; }
   .header nav {

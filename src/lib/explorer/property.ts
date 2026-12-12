@@ -8,7 +8,8 @@ import { readNeighbourhood } from "../map-estimates/read";
 import { DETAIL_RADIUS, type MapCapture } from "../map-estimates/types";
 import { propertyMapping, type PropertyMapping } from "../property-register";
 import { districtFile } from "../mooroolbark";
-import { propertyRoof } from "../property-roof";
+import { planningFor } from "../scenarios/planning";
+import { propertyRoof, type PropertyRoof } from "../property-roof";
 import { buildingSurface } from "../roof-surface";
 import { registeredPhoto, registeredRings, registration } from "../studio-site";
 import { areaOf, outlines, streetItems, elevationItems, surveyItems } from "./geometry";
@@ -27,8 +28,7 @@ async function records() {
   return cache.records;
 }
 
-function mainRoof(address: Address, mapping: PropertyMapping | null, saved: AddressRoofRecord[]): Item | null {
-  const roof = propertyRoof(address,saved,mapping?.aerialRoof,mapping?.outlines);
+function mainRoof(address: Address, roof: PropertyRoof | null): Item | null {
   if (!roof) return null;
   const { building, aerial, source } = roof;
   const { measurements: m, registered } = buildingSurface(building);
@@ -89,23 +89,35 @@ function registerItems(mapping: PropertyMapping, origin: Address, roof: Item | n
   return [...items,...elevationItems(mapping.elevation,origin)];
 }
 
-function terrainMetrics(mapping: PropertyMapping | null) {
+function surfaceData(mapping:PropertyMapping|null) {
   const e=mapping?.elevation;
-  return e ? {grade:e.grade, elevation:e.mean, relief:Number((e.high-e.low).toFixed(2))} : {};
+  const planning=planningFor(mapping?.surfaceKey);
+  const metrics={
+    ...(e && {grade:e.grade,elevation:e.mean,relief:Number((e.high-e.low).toFixed(2))}),
+    ...(planning && {planningOverlap:planning.percent}),
+  };
+  return {planning,metrics};
 }
 
 /** Paint the parcel and its street independently of cold scene and survey reads. */
 export function registerPreview(address: Address, official=false): PropertyData {
+  return registerContext(address,official).data;
+}
+
+export function registerContext(address:Address,official=false):PropertyContext {
   const mapping = propertyMapping(address,official ? districtFile : undefined);
   const street = mapping?.street ?? [];
   const items = mapping ? registerItems(mapping,address,null) : [];
   items.push(...streetItems(street,address));
-  return { address, pinCount:mapping?.pinCount ?? 1, other:[], titles:mapping?.propertyIds ?? [],
+  const {metrics,planning}=surfaceData(mapping);
+  const data:PropertyData = { address, pinCount:mapping?.pinCount ?? 1, other:[], titles:mapping?.propertyIds ?? [],
     status:mapping?.status, street, canopy:mapping?.canopy ?? null, items, photos:[], saved:[], warnings:[],
-    elevation:mapping?.elevation, metrics:terrainMetrics(mapping), sources:mapping?.sources ?? [], study:false };
+    elevation:mapping?.elevation, metrics, sources:mapping?.sources ?? [], study:false };
+  return {data,planning,selected:null,scans:null,roofs:[]};
 }
 
-export async function propertyData(address: Address, signal: AbortSignal, official=false): Promise<PropertyData> {
+/** The API, scenarios and Explorer all use this exact roof and scan selection. */
+export async function propertyContext(address: Address, signal: AbortSignal, official=false) {
   const warnings: string[] = [];
   const [details,saved,roofs] = await Promise.all([addressDetails(address,true,official), official ? [] : savedDetails(address).catch(() => []),
     official ? [] : records().catch(() => { warnings.push("Saved roof models are unavailable."); return []; })]);
@@ -123,7 +135,8 @@ export async function propertyData(address: Address, signal: AbortSignal, offici
     }) : null,
   ]);
   signal.throwIfAborted();
-  const roof = mainRoof(address,mapping,roofs);
+  const selected = propertyRoof(address,roofs,mapping?.aerialRoof,mapping?.outlines);
+  const roof = mainRoof(address,selected);
   const items = mapping ? registerItems(mapping,address,roof) : [];
   if (roof) items.unshift(roof);
   items.push(...streetItems(street,address));
@@ -149,8 +162,12 @@ export async function propertyData(address: Address, signal: AbortSignal, offici
     site:{ ...origin, title:address.full_address, building:aerial.building, source:roof?.source ?? "Aerial outline", aerial, elevation:mapping?.elevation, outlines:mapping?.outlines },
     neighbourhood:scans ? { ...scans, roofs:[], objects:scans.objects.filter(o=>bound.has(o.scene+"/"+o.id)) } : undefined,
   } : undefined;
-  return { address, studio, district:mapping?.district, pinCount:official ? mapping?.pinCount ?? 1 : pin.count,
+  const {metrics,planning}=surfaceData(mapping);
+  const data:PropertyData = { address, studio, district:mapping?.district, pinCount:official ? mapping?.pinCount ?? 1 : pin.count,
     other:pin.options.filter(p => p.id!==address.id).map(p => ({id:p.id, uuid:p.uuid,name:p.full_address})),
     titles:mapping?.propertyIds ?? [], status:mapping?.status, street, canopy, items, photos, saved, warnings,
-    elevation:mapping?.elevation, metrics:{...extra?.metrics,...terrainMetrics(mapping)}, sources:mapping?.sources ?? [], study:extra?.study ?? false };
+    elevation:mapping?.elevation, metrics:{...extra?.metrics,...metrics}, sources:mapping?.sources ?? [], study:extra?.study ?? false };
+  return { data, scans, selected, roofs, planning };
 }
+
+export type PropertyContext = Awaited<ReturnType<typeof propertyContext>>;

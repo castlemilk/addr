@@ -39,7 +39,11 @@ try {
     await page.waitForSelector(scan);
     await page.evaluate(async () => {
       await document.fonts.ready;
-      await Promise.all([...document.images].map(el => el.decode()));
+      // Decode all screenshots' assets up front, including lazy images far below the fold.
+      await Promise.all([...document.images].map(el => {
+        el.loading = "eager";
+        return el.decode();
+      }));
     });
     await shot(width+"-hero");
     assert.equal(await page.$(".maplibregl-canvas"), null);
@@ -58,7 +62,7 @@ try {
     await page.keyboard.press("End");
     assert.equal(await read(scan), "100");
     await centre("#studio");
-    const links = await page.$$eval("#studio a", nodes => nodes.map(a => a.href));
+    const links = await page.$$eval('#studio a[href*="studio="]', nodes => nodes.map(a => a.href));
     assert.equal(new URL(links[0]).searchParams.get("studio"), "1");
     if (await page.$('#neighbourhood a[href*="address="]')) {
       assert.equal(new URL(links[1]).searchParams.get("studio"), "photo");

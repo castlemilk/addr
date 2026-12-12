@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { surfaceValues } from "./surface-values";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { inflateSync } from "node:zlib";
@@ -21,9 +21,8 @@ function read<T>(run:(db:DatabaseSync, version:string)=>T, expected?:string):T |
   } finally { db?.close(); }
 }
 
-export function elevationForGeometry(geometry:string) {
+export function elevationForSurface(key:string) {
   return read((db,version) => {
-    const key=createHash("sha256").update(geometry).digest("hex");
     const row=db.prepare("SELECT details FROM lot WHERE key=?").get(key);
     if (!row) return;
     const e=JSON.parse(String(row.details)) as SiteElevation;
@@ -38,20 +37,14 @@ export function groundMetric(metric:string) {
   return metric==="grade" || metric==="elevation" || metric==="relief";
 }
 
-/** Both Explorer databases already fingerprint the exact GeoJSON. Surface IDs
- * are local to their register and cannot be shared between the two releases. */
 export function elevationValues(index:DatabaseSync, metric:string, region:string) {
   if (!groundMetric(metric)) return;
   return read(db=>{
-    const values=new Map<number,number>();
     const select=db.prepare("SELECT "+metric+" AS value FROM lot WHERE key=?");
-    const sites=index.prepare(`SELECT surface,key FROM site WHERE surface IN
-      (SELECT surface FROM address WHERE (?='ALL' OR suburb=?) AND surface IS NOT NULL)`);
-    for (const s of sites.iterate(region,region)) {
-      const result=select.get(s.key);
-      if (typeof result?.value==="number" && Number.isFinite(result.value)) values.set(Number(s.surface),result.value);
-    }
-    return values;
+    return surfaceValues(index,region,key=>{
+      const value=select.get(key)?.value;
+      return typeof value==="number" ? value : undefined;
+    });
   });
 }
 

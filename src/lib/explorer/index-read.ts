@@ -8,6 +8,7 @@ import type { PropertyMapping } from "../property-register";
 import type { Area, Comparison, Metric, Metrics, SurveyTree } from "./types";
 import { groundMetric, elevationValues } from "../elevation-store";
 import { DISTRICT } from "./street";
+import { planningValues } from "../scenarios/planning";
 
 const register = () => path.join(process.cwd(), "data/property-register");
 const checked = new Map<string, { version: string; sha: Promise<string> }>();
@@ -74,8 +75,8 @@ export async function areaSnapshot(metric: Metric, suburb: string): Promise<Area
     const region = district ? "MOOROOLBARK" : suburb;
     const rows = db.prepare(`SELECT id,uuid,name,lat,lon,surface,json_extract(metrics,?) AS value
       FROM address WHERE (?='ALL' OR suburb=?) ORDER BY id`).all("$." + metric,region,region) as Area["rows"];
-    if (groundMetric(metric)) {
-      const values=elevationValues(db,metric,region);
+    if (groundMetric(metric) || metric==="planningOverlap") {
+      const values=metric==="planningOverlap" ? planningValues(db,region) : elevationValues(db,metric,region);
       for (const row of rows) row.value=row.surface==null ? null : values?.get(row.surface) ?? null;
     }
     return { metric, suburb, suburbs, rows };
@@ -86,8 +87,8 @@ export async function areaSnapshot(metric: Metric, suburb: string): Promise<Area
   const alternative = district ? "MOOROOLBARK" : "ALL";
   const count = await readIndex(async (db,checkRoof) => {
     if (metric==="aerialRoof") await checkRoof();
-    if (groundMetric(metric)) {
-      const values=elevationValues(db,metric,alternative);
+    if (groundMetric(metric) || metric==="planningOverlap") {
+      const values=metric==="planningOverlap" ? planningValues(db,alternative) : elevationValues(db,metric,alternative);
       if (!values) return 0;
       return db.prepare("SELECT surface FROM address WHERE (?='ALL' OR suburb=?)")
         .all(alternative,alternative).filter(row=>values.has(Number(row.surface))).length;

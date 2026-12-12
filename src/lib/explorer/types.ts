@@ -22,6 +22,7 @@ export const METRICS = {
   streetTrees: ["Street tree points", "", "Historical Vicmap tree positions inside the estimated strip, regardless of ownership."],
   paths: ["Possible path area", "m²", "Area of visible parallel paving bands. Missing evidence does not rule out a path."],
   crossings: ["Possible crossings", "", "Continuous paved bands between the lot and the street. Only positive detections are listed."],
+  planningOverlap: ["Flood planning overlap", "%", "Share of the mapped lot intersecting a checked Vicmap flood planning control. Overlap alone cannot establish flood risk."],
   grade: ["Land slope", "%", "Grade of a plane fitted to the mapped ground across a single lot. A 10% grade means a 1 m fall over 10 m horizontally."],
   relief: ["Elevation range", "m", "Difference between the highest and lowest estimated ground on the lot. Excludes buildings and trees."],
   elevation: ["Mean elevation", "m", "Average estimated ground level above Australian Height Datum (AHD), from historical Vicmap contours and spot heights."],
@@ -38,6 +39,21 @@ export const METRICS = {
 } as const;
 export type Metric = keyof typeof METRICS;
 export type Metrics = Partial<Record<Metric,number>>;
+
+export function byAddress(metric: Metric) {
+  return ["savedRoof","aerialRoof","solar","pool"].includes(metric);
+}
+
+export const overlapBands = {
+  none:"No overlap", partial:"Part of lot", full:"Whole lot",
+};
+export type Overlap = keyof typeof overlapBands | "any";
+export function matchesOverlap(value:number, filter:Overlap) {
+  if (filter==="any") return value>0;
+  if (filter==="none") return value===0;
+  if (filter==="full") return value===100;
+  return value>0 && value<100;
+}
 
 export type Choice = { id: number; uuid: string; name: string };
 export type AreaRow = Choice & { lat: number; lon: number; value: number | null; surface: number | null };

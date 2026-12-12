@@ -15,6 +15,16 @@ Choose [**Elevation**](/explore?address=29790&addressUuid=32db808e-1bd3-454c-a02
 
 The feature list exports the filtered rows as CSV or WGS84 GeoJSON. The comparison list exports all its matching rows as CSV, including pages off screen. Retain source attribution and respect the source terms. These exports contain estimates and source references. Photos stay with their original providers.
 
+## Compare water, sun and wind
+
+Choose **Scenarios** on the property page. On the map, select **Flood, heat & wind** for an address with ground data. Open the comparison chart below the map. Select a column to change the model. **Copy link** keeps the settings. **Use this data via API or MCP** supplies a request for the same address and settings.
+
+- [7 Hyde Park Walk](/explore?view=scenarios&scenario=flood&address=29676&addressUuid=c4fd2bc1-740a-41cd-98a9-71cb846e561c) separates the fixed planning boundary from a hypothetical water surface. Compare a rise of 0.25 m with 0.50 m. [Filter the local register to overlaps](/explore?view=area&metric=planningOverlap&suburb=MOOROOLBARK&range=any) to find another example.
+- [16 Cambridge Road](/explore?view=scenarios&scenario=heat&address=30288&addressUuid=976f665f-0322-468d-b136-e29b4643b951) lets you compare the same hour in January and July, then switch off tree crowns to see their contribution to shade.
+- [28 Central Avenue](/explore?view=scenarios&scenario=wind&address=28756&addressUuid=2d0850bc-1aa4-47b9-b7cf-c748f395bbc7) lets you turn the wind and see which directions leave the most open sightlines above sloping ground.
+
+The [methods and data guide](property-api.md) explains required coverage, assumptions and limits. Planning controls and these geometric models cannot predict flooding, temperature or wind speed.
+
 ## What each number describes
 
 - The local search register and the numbered Mooroolbark Vicmap addresses overlap. Never add their totals. A district record has its own `vicmap-addr-<pfi>` identifier. A local row links to the district only if ID, UUID, full address and coordinates agree. Search on the home page, map and Explorer also includes unlinked district rows. From home or the map, choosing a district row opens the exact record on the main map. In Explorer, the search stays in Explorer. The Vicmap number opens the district map. A search count describes address records. Multiple records can cover the same site or even share the same street label.

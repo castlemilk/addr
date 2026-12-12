@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, ArrowRight, ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
-import { addressParts, byAddress, changeQuery, comparisonLink, credit, csv, download, format, nice, uniqueSites } from "@/lib/explorer/display";
+import { addressParts, changeQuery, comparisonLink, credit, csv, download, format, nice, uniqueSites } from "@/lib/explorer/display";
 import { DISTRICT } from "@/lib/explorer/street";
-import { METRICS, type Area, type AreaRow, type Metric } from "@/lib/explorer/types";
+import { byAddress, matchesOverlap, METRICS, overlapBands, type Area, type AreaRow, type Metric } from "@/lib/explorer/types";
 import AreaMap from "./AreaMap";
 
 const pageSize=15;
@@ -17,16 +17,27 @@ function median(sorted:number[]) {
   return sorted.length ? (sorted[i]+sorted[Math.max(0,sorted.length-1-i)])/2 : null;
 }
 
-function distribution(rows:AreaRow[], discrete:boolean) {
+function distribution(rows:AreaRow[], metric:Metric) {
+  const unit=METRICS[metric][1];
+  if (metric==="planningOverlap") {
+    const groups=(Object.keys(overlapBands) as (keyof typeof overlapBands)[]).map(key=>{
+      const includes=(v:number)=>matchesOverlap(v,key);
+      return {key,label:overlapBands[key],includes,count:rows.filter(row=>includes(row.value!)).length};
+    });
+    return {average:null,groups:groups.filter(g=>g.count>0)};
+  }
   const sorted=rows.map(r=>r.value!).sort((a,b)=>a-b);
   if (!sorted.length) return { average:null, groups:[] };
   const high=sorted[Math.floor(sorted.length*.92)];
   const step = high>0 ? 10**Math.floor(Math.log10(high/4)) : 1;
   const suggested=step*([1,1.5,2,2.5,3,4,5,6,8,10].find(n=>n*step>=high/4) ?? 1);
-  const width = discrete ? Math.max(1,Math.ceil(suggested)) : suggested;
-  const groups = Array.from({length:5},(_,i)=>({
-    low:i*width,high:i===4 ? Infinity : (i+1)*width,count:0,
-  }));
+  const width = !unit ? Math.max(1,Math.ceil(suggested)) : suggested;
+  const groups = Array.from({length:5},(_,i)=>{
+    const low=i*width, high=i===4 ? Infinity : (i+1)*width;
+    const label=high===Infinity ? format(low,unit,2)+"+" : !unit ? high-low===1 ? format(low) : format(low)+"–"+format(high-1)
+      : low===0 ? "Under "+format(high,unit,2) : format(low,"",2)+"–<"+format(high,unit,2);
+    return {key:String(low),label,includes:(v:number)=>v>=low && v<high,count:0};
+  });
   for (const value of sorted) groups[Math.max(0,Math.min(4,Math.floor(value/width)))].count++;
   return { average:median(sorted),groups:groups.filter(group=>group.count>0) };
 }
@@ -49,8 +60,11 @@ function Results({ data,onSelection }: {data:Area; onSelection:Selection}) {
   const group=params.get("group")!=="0";
   const pin=Number(params.get("pin") ?? params.get("address"));
   const sites=useMemo(()=>uniqueSites(rows,metric),[rows,metric]);
-  const { average,groups }=useMemo(()=>distribution(sites,!unit),[sites,unit]);
-  const bucket=missing ? -1 : groups.findIndex(g=>String(g.low)===params.get("range"));
+  const { average,groups }=useMemo(()=>distribution(sites,metric),[sites,metric]);
+  const planning=metric==="planningOverlap";
+  const overlaps=planning ? sites.length-(groups.find(g=>g.key==="none")?.count ?? 0) : 0;
+  const onlyOverlaps=planning && !missing && params.get("range")==="any";
+  const bucket=missing ? -1 : groups.findIndex(g=>g.key===params.get("range"));
   const max=Math.max(1,...groups.map(g=>g.count));
   const addresses=byAddress(metric);
   const filtered=useMemo(()=>{
@@ -58,14 +72,14 @@ function Results({ data,onSelection }: {data:Area; onSelection:Selection}) {
     const matched=rows.filter(r=>{
       if (!r.name.toLowerCase().includes(term)) return false;
       if (r.value===null) return missing;
-      return !range || (r.value>=range.low && r.value<range.high);
+      return onlyOverlaps ? matchesOverlap(r.value,"any") : !range || range.includes(r.value);
     });
     return (group && !missing ? uniqueSites(matched,metric) : matched).sort((a,b)=>{
       if (order==="street") return a.name.localeCompare(b.name,"en-AU",{numeric:true});
       if (a.value===null || b.value===null) return Number(a.value===null)-Number(b.value===null);
       return (order==="highest" ? b.value-a.value : a.value-b.value) || a.id-b.id;
     });
-  },[query,rows,bucket,groups,missing,order,group,metric]);
+  },[query,rows,bucket,groups,missing,order,group,metric,onlyOverlaps]);
   const current=Math.floor(Number(params.get("page")));
   const page=current>0 && current<=Math.ceil(filtered.length/pageSize) ? current-1 : 0;
   const selected=filtered.find(r=>r.id===highlight) ?? filtered.find(r=>r.id===pin) ?? filtered[page*pageSize];
@@ -81,13 +95,13 @@ function Results({ data,onSelection }: {data:Area; onSelection:Selection}) {
     <div className="ex-board ex-comparison" data-metric={metric}>
       <section className="ex-insights">
         <div className="ex-kicker">{format(sites.length)} {prefix} with data</div>
-        <h2>{average==null ? "No measurements" : <>{format(average,unit)} <span>median</span></>}</h2>
+        <h2>{planning && sites.length ? <>{format(overlaps)} <span>{overlaps===1 ? "site" : "sites"} with overlap</span></> :
+          average==null ? "No measurements" : <>{format(average,unit)} <span>median</span></>}</h2>
         {groups.length>0 ? <div className="ex-hist" role="group" aria-label="Filter by measurement">
-          {groups.map(({low,high,count},i)=><button type="button" key={low} aria-pressed={bucket===i} onClick={()=>{
-            setHighlight(undefined);filter({range:i===bucket ? null : String(low),missing:null});
+          {groups.map(({key,label,count},i)=><button type="button" key={key} aria-pressed={bucket===i} onClick={()=>{
+            setHighlight(undefined);filter({range:i===bucket ? null : key,missing:null});
           }}>
-            <span>{high===Infinity ? format(low,unit,2)+"+" : !unit ? high-low===1 ? format(low) : format(low)+"–"+format(high-1)
-              : low===0 ? "Under "+format(high,unit,2) : format(low,"",2)+"–<"+format(high,unit,2)}</span>
+            <span>{label}</span>
             <span className="ex-track"><i style={{width:count/max*100+"%"}}/></span><b>{format(count)}</b>
           </button>)}
         </div> : <div className="ex-none">
@@ -98,7 +112,9 @@ function Results({ data,onSelection }: {data:Area; onSelection:Selection}) {
           </Link>}
         </div>}
         <p className="ex-note">{note} {!addresses && "Shared sites count once in the chart."}</p>
-        {bucket>=0 && <button type="button" className="ex-text" onClick={()=>filter({range:null})}>Clear range</button>}
+        {planning && overlaps>0 && bucket<0 && !onlyOverlaps &&
+          <button type="button" className="ex-text" onClick={()=>{setHighlight(undefined);filter({range:"any",missing:null});}}>Show only overlaps</button>}
+        {(bucket>=0 || onlyOverlaps) && <button type="button" className="ex-text" onClick={()=>filter({range:null})}>Clear range</button>}
       </section>
       <AreaMap rows={rows} matches={filtered} unit={unit} selected={selected} onSelect={choose}/>
     </div>

@@ -5,7 +5,7 @@ import "./explore.css";
 
 export const metadata: Metadata = {
   title: "Property explorer | addr",
-  description: "Inspect lot boundaries, buildings, tree cover and street frontages. Compare sites across the local address register.",
+  description: "Explore properties in 3D, compare slope and canopy, and try flood, shade and wind scenarios.",
 };
 
 export default function ExplorePage() {

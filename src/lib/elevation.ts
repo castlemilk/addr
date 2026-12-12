@@ -92,7 +92,12 @@ export async function loadGround(origin: Centre, width:number, version:string, s
   const params=new URLSearchParams({ v:version, lon:String(origin.lon),lat:String(origin.lat),width:String(Math.ceil(width)) });
   const response=await fetch("/api/map/elevation?"+params,{signal});
   if (!response.ok) return null;
-  const raw = new Int16Array(await response.arrayBuffer());
+  return decodeGround(await response.arrayBuffer());
+}
+
+export function decodeGround(buffer:ArrayBuffer):GroundGrid | null {
+  if (buffer.byteLength%2!==0) return null;
+  const raw = new Int16Array(buffer);
   const view = new DataView(raw.buffer);
   if (raw.length<6) return null;
   const size=view.getInt32(8,true);

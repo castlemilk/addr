@@ -7,6 +7,12 @@ The deployed hosted gateway now uses the TypeScript extension library over the
 existing annotation API. Its OAuth endpoint, private plugin and verified tool/UI
 contracts are documented in [Hosted Addr CRM MCP](annotation/hosted-mcp.md).
 
+## Property intelligence
+
+The [property API and MCP guide](design/property-api.md) covers the eight read-only property tools in `addr-review` and the standalone `addr-properties` stdio server. Start with `find_properties` for address, terrain and scenario data. `search_addresses` remains scoped to saved roof reviews.
+
+Both property servers expose the catalogue at `addr://property-api/catalog`, the HTTP contract at `addr://property-api/openapi.json` and current property evidence at `addr://properties/{key}`. Use an exact UUID for the key. The saved records below use separate resource names.
+
 ## Local review server
 
 Install dependencies and build the self-contained MCP App:

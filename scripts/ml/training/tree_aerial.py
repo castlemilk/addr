@@ -16,10 +16,10 @@ import sklearn
 from sklearn.ensemble import HistGradientBoostingRegressor
 from threadpoolctl import threadpool_limits
 
-from . import tree_aerial_features as photo
-from . import tree_height_data as data
 from ..vicmap_archive import ARCHIVE
+from . import tree_aerial_features as photo
 from . import tree_ensemble
+from . import tree_height_data as data
 from .tree_heights import metrics, prior
 
 VERSION = "vicmap-tree-aerial-v1"

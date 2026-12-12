@@ -1,6 +1,7 @@
-import { type AreaRow, type Item, type Layer, type Metric, type PropertyData } from "./types";
+import { byAddress, type AreaRow, type Item, type Layer, type Metric, type PropertyData } from "./types";
 import { activeProfile, ELEVATION_CREDIT, ELEVATION_SOURCE, type Transect } from "../elevation";
 import { explorerLink } from "./street";
+import { scenarioLink } from "../scenarios/types";
 
 export function addressParts(text: string) {
   const [street,...place]=text.replace(/ MOOROOLBARK 3138$/,", Mooroolbark VIC 3138").split(",");
@@ -13,6 +14,11 @@ export function nice(text: string) {
 
 export function format(value: number | undefined | null, unit = "", digits = unit ? 1 : 0) {
   if (value == null || !Number.isFinite(value)) return "—";
+  if (unit==="%" && digits>0) {
+    const limit=10**-digits;
+    if (value>0 && value<limit) return "<"+limit+"%";
+    if (value<100 && value>100-limit) return ">"+(100-limit)+"%";
+  }
   return value.toLocaleString("en-AU", { maximumFractionDigits:digits }) + (unit ? (unit === "%" || unit === "°" ? "" : " ") + unit : "");
 }
 
@@ -156,6 +162,7 @@ export function saveGeometry(data: PropertyData, items: Item[]) {
 }
 
 export function metricLayer(metric: Metric): Layer {
+  if (metric==="planningOverlap") return "overview";
   if (["lot","buildings","built","savedRoof","aerialRoof"].includes(metric)) return metric==="lot" ? "overview" : "roofs";
   if (metric==="elevation" || metric==="grade" || metric==="relief") return "elevation";
   if (metric==="crowns" || metric==="canopy") return "trees";
@@ -166,15 +173,12 @@ export function metricLayer(metric: Metric): Layer {
 }
 
 export function comparisonLink(row: AreaRow, metric: Metric) {
+  if (metric==="planningOverlap") return scenarioLink(row,"flood");
   const cover = metric==="green" || metric==="dark";
   return explorerLink(row,metricLayer(metric))+"&metric="+metric+(cover ? "&cover=1" : "");
 }
 
-export function byAddress(metric: Metric) {
-  return ["savedRoof","aerialRoof","solar","pool"].includes(metric);
-}
-
-export function uniqueSites(rows: AreaRow[], metric: Metric) {
+export function uniqueSites<T extends AreaRow>(rows: T[], metric: Metric) {
   const seen = new Set<number>();
   return rows.filter(r => {
     if (r.value===null) return false;

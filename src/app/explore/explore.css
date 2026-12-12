@@ -32,6 +32,7 @@
 .ex-identity a:last-child { font-size: 15px; font-weight: 510; padding-left: 21px; border-left: 1px solid var(--line); color: var(--muted); }
 .ex-search { flex: 1; max-width: 452px; min-width: 0; }
 .ex-header nav,.ex-actions,.ex-links,.ex-downloads,.ex-pager { display: flex; align-items: center; gap: 10px; }
+.ex-actions { flex-wrap:wrap; }
 .ex-header nav { margin-left: auto; gap: 24px; }
 .ex-header nav button,.ex-text,.ex-btn,.ex-downloads button { display:inline-flex; align-items:center; justify-content:center; gap:7px; color: var(--accent); font-size:14px; font-weight: 560; min-height:40px; }
 .ex-header nav button:hover,.ex-text:hover, .ex-downloads button:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -253,7 +254,10 @@
   .ex-title p { font-size:14px;margin:6px 0 0; }
   .ex-status { display:flex; margin:5px 0 0; }
   .ex-actions { gap:9px; }
-  .ex-actions .ex-btn { font-size:13px;min-height:37px;padding-inline:12px; }
+  .ex-actions .ex-btn { font-size:13px;min-height:37px;padding-inline:9px; }
+  .ex-title .ex-actions { width:100%;gap:6px; }
+  .ex-title .ex-actions .ex-btn { padding-inline:6px; gap:4px; flex:auto; }
+  @media(max-width:375px) { .ex-title .ex-actions .ex-btn svg { display:none; } }
   .ex-tabs { display:flex; flex-wrap:wrap; gap:4px 5px; box-shadow:none; overflow:visible; }
   .ex-tabs button { padding:8px 9px; font-size:13px; border:none; border-radius:7px; background:#eaf2ee; color:#294d50; flex:auto; }
   .ex-tabs button[aria-pressed=true] { color:white; background:var(--accent); }
@@ -281,6 +285,7 @@
   .ex-filters { gap:8px; margin-block:14px; }
   .ex-filter { flex-basis:100%; }
   .ex-filters select { max-width:100%;min-width:0; flex:1; padding-inline:7px; font-size:13px; }
+  .ex-records .ex-filters select { flex-basis:100%; }
   .ex-selects { display:grid; margin:22px 0; }
   .ex-selects label { display:grid; grid-template-columns:102px minmax(0,1fr); gap:6px; }
   .ex-key { font-size:11px; right:12px; bottom:13px; }
@@ -311,3 +316,17 @@
 .ex-cover { display:flex; gap:8px; align-items:center; flex-wrap:wrap; color:var(--muted); font-size:14px; cursor:pointer; min-height:40px; }
 .ex-cover i { width:10px;height:10px; background:#15aa63; margin-left:9px;border-radius:2px; }
 .ex-cover i+i { background:#5046bf; }
+
+.ex-access { margin-top:14px; font-size:14px; }
+.ex-access summary { padding:10px 0; color:var(--accent); font-weight:560; }
+.ex-access>div { background:white; border:1px solid var(--line); padding:clamp(14px,2vw,24px); border-radius:13px; }
+.ex-access pre { margin:12px 0; padding:16px; border-radius:9px; background:#102f33; color:#c3f8e5; white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; user-select:all; }
+.ex-access p { font-size:14px; color:var(--muted); margin-bottom:9px; }
+.ex-connections { display:flex; flex-wrap:wrap; align-items:center; gap:5px 18px; }
+.ex-connections select { min-width:0; max-width:100%; padding:9px; border:1px solid #aec8bf; border-radius:7px; }
+.ex-connections>button { margin-left:auto; }
+.ex-connections a { display:inline-flex; align-items:center; gap:5px; padding-block:7px; font-weight:550; }
+@media(max-width:660px) {
+  .ex-connections select { order:2; width:100%; }
+  .ex-access pre { font-size:12px; }
+}

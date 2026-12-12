@@ -5,8 +5,14 @@ footprints, lot boundaries and tree crowns on a map, inspect a site in 3D,
 and use Fieldwork to record corrections.
 
 - The [landing page](http://localhost:3008/) lets visitors compare two layers over
-  an [illustrated site](docs/design/addr-illustrations.md). Shadows and flood
-  extents are examples. The demo does not assess flood risk.
+  an [illustrated site](docs/design/addr-illustrations.md).
+- Open [property scenarios](http://localhost:3008/#scenarios) to change a water
+  level, compare tree shade or turn the wind on three Mooroolbark sites.
+  The simulations explore geometry. They cannot forecast weather or flood risk.
+- The [property API and MCP guide](docs/design/property-api.md) covers the
+  [local catalogue](http://localhost:3008/api/v1), OpenAPI contract, nine map
+  layers, 3D geometry, terrain and eight read-only tools. Run
+  `task mcp:properties` with the same `WEB_PORT` as the app.
 - The [property map](http://localhost:3008/map) searches the local register
   and active, numbered Mooroolbark Vicmap addresses. Try
   [27 Cambridge Road](http://localhost:3008/map?address=29790) or

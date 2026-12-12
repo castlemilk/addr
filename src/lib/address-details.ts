@@ -51,18 +51,33 @@ export function addressQuery(params: URLSearchParams) {
   return { id: uuid ?? Number(raw) };
 }
 
-/** UUIDs can locate reindexed local addresses. A district UUID encodes its PFI
- * and must agree with the supplied number before any evidence is returned. */
-export function resolveAddress(params: URLSearchParams):
-  { address:Address; district:boolean } | { error:string; status:number } {
+type AddressResult = { address:Address; district:boolean } | { error:string; status:number };
+
+/** Local row IDs and Vicmap PFIs are separate namespaces. An exact UUID never
+ * needs a fallback local ID, including after a register is reindexed. */
+export function addressByKey(key: number | string): AddressResult {
+  if (typeof key === "string" && isDistrictAddress(key)) {
+    const id = Number(key.slice("vicmap-addr-".length));
+    const address = Number.isSafeInteger(id) && id > 0 ? officialAddress(id) : null;
+    return address?.uuid === key ? { address, district:true }
+      : { error:"This district record is unavailable.", status:404 };
+  }
+  const address = getAddressById(key);
+  return address ? { address, district:false }
+    : { error:"That address is absent from the local register.", status:404 };
+}
+
+/** A district UUID must also agree with the address number supplied by the map. */
+export function resolveAddress(params: URLSearchParams): AddressResult {
   const query = addressQuery(params);
   if (query.id === undefined) return { error:query.error, status:400 };
-  const district = typeof query.id === "string" && isDistrictAddress(query.id);
-  const address = district ? officialAddress(Number(params.get("address"))) : getAddressById(query.id);
-  if (district && address?.uuid !== query.id) return { error:"This district record is unavailable.", status:404 };
-  if (!address) return { error:"That address is absent from the local register.", status:404 };
-  if (params.has("addressName") && params.get("addressName") !== address.full_address) {
+  const result = addressByKey(query.id);
+  if ("error" in result) return result;
+  if (result.district && Number(params.get("address")) !== result.address.id) {
+    return { error:"This district record is unavailable.", status:404 };
+  }
+  if (params.has("addressName") && params.get("addressName") !== result.address.full_address) {
     return { error:"The search result differs from the local register. Choose another address.", status:409 };
   }
-  return { address,district };
+  return result;
 }
