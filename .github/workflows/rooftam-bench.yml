@@ -39,13 +39,13 @@ jobs:
     needs: cpu-contracts
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      ROOFTAM_WORK: ${{ runner.temp }}/rooftam-runtime
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Set the temporary model directory
+        run: echo "ROOFTAM_WORK=$RUNNER_TEMP/rooftam-runtime" >> "$GITHUB_ENV"
       - name: Install pinned upstream EdgeTAM (CPU, no CUDA extension)
         run: bash experiments/rooftam/kaggle/bootstrap.sh cpu
       - name: Actual pretrained forward, backward and validation on synthetic shapes
