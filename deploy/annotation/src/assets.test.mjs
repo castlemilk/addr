@@ -16,7 +16,16 @@ const code = ts.transpileModule(await readFile(new URL("./assets.ts", import.met
 test("private immutable asset storage in the Workers runtime", async (t) => {
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules: true,
-    script: `${code.replace('console.error("Fieldwork asset storage request failed.");', 'console.error("Local fixture asset error:", error instanceof Error ? error.message : "unknown");')}\nexport default { fetch(request, env) {
+    script: `${code.replace('console.error("Fieldwork asset storage request failed.");', 'console.error("Local fixture asset error:", error instanceof Error ? error.message : "unknown");')}\nexport default { async fetch(request, env) {
+ if (request.headers.has("X-Test-Upload-Size")) {
+   const length = Number(request.headers.get("X-Test-Upload-Size"));
+   const stream = new FixedLengthStream(length);
+   request = new Request(request, {body:stream.readable});
+   request.headers.set("Content-Length", String(length));
+   const response = await serveAsset(request, env);
+   if (request.bodyUsed || request.body.locked) throw new Error("Unexpected upload read");
+   return response;
+ }
  const scopes={"Bearer fixture-a":{workspaceId:"ws_"+"a".repeat(32)},"Bearer fixture-b":{workspaceId:"ws_"+"b".repeat(32)}};
  return serveAsset(request,env,scopes[request.headers.get("Authorization")]);
  } };`,
@@ -191,11 +200,13 @@ test("private immutable asset storage in the Workers runtime", async (t) => {
   });
 
   await t.test("rejects oversized files before reading their body", async () => {
+    // Create an unreadable, length-declared upload inside the Worker. Sending
+    // 64 MiB over the test socket raced the early 413 and reset the connection.
     const response = await request("1".repeat(64), {
-      method: "PUT", body: Buffer.alloc(64 * 1024 * 1024 + 1),
-      headers: { "Content-Length": String(64 * 1024 * 1024 + 1) },
+      method: "PUT", headers: { "X-Test-Upload-Size": String(64 * 1024 * 1024 + 1) },
     });
     assert.equal(response.status, 413);
+    assert.equal((await response.json()).code, "resource_exhausted");
     assert.equal((await request("1".repeat(64))).status, 404);
   });
 
