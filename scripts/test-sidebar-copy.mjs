@@ -66,6 +66,7 @@ const sidebar = load('src/components/Sidebar.tsx', {
     '@/lib/elevation':load('src/lib/elevation.ts'),'./GroundProfile.module.css':{},
   }),
   '@/lib/address-matches': matches,
+  '@/lib/scenarios/types': load('src/lib/scenarios/types.ts'),
   '@/lib/explorer/street': load('src/lib/explorer/street.ts'),
   '@/lib/location-lookup': lookup,
   '@/lib/property-layers': load('src/lib/property-layers.ts'),
@@ -126,6 +127,16 @@ assert(/font-mono[^>]*>[^<]*<span>-37\.790440, 145\.312520<\/span>/.test(html) |
 assert(plain.includes('Copy'), 'coordinates keep the Copy action');
 assert(html.includes('href="/explore?address=30286&amp;addressUuid=a1"'), 'default explorer link keeps the exact address and source');
 assert(!html.includes('Nature strip'), 'a missing frontage adds no disabled layer');
+assert(!html.includes('view=scenarios'), 'the map offers scenarios only with ground evidence');
+const withGround = render({ propertyMapping: {
+  status: 'one_building_candidate', propertyIds: ['VIC:1'], pinCount: 1, buildingCount: 1,
+  outlines: { type: 'FeatureCollection', features: [] }, sources: [], elevation: { grade: 9.7 },
+} });
+const scenario = withGround.match(/href="([^"]*view=scenarios[^"]*)"/)?.[1];
+assert(scenario, 'mapped ground links to the scenario view');
+assert.deepEqual(Object.fromEntries(new URL(scenario.replaceAll('&amp;', '&'), 'http://localhost').searchParams), {
+  address: '30286', addressUuid: 'a1', view: 'scenarios', scenario: 'flood',
+});
 assert(/<h2[^>]*>(?:(?!<\/h2>).)*Map layers(?:(?!<\/h2>).)*<\/h2>/s.test(html), 'Map layers is an h2');
 assert.equal(count(html, /<input type="checkbox"/g), 2, 'two native layer checkboxes');
 assert(/<input type="checkbox" checked=""[^>]*\/>(?:(?!<\/label>).)*Places<\/label>/s.test(html), 'Places checkbox reflects the on state');
