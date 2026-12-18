@@ -198,6 +198,9 @@ def run_same_raster(image, infer: Callable, valid, *, turns=(1, 2, 3), reference
     steps = tuple(turns)
     if any(type(k) is not int or k not in (1, 2, 3) for k in steps) or not steps or len(set(steps)) != len(steps):
         raise ValueError("use unique CCW turns 1, 2 or 3")
+    # A generator represents the same reviewed reference for every view.
+    reference = None if reference is None else tuple(reference)
+    reference_reviewed_kinds = None if reference_reviewed_kinds is None else tuple(reference_reviewed_kinds)
     left = list(infer(image.convert("RGB")))
     return {
         k: compare_views(

@@ -104,6 +104,17 @@ class RotationAudit(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.compare([self.row(np.zeros_like(self.mask))], [])
 
+    def test_one_shot_reference_reused_for_each_rotation(self):
+        rgb = np.repeat((self.mask * 255).astype(np.uint8)[:, :, None], 3, axis=2)
+        out = run_same_raster(
+            Image.fromarray(rgb), lambda im: [self.row(np.asarray(im)[:, :, 0] > 0)],
+            self.valid, reference=(r for r in [self.row()]),
+            reference_reviewed_kinds=(k for k in ["solar_panel"]),
+        )
+        for r in out.values():
+            s = r["independent_reference"]["transformed"]
+            self.assertEqual((s["reference_count"], s["matched_count"], s["unmatched_predictions"]), (1, 1, 0))
+
     def test_real_addr_proposal_interface_adapted_without_running_a_model(self):
         images, calls = [], []
         class StubSegmenter:
