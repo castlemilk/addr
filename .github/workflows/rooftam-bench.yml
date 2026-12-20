@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   cpu-contracts:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, cuttlefish, isolated, linux]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +37,7 @@ jobs:
           path: rooftam-tests.xml
   edgetam-cpu-smoke:
     needs: cpu-contracts
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, cuttlefish, isolated, linux]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

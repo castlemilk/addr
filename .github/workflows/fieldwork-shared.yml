@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   isolation:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, cuttlefish, isolated, linux]
     timeout-minutes: 20
     services:
       postgres:

@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test-build:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, cuttlefish, isolated, linux]
     timeout-minutes: 15
     env:
       GOTOOLCHAIN: local
@@ -52,7 +52,7 @@ jobs:
           path: tools/rooftam/coverage.out
   macos-task-contracts:
     name: macOS Task contracts
-    runs-on: macos-latest
+    runs-on: [self-hosted, cuttlefish, isolated, macOS]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4

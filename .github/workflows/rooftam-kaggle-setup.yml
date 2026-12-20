@@ -23,7 +23,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
         python: ['3.12', '3.15']
-    runs-on: ${{ matrix.os }}
+    runs-on: [self-hosted, cuttlefish, isolated, "${{ startsWith(matrix.os, 'macos') && 'macOS' || startsWith(matrix.os, 'windows') && 'Windows' || 'linux' }}", "${{ (endsWith(matrix.os, '-arm') || (startsWith(matrix.os, 'macos') && !endsWith(matrix.os, '-intel'))) && 'ARM64' || 'X64' }}"]
     timeout-minutes: 10
     env:
       GOTOOLCHAIN: local
