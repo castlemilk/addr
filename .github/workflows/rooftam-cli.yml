@@ -21,6 +21,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test-build:
+    if: >-
+      (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.head.repo.fork && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
     runs-on: [self-hosted, cuttlefish, isolated, linux]
     timeout-minutes: 15
     env:
@@ -52,6 +54,8 @@ jobs:
           path: tools/rooftam/coverage.out
   macos-task-contracts:
     name: macOS Task contracts
+    if: >-
+      (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.head.repo.fork && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
     runs-on: [self-hosted, cuttlefish, isolated, macOS]
     timeout-minutes: 5
     steps:
