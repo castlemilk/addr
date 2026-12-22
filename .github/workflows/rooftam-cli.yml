@@ -28,26 +28,26 @@ jobs:
     env:
       GOTOOLCHAIN: local
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with:
           go-version: '1.27.4'
           cache: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: go-task/setup-task@v1
+      - uses: go-task/setup-task@v2
         with:
           version: '3.52.0'
       - name: Lint, race tests and root Task integration contracts (no Kaggle compute)
         run: task rooftam:check
       - name: Cross-build controllers through root Taskfile
         run: task rooftam:build:all
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: rooftam-cli-binaries
           path: tools/rooftam/dist/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: rooftam-cli-coverage
@@ -59,11 +59,11 @@ jobs:
     runs-on: [self-hosted, cuttlefish, isolated, macOS]
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: go-task/setup-task@v1
+      - uses: go-task/setup-task@v2
         with:
           version: '3.52.0'
       - name: Check native and symlinked Task paths (fake CLI, no Kaggle compute)

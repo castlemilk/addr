@@ -7,6 +7,11 @@ on:
     paths: ['internal/annotation/**', 'cmd/annotation-server/**', 'deploy/annotation/**', 'src/lib/annotations/**', 'src/components/annotations/**', 'apps/annotation-web/**', 'go.mod', 'go.sum', '.github/workflows/fieldwork-shared.yml']
 permissions:
   contents: read
+# A new push to a pull request supersedes its run in progress; pushes to main
+# each keep their own run.
+concurrency:
+  group: fieldwork-shared-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   isolation:
     if: >-
@@ -29,14 +34,14 @@ jobs:
       DATABASE_URL_UNPOOLED: postgres://postgres:disposable-ci-password@127.0.0.1:5432/fieldwork_test?sslmode=disable
       GOFLAGS: -trimpath
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with:
           go-version: '1.27.4'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: npm ci --ignore-scripts
         working-directory: deploy/annotation
@@ -59,7 +64,7 @@ jobs:
           /tmp/fieldwork-ci --listen 127.0.0.1:52375 > /tmp/fieldwork-ci.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
-          for attempt in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:52375/readyz > /dev/null; then break; fi
             sleep 1
           done
