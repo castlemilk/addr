@@ -51,8 +51,12 @@ async function inventory() {
   const db = new DatabaseSync(join(data, "releases", active + ".sqlite"), {readOnly:true});
   const places = new Map();
   try {
-    for (const {sal,name,state} of db.prepare("SELECT sal, name, state FROM locality ORDER BY sal").iterate())
+    // locality.name is a search key. The summary preserves spelling and case.
+    const sql = "SELECT sal, json_extract(summary,'$.name') AS name, state FROM locality ORDER BY sal";
+    for (const {sal,name,state} of db.prepare(sql).iterate()) {
+      if (!name || typeof name!=="string") throw Error("Missing display name at " + sal);
       places.set(banner(sal), {sal, name, state});
+    }
   } finally { db.close(); }
   const hashes = new Set();
   const rows = [];

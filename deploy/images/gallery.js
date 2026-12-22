@@ -14,7 +14,7 @@ const artwork = {
   flood:"Flood scenario", heat:"Shade scenario", wind:"Wind scenario",
 };
 const picks = ["10463","20766","51699","30379","21755","70005","40002","60276","80038","51230","22086","51698"];
-const normal = s => s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const normal = s => s.normalize("NFD").replace(/[\p{M}'’]/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const setTitle = id => id[0].toUpperCase()+id.slice(1);
 const initial = new URLSearchParams(location.search);
 query.value = (initial.get("q") || "").slice(0,query.maxLength);
@@ -106,7 +106,7 @@ async function load() {
   records = Object.entries(await response.json()).map(([path,{sal,name,state,bytes}])=>{
     const id = path.split("/").pop().split(".")[0];
     const group = sal ? "places" : Object.hasOwn(regions,id) ? "regions" : "product";
-    const label = sal ? name.replace(/(^|[ (\-/])\p{L}/gu,s=>s.toUpperCase())+", "+state
+    const label = sal ? name+", "+state
       : regions[id] || artwork[id] || setTitle(id);
     return {path,id,sal,state,bytes,group,label,key:normal([label,sal,regions[state]].join(" "))};
   });
@@ -116,5 +116,8 @@ async function load() {
 }
 load().catch(()=>{
   for (const control of [query,region,...tabs]) control.disabled = true;
-  statusLine.textContent = "The catalogue couldn’t load. Reload to try again, or open a sample below.";
+  const retry = document.createElement("a");
+  retry.href = location.href;
+  retry.textContent = "Reload the catalogue";
+  statusLine.replaceChildren("The catalogue couldn’t load. ",retry," or open a sample below.");
 });

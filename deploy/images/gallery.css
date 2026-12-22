@@ -24,6 +24,7 @@ nav { flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--edge); padding-bott
 nav button { min-height:42px; background:transparent; border-color:transparent; font-size:15px }
 button:hover,select:hover { background:#e4f2eb }
 button[aria-pressed=true] { background:var(--ink); color:white }
+button:disabled,select:disabled,input:disabled { cursor:not-allowed; opacity:.62 }
 :focus-visible { outline:3px solid #087863; outline-offset:3px }
 #status,small,footer { color:#486360; font-size:.88rem }
 #status { margin:18px 0 }
