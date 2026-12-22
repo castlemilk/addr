@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#103a34">
+  <meta name="description" content="Browse the illustrations used by addr across Australia. Search by suburb, state or ABS locality code.">
+  <title>Australian illustrations · addr</title>
+  <link rel="icon" href="/addr/community/neighbourhood.webp">
+  <link rel="stylesheet" href="/gallery.css">
+  <script defer src="/gallery.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/" aria-label="addr home">
+      <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5"/>
+      </svg>addr
+    </a>
+    <a href="/manifest.json">Image catalogue ↗</a>
+  </header>
+  <main>
+    <section class="hero">
+      <img src="/addr/community/landscapes/AU.webp" alt="An illustrated Australian landscape" fetchpriority="high">
+      <div>
+        <h1>Australia<br><em>in pictures.</em></h1>
+        <p>Explore the illustrations behind addr, from the whole country to your own neighbourhood.</p>
+      </div>
+    </section>
+    <form role="search" id="search">
+      <label><span>Search the collection</span>
+        <input type="search" name="q" placeholder="Suburb or SAL code" maxlength="80" autocomplete="off" aria-controls="prints">
+      </label>
+      <label><span>Filter by region</span>
+        <select name="state" aria-controls="prints">
+          <option value="">All areas</option>
+          <option>ACT</option><option>NSW</option><option>NT</option><option>QLD</option>
+          <option>SA</option><option>TAS</option><option>VIC</option><option>WA</option>
+        </select>
+      </label>
+    </form>
+    <nav aria-label="Collections">
+      <button type="button" data-set="picks" aria-pressed="true">Highlights</button>
+      <button type="button" data-set="places" aria-pressed="false">Localities</button>
+      <button type="button" data-set="regions" aria-pressed="false">States &amp; territories</button>
+      <button type="button" data-set="product" aria-pressed="false">App artwork</button>
+    </nav>
+    <p id="status" role="status">Loading the collection…</p>
+    <section id="prints" aria-label="Image results">
+      <a href="/addr/community/landscapes/10463.webp"><img alt="Bondi Beach, NSW" src="/addr/community/landscapes/10463.webp">Bondi Beach, NSW</a>
+      <a href="/addr/community/landscapes/20766.webp"><img alt="Docklands, VIC" src="/addr/community/landscapes/20766.webp">Docklands, VIC</a>
+      <a href="/addr/community/landscapes/51699.webp"><img alt="Zuytdorp, WA" src="/addr/community/landscapes/51699.webp">Zuytdorp, WA</a>
+    </section>
+    <button type="button" id="more" hidden>Show more</button>
+  </main>
+  <footer>
+    <p>These AI illustrations are artistic interpretations. Use dated imagery to check an actual property.</p>
+    <p>Locality names and codes from the Australian Bureau of Statistics, <a href="https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs-edition-3/jul2021-jun2026">ASGS Edition 3</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+  </footer>
+</body>
+</html>

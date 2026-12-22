@@ -1,0 +1,12 @@
+{
+  "$schema": "../annotation/node_modules/wrangler/config-schema.json",
+  "name": "addr-images",
+  "account_id": "2132ccf47ceb5fff234c34d85490470a",
+  "compatibility_date": "2026-09-27",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../../.run/addr-images/site",
+    "not_found_handling": "none"
+  }
+}

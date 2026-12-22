@@ -1,0 +1,10 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Access-Control-Allow-Origin: *
+  Cross-Origin-Resource-Policy: cross-origin
+  Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+/addr/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/manifest.json
+  Cache-Control: public, max-age=300, must-revalidate

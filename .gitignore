@@ -65,6 +65,41 @@ data/previews/
 # generated maplibre worker assets
 public/maplibre/
 
+# Only the first prints and the shared artwork are versioned. The complete
+# Cloudflare catalogue and restore instructions live in deploy/images/.
+/public/addr/community/landscapes/[0-9]*.webp
+/public/addr/**/.addr-restore-*.part
+/deploy/images/.wrangler/
+/deploy/images/manifest.json.tmp
+
+# Local research evidence, trial output and fitted models. Two existing app
+# inputs in mooroolbark-residential stay versioned. See docs/data-and-models.md.
+/docs/mooroolbark-residential/**
+!/docs/mooroolbark-residential/reviewed-land-use.json
+!/docs/mooroolbark-residential/upper-valley-returns/
+!/docs/mooroolbark-residential/upper-valley-returns/24-cambridge.json
+/docs/mooroolbark-commercial-blind/
+/docs/mooroolbark-brice91/
+/docs/roof-model-loops/*
+!/docs/roof-model-loops/README.md
+# Dated research reports and working notes contain case-level evidence.
+/docs/melbourne-roof-benchmark-20*.md
+/docs/model-house-*-20*.md
+/docs/mooroolbark-commercial-corrections-20*.md
+/docs/mooroolbark-commercial-roof-review-20*.md
+/docs/mooroolbark-training-loop-20*.md
+/docs/roof-object-pilot-20*.md
+/docs/roof-model-fieldwork-roadmap.md
+/docs/roof-training-backlog.md
+/scripts/ml/data/
+# Crops, labelled survey arrays and case manifests live with the research
+# archive. Keep the small, existing tracked fixtures and source notes.
+/scripts/ml/tests/fixtures/**/*.npz
+/scripts/ml/tests/fixtures/**/*.png
+/scripts/ml/tests/fixtures/*/*.json
+/scripts/ml/tests/fixtures/mooroolbark-northwest-eave.json
+/scripts/ml/experiments/roof_benchmark/*.json
+
 # generated per-address roof records (task addresses)
 public/address-roofs.json
 data/reviews/
@@ -83,6 +118,7 @@ data/training/
 /deploy/annotation/node_modules/
 /data/annotation-snapshots/
 /data/fieldwork-sync/
+/data/fieldwork-local/
 /data/reviews/fieldwork-feedback/
 
 # SAM3 on Mac: vendored fork, its venv, and gated weights (pinned in scripts/ml/training/sam3_mac/VENDOR.json)
