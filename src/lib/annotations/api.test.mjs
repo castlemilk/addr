@@ -27,7 +27,7 @@ function fixture(handlers, firebaseToken = async () => "", recheckRefusedSignIn 
         // Exercise the real auth interceptor before allowing a mock network call.
         const next = async req => {
           calls.push({ name, origin: transport.baseUrl, token: req.header.get("Authorization") });
-          const data = await handler(request.data.toJson());
+          const data = await handler(request.data.toJson(), req.header);
           return { data: { toJson: () => data } };
         };
         return transport.interceptors.reduceRight((next, intercept) => intercept(next), next)({ header: new Headers() });
@@ -142,4 +142,43 @@ test("a refusal that arrives after the connection changed gets no second look an
     async () => "google-token", async () => { late.setConnection("https://server-b.example", "other-token"); return "fresh"; });
   await assert.rejects(() => late.api.info(), error => error.code === connect.Code.Unauthenticated);
   assert.equal(late.calls.length, 1);
+});
+
+test("only an authenticated matching team can select a team draft namespace", async () => {
+  const id = "team_" + "1".repeat(32);
+  const receipt = {workspace:{id, role:"viewer", teams:true},accountUid:"member"};
+  const {api, selectTeam, setConnection, calls, apiError, hasTeamSelection} = fixture({
+    getInfo: async (_, headers) => {
+      assert.equal(headers.get("X-Fieldwork-Team"), id);
+      assert.equal(headers.get("authorization"), "Bearer firebase");
+      return receipt;
+    },
+  }, async () => "firebase");
+  selectTeam(id);
+  await api.info();
+  assert.equal(sessionStorage.getItem("fieldwork.draft.workspace"), id+".member");
+  for (const workspace of [{id:"legacy"}, {id, role:"unknown", teams:true}, {id,role:"owner"}]) {
+    receipt.workspace = workspace;
+    await assert.rejects(api.info, /Team access changed/);
+    assert.equal(sessionStorage.getItem("fieldwork.draft.workspace"), id+".member");
+  }
+  setConnection("", "workspace-token");
+  assert.equal(hasTeamSelection(), false);
+  selectTeam(id);
+  await assert.rejects(api.info, /Sign in to this team/);
+  sessionStorage.setItem("fieldwork.session.team", "bad");
+  await assert.rejects(api.info, e => apiError(e).includes("Team access changed"));
+  assert.equal(calls.length,4);
+  selectTeam("");
+  assert.equal(hasTeamSelection(),false);
+});
+test("team denials never sign the user out or fall back to personal storage", async () => {
+  let retry = false;
+  const {api,selectTeam,calls} = fixture({
+    listTeams: async () => {throw new connect.ConnectError("Denied",connect.Code.PermissionDenied);},
+  },async () => "firebase",async () => {retry=true;return "retry";});
+  selectTeam("team_"+"a".repeat(32));
+  await assert.rejects(api.teams(),/Denied/);
+  assert.equal(calls.length,1);
+  assert.equal(retry,false);
 });

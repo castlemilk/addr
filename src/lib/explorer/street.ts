@@ -46,6 +46,17 @@ export function districtIdentity(id:number) {
   return { id,uuid:"vicmap-addr-"+id };
 }
 
+export function designLink(address: { id:number; uuid?:string }) {
+  return explorerLink(address)+"&view=design";
+}
+
+export function sitesLink(key?:string,tab?:string) {
+  const p=new URLSearchParams({view:"sites"});
+  if (key) { p.set("site",key); p.set("focus","site"); }
+  if (tab) p.set("detail",tab);
+  return "/explore?"+p;
+}
+
 export function explorerLink(address: { id: number; uuid?: string }, layer?: string, item?:string) {
   const query = new URLSearchParams({ address: String(address.id) });
   if (address.uuid) query.set("addressUuid", address.uuid);

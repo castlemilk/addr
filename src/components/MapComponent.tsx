@@ -5,13 +5,31 @@ import * as maplibregl from "maplibre-gl";
 import { addressMapLabel } from "@/lib/address-matches";
 import { boundaryIssue } from "@/lib/crm-boundary";
 import { regionIssue } from "@/lib/scene-region";
+import { usePinDistance } from "./property/usePinDistance";
+import CheckLayer, { pickCheck } from "./records/CheckLayer";
+import { mapRoof } from "@/lib/records/application";
+import type { MapChecks } from "./records/useMapChecks";
+import GroundLayer, { pickGround } from "./ground/GroundLayer";
+import type { GroundControl } from "./ground/useGround";
+import { useMeasurementView } from "./property/useMeasurementView";
 import { useMapTerrain } from "./property/useMapTerrain";
 import NearbyMarkers from "./property/NearbyMarkers";
 import { outlinePopup } from "./property/outlinePopup";
 import { modelPopup } from "./property/modelPopup";
 import { QuickModels, ModelLayers } from "./property/ModelLayers";
-import { useMapDisplay, useNeighbourhood } from "./property/useNeighbourhood";
-import { PROPERTY_LAYERS, type PropertyLayer } from "@/lib/property-layers";
+import { propertyZoom, useMapDisplay, useNeighbourhood } from "./property/useNeighbourhood";
+import { hydroPopup, useHydroLayer } from "./property/useHydroLayer";
+import { pickDrain, useStormwaterLayer } from "./property/useStormwaterLayer";
+import type { DrainControl } from "./property/useStormwater";
+import { pickContext, useSurroundingsLayer } from "./property/useSurroundingsLayer";
+import type { SurroundingsControl } from "./property/useSurroundings";
+import { ServiceAreaKey } from "./property/ServiceAreas";
+import { useServiceAreaLayer, type AreaControl } from "./property/useServiceAreas";
+import { useSurveyLayer } from "./property/useSurveyLayer";
+import type { MapMarks } from "./property/SurveyMarks";
+import type { MapWater } from "./property/HydroLayers";
+import { displayEvidence,FLOOD_LAYERS,PROPERTY_LAYERS, type PropertyLayer } from "@/lib/property-layers";
+import type { Assessment } from "@/lib/sites/types";
 import type { FeatureCollection } from "geojson";
 import type { Place, Address, AddressSelection } from "@/lib/geo-engine";
 import { createGoogleMapsStyle, MapLayerMode, SatelliteVintage } from "@/lib/google-maps-style";
@@ -54,6 +72,15 @@ interface MapComponentProps {
   sharedPin?: boolean;
   unitAddress?: Address;
   propertyOutlines?: FeatureCollection;
+  pinCheck?: import("@/lib/pin-check").SitePinCheck;
+  comparison?: Assessment;
+  waterMap?: MapWater;
+  marks?: MapMarks;
+  serviceAreas?: AreaControl;
+  drains?: DrainControl;
+  surroundings?: SurroundingsControl;
+  ground?: GroundControl;
+  checks?: MapChecks;
   elevation?: import("@/lib/elevation").SiteElevation;
   aerialRoof?: AerialRoof;
   canopyScene?: string;
@@ -234,7 +261,7 @@ function findBuildingAt(
   return null;
 }
 
-const propertyColours = ["match", ["get", "role"], ...PROPERTY_LAYERS.flatMap(({ role, colour }) => [role, colour]),
+const propertyColours = ["match", ["get", "role"], ...[...PROPERTY_LAYERS,...FLOOD_LAYERS].flatMap(({ role, colour }) => [role, colour]),
   "elevation", ["to-color",["get","colour"],"#06768a"],
   "nature_strip", ["to-color", ["get", "colour"], "#009b88"], "#51627c"] as unknown as maplibregl.ExpressionSpecification;
 
@@ -245,10 +272,6 @@ function cameraParam(key: string, fallback: number, max: number) {
   return raw && value >= 0 && value <= max ? value : fallback;
 }
 
-function propertyZoom(container: HTMLElement) {
-  return container.clientWidth < 550 ? 18.3 : 19.1;
-}
-
 export default function MapComponent({
   selectedLocation,
   onLocationSelect,
@@ -257,6 +280,15 @@ export default function MapComponent({
   sharedPin = false,
   unitAddress,
   propertyOutlines,
+  pinCheck,
+  comparison,
+  waterMap,
+  marks,
+  serviceAreas,
+  drains,
+  surroundings,
+  ground,
+  checks,
   elevation,
   aerialRoof,
   canopyScene,
@@ -286,7 +318,6 @@ export default function MapComponent({
 }: MapComponentProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<maplibregl.Map | null>(null);
-  const selectedDot = useRef<HTMLDivElement | null>(null);
   const roofLayerRef = useRef<RealRoofLayer | null>(null);
   const [sceneMap, setSceneMap] = useState<maplibregl.Map | null>(null);
   const addressRecordsRef = useRef<AddressRoofRecord[]>([]);
@@ -354,7 +385,12 @@ export default function MapComponent({
   const extrude = is3DMode && !drawing;
   const visibleElevation = !drawing && !reviewing && !lookupPending && !hiddenLayers?.includes("elevation")
     ? elevation : undefined;
-  const { status:terrain, retry:retryTerrain } = useMapTerrain(sceneMap, roofLayerRef, visibleElevation, extrude);
+  const groundLayer=!drawing && !reviewing && !lookupPending && ground?.data && ground.data.uuid===selectedAddress?.uuid ? ground : undefined;
+  const checkLayer=!drawing && !reviewing && !lookupPending && checks?.data && checks.data.address.uuid === selectedAddress?.uuid ? checks : undefined;
+  const streetSection=groundLayer?.options.section && groundLayer.data?.section;
+  const focusGround=!!(streetSection || (groundLayer?.options.runoff && groundLayer.data?.runoff));
+  const { status:terrain, retry:retryTerrain } = useMapTerrain(sceneMap, roofLayerRef, focusGround ? elevation : visibleElevation, extrude,
+    !!visibleElevation && !streetSection);
   const area = useNeighbourhood(sceneMap, (extrude || isDeep3DOpen) && !reviewing && !drawing && !lookupPending,
     canopyScene, aerialRoof?.photo.scene);
   const data = reviewing || lookupPending ? null : area.data;
@@ -424,11 +460,10 @@ export default function MapComponent({
 
     if (roofLayerRef.current.isVisible !== extrude) roofLayerRef.current.setVisible(extrude);
     map.off("idle", retryLayer);
-    if (!map.isStyleLoaded()) {
-      map.once("idle", retryLayer);
-      return;
-    }
+    // The roof worker uses local property records. Waiting for isStyleLoaded
+    // also waits for every base tile, which can hide an already available roof.
     const detached = !map.getLayer(roofLayerRef.current.id);
+    if (detached && !map.getStyle()) return;
     if (detached) {
       try {
         map.addLayer(roofLayerRef.current);
@@ -452,19 +487,32 @@ export default function MapComponent({
     ensureRoofLayerRef.current = ensureRoofLayer;
   }, [ensureRoofLayer]);
 
+  const evidence=React.useMemo(()=>displayEvidence(propertyOutlines,comparison),[propertyOutlines,comparison]);
+  const waterControl=drawing || reviewing || lookupPending ? undefined : waterMap;
+  const visibleWater=waterControl?.view;
+  const visibleContext=drawing || reviewing || lookupPending ? undefined : surroundings;
+  const visibleDrains=drawing || reviewing || lookupPending ? undefined : drains;
   const currentPopup = useRef<maplibregl.Popup | null>(null);
   useEffect(() => {
+    // Survey popups are tied to their pin and UFI in useSurveyLayer.
+    // A slower Hydro response must not dismiss a linked mark on arrival.
+    if (currentPopup.current?.getElement()?.querySelector(".map-mark-info, .map-drain-info")) return;
     currentPopup.current?.remove();
     currentPopup.current = null;
-  }, [selectedAddress, hiddenLayers, layerMode, drawing, extrude, display.kinds, display.historicalHeights, reviewing, roofSource]);
+  }, [selectedAddress, visibleWater, hiddenLayers, layerMode, drawing, extrude, display.kinds, display.historicalHeights, reviewing, roofSource]);
   const inspect = useEffectEvent((map: maplibregl.Map, event: maplibregl.MapMouseEvent) => {
     currentPopup.current?.remove();
+    if(pickCheck(map,event,checkLayer) || pickGround(map,event,groundLayer) || pickDrain(map,event,visibleDrains) || pickContext(map,event,visibleContext))return true;
     const openStudio = (role: PropertyLayer) => {
       setStudioCrowns(role === "canopy");
       setInspectAerial(role === "aerial_roof");
       setIsDeep3DOpen(true);
     };
     const model = !reviewing && !lookupPending && roofLayerRef.current?.pick(event.point.x, event.point.y);
+    if (model && model.canopyPatch && visibleWater && selectedAddress) {
+      const water = hydroPopup(map,event,visibleWater,selectedAddress,waterControl?.select);
+      if (water) { currentPopup.current = water; return true; }
+    }
     if (model) {
       const crown = model.kind === "tree" && selectedAddress ? propertyOutlines?.features.find(({ properties: p }) =>
         p?.role === "canopy" && p.scene === model.scene && p.id === model.id)?.properties : null;
@@ -475,8 +523,9 @@ export default function MapComponent({
       }, crown);
       return true;
     }
-    if (!selectedAddress || !propertyOutlines || lookupPending) return false;
-    currentPopup.current = outlinePopup(map, event, propertyOutlines, selectedAddress, openStudio, visibleElevation?.version);
+    if (!selectedAddress || !evidence || lookupPending) return false;
+    currentPopup.current = (visibleWater && hydroPopup(map,event,visibleWater,selectedAddress,waterControl?.select)) ??
+      outlinePopup(map, event, evidence, selectedAddress, openStudio, visibleElevation?.version);
     return Boolean(currentPopup.current);
   });
 
@@ -515,7 +564,17 @@ export default function MapComponent({
       setMapUnavailable(true);
       return;
     }
-    const resize = new ResizeObserver(() => map.resize());
+    // Enabling several sources can wrap the attribution across multiple lines.
+    // Keep the layer controls clear of the rendered credits at every map width.
+    const resize = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        if (entry.target === container) map.resize();
+        else {
+          const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.target.getBoundingClientRect().height;
+          container.parentElement?.style.setProperty("--map-credits", Math.ceil(height) + "px");
+        }
+      }
+    });
     resize.observe(container);
 
     // Add navigation controls (Zoom + Bearing)
@@ -526,6 +585,9 @@ export default function MapComponent({
       }),
       "bottom-left"
     );
+
+    const credits = container.querySelector(".maplibregl-ctrl-attrib");
+    if (credits) resize.observe(credits);
 
     // Map click handler: show AI uplift metadata for buildings/trees, else reverse geocode
     map.on("click", (e) => {
@@ -805,7 +867,7 @@ export default function MapComponent({
     renderProposalsRef.current = renderProposals;
 
     // Load initial 3D layers and rebuild roof meshes after panning settles
-    map.on("load", () => {
+    map.on("style.load", () => {
       ensureRoofLayerRef.current();
     });
     let roofsNeedRefresh = true;
@@ -953,7 +1015,8 @@ export default function MapComponent({
     if (!sceneMap) return;
     const data: FeatureCollection = {
       type: "FeatureCollection",
-      features: drawing ? [] : propertyOutlines?.features.filter(f => !hiddenLayers?.includes(f.properties?.role)) ?? [],
+      features: drawing ? [] : evidence?.features.filter(f => !hiddenLayers?.includes(f.properties?.role) &&
+        !(streetSection && f.properties?.id==="profile-0")) ?? [],
     };
     // Only the active elevation layer makes the lot interior inspectable.
     // A normal click elsewhere must still be able to select another address.
@@ -986,6 +1049,7 @@ export default function MapComponent({
               ["any", ["!=", ["get","role"], "property"], ["has", "tapGround"]]],
             paint: { "fill-color": propertyColours,
               "fill-opacity": ["case", ["==", ["get", "role"], "property"], 0,
+                ["==",["get","role"],"flood_plan"], .42, ["==",["get","role"],"flood_extent"], .44,
                 ["==", ["get", "role"], "nature_strip"], .29, .10] },
           }, beforeRoof);
         }
@@ -995,6 +1059,7 @@ export default function MapComponent({
             paint: {
               "line-color": propertyColours,
               "line-width": ["case", ["==", ["get", "role"], "property"], 3.5, ["==",["get","id"],"profile-0"],3,
+                ["==",["get","role"],"flood_plan"],4.5,
                 ["==", ["get","role"], "elevation"],1.7,2.5],
             },
           }, beforeRoof);
@@ -1016,7 +1081,21 @@ export default function MapComponent({
       sceneMap.off("mouseleave", "selected-property-fill", leave);
       leave();
     };
-  }, [sceneMap, propertyOutlines, hiddenLayers, drawing, visibleElevation]);
+  }, [sceneMap, evidence, hiddenLayers, drawing, visibleElevation, streetSection]);
+  const activeArea=drawing || reviewing || lookupPending ? undefined : serviceAreas;
+  useServiceAreaLayer(sceneMap,activeArea?.shapes);
+  const focusPin=usePinDistance(sceneMap,selectedAddress,
+    drawing || reviewing || lookupPending || hiddenLayers?.includes("pin_distance") ? undefined : pinCheck,
+    visibleContext?.selected?.nearestPoint);
+  const activeCheck=focusPin ? pinCheck : undefined;
+  useMeasurementView(sceneMap,selectedAddress,activeCheck,
+    visibleContext?.request.fit ? visibleContext.selected : undefined,
+    visibleWater?.selected?.distanceLine,streetSection ? undefined : visibleElevation?.profiles[0],groundLayer?.bounds);
+  const focusContext=useSurroundingsLayer(sceneMap,visibleContext,selectedAddress ?? undefined,activeCheck);
+  const focusDrains=useStormwaterLayer(sceneMap,visibleDrains,selectedAddress ?? undefined,currentPopup);
+  useHydroLayer(sceneMap,waterControl,selectedAddress,currentPopup);
+  const focusWater=!!visibleWater?.selected;
+  const focusSurvey = useSurveyLayer(sceneMap, drawing || reviewing || lookupPending ? undefined : marks, selectedAddress ?? undefined, currentPopup);
 
   // CRM-corrected roofs are rendered by the map layer, replacing the stale
   // extracted footprints they replaced.
@@ -1032,6 +1111,7 @@ export default function MapComponent({
     };
   }, []);
 
+  const appliedHeight=!roofSource && checks?.uuid===selectedAddress?.uuid ? checks?.height : undefined;
   // Only the resolved address may supply a selected mesh. A new lookup clears it immediately.
   useEffect(() => {
     let cancelled = false;
@@ -1040,7 +1120,7 @@ export default function MapComponent({
     if (!selectedAddress || sharedPin || lookupPending) return;
     void loadAddressRoofs().then(records => {
       if (cancelled) return;
-      const match = propertyRoof(selectedAddress, records, aerialRoof, propertyOutlines);
+      const match = mapRoof(propertyRoof(selectedAddress, records, aerialRoof, propertyOutlines), selectedAddress, appliedHeight);
       if (roofSource && match?.aerial && match.correction) {
         match.building = roofSource === "aerial" ? match.aerial.building : match.correction;
         match.source = roofSource === "aerial" ? aerialName(match.aerial) : "Saved correction";
@@ -1050,7 +1130,7 @@ export default function MapComponent({
       onRoofReady?.(focusRoof.current);
     });
     return () => { cancelled = true; };
-  }, [selectedAddress, aerialRoof, propertyOutlines, sharedPin, lookupPending, onRoofReady, roofSource]);
+  }, [selectedAddress, aerialRoof, propertyOutlines, sharedPin, lookupPending, onRoofReady, roofSource, appliedHeight]);
 
   const studioAddressId = lookupPending ? undefined : explicitId ?? selectedAddress?.id;
 
@@ -1066,7 +1146,8 @@ export default function MapComponent({
     void loadAddressRoofs().then(records => {
       if (cancelled) return;
       const resolved = selectedAddress && !sharedPin && selectedAddress.id === studioAddressId
-        ? propertyRoof(selectedAddress, records, aerialRoof, outlines) : null;
+        ? mapRoof(propertyRoof(selectedAddress, records, aerialRoof, outlines), selectedAddress,
+          inspectAerial || inspectPhoto ? undefined : appliedHeight) : null;
       if (resolved) {
         const { aerial, correction } = resolved;
         const selected = (inspectAerial || inspectPhoto || roofSource === "aerial") && aerial
@@ -1098,7 +1179,7 @@ export default function MapComponent({
       });
     });
     return () => { cancelled = true; };
-  }, [isDeep3DOpen, selectedLocation, selectedAddress, studioAddressId, sharedPin, lookupPending, propertyOutlines, elevation, studioCrowns, aerialRoof, inspectAerial, inspectPhoto, roofSource]);
+  }, [isDeep3DOpen, selectedLocation, selectedAddress, studioAddressId, sharedPin, lookupPending, propertyOutlines, elevation, studioCrowns, aerialRoof, inspectAerial, inspectPhoto, roofSource, appliedHeight]);
 
   // Toggle 3D building perspective
   const toggle3D = () => {
@@ -1134,37 +1215,39 @@ export default function MapComponent({
     });
   };
 
-  // A precise dot leaves the roof visible. Nearby results are real buttons so the
-  // keyboard and pointer follow the same verified address selection path.
+  // A reverse lookup can be many metres from its match. Only label the actual pin.
+  const pinNumber=showAddresses && selectedLocation && selectedAddress && !unitAddress && !sharedPin &&
+    Math.abs(selectedAddress.lat-selectedLocation.lat)<0.00001 &&
+    Math.abs(selectedAddress.lon-selectedLocation.lon)<0.00001 ? addressMapLabel(selectedAddress) : undefined;
+
+  // Changing the camera target should never replace the address marker.
+  useEffect(() => {
+    if (!sceneMap || !selectedLocation || drawing) return;
+    const element = document.createElement("div");
+    element.className = "map-selected";
+    element.setAttribute("aria-hidden", "true");
+    if (pinNumber) {
+      const label = document.createElement("span");
+      label.className = "map-selected-number";
+      label.textContent = pinNumber;
+      element.append(label);
+    }
+    const marker = new maplibregl.Marker({ element }).setLngLat([selectedLocation.lon,selectedLocation.lat]).addTo(sceneMap);
+    return () => { marker.remove(); };
+  }, [sceneMap, selectedLocation, drawing, pinNumber]);
+
   useEffect(() => {
     if (!sceneMap || !selectedLocation || drawing) return;
     const centre: [number, number] = [selectedLocation.lon, selectedLocation.lat];
-    const element = document.createElement("div");
-    element.className = "map-selected";
-    selectedDot.current = element;
-    element.setAttribute("aria-hidden", "true");
-    const marker = new maplibregl.Marker({ element }).setLngLat(centre).addTo(sceneMap);
     const distance = sceneMap.getCenter().distanceTo(new maplibregl.LngLat(...centre));
-    if (distance > 0.2) {
+    if (distance > 0.2 && !focusSurvey && !focusDrains && !focusPin && !focusContext && !focusWater && !focusGround) {
       const zoom = propertyZoom(sceneMap.getContainer());
       sceneMap.easeTo({
         center: centre, duration: distance > 1500 ? 0 : 420,
         zoom: explicitId !== undefined || distance > 500 ? zoom : sceneMap.getZoom(),
       });
     }
-    return () => { marker.remove(); selectedDot.current = null; };
-  }, [selectedLocation, explicitId, drawing, sceneMap]);
-
-  useEffect(() => {
-    const dot = selectedDot.current;
-    if (!dot) return;
-    const number = selectedAddress && addressMapLabel(selectedAddress);
-    // A reverse lookup can be many metres from its match. Only label the actual pin.
-    if (showAddresses && selectedLocation && selectedAddress && number && !unitAddress && !sharedPin &&
-        Math.abs(selectedAddress.lat - selectedLocation.lat) < 0.00001 &&
-        Math.abs(selectedAddress.lon - selectedLocation.lon) < 0.00001) dot.dataset.number = number;
-    else delete dot.dataset.number;
-  }, [sceneMap, selectedLocation, selectedAddress, explicitId, drawing, showAddresses, unitAddress, sharedPin]);
+  }, [selectedLocation, explicitId, drawing, sceneMap, focusSurvey, focusDrains, focusPin, focusContext, focusWater, focusGround]);
 
   function setBasemap(value: MapLayerMode) {
     setLayerMode(value);
@@ -1178,6 +1261,8 @@ export default function MapComponent({
           <>Terrain unavailable here · Level map <button type="button" onClick={retryTerrain}>Retry</button></>}
       </div>}
       <div ref={mapContainerRef} className="w-full h-full" aria-label="Property map" />
+      {!mapUnavailable && <GroundLayer map={sceneMap} control={groundLayer}/>}
+      {!mapUnavailable && <CheckLayer map={sceneMap} control={checkLayer}/>}
       {mapUnavailable && <div className="map-unavailable" role="status">
         <strong>The map needs WebGL.</strong><p>Check hardware acceleration. Address search and property details are still available.</p>
         <button onClick={() => { setMapUnavailable(false); setMapAttempt(n => n + 1); }}>Retry map</button>
@@ -1212,8 +1297,11 @@ export default function MapComponent({
             <Box size={16} />3D<span>Studio</span>
           </button>
         </div>
-        {extrude && !reviewing && <QuickModels {...controls} busy={!!busy}
+        {extrude && !reviewing && <QuickModels {...controls} busy={!!busy} overview={area.phase==="overview"}
           counts={!busy && meshes?.data === data ? meshes?.counts : undefined} />}
+        {sceneMap && activeArea?.mode && selectedAddress &&
+          <ServiceAreaKey key={selectedAddress.uuid} map={sceneMap} control={activeArea}
+            pin={selectedAddress} pinZoom={propertyZoom(sceneMap.getContainer())} setPerspective={setIs3DMode}/>}
         <div className="map-camera" role="group" aria-label="Map camera">
           <button onClick={recenterMap} title="Recenter on active pin" aria-label="Centre on selected property"><Crosshair size={17} /></button>
           <button onClick={() => rotateMap(-30)} title="Rotate map counter-clockwise" aria-label="Rotate map left"><RotateCcw size={17} /></button>

@@ -1,13 +1,17 @@
 import GroundProfile from "../property/GroundProfile";
+import { ProfileSurveyMarks } from "../property/SurveyMarks";
 import { useState } from "react";
+import { explorerLink } from "@/lib/explorer/street";
 import { activeProfile } from "@/lib/elevation";
 import { ArrowLeft, ArrowUpRight, ChevronRight, Download } from "lucide-react";
-import { download, format, mapLink, nice, profileCsv, sceneLink } from "@/lib/explorer/display";
+import { changeQuery, download, format, mapLink, nice, profileCsv, sceneLink } from "@/lib/explorer/display";
 import type { Fact, Item, Layer, Metric, PropertyData } from "@/lib/explorer/types";
 
 export function Facts({ facts }: { facts:Fact[] }) {
-  return <dl className="ex-facts">{facts.map(({name,value,unit},i)=><div key={name+i}>
-    <dt>{name}</dt><dd>{typeof value==="string" ? value : format(value,unit)}</dd>
+  return <dl className="ex-facts">{facts.map(({name,value,unit,recordKey},i)=><div key={recordKey || name+i}>
+    <dt>{recordKey ? <button type="button" className="ex-fact-check" aria-label={"Check "+name+" in property record"}
+      onClick={()=>changeQuery({record:"1",recordField:recordKey,recordFeature:null},true)}>{name}<ChevronRight size={14}/></button> : name}</dt>
+    <dd>{typeof value==="string" ? value : format(value,unit)}</dd>
   </div>)}</dl>;
 }
 
@@ -134,22 +138,29 @@ function Detail({ item, data }: { item: Item; data:PropertyData }) {
     {item.notes && <p className="ex-note">{item.notes}</p>}
     <div className="ex-links">
       {item.group==="roofs" && !official && <a href={mapLink(data,true)} className="ex-text">Open 3D Studio <ArrowUpRight size={15}/></a>}
+      {item.recordPrefix && <button type="button" className="ex-text"
+        onClick={()=>changeQuery({record:"1",recordFeature:item.recordPrefix!,recordField:null},true)}>
+        Check this feature <ChevronRight size={15}/></button>}
       {link && <a href={link} className="ex-text">Inspect source photo <ArrowUpRight size={15}/></a>}
     </div>
   </>;
 }
 
-export default function Insights({ data,layer,item,go,select,explicit,pending,metric,inspect,sample }: {
-  sample:number;
+export default function Insights({ data,layer,item,go,select,explicit,pending,metric,inspect,sample,ufi }: {
+  ufi?:number; sample:number;
   inspect:(sample:number)=>void;
   data:PropertyData; layer:Layer; item?:Item; go:(layer:Layer)=>void; select:(key:string)=>void; explicit:boolean; pending:boolean; metric?:Metric;
 }) {
   const street = item && ["strip","frontage"].includes(item.kind);
   const overview = layer==="overview" && !explicit;
   if (layer==="elevation" && (!item || item.group==="elevation")) {
+    const marks=!pending && data.surveyMarks && <ProfileSurveyMarks address={data.address} ufi={ufi}
+      data={data.surveyMarks} mapUrl={mapLink(data,false,false,!!data.elevation)}/>;
     if (!data.elevation) return <section className="ex-insights ex-none">
-      <h2>{pending ? "Checking elevation…" : "Elevation unavailable"}</h2>
-      <p>Land slope needs one mapped lot with enough nearby ground measurements. Missing heights are left blank.</p>
+      <h2>{pending ? "Checking elevation…" : marks ? "Lot profile unavailable" : "Elevation unavailable"}</h2>
+      <p>Land slope needs one mapped lot with enough nearby ground measurements.
+        {marks && " Nearby survey marks describe individual points."}</p>
+      {marks}
       <button type="button" className="ex-text" onClick={()=>go("overview")}>Site overview <ChevronRight size={15}/></button>
     </section>;
     const section=activeProfile(data.elevation,item?.key);
@@ -157,7 +168,9 @@ export default function Insights({ data,layer,item,go,select,explicit,pending,me
       <div className="ex-kicker">Estimated ground elevation</div>
       {item?.kind==="contour" && <p className="ex-note">Selected {item.label}</p>}
       <GroundProfile at={sample} site={data.elevation} selected={item?.key} select={select} inspect={inspect}/>
+      {marks}
       <div className="ex-links">
+        <a className="ex-text" href={explorerLink(data.address,"elevation")+(data.street.length ? "&section=1" : "&runoff=1")}>Street &amp; runoff <ArrowUpRight size={15}/></a>
         <a className="ex-text" href={mapLink(data,false,false,true)}>Show terrain on map <ArrowUpRight size={15}/></a>
         {section && <button type="button" className="ex-text" onClick={()=>download(profileCsv(data,section),
           "addr-"+data.address.id+"-profile.csv","text/csv;charset=utf-8")}><Download size={15}/>Profile CSV</button>}

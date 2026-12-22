@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package property.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option go_package = "github.com/benebsworth/addr/gen/go/property/v1;propertyv1";
+
+// Extra discovery information used by the property catalogue and Explorer.
+extend google.protobuf.ServiceOptions {
+  Mcp mcp = 51003;
+  Conventions conventions = 51004;
+}
+
+message Mcp {
+  string server = 1;
+  string transport = 2;
+  string guide = 3;
+}
+
+message Conventions {
+  string coordinates = 1;
+  string height = 2;
+  string grid = 3;
+  string missing = 4;
+  string scenarios = 5;
+}
+
+extend google.protobuf.FieldOptions {
+  string unit = 51000;
+  bool address_specific = 51001;
+}
+
+extend google.protobuf.MethodOptions {
+  ExampleSite example_site = 51002;
+}
+
+message ExampleSite {
+  uint32 id = 1;
+  string uuid = 2;
+  string label = 3;
+  string title = 4;
+  string detail = 5;
+  string place = 6;
+}

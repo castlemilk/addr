@@ -103,7 +103,7 @@ function parseRange(value: string, size: number): { offset: number; length: numb
 }
 
 /** Private immutable blobs. Annotation documents retain the digest and source provenance. */
-export async function serveAsset(request: Request, env: AssetEnv, verifiedScope?:{workspaceId:string}): Promise<Response> {
+export async function serveAsset(request: Request, env: AssetEnv, verifiedScope?:{workspaceId:string;role?:string}): Promise<Response> {
   const headers = baseHeaders();
   const url = new URL(request.url);
   const origin = request.headers.get("Origin");
@@ -114,14 +114,22 @@ export async function serveAsset(request: Request, env: AssetEnv, verifiedScope?
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Vary", "Origin");
     headers.set("Access-Control-Allow-Methods", "GET, HEAD, PUT, OPTIONS");
-    headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type, Content-Encoding, X-Uncompressed-Length, Range, If-Range, If-None-Match");
+    headers.set("Access-Control-Allow-Headers", "Authorization, X-Fieldwork-Team, Content-Type, Content-Encoding, X-Uncompressed-Length, Range, If-Range, If-None-Match");
     headers.set("Access-Control-Expose-Headers", "Content-Length, Content-Range, X-Content-SHA256, ETag, Accept-Encoding");
   }
   if (!env.ANNOTATION_BLOBS || !env.ANNOTATION_TOKEN || env.ANNOTATION_TOKEN.length < 24 || /\s/.test(env.ANNOTATION_TOKEN)) {
     return failure(headers, 503, "unavailable", "Asset storage is not configured.");
   }
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
-  if (verifiedScope && verifiedScope.workspaceId!=="legacy" && !/^ws_[a-f0-9]{32}$/.test(verifiedScope.workspaceId)) return failure(headers,503,"unavailable","The private asset workspace could not be resolved.");
+  if (verifiedScope?.workspaceId.startsWith("team_")) {
+    const role=verifiedScope.role ?? "";
+    if (!/^team_[a-f0-9]{32}$/.test(verifiedScope.workspaceId) ||
+      !["owner","reviewer","editor","viewer"].includes(role) || (role==="viewer" && request.method==="PUT")) {
+      return failure(headers,403,"permission_denied","This team action is unavailable.");
+    }
+  } else if (verifiedScope && verifiedScope.workspaceId!=="legacy" && !/^ws_[a-f0-9]{32}$/.test(verifiedScope.workspaceId)) {
+    return failure(headers,503,"unavailable","The private asset workspace could not be resolved.");
+  }
   if (!verifiedScope && !(await authenticated(request, env.ANNOTATION_TOKEN))) {
     headers.set("WWW-Authenticate", 'Bearer realm="annotation"');
     return failure(headers, 401, "unauthenticated", "A valid annotation bearer token is required.");

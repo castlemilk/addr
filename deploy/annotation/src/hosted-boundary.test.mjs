@@ -202,6 +202,42 @@ test(
       Buffer.from(await (await send(a, asset)).arrayBuffer()),
       bytes,
     );
+    // Personal scopes, OAuth and the existing token must never select a
+    // team by accident. Exercise the real signed receipt before R2 access.
+    const team = await save(a, "/api/v1/rpc/CreateTeam", {
+      name: "Boundary checks", memberName: "Pat",
+    });
+    const headers = { "X-Fieldwork-Team": team.id };
+    const grant = async (role, expectedRevision) => {
+      const response = await send(a, "/api/v1/rpc/SetTeamMember", {
+        method: "POST", headers,
+        body: JSON.stringify({ teamId: team.id, uid: uidB, name: "Sam", role, expectedRevision }),
+      });
+      assert.equal(response.status, 200, await response.clone().text());
+    };
+    const storeBlob = (token) => send(token, asset, {
+      method: "PUT", body: bytes,
+      headers: { ...headers, "Content-Type": "application/octet-stream", "Content-Length": String(bytes.length) },
+    });
+    assert.equal((await send(b, asset, { headers })).status, 403);
+    assert.equal((await send(a, asset, { headers })).status, 404);
+    assert.equal((await send(a, "/api/v1/items/private-a", { headers })).status, 404);
+    await grant("viewer", 1);
+    assert.equal((await storeBlob(b)).status, 403);
+    assert.equal((await send(b, asset, { headers, method: "HEAD" })).status, 404);
+    await grant("editor", 2);
+    assert.equal((await storeBlob(b)).status, 201);
+    assert.deepEqual(Buffer.from(await (await send(a, asset, { headers })).arrayBuffer()), bytes);
+    assert.equal((await send(b, asset)).status, 404);
+    await grant("viewer", 3);
+    assert.equal((await send(b, asset, { headers, method: "HEAD" })).status, 200);
+    assert.equal((await storeBlob(b)).status, 403);
+    assert.equal((await send(b, "/mcp", { headers, method: "POST", body: "{}" })).status, 403);
+    await grant("removed", 4);
+    assert.equal((await send(b, asset, { headers })).status, 403);
+    assert.equal((await send(b, asset, { headers, method: "HEAD" })).status, 403);
+    assert.equal((await send(b, "/api/v1/info", { headers })).status, 403);
+    assert.equal((await read(b, "/api/v1/info")).workspace.id, infoB.workspace.id);
     const client = async (token) => {
       const c = new Client({
         name: "ordinary-user-verification",

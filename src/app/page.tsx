@@ -1,11 +1,31 @@
 import { redirect } from "next/navigation";
 import { SAMPLE_ADDRESS } from "@/lib/explorer/street";
 import { getAddressById } from "@/lib/geo-engine";
+import { globalSuggestions } from "@/lib/suburbs/lookup";
+import { communityAreas, communityMatches } from "@/lib/community/search";
+import { coordinateQuery } from "@/lib/address-matches";
 import { propertyMapping } from "@/lib/property-register";
 import Platform from "@/components/landing/Platform";
+import { nearbyExamples } from "@/lib/nearby-examples";
 import { neighbourhoodSample } from "@/lib/neighbourhood-sample";
 
+export const metadata = {
+  description: "Research Australian homes and suburbs. Explore property maps and 3D models, follow council updates and join local discussions.",
+};
+
 const mapParameters = ["address", "addressUuid", "lat", "lon", "zoom", "pitch", "studio", "crm", "selectScene"];
+
+function initialMatches(query:string) {
+  // Serve the same locality and address matches as the live combobox.
+  // coordinates and fallback providers still use the interactive lookup.
+  if (!query || coordinateQuery(query)) return;
+  try {
+    const matches=globalSuggestions(query);
+    if (matches.length) return matches;
+  } catch {
+    // The client can still try the place and address services.
+  }
+}
 
 function sampleSlope() {
   try {
@@ -31,6 +51,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
     redirect(`/map?${params}`);
   }
   // A shared lookup opens its candidates without choosing a property.
-  const initialQuery = typeof query.q === "string" ? query.q.trim().slice(0,128) : "";
-  return <Platform street={neighbourhoodSample()} slope={sampleSlope()} initialQuery={initialQuery} />;
+  const communityQuery = typeof query.community === "string" ? query.community.trim().slice(0,128) : "";
+  const initialQuery = !communityQuery && typeof query.q === "string" ? query.q.trim().slice(0,128) : "";
+  const communities = communityQuery ? communityAreas(communityQuery) ?? initialMatches(communityQuery) : undefined;
+  return <Platform nearby={await nearbyExamples()} street={neighbourhoodSample()} slope={sampleSlope()}
+    communityQuery={communityQuery} communities={communities && communityMatches(communities)}
+    initialQuery={initialQuery} initialMatches={initialMatches(initialQuery)} />;
 }

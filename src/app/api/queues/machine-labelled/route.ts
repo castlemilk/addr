@@ -19,7 +19,7 @@ function sqliteModule(): { DatabaseSync: new (file: string, options: { readOnly:
   return typeof sqlite?.DatabaseSync === "function" ? sqlite as { DatabaseSync: new (file: string, options: { readOnly: boolean }) => DatabaseLike } : null;
 }
 /** The decision rows of the current and fallback versions, or null when the index or the table is not here. Other database errors throw. */
-export function readDecisionRows(file: string): unknown[] | null {
+function readDecisionRows(file: string): unknown[] | null {
   const sqlite = sqliteModule();
   if (!sqlite || !existsSync(file)) return null;
   const db = new sqlite.DatabaseSync(file, { readOnly: true });

@@ -1,0 +1,420 @@
+// Read-only comparison. No external image requests, annotations, training or scene edits.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import path from "node:path";
+import { browserDownloads } from "./browser-downloads.mjs";
+import sharp from "sharp";
+
+export async function verifyHistory({page,output,base,wait,frame,read,click,textClick,top,shot,query}) {
+  const go=t=>textClick("button",t);
+  const pair='[data-pair="ready"]';
+  const slider='[aria-label="Compare photo dates"]';
+  const photoURL=id=>base+"/explore?view=history&address="+id;
+  const start=async(id,selector=pair)=>{
+    await page.goto(photoURL(id),{waitUntil:"domcontentloaded"});
+    await wait(selector);
+    await top();
+  };
+  const code=()=>page.$eval(".ex-access code",e=>e.textContent);
+  const box=()=>page.$eval("[data-pair]>svg",e=>e.getAttribute("viewBox"));
+  const review=async()=>{
+    await click(".ex-access summary");
+    await page.waitForFunction(()=>document.querySelector(".ex-access code")?.textContent.startsWith(location.origin));
+    const request=new URL(await code());
+    assert.equal(request.searchParams.get("includeHistory"),"true");
+    assert.equal(request.pathname,"/api/v1/properties/"+query("addressUuid"));
+    const {history}=await (await fetch(request)).json();
+    assert(!JSON.stringify(history).match(/\/api\/scenes|sha256|data\/scenes|\/Users\//));
+    await textClick(".ex-access button","Connect");
+    assert.deepEqual(JSON.parse((await code()).match(/--data '([^']+)'$/)?.[1]),{key:query("addressUuid"),includeHistory:true});
+    await textClick(".ex-access button","MCP");
+    assert.deepEqual(JSON.parse(await code()),{name:"get_property",arguments:{key:query("addressUuid"),include_history:true}});
+    await click(".ex-access summary");
+    await top();
+    return history;
+  };
+  const receive=await browserDownloads(page.browser(),mkdtempSync(path.join(output,"photos-")),page.getDefaultTimeout());
+  const download=async(history)=>{
+    const raw=await receive("addr-photo-history-"+query("addressUuid")+".geojson",
+      ()=>go(history.spots.length ? "Review GeoJSON" : "Coverage GeoJSON"));
+    assert(!raw.match(/\/api\/scenes|data\/scenes|\/Users\/|data:image|pixel_sha256/));
+    const {evidence,features}=JSON.parse(raw);
+    const {spots,...publicRecord}=history;
+    assert.deepEqual(evidence,publicRecord);
+    assert.equal(features.length,spots.length+1);
+    const [lot,...points]=features;
+    assert.equal(lot.geometry.type,"Polygon");
+    assert.equal(lot.properties.kind,"lot");
+    assert.equal(lot.properties.compared_m2,history.areas[0].litM2);
+    assert.equal(lot.properties.flagged_m2,history.areas[0].flaggedM2);
+    assert.match(lot.properties.source,/Vicmap/);
+    assert.match(lot.properties.credit,/Maxar.*Vantor/);
+    points.forEach((feature,i)=>{
+      const {kind,areaM2,lon,lat}=spots[i];
+      assert.equal(feature.properties.context,kind);
+      assert.equal(feature.properties.difference_m2,areaM2);
+      assert.deepEqual(feature.geometry,{type:"Point",coordinates:[lon,lat]});
+    });
+  };
+  await page.setViewport({width:1366,height:973});
+  const images=[];
+  const record=req=>{if (new URL(req.url()).searchParams.get("view")==="multidate-aligned") images.push(req.url());};
+  page.on("request",record);
+  // Follow the link while only the quick preview has resolved. A late
+  // canonical address must never replace the user's next view.
+  let release;
+  const hold=new Promise(resolve=>{release=resolve;});
+  const deferDetail=async request=>{
+    const {pathname,searchParams:p}=new URL(request.url());
+    if (pathname==="/api/explore" && p.get("address")==="29785" && !p.has("history") && !p.has("preview")) await hold;
+    if (!request.isInterceptResolutionHandled()) await request.continue().catch(()=>{});
+  };
+  await page.setRequestInterception(true);
+  page.on("request",deferDetail);
+  try {
+    await page.goto(base+"/explore?address=29785",{waitUntil:"domcontentloaded"});
+    await wait('main a[href*="view=history"]');
+    await wait(".ex-title .ex-status");
+    assert(!images.length);
+    await click('main a[href*="view=history"]');
+    assert.equal(query("view"),"history");
+    assert.equal(query("addressUuid"),"2650033a-42bf-420a-b657-1391d9c04e4c");
+  } finally {
+    release();
+    await page.setRequestInterception(false);
+    page.off("request",deferDetail);
+  }
+  await wait(".ex-access");
+  await top();
+  const history=await review();
+  const standard=process.env.ADDR_EXPECT_STANDARD==="1";
+  if (!history.captures.length || standard) {
+    assert.notEqual(process.env.ADDR_EXPECT_HISTORY,"1");
+    assert(history.unavailable);
+    assert.equal(await page.$("[data-pair]"),null);
+    assert.match(await read("main"),/Photo comparison unavailable/);
+    assert(!images.length);
+    await shot("history-standard");
+    page.off("request",record);
+    console.log("Photo history unavailable without an archive. No images requested.");
+    return;
+  }
+  await wait(pair);
+  await top();
+  assert.equal(query("view"),"history");
+  assert.equal(history.coveragePercent,100);
+  assert.equal(history.spots.length,3);
+  assert.deepEqual(history.captures.map(c=>c.acquired),["2023-12-20","2025-11-06"]);
+  assert.equal(await page.$("[data-change]"),null);
+  assert.equal(new Set(images).size,2);
+  page.off("request",record);
+  for(const href of new Set(images)) {
+    const url=new URL(href);
+    assert.equal(url.origin,base);
+    const res=await fetch(url);
+    assert.equal(res.status,200);
+    const sha=createHash("sha256").update(new Uint8Array(await res.arrayBuffer())).digest("hex");
+    assert.equal(url.searchParams.get("digest"),sha);
+    url.searchParams.set("digest","0".repeat(64));
+    assert.equal((await fetch(url)).status,409);
+  }
+  await shot("history-full",true);
+  await download(history);
+  const pixels=async(label,name)=>{
+    await go(label);
+    await top();
+    await shot("history-"+name);
+    const bytes=await (await page.$(pair)).screenshot();
+    return sharp(bytes).removeAlpha().raw().toBuffer();
+  };
+  const early=await pixels("20 Dec 2023","earlier");
+  assert.equal(await page.$eval(slider,e=>e.value),"100");
+  const late=await pixels("6 Nov 2025","later");
+  assert.equal(await page.$eval(slider,e=>e.value),"0");
+  assert.equal(early.length,late.length);
+  let changed=0;
+  for(let i=0;i<late.length;i++) if(Math.abs(early[i]-late[i])>20) changed++;
+  assert(changed>late.length*.06,"Both date buttons must actually change the photograph");
+  await page.focus(slider);
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.$eval(slider,e=>e.value),"1");
+  await page.keyboard.down("Shift");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.up("Shift");
+  await frame();
+  assert.equal(query("photoView"),"11");
+  await go("Reset view");
+  await top();
+  const synced=async layout=>{
+    await wait(pair+'[data-layout="'+layout+'"]');
+    const cameras=await page.$$eval("[data-pair]>svg",panes=>panes.map(el=>el.getAttribute("viewBox")));
+    assert.equal(cameras.length,2);
+    assert.equal(cameras[0],cameras[1],"Photo panes use different positions or scales");
+    return cameras[0];
+  };
+  await click('button[aria-label="Side by side"]');
+  const side=await synced("pair");
+  assert.equal(query("photoView"),"pair");
+  assert.equal(await page.$(slider),null);
+  await click('button[aria-label="Zoom in"]');
+  assert.notEqual(await synced("pair"),side);
+  await shot("history-side");
+  const expand='button[aria-label="Full screen"]';
+  const checkSources=async(record,shotName)=>{
+    const address=await page.$eval(".ex-title h1",e=>e.textContent);
+    assert.ok(address && (await read("dialog[open]")).includes(address));
+    await click("dialog summary");
+    await wait("dialog details[open] time");
+    const credits=await page.$$eval("dialog details time",els=>els.map(e=>[e.dateTime,e.nextElementSibling.textContent]));
+    assert.deepEqual(credits,record.captures.map(c=>[c.acquired,c.credit]));
+    assert(await page.$eval("dialog",dialog=>dialog.scrollHeight<=dialog.clientHeight+1 && dialog.scrollWidth<=dialog.clientWidth+1));
+    await shot(shotName);
+    await page.keyboard.press("Escape");
+    await wait("dialog[open] details:not([open])");
+  };
+  await click(expand);
+  await wait("dialog[open] "+pair);
+  await synced("pair");
+  await textClick("dialog button","Start review");
+  await wait("dialog [data-focused]");
+  await click('dialog button[aria-label="Next review point"]');
+  assert.equal(query("photoSpot"),"2");
+  assert.equal(query("photoComparison"),history.version);
+  await shot("history-lightbox");
+  await checkSources(history,"history-sources");
+  await page.keyboard.press("Escape");
+  await wait(expand+":focus");
+  assert.equal(await page.$("dialog[open]"),null);
+  await page.reload({waitUntil:"domcontentloaded"});
+  await synced("pair");
+  assert.equal((await page.$$("[data-focused]")).length,2);
+  await go("Reset view");
+  await wait(slider);
+  assert.equal(query("photoView"),null);
+  assert.equal(query("photoSpot"),null);
+  await top();
+  const drag=async(start,end)=>{
+    const {x,y,width,height}=await (await page.$(pair)).boundingBox();
+    await page.mouse.move(x+start*width,y+height*.45);
+    await page.mouse.down();
+    await page.mouse.move(x+end*width,y+height*.46,{steps:4});
+    await page.mouse.up();
+    await frame();
+  };
+  await drag(.5,.72);
+  assert.equal(await page.$eval(slider,e=>e.value),"72");
+  assert.equal(query("photoView"),"72");
+  await click('[data-zone="roof"]');
+  assert.deepEqual(await page.$$eval("[data-change]",paths=>paths.map(p=>p.dataset.change)),["roof"]);
+  await wait('[data-outline="roof"]');
+  await top();
+  await shot("history-roofs");
+  await textClick("label","Differences");
+  assert.equal(await page.$("[data-change]"),null);
+  await textClick("label","Outlines");
+  assert.equal(await page.$("[data-outline]"),null);
+  await textClick("label","Dark or bright");
+  await go("Reset view");
+  const initial=await box();
+  await click('[data-spot="2"]');
+  await wait("[data-focused]");
+  const zoomed=await box();
+  assert.notEqual(zoomed,initial);
+  await click('button[aria-label="Zoom in"]');
+  assert.notEqual(await box(),zoomed);
+  const before=await box();
+  await top();
+  await drag(.32,.2);
+  assert.notEqual(await box(),before);
+  assert.equal(await page.$eval(slider,e=>e.value),"50");
+  await click('button[aria-label="Fit lot"]');
+  assert.equal(await box(),initial);
+  await page.reload({waitUntil:"domcontentloaded"});
+  await wait(pair);
+  assert.equal((await review()).version,history.version);
+
+  await start(29790);
+  const partial=await review();
+  assert.equal(partial.coveragePercent.toFixed(2),"6.61");
+  assert.deepEqual(partial.areas[0],{kind:"lot",sampledM2:1342.72,sharedM2:88.75,litM2:39.48,flaggedM2:0});
+  assert.equal(partial.areas[3].flaggedM2,undefined);
+  assert.match(await read("main"),/Partial coverage/);
+  await shot("history-partial",true);
+  await download(partial);
+  const whole=await box();
+  await go("Zoom to overlap");
+  assert.notEqual(await box(),whole);
+  await top();
+  await shot("history-overlap");
+  await go("Show lot");
+  assert.equal(await box(),whole);
+
+  await start(29861);
+  const dark=await review();
+  assert.equal(dark.areas[0].litM2,0);
+  assert.equal(dark.areas[0].flaggedM2,undefined);
+  assert.match(await read("main"),/No well-lit overlap/);
+  await shot("history-dark");
+  await download(dark);
+  await start(30288,".ex-access");
+  assert.match(await read("main"),/Photo comparison unavailable/);
+  assert.equal(await page.$("[data-pair]"),null);
+  await shot("history-missing");
+  await click('a[href*="address=29531"][href*="view=history"]');
+  await wait(pair);
+  await top();
+  const hull=await review();
+  assert.equal(hull.spots.length,6);
+  assert.equal(hull.coveragePercent.toFixed(2),"89.15");
+  for(const kind of ["roof","paving","canopy"]){
+    await click('[data-zone="'+kind+'"]');
+    await wait('[data-change="'+kind+'"]');
+    await wait('[data-outline="'+kind+'"]');
+  }
+  await top();
+  await shot("history-hull",true);
+  await download(hull);
+  await page.setViewport({width:390,height:844,hasTouch:true});
+  await start(29531);
+  await shot("history-390",true);
+  await click('button[aria-label="Side by side"]');
+  await synced("stack");
+  await click(expand);
+  await wait("dialog[open] "+pair);
+  await synced("stack");
+  await shot("history-stack");
+  await checkSources(hull,"history-sources-390");
+  await page.setViewport({width:844,height:390,hasTouch:true});
+  await synced("pair");
+  await shot("history-landscape");
+  await checkSources(hull,"history-sources-landscape");
+  await click('button[aria-label="Close full screen"]');
+  await page.setViewport({width:390,height:844,hasTouch:true});
+  await click('button[aria-label="Split view"]');
+  await wait(slider);
+  await click('[data-spot="6"]');
+  await wait("[data-focused]");
+  await shot("history-patch");
+  await page.setViewport({width:320,height:730,hasTouch:true});
+  await top();
+  await go("Reset view");
+  await top();
+  await shot("history-320",true);
+  await start(29790);
+  await shot("history-partial-320",true);
+  const {x,y,height,width}=await (await page.$(pair)).boundingBox();
+  await page.touchscreen.tap(x+.8*width,y+.6*height);
+  await frame();
+  assert(Math.abs(await page.$eval(slider,e=>e.valueAsNumber)-80)<1);
+  await click('main a.ex-btn[href*="address=29790"]');
+  await wait('main a[href*="view=history"]');
+  assert.notEqual(query("view"),"history");
+  await top();
+  await shot("history-address-320");
+  await page.setViewport({width:1260,height:920,hasTouch:false});
+
+  // No cross-date display when one PNG is missing. Keep requests intercepted until retry.
+  await page.setCacheEnabled(false);
+  await page.setRequestInterception(true);
+  let fail=true;
+  const intercept=req=>{
+    const params=new URL(req.url()).searchParams;
+    if (fail && params.get("view")==="multidate-aligned" && params.get("index")==="2") {
+      return req.respond({status:404,headers:{"cache-control":"no-store"},body:"Missing fixture"});
+    }
+    return req.continue();
+  };
+  page.on("request",intercept);
+  try {
+    await start(29785,'[data-pair="error"]');
+    assert.equal(await page.$eval("[data-pair]>svg",el=>getComputedStyle(el).visibility),"hidden");
+    assert(await page.$eval(slider,el=>el.matches(":disabled")));
+    await shot("history-retry");
+    fail=false;
+    await go("Retry photos");
+    await wait(pair);
+    await shot("history-recovered");
+  } finally {
+    await page.setRequestInterception(false);
+    page.off("request",intercept);
+    await page.setCacheEnabled(true);
+  }
+  await propertyJourney({page,base,wait,click,textClick,top,shot,query});
+  console.log("Verified photo digests, pixels, mobile, dates, synchronised panes, full screen, shared links, coverage, downloads and recovery.");
+}
+
+async function propertyJourney({page,base,wait,click,textClick,top,shot,query}) {
+  const uuid="2650033a-42bf-420a-b657-1391d9c04e4c";
+  const term="19 Cambridge Road";
+  const input="#search [role=combobox]";
+  const preview='[data-preview-pair="ready"]';
+  const lookup='#search a[role="option"]';
+  await page.goto(base+"/",{waitUntil:"domcontentloaded"});
+  await wait("#search [role=radio][aria-checked=true]");
+  await page.focus(input);
+  await page.keyboard.sendCharacter(term);
+  await wait(lookup+'[href*="addressUuid='+uuid+'"]');
+  await textClick("#search [role=radio]","Property report");
+  assert.equal(query("open"),"report");
+  assert.equal(await page.$eval(input,e=>e.value),term);
+  await click(input);
+  const report=lookup+'[href="/reports/'+uuid+'"]';
+  await wait(report);
+  await shot("history-find-report");
+  await click(report);
+  await wait(".su-report "+preview);
+  await wait(".su-report .su-primary:enabled");
+  assert.equal(new URL(page.url()).pathname,"/reports/"+uuid);
+  assert.equal(await page.$eval(".su-report h1",e=>e.innerText),term);
+  await top();
+  await shot("history-property-report");
+  await page.focus('[aria-label="Preview aerial dates"]');
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.$eval('[aria-label="Preview aerial dates"]',el=>el.value),"51");
+  const nav='.su-report nav[aria-label="Report sections"]';
+  await click(nav+' [href="#land"]');
+  await wait(nav+' [href="#land"][aria-current=location]');
+  await page.reload({waitUntil:"domcontentloaded"});
+  await wait(nav+' [href="#land"][aria-current=location]');
+  await wait(".su-report "+preview);
+  await click(nav+' [href="#overview"]');
+  await wait(nav+' [href="#overview"][aria-current=location]');
+  const full='#history a[href*="view=history"]';
+  assert.equal(await page.$eval(full,a=>a.href),await page.$eval(nav+' [href*="view=history"]',a=>a.href));
+  await click(full);
+  await wait('[data-pair="ready"]');
+  assert.equal(query("addressUuid"),uuid);
+  assert.equal(query("address"),"29785");
+  await click('main a[href^="/reports/'+uuid+'"]');
+  await wait(".su-report "+preview);
+
+  await page.setViewport({width:320,height:730,hasTouch:true});
+  await wait(".su-report .su-primary:enabled");
+  await click(nav+' [href="#services"]');
+  await wait(nav+' [href="#services"][aria-current=location]');
+  const shares=await page.$$eval("#services .su-facts dd",values=>
+    values.filter(v=>v.textContent.endsWith("%")).map(v=>{
+      const text=document.createRange();
+      text.selectNodeContents(v);
+      return [v.textContent,text.getClientRects().length];
+    }));
+  assert(shares.some(([value])=>value.includes(".")),"Check fractional planning percentages on the narrowest layout");
+  for (const [value,lines] of shares) assert.equal(lines,1,value+" breaks across lines");
+  await shot("history-report-planning-320");
+  await page.setViewport({width:390,height:844,hasTouch:true});
+  await page.goto(base+"/?open=history",{waitUntil:"domcontentloaded"});
+  await wait("#search "+preview);
+  await shot("history-home-example");
+  await click('button[aria-label="Next example property"]');
+  await wait('#search a[href*="address=29531"]');
+  await wait("#search "+preview);
+  await click('button[aria-label="Previous example property"]');
+  await wait('#search a[href*="address=29785"]');
+  await wait("#search "+preview);
+  await click('#search a[href*="address=29785"]');
+  await wait('[data-pair="ready"]');
+  assert.equal(query("addressUuid"),uuid);
+  await page.setViewport({width:1260,height:920,hasTouch:false});
+  console.log("Verified home search, property report, section navigation, inline comparison, photo viewer and example switching.");
+}

@@ -12,12 +12,16 @@ import (
 	"time"
 )
 
-// Workspace identifiers are generated here, never selected by request headers,
-// document fields or query parameters. The original workspace keeps its tables.
+// Workspace identifiers are generated here. Only a signed identity and active
+// membership can select a team. Personal and legacy tables are never shared.
 type Workspace struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	store *SQLStore
+	Role     string `json:"role,omitempty"`
+	Teams    bool   `json:"teams,omitempty"`
+	registry *Workspaces
+	uid      string
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	store    *SQLStore
 }
 type workspaceKey struct{}
 type Workspaces struct {
@@ -55,7 +59,11 @@ func NewWorkspaces(ctx context.Context, root *SQLStore, legacyOwnerEmail string)
 	if err != nil {
 		return nil, err
 	}
-	return &Workspaces{root: root, legacyOwnerEmail: strings.ToLower(legacyOwnerEmail)}, nil
+	w := &Workspaces{root: root, legacyOwnerEmail: strings.ToLower(legacyOwnerEmail)}
+	if err = w.installTeams(ctx); err != nil {
+		return nil, err
+	}
+	return w, nil
 }
 
 func (w *Workspaces) legacy() Workspace {
@@ -65,6 +73,9 @@ func (w *Workspaces) legacy() Workspace {
 func (w *Workspaces) resolve(ctx context.Context, identity BridgeIdentity) (Workspace, error) {
 	if identity.UID == "" || len(identity.UID) > 128 {
 		return Workspace{}, errors.New("missing service identity")
+	}
+	if identity.Team != "" {
+		return w.resolveTeam(ctx, identity.UID, identity.Team)
 	}
 	tx, err := w.root.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -109,6 +120,7 @@ func (w *Workspaces) resolve(ctx context.Context, identity BridgeIdentity) (Work
 	if err = tx.Commit(); err != nil {
 		return Workspace{}, err
 	}
+	result.Teams, result.registry, result.uid = true, w, identity.UID
 	result.store = &SQLStore{db: w.root.db, driver: w.root.driver, adapters: w.root.adapters, namespace: namespace}
 	return result, nil
 }
@@ -194,6 +206,13 @@ func (s workspaceStore) Changes(c context.Context, p, n string, l int) (ChangePa
 		return ChangePage{}, e
 	}
 	return v.Changes(c, p, n, l)
+}
+func (s workspaceStore) ItemHistory(c context.Context, p, item, n string, l int) (ChangePage, error) {
+	v, e := scoped(c)
+	if e != nil {
+		return ChangePage{}, e
+	}
+	return v.ItemHistory(c, p, item, n, l)
 }
 func (s workspaceStore) Export(c context.Context, p string) (Export, error) {
 	v, e := scoped(c)

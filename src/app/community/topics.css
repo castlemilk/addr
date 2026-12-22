@@ -1,0 +1,77 @@
+/* Use the same reading column for member threads and source-led questions. */
+.co-topic-controls,.co-prompt-label,.co-prompt-actions,.co-prompt-actions>div,
+.co-reference,.co-references h3,.co-source-options button,.co-source-search {
+  display:flex;align-items:center;gap:9px
+}
+.co-topics { --gutter:24px }
+.co-topic-controls,.co-prompt-actions,.co-source-options button { justify-content:space-between;flex-wrap:wrap }
+.co-topic-controls { min-height:54px;padding:7px var(--gutter);font-size:14px;color:var(--muted);font-weight:530 }
+.co-topic-controls select { background:none;color:var(--ink);min-height:35px;font-weight:560 }
+.co .co-topic-note,.co-feed>.up-alert { margin:0 0 14px }
+.co-feed>.up-alert { border-radius:9px }
+.co-feed>.up-alert a { text-decoration:underline }
+.co-question { padding:21px var(--gutter) 12px;border-top:1px solid var(--edge) }
+.co-question[aria-current] { box-shadow:inset 4px 0 var(--accent);background:#f5fcf8 }
+.co-prompt-label { font-size:13px;font-weight:630;color:var(--accent);gap:14px;flex-wrap:wrap }
+.co-prompt-label strong { font-weight:550;color:#8e4c06 }
+.co .co-question h2 { font-size:clamp(19px,1.7vw,23px);line-height:1.27;letter-spacing:-.028em;
+  text-wrap:pretty;margin:6px 0 15px;overflow-wrap:anywhere }
+.co-question h2 a:hover,.co-reference a:hover,.co .co-prompt-actions .co-action:hover { text-decoration:underline;text-underline-offset:3px }
+.co-prompt-actions { margin-top:9px;gap:6px;font-size:13px;color:var(--muted) }
+.co-prompt-actions>div { flex-wrap:wrap;gap:6px;overflow-wrap:anywhere }
+.co-prompt-actions span { color:var(--ink);font-weight:570 }
+.co .co-prompt-actions .co-action,.co .co-attach { justify-self:start;color:var(--accent);font-size:14px;
+  font-weight:600;min-height:38px }
+.co .co-prompt-actions .co-action:hover,.co .co-attach:hover { color:#065c50 }
+.co-prompt-actions .co-action { margin-left:auto }
+.co-references { min-width:0;overflow-wrap:anywhere }
+.co-original>.co-references { margin-top:18px }
+.co-references h3 { font-size:13px;font-weight:560;color:var(--muted);margin-bottom:8px }
+.co-reference { align-items:flex-start;padding:10px 14px 11px;border-left:3px solid #92c3b5;
+  border-radius:0 7px 7px 0;background:#f3f8f5;line-height:1.4 }
+.co-reference+.co-reference { margin-top:6px }
+.co-reference>div { flex:1;min-width:0 }
+.co-reference>.su-icon { flex:none;width:28px;height:28px;margin:1px -5px 0 0 }
+.co-reference small,.co-cite-meta { display:block;color:#506964;font-size:12px;font-weight:480 }
+.co-reference a { font-size:15px;font-weight:580;line-height:1.35;display:inline-block;
+  color:#193f41;margin-block:3px;text-wrap:pretty }
+.co-reference a svg { display:inline;vertical-align:-2px;color:var(--accent) }
+.co .co-reference p,.co .co-references>p { font-size:13px;color:var(--muted);line-height:1.45;margin:3px 0 0 }
+.co .co-references>p { margin-top:9px }
+.co-reference strong { color:#87430b;font-size:13px;font-weight:580;display:block }
+.co-form .co-reference { padding:9px 12px }
+.co-form .co-reference a { font-size:14px }
+.co-form .co-attach { margin:-6px 0 }
+.co-form .co-fine { margin:0;font-size:13px }
+.co-source-search { gap:10px;margin-bottom:12px }
+.co-source-search .su-search { flex:1;min-width:0;width:auto }
+.co-source-search select { font-size:14px;max-width:43%;min-height:43px }
+.co-source-options { max-height:min(54dvh,450px);overflow-y:auto;overscroll-behavior:contain }
+.co .co-source-options button { width:100%;text-align:left;padding:12px 5px;flex-wrap:nowrap;
+  border-bottom:1px solid var(--edge);font-size:15px;font-weight:550;line-height:1.38 }
+.co-source-options small { display:block;color:var(--muted);font-size:12px;margin-bottom:3px;font-weight:450 }
+.co-source-options button svg { flex:none;color:var(--accent) }
+.co-source-options button:hover { color:var(--accent) }
+.co-source-options .su-icon { min-width:35px }
+.co-places.co-source-options span { min-width:0;overflow-wrap:anywhere;white-space:normal }
+@media (max-width:600px) {
+  .co-source-search { display:grid;grid-template-columns:1fr }
+  .co-source-search select { max-width:100%;width:100% }
+  .co-source-options { max-height:48dvh }
+  .co-topics { --gutter:16px }
+  .co-feed-tabs { gap:18px }
+  .co-feed-tabs a { font-size:14px;gap:5px }
+  .co-reference { padding:10px 12px }
+  .co-question { padding-block:17px 9px }
+  .co-prompt-label { font-size:12px;gap:9px }
+  .co-topic-controls { font-size:13px;gap:0 12px;padding-block:10px }
+  .co-topic-controls select { margin-left:auto }
+  .co-prompt-actions { margin-top:5px }
+}
+@media (max-width:400px) {
+  .co-feed-tabs { gap:19px }
+  .co-feed-tabs a svg { display:none }
+  .co-prompt-actions>div { margin-top:7px }
+  .co-topic-controls { display:grid;grid-template-columns:1fr minmax(85px,42%) }
+  .co-topic-controls select { max-width:100% }
+}

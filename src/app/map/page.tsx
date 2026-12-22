@@ -3,6 +3,9 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { useMapChecks } from "@/components/records/useMapChecks";
+import { useMapGround } from "@/components/ground/useGround";
+import { groundOptions, groundChanges } from "@/lib/ground/view";
 import Sidebar from "@/components/Sidebar";
 import CrmPanel from "@/components/CrmPanel";
 import { FeatureKind } from "@/gen/crm/v1/crm_pb";
@@ -10,7 +13,13 @@ import { crmClient, bboxPolygonToGeoJson, ROOF_BOX_LABEL } from "@/lib/crm-clien
 import type { CrmDrawKind } from "@/lib/crm-client";
 import type { ReverseGeocodeResult, Place, Address, AddressIdentity } from "@/lib/geo-engine";
 import { nearbyLookup, readAddress, reverseLookup, type AddressDetails } from "@/lib/location-lookup";
-import type { PropertyLayer } from "@/lib/property-layers";
+import { FLOOD_LAYERS, type PropertyLayer } from "@/lib/property-layers";
+import { mapWaterOptions, useMapWater } from "@/components/property/HydroLayers";
+import { useStormwater } from "@/components/property/useStormwater";
+import { useSurroundings } from "@/components/property/useSurroundings";
+import { useServiceAreas } from "@/components/property/useServiceAreas";
+import { useMapMarks } from "@/components/property/SurveyMarks";
+import { useAssessment } from "@/lib/sites/client";
 import { displayOutlines, isDistrictAddress } from "@/lib/explorer/street";
 import type { SelectedRoof } from "@/lib/property-roof";
 import { Loader2 } from "lucide-react";
@@ -50,7 +59,7 @@ export default function PropertyMap() {
   // Layer toggles
   const [showPois, setShowPois] = useState(true);
   const [showAddresses, setShowAddresses] = useState(true);
-  const [hiddenLayers, setHiddenLayers] = useState<PropertyLayer[]>(["nature_strip","elevation"]);
+  const [hiddenLayers, setHiddenLayers] = useState<PropertyLayer[]>(["nature_strip","elevation","pin_distance","flood_plan","flood_extent"]);
   const [quickSearch, setQuickSearch] = useState({ query: "", version: 0 });
   const [studioEntry, setStudioEntry] = useState<"model" | "photo" | null>(null);
   const setIsDeep3DStudioOpen = useCallback((open: boolean, entry: "model" | "photo" = "model") => {
@@ -64,7 +73,7 @@ export default function PropertyMap() {
   const [nearbyIssue, setNearbyIssue] = useState(false);
 
   // Per-address CRM state
-  const [crmTarget, setCrmTarget] = useState<{ addressId: bigint; fullAddress: string } | null>(null);
+  const [crmTarget, setCrmTarget] = useState<{ addressId: bigint; uuid:string; fullAddress: string } | null>(null);
   const [crmDraw, setCrmDraw] = useState<{ kind: CrmDrawKind | "scene" } | null>(null);
   const [crmPending, setCrmPending] = useState<{
     kind: FeatureKind;
@@ -88,7 +97,7 @@ export default function PropertyMap() {
     if (!crmDeepLink.current) return;
     crmDeepLink.current = false;
     if (!address || isDistrictAddress(address.uuid) || !Number.isFinite(address.id)) return;
-    setCrmTarget({ addressId: BigInt(address.id), fullAddress: address.full_address });
+    setCrmTarget({ addressId: BigInt(address.id), uuid:address.uuid, fullAddress: address.full_address });
   }, []);
 
   const handleDrawComplete = useCallback(
@@ -165,6 +174,23 @@ export default function PropertyMap() {
     setCrmRefresh(value => value + 1);
   }, []);
 
+  const pin=reverseResult?.address;
+  const assessment=useAssessment(pin?.suburb?.toUpperCase()==="MOOROOLBARK" && details?.mapping?.surfaceKey ? pin.uuid : undefined);
+  const comparison=assessment.data?.site.key===details?.mapping?.surfaceKey ? assessment.data : undefined;
+  const water=useMapWater(comparison);
+  const {restoreWater}=water;
+  const ground=useMapGround(pin && details ? pin.uuid : undefined,details?.mapping?.elevation?.version);
+  const {restoreGround}=ground;
+  const checks=useMapChecks(pin && details ? pin : undefined);
+  const {restoreChecks}=checks;
+  const marks=useMapMarks(pin ? details?.mapping?.surveyMarks : undefined);
+  const {restoreMarks}=marks;
+  const areas=useServiceAreas(pin?.uuid,pin ? details?.serviceAreas : undefined);
+  const {restoreAreas}=areas;
+  const drains=useStormwater(pin?.uuid,pin ? details?.stormwater : undefined);
+  const {restoreDrains}=drains;
+  const surroundings=useSurroundings(pin?.uuid,pin ? details?.surroundings : undefined,details?.mapping?.pinCheck);
+  const {restoreContext}=surroundings;
   const lookup = useRef<AbortController | null>(null);
   const handleLocationSelect = useCallback(async (lat: number, lon: number, addressId?: number, identity?: AddressIdentity & { street?: boolean; elevation?:boolean; restore?: boolean }) => {
     lookup.current?.abort();
@@ -175,6 +201,13 @@ export default function PropertyMap() {
     studioDeepLink.current = false;
     setStudioEntry(null);
     const layers = new URLSearchParams(window.location.search);
+    restoreWater(mapWaterOptions(layers,!!identity?.restore));
+    restoreGround(layers,!!identity?.restore);
+    restoreChecks(layers,!!identity?.restore);
+    restoreAreas(layers);
+    restoreDrains(layers,!!identity?.restore);
+    restoreContext(layers,!!identity?.restore);
+    restoreMarks(layers,!!identity?.restore);
     const showStreet = identity?.street ?? layers.get("street") === "1";
     const showElevation = identity?.elevation ?? layers.get("elevation") === "1";
     setSelectedLocation({ lat, lon });
@@ -189,6 +222,10 @@ export default function PropertyMap() {
     const hidden:PropertyLayer[]=[];
     if (!showStreet) hidden.push("nature_strip");
     if (!showElevation) hidden.push("elevation");
+    if (!identity?.restore || layers.get("pinDistance")!=="1") hidden.push("pin_distance");
+    for (const {param,role} of FLOOD_LAYERS) {
+      if (layers.get("flood")!=="1" && layers.get(param)!=="1") hidden.push(role);
+    }
     setHiddenLayers(hidden);
     setQuickSearch(previous => ({ query: "", version: previous.version + 1 }));
     setIsLoadingReverse(true);
@@ -245,11 +282,30 @@ export default function PropertyMap() {
       openCrmForDeepLink(selected ? result.address : null);
 
       const link = new URL(window.location.href);
+      if(!identity?.restore) {
+        for(const [name,value] of Object.entries(groundChanges(groundOptions(layers,false)))) {
+          if(value==null)link.searchParams.delete(name);
+        }
+      }
       link.searchParams.delete("addressName");
       link.searchParams.delete("crm");
+      if(!identity?.restore || !layers.has("checks"))link.searchParams.delete("checkField");
       link.searchParams.delete("selectScene");
+      if(!identity?.restore || !layers.has("surroundings") || (!layers.has("vicmapFeature") && !layers.has("vicmapScope"))){
+        link.searchParams.delete("vicmapFeature");
+        link.searchParams.delete("vicmapVersion");
+        link.searchParams.delete("vicmapScope");
+        link.searchParams.delete("vicmapPeer");
+      }
+      if (!identity?.restore || !layers.has("hydroLayers")) link.searchParams.delete("hydroUfi");
+      if (!identity?.restore || layers.get("surveyMarks")!=="1") link.searchParams.delete("markUfi");
+      if(!identity?.restore || !layers.has("stormwater") || !layers.has("drain")) {
+        link.searchParams.delete("drain");
+        link.searchParams.delete("drainVersion");
+      }
       if (!showStreet || !selected?.mapping?.street?.length) link.searchParams.delete("street");
       if (!showElevation || !selected?.mapping?.elevation) link.searchParams.delete("elevation");
+      if (!identity?.restore || !selected?.mapping?.pinCheck || !result.address) link.searchParams.delete("pinDistance");
       if (addressId !== undefined && selected) {
         link.searchParams.set("address", String(addressId));
         link.searchParams.set("addressUuid", selected.address.uuid);
@@ -283,7 +339,7 @@ export default function PropertyMap() {
         crmDeepLink.current = false;
       }
     }
-  }, [openCrmForDeepLink]);
+  }, [openCrmForDeepLink,restoreWater,restoreMarks,restoreAreas,restoreDrains,restoreContext,restoreGround,restoreChecks]);
 
   useEffect(() => {
     let cancelled = false;
@@ -340,6 +396,16 @@ export default function PropertyMap() {
         selectedLocation={selectedLocation}
         reverseResult={reverseResult}
         propertyMapping={reverseResult?.address ? details?.mapping ?? null : null}
+        comparison={comparison}
+        water={water}
+        marks={marks}
+        areas={areas}
+        drains={drains}
+        surroundings={surroundings}
+        ground={ground}
+        checks={checks}
+        comparisonError={assessment.error}
+        comparisonPending={assessment.pending}
         selectedRoof={!sharedPin && details && roof?.address === reverseResult?.address ? roof : null}
         mappingIssue={reverseResult?.address ? details?.mappingIssue : undefined}
         sharedPin={sharedPin}
@@ -351,8 +417,17 @@ export default function PropertyMap() {
         quickSearch={quickSearch}
         hiddenLayers={hiddenLayers}
         onToggleLayer={role => {
-          if (role==="nature_strip" || role==="elevation") {
-            const param=role==="nature_strip" ? "street" : "elevation";
+          if (FLOOD_LAYERS.some(layer=>layer.role===role)) {
+            const link=new URL(window.location.href);
+            link.searchParams.delete("flood");
+            for (const layer of FLOOD_LAYERS) {
+              if (hiddenLayers.includes(layer.role)===(layer.role===role)) link.searchParams.set(layer.param,"1");
+              else link.searchParams.delete(layer.param);
+            }
+            window.history.replaceState(null,"",link);
+          }
+          if (role==="nature_strip" || role==="elevation" || role==="pin_distance") {
+            const param=role==="nature_strip" ? "street" : role==="pin_distance" ? "pinDistance" : "elevation";
             const link = new URL(window.location.href);
             if (hiddenLayers.includes(role)) link.searchParams.set(param,"1");
             else link.searchParams.delete(param);
@@ -371,7 +446,7 @@ export default function PropertyMap() {
         onToggleTheme={toggleTheme}
         onOpenDeep3D={entry => setIsDeep3DStudioOpen(true, entry)}
         onOpenCrm={(address) => {
-          if (!isDistrictAddress(address.uuid)) setCrmTarget({ addressId: BigInt(address.id), fullAddress: address.full_address });
+          if (!isDistrictAddress(address.uuid)) setCrmTarget({ addressId: BigInt(address.id), uuid:address.uuid, fullAddress: address.full_address });
         }}
         usingFallbackGeo={usingFallbackGeo}
       />
@@ -386,6 +461,15 @@ export default function PropertyMap() {
           sharedPin={Boolean(sharedPin || (reverseResult?.address && !details))}
           unitAddress={details && details.pin.count > 1 ? details.address : undefined}
           propertyOutlines={reverseResult?.address ? outlines : undefined}
+          pinCheck={reverseResult?.address ? details?.mapping?.pinCheck : undefined}
+          comparison={comparison}
+          waterMap={water}
+          marks={marks}
+          serviceAreas={areas}
+          drains={drains}
+          surroundings={surroundings}
+          ground={ground}
+          checks={checks}
           elevation={reverseResult?.address ? details?.mapping?.elevation : undefined}
           aerialRoof={reverseResult?.address ? details?.mapping?.aerialRoof : undefined}
           canopyScene={details?.mapping?.canopy?.scene}
@@ -422,6 +506,7 @@ export default function PropertyMap() {
         isOpen={crmTarget !== null && crmDraw === null && crmEdit === null}
         addressId={crmTarget?.addressId ?? null}
         fullAddress={crmTarget?.fullAddress ?? ""}
+        addressUuid={crmTarget?.uuid}
         currentLocation={selectedLocation}
         refreshToken={crmRefresh}
         pendingGeometry={crmPending}

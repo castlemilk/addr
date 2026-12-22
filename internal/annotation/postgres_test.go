@@ -177,7 +177,7 @@ func TestPostgresIntegration(t *testing.T) {
 	}
 	t.Run("shared workspace HTTP isolation", func(t *testing.T) {
 		t.Cleanup(func() {
-			rows, err := s.db.QueryContext(context.Background(), "SELECT namespace FROM fieldwork_workspaces WHERE namespace<>''")
+			rows, err := s.db.QueryContext(context.Background(), "SELECT namespace FROM fieldwork_workspaces WHERE namespace<>'' UNION SELECT namespace FROM fieldwork_teams")
 			if err != nil {
 				t.Error(err)
 				return
@@ -202,6 +202,7 @@ func TestPostgresIntegration(t *testing.T) {
 			}
 		})
 		testSharedWorkspaceHTTPIsolation(t, s)
+		testTeamWorkspaces(t, s)
 	})
 
 }

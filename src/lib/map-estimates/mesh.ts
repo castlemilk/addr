@@ -10,7 +10,7 @@ import { foundation, localGround, type Ground, type GroundGrid } from "../elevat
 import { registeredPhoto } from "../studio-site";
 import { planModels, type ModelPlan, type PlannedObject } from "./plan";
 import { extent } from "./coverage";
-import type { AddressPin, Footprint, MapCapture, MapKind, MapObject, Neighbourhood, Origin } from "./types";
+import type { AddressPin, Footprint, MapCapture, MapKind, MapObject, Neighbourhood, Origin, SurveyMarker } from "./types";
 
 export type ModelHit = {
   kind: MapKind; id?: string; scene?: string; address?: number; pin?: AddressPin; selected?: boolean;
@@ -19,8 +19,11 @@ export type ModelHit = {
   footprintOnly?: boolean; form?: string; roofPatch?: boolean;
   defaultHeight?: boolean; surface?: number; uncertain?: boolean;
   vicmap?: MapObject["vicmap"];
+  canopyPatch?: boolean;
+  patchHeights?: MapObject["patchHeights"];
+  survey?: SurveyMarker;
 };
-type Role = "roof" | "selection" | "wall" | "crown" | "trunk" | "object" | "outline";
+type Role = "roof" | "selection" | "wall" | "crown" | "trunk" | "object" | "outline" | "marker";
 type Batch = {
   kind: MapKind; role: Role; photo?: MapCapture;
   hits: { end: number; info: ModelHit }[];
@@ -155,14 +158,35 @@ function appendObject(object: PlannedObject, add: (role: Role, positions: number
   }
 }
 
+// A small overhead diamond and a narrow ruler. The diamond tip is at
+// the historical height, and the lower end is at the local terrain sample.
+// Neither the width nor the stem represents canopy or trunk geometry.
+function heightMarker({ xy: [x,y], height }: SurveyMarker) {
+  const vertices: number[] = [];
+  const tip = Math.min(.55, height * .25);
+  const diamond = [[1,0],[0,1],[-1,0],[0,-1]];
+  const at = (i: number, radius: number, z: number) => {
+    const [a,b] = diamond[i % 4];
+    return [x + radius * a, y + radius * b, z];
+  };
+  for (let i=0; i<4; i++) {
+    const a = at(i,tip,height-tip), b = at(i+1,tip,height-tip);
+    vertices.push(...a,...b,x,y,height, ...b,...a,x,y,height-2*tip);
+    const base = at(i,.065,0), next = at(i+1,.065,0);
+    const upper = at(i,.065,height-tip), other = at(i+1,.065,height-tip);
+    vertices.push(...base,...next,...upper, ...next,...other,...upper);
+  }
+  return vertices;
+}
+
 export function buildMapMeshes({ origin, data, selected, records, experimental, coverage, terrain }: MeshInput): MeshOutput {
   const plan = planModels(origin, data, selected, records, experimental, (x, y) => withinCoverage(x, y, coverage));
   const selectedPhoto = selected?.aerial && registeredPhoto(selected.aerial, origin.lon, origin.lat);
-  return meshBatches(plan, data?.captures, selectedPhoto,terrain ? localGround(terrain,origin) : undefined);
+  return meshBatches(plan, data?.captures, selectedPhoto,terrain ? localGround(terrain,origin) : undefined, data?.survey);
 }
 
 export function meshBatches(plan: Pick<ModelPlan, "origin" | "roofs" | "objects">,
-  captures?: MapCapture[], selectedPhoto?: MapCapture, ground?:Ground): MeshOutput {
+  captures?: MapCapture[], selectedPhoto?: MapCapture, ground?:Ground, survey?: SurveyMarker[]): MeshOutput {
   const { origin } = plan;
   const drafts = new Map<string, Draft>(), photos = new Map(captures?.map(p => [p.scene, p]));
   const counts: MeshOutput["counts"] = {};
@@ -211,7 +235,8 @@ export function meshBatches(plan: Pick<ModelPlan, "origin" | "roofs" | "objects"
     const info: ModelHit = { kind, scene, id, footprintOnly, tilt, elevation, roofPatch: o.roofPatch,
       source: reviewed ? "Reviewed outline" : "Aerial estimate",
       area: planArea(o.ring, o.holes), height: footprintOnly ? undefined : model.height_m,
-      defaultHeight: !model.height_verified && model.height_source === "class-prior", vicmap: o.vicmap };
+      defaultHeight: !model.height_verified && model.height_source === "class-prior", vicmap: o.vicmap,
+      canopyPatch: o.canopyPatch, patchHeights:o.patchHeights };
     let drew = false;
     const centre=extent(o);
     const pad=o.support && ground ? foundation(ground,o.support.ring,o.support.building.eaveHeight) : null;
@@ -236,6 +261,13 @@ export function meshBatches(plan: Pick<ModelPlan, "origin" | "roofs" | "objects"
       if (positions.length) drew = true;
     });
     if (drew) counts[kind] = (counts[kind] ?? 0) + 1;
+  }
+  for (const marker of survey ?? []) {
+    const base = ground ? ground(...marker.xy) : 0;
+    if (base == null || !Number.isFinite(base)) continue;
+    add({ kind:"tree_survey", survey:marker, source:"Vicmap Tree Urban", area:0, ground:base },
+      "marker", heightMarker(marker), 0xffb93e);
+    counts.tree_survey = (counts.tree_survey ?? 0) + 1;
   }
   return { origin, footprints: plan.roofs.map(({ ring, holes }) => ({ ring, holes })),
     batches: Array.from(drafts.values(), finish), counts };

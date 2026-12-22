@@ -1,0 +1,457 @@
+// Intercepted services and a disposable workspace are provided by verify-fieldwork-records.
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+
+export async function verifyAreas({page,open,route,wait,click,contains,items,screenshot,fault}) {
+  const prior=new Map((await items()).map(i=>[i.id,i.revision]));
+  const bench=route+"&benchmark=1";
+  const region='[aria-label="Field list suburb"]';
+  const metric='[aria-label="Field list measurement"]';
+  fault.offlineCoverage=true;
+  await open(bench,".pb-round");
+  await contains(".pb-round .pr-error","coverage is unavailable");
+  assert.equal(await page.$(region),null);
+  await screenshot("coverage-unavailable");
+  fault.offlineCoverage=false;
+  await click("Retry coverage");
+  await wait(region);
+  assert.equal(await page.$eval(region,el=>el.value),"MOOROOLBARK");
+  const values=selector=>page.$$eval(selector+" option",options=>options.map(o=>o.value));
+  assert((await values(region)).includes("DOCKLANDS"));
+  assert.equal((await values(metric)).length,6);
+  await page.select(region,"BALMAIN EAST");
+  assert.deepEqual(await values(metric),["buildings"]);
+  await contains(".pb-coverage","1 mapped lot");
+  await click("Prepare list");
+  await page.waitForFunction(()=>document.querySelector(".pb-stops") || document.querySelector(".pb-round .pr-error"));
+  assert.equal(await page.$eval(".pb-round",el=>el.querySelector(".pr-error")?.innerText||""),"");
+  assert.equal((await page.$$(".pb-stops a")).length,1);
+  await contains(".pb-round","Balmain East");await screenshot("single-area");
+  await page.reload({waitUntil:"domcontentloaded"});await contains(".pb-round","Balmain East");
+  await click("Remove list");await wait(region);
+  await page.select(region,"DOCKLANDS");
+  assert.deepEqual(await values(metric),["buildings"]);
+  await click("Prepare list");
+  await page.waitForFunction(()=>document.querySelector(".pb-stops") || document.querySelector(".pb-round .pr-error"));
+  const problem=await page.$(".pb-round .pr-error");
+  if (problem) throw new Error(await problem.evaluate(x=>x.innerText));
+  const chosen=await page.$$eval(".pb-stops a",a=>a.map(l=>l.href));
+  assert(chosen.length>0 && chosen.length<=6);
+  assert.equal(new Set(chosen.map(s=>new URL(s).searchParams.get("site"))).size,chosen.length);
+  await screenshot("shared-docklands");
+  await page.click(".pb-stops a");
+  await wait('[aria-label="Independent value"]');
+  assert.equal(await page.$eval('[aria-label="Independent field"]',el=>el.value),"metric.buildings");
+  assert(!await page.$eval(".pb-blind h1",a=>/unit unit/i.test(a.textContent)));
+  await screenshot("shared-docklands-entry");
+  // This Vicmap address appears in the comparison under its linked local UUID.
+  const peer="vicmap-addr-425155843",local="2efe817b-1f02-4e32-aefb-7a54ad7e82e7";
+  await open(route+"&addressUuid="+peer+"&reading=metric.buildings",".pr-editor .pr-reading-link");
+  const comparison=new URL(await page.$eval(".pr-editor .pr-reading-link",el=>el.href));
+  assert.equal(comparison.searchParams.get("focus"),peer);
+  assert.equal(comparison.searchParams.get("metric"),"buildings");
+  await page.click(".pr-editor .pr-reading-link");
+  await wait(".pq-detail h2");
+  const selected='.pq-list button[aria-current="true"]';
+  assert.equal(await page.$eval(selected,el=>el.dataset.qualityId),local);
+  await contains(".pq-detail h2","73A Cambridge Road");
+  const destination=async()=>new URL(await page.$eval(".pq-detail a",el=>el.href)).searchParams;
+  assert.equal((await destination()).get("addressUuid"),peer);
+  assert.equal((await destination()).get("reading"),"metric.buildings");
+  await screenshot("linked-measurement");
+  await page.select(".pq-report .pr-actions label:nth-child(2) select","width");
+  await page.waitForFunction(()=>location.search.includes("metric=width") && document.querySelector(".pq-detail h2"));
+  assert.equal((await destination()).get("addressUuid"),peer);
+  await page.reload({waitUntil:"domcontentloaded"});await wait(selected);
+  assert.equal(await page.$eval(selected,el=>el.dataset.qualityId),local);
+  comparison.searchParams.set("focus","missing-address");
+  await open(comparison.href,'.pq-left [role="status"]');
+  assert.equal(await page.$(selected),null);
+  assert.equal(await page.$(".pq-detail a"),null);
+  await screenshot("missing-address");
+  await click("Show all addresses");await wait(selected);
+  assert(!new URL(page.url()).searchParams.has("focus"));
+  console.log("PASS linked Vicmap address remains selected across comparison, metric switch and reload. Unknown focus never opens another record.");
+  const quality=route+"&quality=1&suburb=KILSYTH&metric=canopy";
+  await open(quality,".pq-checks a");
+  for (const width of [320,390,1440]) {
+    await page.setViewport({width,height:width===390 ? 844 : 940});
+    const inline=await page.$eval(".pq-checks a",el=>{
+      const range=document.createRange();
+      range.selectNodeContents(el.firstChild);
+      const word=range.getBoundingClientRect(),arrow=el.querySelector("svg").getBoundingClientRect();
+      return Math.abs(word.top+word.height/2-arrow.top-arrow.height/2)<3 && arrow.left>=word.right;
+    });
+    assert(inline,"Plan field visits arrow wrapped at "+width+"px");
+    const clipped=await page.$$eval(".pq-report .pr-actions select",async selects=>{
+      await document.fonts.ready;
+      const ctx=document.createElement("canvas").getContext("2d");
+      return selects.flatMap(el=>{
+        const style=getComputedStyle(el);
+        ctx.font=[style.fontWeight,style.fontSize,style.fontFamily].join(" ");
+        const available=el.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-16;
+        return [...el.options].map(opt=>opt.text).filter(text=>ctx.measureText(text).width>available);
+      });
+    });
+    assert.deepEqual(clipped,[],"Clipped quality options at "+width+"px: "+clipped.join(", "));
+  }
+  const link=await page.$eval(".pq-checks a",el=>el.href);
+  assert.equal(new URL(link).hash,"#field-list");
+  await page.click(".pq-checks a");await wait(".pb-stops");
+  await contains(".pb-round .pr-warning","Kilsyth");
+  assert.deepEqual(await page.$$eval(".pb-stops a",a=>a.map(l=>l.href)),chosen);
+  await click("Remove list");await wait(region);
+  assert.equal(await page.$eval(region,el=>el.value),"KILSYTH");
+  assert.equal((await values(metric)).length,6);
+  assert.equal(await page.$eval(metric,el=>el.value),"canopy");
+  await page.setViewport({width:390,height:844});
+  await page.$eval(".pb-round",el=>el.scrollIntoView());await screenshot("mobile-list-options");
+  await page.setViewport({width:1440,height:940});
+  await open(bench+"&measure=6baf1604-445c-40b9-bad4-d51df1f880ef",".pb-blind .pr-error");
+  await contains(".pb-blind","no confirmed site");
+  assert.equal(await page.$('[aria-label="Independent value"]'),null);
+  assert.deepEqual(new Map((await items()).map(i=>[i.id,i.revision])),prior);
+  console.log("PASS coverage retry, one-site list, Docklands list protected during Kilsyth handover, outside pin refused");
+}
+
+export async function verifyFieldVisits({page,open,route,wait,click,contains,items,screenshot,rpc,out,fill,fault}) {
+  const beforeLists=new Map((await items()).map(i=>[i.id,i.revision]));
+  const bench=route+"&benchmark=1";
+  await open(bench,".pb-round");
+  await click("Prepare list");await wait(".pb-round [role=status]");
+  await screenshot("loading");
+  await click("Stop");await page.waitForFunction(()=>!document.querySelector(".pb-round [role=status]"));
+  assert.equal(await page.$(".pb-stops"),null);
+  await click("Prepare list");
+  await page.waitForFunction(()=>document.querySelector(".pb-stops") || document.querySelector(".pb-round .pr-error"));
+  const err=await page.$(".pb-round .pr-error"); if(err) throw Error(await err.evaluate(el=>el.innerText));
+  await screenshot("sample");
+  const picked=await page.$$eval(".pb-stops a",a=>a.map(l=>l.href));
+  assert.equal(picked.length,12);
+  const panel=await page.$eval(".pb-stops",el=>el.innerText);
+  assert.doesNotMatch(panel,/(?:Unit Unit|model|partial|shared|slope|m²|\d\.\d)/i);
+  assert.equal(new Set(picked.map(h=>new URL(h).searchParams.get("site"))).size,12);
+  await page.reload({waitUntil:"domcontentloaded"});await wait(".pb-stops");
+  assert.deepEqual(await page.$$eval(".pb-stops a",a=>a.map(l=>l.href)),picked);
+  await click("Download field list");
+  const sheet="field-list-width.json";
+  for(let attempt=0;attempt<120 && !existsSync(path.join(out,sheet));attempt++)await delay(80);
+  const exported=JSON.parse(await readFile(path.join(out,sheet),"utf8"));
+  assert.deepEqual(Object.keys(exported).sort(),["metric","schema","targets"]);
+  assert.equal(exported.targets.length,12);
+  for(const [i,target] of exported.targets.entries()){
+    assert.deepEqual(Object.keys(target).sort(),["site","uuid","version"]);
+    const url=new URL(picked[i]);assert.equal(url.searchParams.get("target"),target.version);
+    assert.equal(url.searchParams.get("site"),target.site);
+    assert.equal(url.searchParams.get("measure"),target.uuid);
+  }
+  await click("Remove list");await wait('[aria-label="Field list measurement"]');
+  const duplicateSheet=structuredClone(exported);duplicateSheet.targets[1].site=duplicateSheet.targets[0].site;
+  const badInput=path.join(out,"duplicate-sheet.json");await writeFile(badInput,JSON.stringify(duplicateSheet));
+  const selector='[aria-label="Import field list"]';
+  await (await page.$(selector)).uploadFile(badInput);await contains(".pb-round .pr-error","Invalid field list");
+  const changedSheet=structuredClone(exported);changedSheet.targets[0].version="8".repeat(32);
+  await writeFile(badInput,JSON.stringify(changedSheet));await (await page.$(selector)).uploadFile(badInput);
+  await contains(".pb-round .pr-error","changed");assert.equal(await page.$(".pb-stops"),null);
+  await (await page.$(selector)).uploadFile(path.join(out,sheet));await wait(".pb-stops");
+  assert.deepEqual(await page.$$eval(".pb-stops a",a=>a.map(l=>l.href)),picked);
+  await page.setViewport({width:390,height:844});
+  await page.$eval(".pb-round",el=>el.scrollIntoView()); await screenshot("sample-phone");
+  await page.click(".pb-stops a");await wait('[aria-label="Independent value"]');
+  assert.equal(await page.$eval('[aria-label="Independent field"]',el=>el.value),"metric.width");
+  assert.equal(await page.$eval('[aria-label="Independent value"]',el=>el.value),"");
+  await screenshot("pilot-entry");
+  const wrongSite=new URL(picked[0]);wrongSite.searchParams.set("site","d".repeat(32));
+  await open(wrongSite.href,".pb-blind .pr-error");await contains(".pb-blind","lot has changed");
+  assert.equal(await page.$('[aria-label="Independent value"]'),null);
+  assert.deepEqual(new Map((await items()).map(i=>[i.id,i.revision])),beforeLists,"no property checks changed");
+  console.log("PASS cancelled list, 12 unique sites, exact links, estimate-free export, duplicate and stale input refusal, fresh import, phone and mismatched lot");
+  await open(bench,".pb-stops");
+  await click("Assign visits");await wait(".pb-assign[open]");
+  await click("Save plans");await contains(".pb-assign .pr-error","owner or a due date");
+  const owner="Test surveyor",due="2027-01-02";
+  await fill(".pb-assign input[placeholder]",owner);
+  await fill(".pb-assign input[type=date]",due);
+  await click("Clear selection");
+  for(const target of exported.targets.slice(0,3)) await page.click('[data-visit="'+target.version+'"]');
+  await contains(".pb-assign footer","3 selected");
+  await page.$eval(".pb-assign .pr-visit-scroll",node=>node.scrollTop=0);
+  await screenshot("assign-phone");
+  const created=async()=>(await items()).filter(i=>!beforeLists.has(i.id));
+  fault.skipAddress=exported.targets[2].uuid;
+  await click("Save plans");await wait(".pb-assign .pr-error");
+  assert.equal((await created()).length,0,"no writes until every site has been checked");
+  fault.skipAddress="";
+  await page.setViewport({width:1440,height:940});
+  fault.failWrite=2;
+  await click("Save plans");await contains(".pb-assign footer","1 saved");
+  await contains(".pb-assign footer","2 selected");
+  await contains(".pb-assign .pr-error","could not be reached");
+  const [first]=await created();
+  assert.equal(first.id,"fact-"+exported.targets[0].version);
+  await screenshot("assign-interrupted");
+  await click("Save remaining");await contains(".pb-round","3 plans saved");
+  const plans=await created();
+  assert.equal(plans.length,3);assert.equal(plans.find(p=>p.id===first.id).revision,first.revision);
+  for(const [index,target] of exported.targets.slice(0,3).entries()){
+    const plan=plans.find(p=>p.id==="fact-"+target.version);
+    assert.equal(plan.status,"unreviewed");assert.equal(plan.metadata.action,"plan");
+    assert(!plan.metadata.value && !plan.metadata.share && !plan.metadata.independent);
+    assert(plan.tags.includes("due:"+due) && plan.tags.includes("owner:"+owner));
+    assert.equal(plan.source.uuid,target.uuid);assert.equal(plan.source.key,"metric.width");
+    assert(!await page.$eval(".pb-stops",el=>el.innerText.includes("Test surveyor")));
+    assert.equal(plan.id,"fact-"+new URL(picked[index]).searchParams.get("target"));
+  }
+  await page.reload({waitUntil:"domcontentloaded"});await contains(".pb-round","Planned");
+  await click("Assign visits");await contains(".pb-assign footer","9 selected");
+  await page.click(".pb-assign .fw-icon-button");
+  await page.waitForSelector(".pb-assign",{hidden:true});
+  console.log("PASS selected visits, preflight refusal, interrupted assignment, create-only retry, reload and owner retained");
+
+  const planned=async index=>(await rpc("GetItem",{id:"fact-"+exported.targets[index].version})).item;
+  const annotated=await planned(0);
+  const initial=(await rpc("SaveItem",{item:{...annotated,metadata:{...annotated.metadata,brief:"Private instruction mentions 23.25."}},
+    expectedRevision:annotated.revision})).item;
+  const assignedKey="metric.width";
+  const independent='[aria-label="Independent field"]';
+  await open(bench,".pb-list");
+  const link='.pb-job a[href*="target='+initial.source.version+'"]';
+  await contains(link,owner);
+  assert(!await page.$eval(".pb-list",el=>el.innerText.includes("Private instruction")));
+  await screenshot("assigned");
+  await page.click(link);await wait(independent);
+  assert.equal(new URL(page.url()).searchParams.get("target"),initial.source.version);
+  assert.equal(await page.$eval(independent,el=>el.value),assignedKey);
+  await contains(".pb-assignee",owner);await contains(".pb-assignee","2027-01-02");
+  assert(!await page.$eval(".pb-blind",el=>el.innerText.includes("23.25")||el.innerText.includes("Private instruction")));
+  assert(!await page.$eval(independent,(el,value)=>el.textContent.includes(value),initial.source.original));
+  const entry='[aria-label="Independent value"]';
+  const notes='[aria-label="Measurement evidence"]';
+  await fill(entry,"0");await fill(notes,"Synthetic unreleased note");await page.click(".pb-attest input");
+  await contains(".pb-blind","Draft saved");await screenshot("assigned-measure");
+  const stored=await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.includes(".measurement-"))));
+  assert.equal(Object.keys(stored).length,1);
+  assert.doesNotMatch(JSON.stringify(stored), /23\.25|original|Private instruction|independent|annotations|owner:|Surveyor/);
+  await page.setViewport({width:390,height:844});
+  await page.reload({waitUntil:"domcontentloaded"});await contains(".pb-blind","Draft recovered");
+  assert.equal(await page.$eval(entry,el=>el.value),"0");
+  assert.equal(await page.$eval(notes,el=>el.value),"Synthetic unreleased note");
+  assert(!await page.$eval(".pb-attest input",el=>el.checked));await screenshot("assigned-phone");
+  await page.click(".pb-blind .fw-text-button");await contains(".pb-list","Unsent measurements");
+  assert.equal((await page.$$(link)).length,1);
+  await page.click(link);await contains(".pb-blind","Draft recovered");
+  fault.reviewUnavailable=true;
+  await page.click(".pb-attest input");await click("Submit measurement");
+  await contains(".pb-blind","Review status unavailable");
+  assert.equal((await items()).find(i=>i.id===initial.id).revision,initial.revision);
+  fault.reviewUnavailable=false;
+  await click("Submit measurement");await wait(".pb-blind a.fw-primary");
+  const receipt=(await rpc("GetItem",{id:initial.id})).item;
+  assert.equal(receipt.status,"in_review");
+  assert(receipt.metadata.independent && !receipt.metadata.share);
+  assert.equal(receipt.revision,initial.revision+1);
+  assert.equal(receipt.metadata.value,"0");assert.equal(receipt.metadata.evidence,"Synthetic unreleased note");
+  assert(receipt.tags.includes("owner:"+owner)&&!receipt.tags.some(t=>t.startsWith("due:"))&&receipt.tags.includes("holdout"));
+  assert.deepEqual(receipt.source,initial.source);
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.includes(".measurement-")).length),0);
+  console.log("PASS plan deep link, private notes hidden, private recovery copy, restored zero, reader outage refusal, exact revision and assignment");
+
+  await open(bench,".pb-stops");await contains(".pb-round","1 of 12 recorded");
+  await open(picked[1],entry);
+  await fill(entry,"1.3");await fill(notes,"Unsubmitted copy");
+  const previous=await planned(1);
+  const revised=(await rpc("SaveItem",{item:{...previous,metadata:{...previous.metadata,brief:"Changed due to access restrictions"}},
+    expectedRevision:previous.revision})).item;
+  await page.click(".pb-attest input");await click("Submit measurement");
+  await contains(".pb-blind .pr-error","assignment changed");
+  assert.equal((await planned(1)).revision,revised.revision);
+  await page.reload({waitUntil:"domcontentloaded"});await contains(".pb-blind .pr-error","assignment changed");
+  assert.equal(await page.$(entry),null);
+  await open(bench,".pb-list");await contains(".pb-list","Unsent measurements");
+  await page.click('button[aria-label^="Remove unsent measurement"]');
+  await page.waitForFunction(()=>!document.querySelector(".pb-list")?.innerText.includes("Unsent measurements"));
+  assert.equal((await planned(1)).revision,revised.revision);
+  console.log("PASS changed assignment refused with a recoverable draft, discard kept live revision");
+
+  await open(picked[2],entry);
+  await fill(entry,"0.2");await fill(notes,"First tab");
+  await page.evaluate(()=>{
+    const key=Object.keys(localStorage).find(k=>k.includes(".measurement-"));
+    const value=JSON.parse(localStorage.getItem(key));value.evidence="Other tab";
+    localStorage.setItem(key,JSON.stringify(value));
+    window.dispatchEvent(new StorageEvent("storage",{key}));
+  });
+  await contains(".pb-blind","another tab");
+  assert.equal(await page.$eval(notes,el=>el.value),"First tab");
+  await contains(".pb-blind","Download my copy");
+  assert(await page.$eval(".pb-blind .fw-primary",el=>el.disabled));
+  await screenshot("draft-conflict");
+  await page.reload({waitUntil:"domcontentloaded"});await contains(".pb-blind","Draft recovered");
+  assert.equal(await page.$eval(notes,el=>el.value),"Other tab");
+  await open(bench,".pb-list");
+  await page.click('button[aria-label^="Remove unsent measurement"]');
+  await page.waitForFunction(()=>!document.querySelector(".pb-list")?.innerText.includes("Unsent measurements"));
+  await open(bench+"&measure="+exported.targets[3].uuid,independent);
+  await page.select(independent,"metric.width");await wait(entry);
+  await page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value) {
+      if(key.includes(".measurement-")) throw new DOMException("No space","QuotaExceededError");
+      return original.call(this,key,value);
+    };
+    window.restoreStorage=()=>{Storage.prototype.setItem=original;};
+  });
+  await fill(entry,"2");await fill(notes,"Device test");
+  await contains(".pb-blind .pr-error","Could not save on this device");
+  await page.evaluate(()=>{window.confirm=()=>false;});
+  await page.select(independent,"metric.frontage");
+  assert.equal(await page.$eval(independent,el=>el.value),"metric.width");
+  assert.equal(await page.$eval(notes,el=>el.value),"Device test");
+  await page.evaluate(()=>window.restoreStorage());
+  await click("Retry local save");await contains(".pb-blind","Draft saved");
+  await page.reload({waitUntil:"domcontentloaded"});await contains(".pb-blind","Draft recovered");
+  assert.equal(await page.$eval(notes,el=>el.value),"Device test");
+  assert.equal((await created()).length,3);
+  console.log("PASS conflicting local copy, quota failure, field switch guard and restored reading");
+
+  const badVersion="f".repeat(32);
+  const damaged=await page.evaluate(version=>{
+    const good=Object.keys(localStorage).find(k=>k.includes(".measurement-"));
+    const broken=good.slice(0,-32)+version;
+    const list=Object.keys(localStorage).find(k=>k.endsWith(".field-list"));
+    localStorage.setItem(broken,'{"incomplete":');
+    localStorage.setItem(list,'{"wrong":true}');
+    return {broken,list,good,copy:localStorage.getItem(good)};
+  },badVersion);
+  await open(bench,".pb-round .pb-recovery");
+  await contains(".pb-list","Unsent measurements");
+  await contains(".pb-list .pb-recovery","Couldn’t read");
+  assert.equal((await page.$$(".pb-recovery")).length,2);
+  assert.equal(await page.$('[aria-label="Import field list"]'),null);
+  await page.$eval(".pb-list",el=>el.scrollIntoView());await screenshot("local-recovery");
+  await page.click(".pb-list .pb-recovery .fw-button");
+  const backup=path.join(out,"private-measurement-"+badVersion+".txt");
+  for(let attempt=0;attempt<120 && !existsSync(backup);attempt++) await delay(80);
+  assert.equal(await readFile(backup,"utf8"),'{"incomplete":');
+  await page.evaluate(key=>localStorage.setItem(key,"Changed elsewhere"),damaged.broken);
+  await page.click(".pb-list .pb-recovery .fw-text-button");
+  await contains(".pb-list .pb-recovery","Reload");
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),damaged.broken),"Changed elsewhere");
+  await page.reload({waitUntil:"domcontentloaded"});await wait(".pb-round .pb-recovery");
+  await page.click(".pb-list .pb-recovery .fw-text-button");
+  await page.click(".pb-round .pb-recovery .fw-text-button");
+  await wait('[aria-label="Field list suburb"]');
+  await page.reload({waitUntil:"domcontentloaded"});await wait(".pb-list .pb-job a");
+  assert.equal((await page.$$(".pb-recovery")).length,0);
+  assert.deepEqual(await page.evaluate(({broken,list,good})=>[broken,list,good].map(k=>localStorage.getItem(k)),damaged),[null,null,damaged.copy]);
+  await page.click(".pb-list .pb-job a");await contains(".pb-blind","Draft recovered");
+  assert.equal(await page.$eval(notes,el=>el.value),"Device test");
+  assert.equal((await created()).length,3);
+  console.log("PASS unreadable local copies downloaded exactly, changed copy protected, adjacent draft survived removal and reload");
+}
+
+// The ordinary inspector and the independent measurement form have different
+// recovery keys. Check the inspector on a field that starts with no estimate.
+export async function verifyPropertyDrafts({page,open,route,click,contains,items,screenshot,out,fill,fault}) {
+  const property=route+"&addressUuid=32db808e-1bd3-454c-a020-8512ee05b6e5&reading=observed.wind.speed";
+  const input='[aria-label="Observed value"]',notes='[aria-label="Evidence"]';
+  const readings=async()=>(await items()).filter(item=>item.source.key==="observed.wind.speed");
+  assert.equal((await readings()).length,0);
+  await open(property,input);
+  await fill(input,"6.15");await fill(notes,"Synthetic first editor");
+  const {key,original}=await page.evaluate(()=>{
+    const key=Object.keys(localStorage).find(k=>k.includes(".fact-") && JSON.parse(localStorage[k]).item.source.key==="observed.wind.speed");
+    return {key,original:localStorage.getItem(key)};
+  });
+  assert(key);
+  const copy=async()=>page.evaluate(key=>localStorage.getItem(key),key);
+  const update=async (other,value)=>{
+    const record=JSON.parse(original);
+    record.item.metadata.value=value;
+    record.item.metadata.evidence="Synthetic competing tab";
+    record.savedAt=new Date().toISOString();
+    const raw=JSON.stringify(record);
+    await other.evaluate((k,v)=>localStorage.setItem(k,v),key,raw);
+    return raw;
+  };
+
+  // Change storage without the event first. Another tab's event can arrive
+  // after our input handler and must not be our only protection.
+  const second=await update(page,"7.32");
+  await fill(input,"6.16");
+  await contains(".pr-save","another tab");
+  assert.equal(await copy(),second);
+  assert.equal(await page.$eval(input,e=>e.value),"6.16");
+  assert.equal(await page.$eval(input,e=>e.matches(":disabled")),true);
+  assert.equal((await readings()).length,0);
+  await screenshot("property-draft-conflict");
+  await page.setViewport({width:390,height:844});await screenshot("property-draft-phone");
+  await click("Download edits");
+  const name=path.join(out,JSON.parse(original).item.id+".json");
+  for(let attempt=0;attempt<120 && !existsSync(name);attempt++) await delay(80);
+  assert.equal(JSON.parse(await readFile(name,"utf8")).metadata.value,"6.16");
+  await page.evaluate(()=>{window.originalConfirm=window.confirm;window.confirm=()=>false;});
+  await click("Reload to compare");assert.equal(await page.$eval(input,e=>e.value),"6.16");
+  await page.evaluate(()=>{window.confirm=window.originalConfirm;});
+  await click("Reload to compare");await contains(".pr-warning","Local draft available");
+  await click("Restore draft");
+  assert.equal(await page.$eval(input,e=>e.value),"7.32");
+
+  const peer=await page.browser().newPage();
+  try {
+    await peer.setRequestInterception(true);
+    peer.on("request",request=>request.respond({status:200,contentType:"text/html",body:"<title>Local storage peer</title>"}));
+    await peer.goto(new URL("/draft-peer",route).href);
+    const third=await update(peer,"8.41");
+    await contains(".pr-save","another tab");
+    assert.equal(await copy(),third);
+    await open(property,".pr-warning");await click("Restore draft");
+    assert.equal(await page.$eval(input,e=>e.value),"8.41");
+    let later;
+    fault.beforeReceipt=async()=>{later=await update(peer,"9.54");};
+    await click("Save for review");await contains(".pr-save","local draft was kept");
+    assert.equal(await copy(),later);
+    const rows=await readings();
+    assert.equal(rows.length,1);assert.equal(rows[0].revision,1);
+    assert.equal(rows[0].metadata.value,"8.41");
+    await open(property,".pr-warning");
+    await contains(".pr-warning","Newer server revision");
+    await page.click(".pr-warning details summary");await contains(".pr-warning","9.54");
+    await click("Discard");
+    assert.equal(await copy(),null);
+  } finally {
+    fault.beforeReceipt=undefined;
+    await peer.close();
+  }
+  console.log("PASS ordinary editor protected two tab edits, a late receipt, the server revision and both recoverable values");
+
+  await page.evaluate(key=>localStorage.setItem(key,'{"partial":'),key);
+  await open(property,".pr-editor .pb-recovery");
+  assert(!await page.$(".pr-save button.fw-primary:not(:disabled)"));
+  await open(route,".pr-home .pb-recovery");
+  await page.click(".pr-home .pb-recovery .fw-text-button");
+  assert.equal(await copy(),null);
+  await open(property,".pr-editor");
+  assert(!await page.$(".pb-recovery"));
+  await click("Edit");
+  await page.evaluate(()=>{
+    const set=Storage.prototype.setItem;
+    window.restoreStorage=()=>{Storage.prototype.setItem=set;};
+    Storage.prototype.setItem=function(key,value) {
+      if (key.includes(".fact-")) throw new DOMException("Out of space","QuotaExceededError");
+      return set.call(this,key,value);
+    };
+  });
+  await fill(input,"12");await contains(".pr-save","couldn’t update local recovery");
+  assert.equal(await copy(),null);
+  await page.evaluate(()=>window.restoreStorage());await click("Retry local save");
+  await contains(".pr-save","Draft on device");
+  await open(property,".pr-warning");await click("Restore draft");
+  assert.equal(await page.$eval(input,e=>e.value),"12");
+  await click("Cancel");assert.equal(await copy(),null);
+  assert.equal((await readings())[0].revision,1);
+  console.log("PASS malformed property draft recovered from queue, quota warning, retry and persisted edit after reload");
+}

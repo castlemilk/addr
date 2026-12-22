@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { readDraft, reconcileDraft, writeDraft } from "./drafts.ts";
+import { listDrafts, readDraft, reconcileDraft, writeDraft } from "./drafts.ts";
 
 const records = new Map();
 globalThis.window = { location: { origin: "https://fieldwork.example" } };
 globalThis.localStorage = {
+  get length() {return records.size;},
+  key: i => [...records.keys()][i] ?? null,
   getItem: (key) => records.get(key) ?? null,
   setItem: (key, value) => records.set(key, value),
   removeItem: (key) => records.delete(key),
@@ -37,9 +39,28 @@ test("the same item id at another service cannot recover or delete a different s
   assert.equal(readDraft(saved.id).item.notes, edited.notes);
 });
 
- test("shared user drafts with identical IDs never recover or delete another workspace",()=>{
+test("shared user drafts with identical IDs never recover or delete another workspace",()=>{
   sessionStorage.setItem("fieldwork.draft.workspace","ws_"+"a".repeat(32));writeDraft(edited,saved.revision);
   sessionStorage.setItem("fieldwork.draft.workspace","ws_"+"b".repeat(32));assert.equal(readDraft(saved.id),null);reconcileDraft(saved,false,false);
   sessionStorage.setItem("fieldwork.draft.workspace","legacy");assert.equal(readDraft(saved.id),null);
   sessionStorage.setItem("fieldwork.draft.workspace","ws_"+"a".repeat(32));assert.equal(readDraft(saved.id).item.notes,edited.notes);
  });
+
+test("the private draft list is scoped by service, workspace and item prefix",()=>{
+  const fact = {...edited,id:"fact-"+"a".repeat(32)};
+  sessionStorage.setItem("fieldwork.default.server","http://127.0.0.1:18238");
+  writeDraft(fact,0);
+  writeDraft(edited,4);
+  const first = listDrafts("fact-");
+  assert.equal(first.length,1);
+  assert.equal(first[0].item.id,fact.id);
+  sessionStorage.setItem("fieldwork.draft.workspace","ws_"+"1".repeat(32));
+  assert.deepEqual(listDrafts("fact-"),[]);
+  writeDraft({...fact,notes:"shared service, other workspace"},0);
+  assert.equal(listDrafts("fact-")[0].item.notes,"shared service, other workspace");
+  sessionStorage.setItem("fieldwork.draft.workspace","legacy");
+  assert.deepEqual(listDrafts("fact-"),first);
+  assert.deepEqual(listDrafts("").map(d=>d.item.id).sort(),[fact.id,edited.id]);
+  localStorage.setItem("fieldwork.api.url","https://other.example");
+  assert.deepEqual(listDrafts("fact-"),[]);
+});

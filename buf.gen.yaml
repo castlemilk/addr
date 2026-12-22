@@ -1,14 +1,27 @@
 version: v2
+# Generator versions live in tools/protobuf/go.mod and pnpm-lock.yaml.
 plugins:
-  - local: protoc-gen-go
+  - local: [go, -C, tools/protobuf, tool, protoc-gen-go]
     out: gen/go
     opt: paths=source_relative
-  - local: protoc-gen-connect-go
+  - local: [go, -C, tools/protobuf, tool, protoc-gen-connect-go]
     out: gen/go
     opt: paths=source_relative
-  - remote: buf.build/bufbuild/es:v1.10.0
+  - local: node_modules/.bin/protoc-gen-es
     out: src/gen
     opt: target=ts,import_extension=none
-  - remote: buf.build/connectrpc/es:v1.6.1
+  - local: node_modules/.bin/protoc-gen-connect-es
     out: src/gen
     opt: target=ts,import_extension=none
+  - local: [go, -C, tools/protobuf, tool, protoc-gen-connect-openapi]
+    out: internal/property
+    strategy: all
+    opt:
+      - services=property.v1.PropertyService
+      - features=google.api.http
+      - content-types=json
+      - format=json
+      - path=openapi.json
+      - trim-unused-types
+      - well-known-type-descriptions=concise
+      - without-default-tags

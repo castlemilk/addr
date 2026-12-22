@@ -2,9 +2,12 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import Discuss from "./community/Discuss";
 import {
   ChevronDown,
   ArrowRight,
+  FileText,
+  Images,
   ScanLine,
   MapPin,
   Building2,
@@ -18,6 +21,10 @@ import {
   Copy,
   Check,
   ShieldCheck,
+  CloudRain,
+  ThermometerSun,
+  TreeDeciduous,
+  Wind,
   Sun,
   Moon,
   Box,
@@ -25,15 +32,36 @@ import {
 } from "lucide-react";
 import type { Address, AddressSelection, ReverseGeocodeResult, DbStats } from "@/lib/geo-engine";
 import { geoClient } from "@/lib/connect-client";
+import CheckControls from "./records/CheckControls";
+import type { MapChecks } from "./records/useMapChecks";
+import { recordQuery } from "@/lib/records/client";
 import { FIELDWORK_URL } from "@/lib/fieldwork-url";
 import AddressSearch from "@/components/property/AddressSearch";
 import PinAddresses from "@/components/property/PinAddresses";
 import GroundProfile from "./property/GroundProfile";
 import PropertyHighlights, { propertyMetrics } from "@/components/property/PropertyHighlights";
 import { addressLabel } from "@/lib/location-lookup";
-import { canopyView, type PropertyLayer } from "@/lib/property-layers";
+import { canopyView, FLOOD_LAYERS, type PropertyLayer } from "@/lib/property-layers";
+import type { Assessment } from "@/lib/sites/types";
 import { addressPartsForLookup, sameAddressLabel } from "@/lib/address-matches";
-import { DISTRICT, explorerLink, isDistrictAddress } from "@/lib/explorer/street";
+import { sitesLink, DISTRICT, designLink, explorerLink, isDistrictAddress } from "@/lib/explorer/street";
+import { historyLink } from "@/lib/history/links";
+import { GroundMapControls } from "./ground/GroundView";
+import { foldedGround, type MapGround } from "./ground/useGround";
+import HydroLayers, { type MapWater } from "./property/HydroLayers";
+import { gapLabel, labelOf } from "@/lib/stormwater-view";
+import { MapStormwater } from "./property/Stormwater";
+import { PinToggle, PinWarning } from "./property/PinCheck";
+import { MapSurroundings } from "./property/Surroundings";
+import type { SurroundingsControl } from "./property/useSurroundings";
+import { gapFor, labelFor } from "@/lib/surroundings-view";
+import type { DrainControl } from "./property/useStormwater";
+import { MapServiceAreas } from "./property/ServiceAreas";
+import type { AreaControl } from "./property/useServiceAreas";
+import { MapSurveyMarks, type MapMarks } from "./property/SurveyMarks";
+import { hydroParams, waterDistance, waterLabel } from "@/lib/design/hydro-view";
+import { intenseHour } from "@/lib/design/gauge-display";
+import { heatLink } from "@/lib/sites/heat";
 import { scenarioLink } from "@/lib/scenarios/types";
 import HouseReviewLink from "@/components/scenes/HouseReviewLink";
 import type { PropertyMapping } from "@/lib/property-register";
@@ -48,6 +76,16 @@ interface SidebarProps {
   isLoadingReverse: boolean;
   onSelectCoordinates: AddressSelection;
   propertyMapping?: PropertyMapping | null;
+  comparison?: Assessment;
+  water?: MapWater;
+  marks?: MapMarks;
+  areas?: AreaControl;
+  drains?: DrainControl;
+  surroundings?: SurroundingsControl;
+  ground?: MapGround;
+  checks?: MapChecks;
+  comparisonPending?: boolean;
+  comparisonError?: string;
   selectedRoof?: SelectedRoof | null;
   mappingIssue?: string;
   addressCountAtPin?: number;
@@ -114,7 +152,7 @@ type EnrichmentCopy = { summary: string | null; roof: string | null; structures:
 /** Dark-tone nav tokens for the sidebar's dark map mode (shell.css only scopes the light tone). */
 const DARK_NAV_TOKENS = { "--review-text": "#edf3f8", "--review-muted": "#a0b1c5", "--review-accent": "#67d7e7" } as React.CSSProperties;
 
-/** Only copy the verified address identity. Map tools and private query parameters stay local. */
+/** Copy the verified address and supported public layers. Private tools and other parameters stay local. */
 function LocationCopy({ value, link = false }: { value: string; link?: boolean }) {
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState("");
@@ -130,7 +168,10 @@ function LocationCopy({ value, link = false }: { value: string; link?: boolean }
     if (manual) field.current?.select();
   }, [manual]);
   async function copy() {
-    const text = link ? new URL(value, window.location.origin).href : value;
+    const url = link ? new URL(value, window.location.origin) : null;
+    // The LiDAR toggle belongs to the map. Read only its explicit on state.
+    if (url && new URLSearchParams(window.location.search).get("treeSurvey")==="1") url.searchParams.set("treeSurvey","1");
+    const text = url?.href ?? value;
     try {
       await navigator.clipboard.writeText(text);
       setManual("");
@@ -168,6 +209,16 @@ export default function Sidebar({
   lookupIssue,
   nearbyIssue,
   verifiedAddress = true,
+  comparison,
+  water,
+  marks,
+  areas,
+  drains,
+  surroundings,
+  ground,
+  checks,
+  comparisonPending,
+  comparisonError,
   quickSearch,
   hiddenLayers = [],
   onToggleLayer,
@@ -345,6 +396,21 @@ export default function Sidebar({
   const elevation = propertyMapping?.elevation;
   const elevationVisible = !!elevation && !hiddenLayers.includes("elevation");
   const grade = elevation?.grade.toFixed(1);
+  const drainSummary=drains?.mode && address ? drains.pending ? "Loading stormwater records…" :
+    drains.error || drains.stale || !drains.summary ? "Stormwater unavailable" :
+    drains.selected ? labelOf(drains.selected)+", "+gapLabel(drains.selected.distanceM)+" from pin" :
+    (drains.visible?.length ?? 0)+" stormwater records within "+drains.summary.radiusM+" m" : "";
+  const contextSummary=surroundings?.selected ? gapFor(surroundings.selected)+", "+labelFor(surroundings.selected) :
+    surroundings?.scope || surroundings?.missing ? surroundings.caption : "";
+  const feature=water?.view?.selected;
+  const hydroSummary=feature ? waterLabel(feature)+(feature.distanceM===0 ? ", at site" : ", "+waterDistance(feature.distanceM)+" from site") : "";
+  // On a folded phone panel, explain an absent overlay before fallback
+  // property statistics. Both layers can be missing from a shared link.
+  const waterNotice=comparison && water?.open && !feature ? water.caption : "";
+  const missingWater=waterNotice && !water?.pending && !water?.view;
+  const selectionSummary=missingWater && surroundings?.unavailable ? "Water, parcels and roads unavailable" :
+    missingWater || water?.missing ? waterNotice :
+    [foldedGround(ground),contextSummary,hydroSummary].filter(Boolean).join(", ");
   const compactSummary = [
     ...(elevationVisible ? [grade+"% slope"] : []),
     ...metrics.filter(m => m.summary).map(m => `${m.summary} ${m.value}`),
@@ -352,9 +418,23 @@ export default function Sidebar({
   const neighbours = reverseResult?.nearby_addresses?.filter(row =>
     row.uuid !== address?.uuid && (row.lat !== address?.lat || row.lon !== address?.lon)).slice(0, 5);
   const streetVisible = Boolean(propertyMapping?.street?.length) && !hiddenLayers.includes("nature_strip");
+  const pinCheck=propertyMapping?.pinCheck;
+  const pinVisible=!!pinCheck && !hiddenLayers.includes("pin_distance");
+  const pinToggle=pinCheck && onToggleLayer && <PinToggle check={pinCheck} visible={pinVisible}
+    toggle={()=>onToggleLayer("pin_distance")}/>;
   const propertyLink = address?.uuid && verifiedAddress
     ? "/map?" + new URLSearchParams({ address: String(address.id), addressUuid: address.uuid, lat: String(address.lat), lon: String(address.lon),
-        ...(elevationVisible ? {elevation:"1"} : {}), ...(streetVisible ? {street:"1"} : {}) })
+        ...(ground?.data ? ground.params : {}),
+        ...(pinVisible ? {pinDistance:"1"} : {}),
+        ...(elevationVisible ? {elevation:"1"} : {}), ...(streetVisible ? {street:"1"} : {}),
+        ...(water?.view ? Object.fromEntries(hydroParams(water.view)) : {}),
+        ...(areas?.mode && areas.data ? {serviceArea:areas.mode} : {}),
+        ...(surroundings?.summary ? surroundings.params : {}),
+        ...(drains?.mode && drains.summary ? {stormwater:drains.mode} : {}),
+        ...(drains?.selected && drains.summary ? {drain:drains.selected.key,drainVersion:drains.summary.version} : {}),
+        ...(marks?.request && marks.data ? {surveyMarks:"1"} : {}),
+        ...(marks?.request?.ufi && marks.data?.marks.some(m=>m.ufi===marks.request?.ufi)
+          ? {markUfi:String(marks.request.ufi)} : {}) })
     : null;
   const areaQuery = new URLSearchParams({ view:"area", suburb:district ? DISTRICT : address?.suburb?.toUpperCase() || "ALL",
     metric:elevationVisible ? "grade" : streetVisible ? "strip" : "lot" });
@@ -371,7 +451,7 @@ export default function Sidebar({
             <WorkbenchNav tone={isDark ? "dark" : "light"} current="map" />
           </div>
           <div className="flex flex-none items-center gap-1.5">
-            <a href={FIELDWORK_URL} className="address-fieldwork" aria-label="Fieldwork" title="Open Fieldwork">
+            <a href={FIELDWORK_URL+recordQuery(verifiedAddress ? address?.uuid : undefined)} className="address-fieldwork" aria-label="Fieldwork" title="Open Fieldwork">
               <ScanLine size={16} aria-hidden="true" /><span>Fieldwork</span>
             </a>
             {onToggleTheme && (
@@ -405,7 +485,12 @@ export default function Sidebar({
           onClick={() => setExpanded(open => !open)}>
           <span>
             <strong>{expanded ? "Back to map" : street || (isLoadingReverse ? "Finding address…" : sharedPin ? "Choose an address" : "Selected point")}</strong>
-            {!expanded && <small>{compactSummary || lookupIssue || locality || place?.name || "View property details"}</small>}
+            {!expanded && <small title={selectionSummary || undefined}>
+              {surroundings?.selected?.relation==="nearby" && feature?.distanceLine ? <>
+                <span className="handle-gap">{gapFor(surroundings.selected)}</span>
+                <span className="handle-gap">{waterDistance(feature.distanceM)} from site</span>
+              </> : selectionSummary || drainSummary || waterNotice || surroundings?.caption || compactSummary || lookupIssue || locality || place?.name || "View property details"}
+            </small>}
           </span>
           <ChevronDown size={18} aria-hidden="true" />
         </button>
@@ -475,6 +560,50 @@ export default function Sidebar({
             </button>}
             {address && !verifiedAddress && <p role="status" className="mt-3 text-xs">This result could not be matched to the local property register. Address-specific analysis and editing are unavailable.</p>}
             {address && verifiedAddress && <>
+              <PinWarning check={pinCheck} address={address} map compare={!!surroundings?.summary} toggle={pinToggle}/>
+              {elevation && onToggleLayer && <section className="property-terrain" aria-label="Land slope">
+                <div>
+                  <label><input type="checkbox" checked={elevationVisible} onChange={()=>onToggleLayer("elevation")}/>Elevation</label>
+                  <span>{grade}% slope</span>
+                  <Link prefetch={false} href={explorerLink(address,"elevation")}>View profile <ArrowRight size={15} aria-hidden/></Link>
+                </div>
+                {elevationVisible && !(ground?.options.section && ground.data?.section) && <GroundProfile site={elevation} compact/>}
+              </section>}
+              {checks && <CheckControls control={checks} address={address}/>}
+              {ground && (elevation || ground.active) && <GroundMapControls control={ground} address={address}/>}
+              {marks && <MapSurveyMarks control={marks} address={address} expanded={expanded}/>}
+              {drains && <MapStormwater key={"drains-"+address.uuid} control={drains} id={address.id}/>}
+              {surroundings && <MapSurroundings key={"near-"+address.uuid} control={surroundings} id={address.id}/>}
+              {areas && <MapServiceAreas key={address.uuid} control={areas} id={address.id}/>}
+              {comparison && onToggleLayer && <section className="property-flood" aria-label="Flood maps">
+                <div className="property-explore"><strong>Flood maps</strong>
+                  <Link prefetch={false} href={sitesLink(address.uuid)+"&clips=1"}>Compare layers <ArrowRight size={15}/></Link>
+                </div>
+                {FLOOD_LAYERS.map(({role,name,kind,colour})=>{
+                  const amount=kind==="planning" ? comparison.site.planningM2 : comparison.site.studyM2;
+                  if (kind==="study" && !comparison.release.study) return null;
+                  return <label key={role}>
+                    <input type="checkbox" checked={!!amount && !hiddenLayers.includes(role)} disabled={!amount}
+                      style={{accentColor:colour}} onChange={()=>onToggleLayer(role)}/>
+                    {name}<span>{amount==null ? "Unknown" : amount>0 ? (amount<.05 ? "<0.05" : amount.toFixed(1))+" m² on lot" : "No overlap"}</span>
+                  </label>;
+                })}
+                <p>{comparison.release.study ? "Vicmap and Melbourne Water" : "Vicmap planning only"}. Mapped areas cannot establish flood safety.</p>
+              </section>}
+              {comparison && water && <HydroLayers control={water} assessment={comparison}/>}
+              {comparisonPending && <p className="text-xs" role="status">Checking flood maps…</p>}
+              {comparisonError && <p className="text-xs" role="status">District flood comparison unavailable.</p>}
+              {comparison && <nav className="property-studies" aria-label="Weather and shade studies">
+                <Link prefetch={false} href={designLink(address)+"&tool=storms&"+new URLSearchParams(intenseHour)}
+                  title="Replay the October 2022 storm at Brushy Creek"><CloudRain size={16} aria-hidden/>Rain</Link>
+                {comparison.heatIndex && comparison.site.heat && <Link prefetch={false} href={heatLink(address.uuid)}
+                  title="Compare surface heat and tree cover in nearby blocks"><ThermometerSun size={16} aria-hidden/>Heat map</Link>}
+                <Link prefetch={false} href={scenarioLink(address,"heat")+"&daylight=addedShade"}
+                  title="See how many hours of shade the modelled trees add"><TreeDeciduous size={16} aria-hidden/>Shade</Link>
+                <Link prefetch={false} href={scenarioLink(address,"wind")}
+                  title="Test wind directions against trees and terrain"><Wind size={16} aria-hidden/>Wind</Link>
+              </nav>}
+              {/* Resolving saved measurements must not move the layer toggles under the pointer. */}
               {!district && <div role="status" className="analysis-state"
                 data-coverage={!analysis ? "loading" : analysis.error ? "error" : analysis.doc ? "ready" : "none"}>
                 {!analysis ? "Checking for saved measurements…" : analysis.error ? <>
@@ -486,27 +615,26 @@ export default function Sidebar({
                 </> : !analysis.doc && !selectedRoof ? "No saved measurements for this address yet."
                   : !metrics.length ? "Check the scan details before attributing measurements to this address." : null}
               </div>}
-              {elevation && onToggleLayer && <section className="property-terrain" aria-label="Land slope">
-                <div>
-                  <label><input type="checkbox" checked={elevationVisible} onChange={()=>onToggleLayer("elevation")}/>Elevation</label>
-                  <span>{grade}% slope</span>
-                  <Link prefetch={false} href={explorerLink(address,"elevation")}>View profile <ArrowRight size={15} aria-hidden/></Link>
-                </div>
-                {elevationVisible && <GroundProfile site={elevation} compact/>}
-              </section>}
               <PropertyHighlights metrics={metrics} source={selectedRoof?.source ?? (district ? "District register" : undefined)} mapping={propertyMapping}
                 onInspectPhoto={selectedRoof?.aerial && onOpenDeep3D ? () => onOpenDeep3D("photo") : undefined}
                 hiddenLayers={hiddenLayers} onToggleLayer={onToggleLayer}/>
               <div className="property-explore">
+                {pinCheck?.relation!=="outside" && pinToggle}
                 {!!propertyMapping?.street?.length && onToggleLayer && <label>
-                  <input type="checkbox" checked={streetVisible}
+                  <input type="checkbox" name="nature_strip" checked={streetVisible}
                     onChange={() => onToggleLayer("nature_strip")}/>
                   {propertyMapping.street.some(s => s.strip) ? "Nature strip" : "Street frontage"}
                 </label>}
                 <Link prefetch={false} href={explorerLink(address, elevationVisible ? "elevation" : streetVisible ? "street" : undefined)}>
                   Explore property data <ArrowRight size={15} aria-hidden/>
                 </Link>
-                {elevation && <Link prefetch={false} href={scenarioLink(address,"flood")}>Flood, heat &amp; wind <ArrowRight size={15} aria-hidden/></Link>}
+                {address.uuid && <>
+                  <Link prefetch={false} href={"/reports/"+encodeURIComponent(address.uuid)}><FileText size={15} aria-hidden/>Property report</Link>
+                  <Link prefetch={false} href={historyLink(address)}><Images size={15} aria-hidden/>Photo history</Link>
+                </>}
+                <Discuss place={address.uuid} label="Discuss property" variant="map-discuss" requireKnown includeBrief/>
+                {comparison && <Link prefetch={false} href={designLink(address)}>Site design <ArrowRight size={15} aria-hidden/></Link>}
+                {(elevation || comparison) && <Link prefetch={false} href={scenarioLink(address,"flood")}>{comparison ? "Water level" : "Flood, heat & wind"} <ArrowRight size={15} aria-hidden/></Link>}
               </div>
             </>}
 
@@ -611,7 +739,8 @@ export default function Sidebar({
               <section aria-label="Property mapping" className={`property-evidence mt-3 border-t text-xs ${isDark ? "border-slate-700" : "border-slate-200"}`}>
                 <details className="property-source">
                 <summary>Property mapping and sources</summary>
-                <p className="mt-1">{MAPPING_TEXT[propertyMapping.status]}</p>
+                {!(propertyMapping.status==="address_point_outside" && propertyMapping.pinCheck?.relation==="outside") &&
+                  <p className="mt-1">{MAPPING_TEXT[propertyMapping.status]}</p>}
                 {propertyMapping.pinCount > 1 && <p className={muted}>{propertyMapping.pinCount} addresses share this map point.</p>}
                 {propertyMapping.outlines.features.length > 0 && <p className={`mt-1 ${muted}`}>
                   {propertyMapping.propertyIds.length > 0 && "Blue outlines show government property boundaries. "}

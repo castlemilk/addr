@@ -1,10 +1,12 @@
 // Real, read-only, installed-register journey through terrain, Studio and Explorer.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { setTimeout as delay } from "node:timers/promises";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { browserDownloads } from "./browser-downloads.mjs";
+import { verifySurveyMarks } from "./verify-survey-marks.mjs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
+import { graphicsArgs } from "./browser-graphics.mjs";
 
 const base = process.env.APP_URL || "http://127.0.0.1:3008";
 const output = process.env.SHOT_DIR || path.join(tmpdir(),"addr-elevation");
@@ -13,9 +15,7 @@ mkdirSync(output,{recursive:true});
 const browser=await puppeteer.launch({
   executablePath:process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   headless:true,timeout,protocolTimeout:Math.max(timeout,180000),
-  args:process.env.ADDR_SOFTWARE_GL==="1"
-    ? ["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]
-    : ["--enable-gpu"],
+  args:graphicsArgs("hardware"),
 });
 const page=await browser.newPage();
 page.setDefaultTimeout(timeout);
@@ -40,14 +40,15 @@ const shot=async name=>{
 };
 const cambridge="/map?address=29790&addressUuid=32db808e-1bd3-454c-a020-8512ee05b6e5&elevation=1";
 const sheldon="/map?address=50998190&addressUuid=vicmap-addr-50998190&elevation=1";
+const sheldonPin={lng:145.325405757044,lat:-37.7899393918796};
 const explore="/explore?address=29790&addressUuid=32db808e-1bd3-454c-a020-8512ee05b6e5&layer=elevation";
 const open=async link=>page.goto(new URL(link,base).href,{waitUntil:"domcontentloaded"});
 async function ready(id=29790) {
   await page.waitForFunction(id=>{
-    const m=window.__addrMap,s=m?.getLayer("real-roof-3d")?.implementation;
-    return m?.isStyleLoaded() && !m.isMoving() && s?.selected?.address.id===id && !s.computing &&
-      s.output===s.installed && !!s.installedGround && s.output.counts.tree &&
-      m.getTerrain()?.source.startsWith("vicmap-ground-") && m.queryTerrainElevation(m.getCenter())>60;
+    const m=window.__addrMap,s=m?.getLayer("real-roof-3d")?.implementation,dem=m?.getTerrain()?.source;
+    return dem?.startsWith("vicmap-ground-") && m.isSourceLoaded(dem) && !m.isMoving() &&
+      s?.selected?.address.id===id && !s.computing && s.output===s.installed && !!s.installedGround &&
+      s.output.counts.tree && m.queryTerrainElevation(m.getCenter())>60 && document.querySelector(".map-stage").dataset.terrain==="ready";
   },{},id);
   await wait(".ground-marker");
   await paint();
@@ -92,29 +93,16 @@ async function surface() {
 
 const downloads=mkdtempSync(path.join(tmpdir(),"addr-profile-"));
 async function exportedProfile() {
-  // Chrome can create an empty destination before finishing the download.
-  async function readDownload(file,complete) {
-    const target=path.join(downloads,file);
-    for (let i=0;i<200;i++) {
-      const body=existsSync(target) ? readFileSync(target,"utf8") : "";
-      if (body && complete(body)) return body;
-      await delay(100);
-    }
-    assert.fail("Incomplete download "+file);
-  }
-  const client=await page.createCDPSession();
-  await client.send("Page.setDownloadBehavior",{behavior:"allow",downloadPath:downloads});
-  await textClick(".ex-insights button","Profile CSV");
+  const receive=await browserDownloads(browser,downloads,timeout);
+  const csv=await receive("addr-29790-profile.csv",()=>textClick(".ex-insights button","Profile CSV"));
   const count=await page.$eval('input[aria-label="Distance along ground profile"]',e=>Number(e.max)+1);
-  const csv=await readDownload("addr-29790-profile.csv",s=>s.endsWith("\r\n") && s.split("\r\n").length===count+2);
+  assert(csv.endsWith("\r\n") && csv.split("\r\n").length===count+2);
   const table=csv.trim().split("\r\n");
   assert.match(table[0],/Ground m AHD/);
   assert(table.length>12);
   assert.match(table[1],/,0,145\.31.*?,104\.04,/);
   assert.match(table.at(-1),/,39\.57,145\.31.*?,100\.19,/);
-  await textClick(".ex-downloads button","GeoJSON");
-  const collection=JSON.parse(await readDownload("addr-29790.geojson",s=>s.trimEnd().endsWith("}")));
-  await client.detach();
+  const collection=JSON.parse(await receive("addr-29790.geojson",()=>textClick(".ex-downloads button","GeoJSON")));
   assert.equal(collection.type,"FeatureCollection");
   const profiles=collection.features.filter(f=>f.properties.kind==="profile");
   const contours=collection.features.filter(f=>f.properties.kind==="contour");
@@ -128,7 +116,11 @@ async function exportedProfile() {
 }
 async function planView() {
   await click('button[aria-label="Switch to 2D"]');
-  await page.waitForFunction(()=>!window.__addrMap.getTerrain() && !window.__addrMap.isMoving() && window.__addrMap.isStyleLoaded());
+  await page.waitForFunction(()=>{
+    const m=window.__addrMap;
+    return !m.getTerrain() && !m.isMoving() && m.getPitch()===0 &&
+      m.getLayer("selected-property-fill") && m.isSourceLoaded("selected-property-evidence");
+  });
 }
 async function inspectReading(lon,lat,label,expected,name,{keepOpen=false}={}) {
   const target=await page.evaluate(([lon,lat])=>{
@@ -175,7 +167,8 @@ async function navigateTerrain() {
   },centre);
   const waitForWindow=back=>page.waitForFunction((west,back)=>{
     const m=window.__addrMap,s=m.getLayer("real-roof-3d")?.implementation;
-    return m.isStyleLoaded() && !m.isMoving() && !s?.computing && s?.installedGround &&
+    const dem=m.getTerrain()?.source;
+    return dem && m.isSourceLoaded(dem) && !m.isMoving() && !s?.computing && s?.installedGround &&
       (s.installedGround.x===west)===back && m.queryTerrainElevation(m.getCenter())>55;
   },{},west,back);
   await waitForWindow(false);
@@ -183,14 +176,108 @@ async function navigateTerrain() {
   await waitForWindow(true);
   await ready();
   await surface();
-  await click('.property-explore input');
+
+  // A pan outside the current ground grid keeps the chosen address.
+  // On the old map this reset the middle of Sheldon Avenue to 0 m.
+  for(const [lon,lat,height,back] of [[sheldonPin.lng,sheldonPin.lat,106.79,false],[...centre,103.57,true]]) {
+    await page.evaluate(center=>{window.__addrMap.easeTo({center,duration:420});},[lon,lat]);
+    await page.waitForFunction(([lon,lat,height,back],west)=>{
+      const map=window.__addrMap,layer=map.getLayer("real-roof-3d")?.implementation;
+      const centre=map.getCenter(),ground=map.queryTerrainElevation(centre);
+      return !map.isMoving() && centre.distanceTo({lng:lon,lat})<.25 && Math.abs(ground-height)<.4 &&
+        Math.abs(map.getCenterElevation()-ground)<.02 && layer?.selected?.address.id===29790 &&
+        layer.installedGround && (layer.installedGround.x===west)===back && !layer.computing && layer.installed?.counts.tree &&
+        document.querySelector(".map-stage").dataset.terrain==="ready";
+    },{},[lon,lat,height,back],west);
+  }
+  await ready();
+  await surface();
+  const strip='input[name="nature_strip"]';
+  await click(strip);
   await page.waitForFunction(()=>location.search.includes("street=1"));
   assert.equal(new URL(page.url()).searchParams.get("elevation"),"1");
   await page.reload({waitUntil:"domcontentloaded"});
   await ready();
-  assert(await page.$eval('.property-explore input',i=>i.checked));
+  assert(await page.$eval(strip,i=>i.checked));
   await shot("elevation-street");
   console.log("Elevation and nature strip survived pan, zoom and reload.");
+}
+
+// Make the ordering deterministic even with assets cached from a previous visit.
+async function whilePending(urlPattern,inspect) {
+  const client=await page.createCDPSession();
+  let held=0;
+  client.on("Fetch.requestPaused",()=>{held++;});
+  await client.send("Network.enable");
+  await client.send("Network.setCacheDisabled",{cacheDisabled:true});
+  await client.send("Fetch.enable",{patterns:[{urlPattern}]});
+  try {
+    await inspect();
+    assert(held>0,"No "+urlPattern+" requests were paused");
+  } finally {
+    await client.send("Fetch.disable");
+    await client.detach();
+  }
+}
+
+// Force the map to mount before resolving the UUID. Otherwise a fast local
+// lookup can bypass the initial flight from Cambridge Road to Sheldon Avenue.
+async function delayedAddress() {
+  const pin=sheldonPin;
+  const windows=[];
+  const collect=request=>{
+    const url=new URL(request.url());
+    if(url.pathname==="/api/map/elevation" && url.searchParams.has("width"))
+      windows.push([Number(url.searchParams.get("lon")),Number(url.searchParams.get("lat"))]);
+  };
+  page.on("request",collect);
+  try {
+    await whilePending("*/api/address?*",async()=>{
+      await open(sheldon);
+      await page.waitForFunction(()=>!!window.__addrMap?.getLayer("selected-property-fill"));
+      assert(await page.evaluate(pin=>window.__addrMap.getCenter().distanceTo(pin)>900,pin));
+    });
+    await ready(50998190);
+    const [distance,ground,eye]=await page.evaluate(pin=>{
+      const map=window.__addrMap,c=map.getCenter();
+      return [c.distanceTo(pin),map.queryTerrainElevation(c),map.getCenterElevation()];
+    },pin);
+    assert(distance<.2 && Math.abs(ground-106.79)<.4 && Math.abs(eye-ground)<.01);
+    assert(windows.length && windows.every(([x,y])=>Math.abs(x-pin.lng)<.00001 && Math.abs(y-pin.lat)<.00001),
+      "Unexpected ground request during address flight "+JSON.stringify(windows));
+    console.log("Late address lookup loaded terrain at the destination",windows);
+  } finally {
+    page.off("request",collect);
+  }
+}
+
+// Hold each input separately. A slow base map must not hide the models.
+// A missing DEM must never lift them off the still-level ground.
+async function slowTiles(terrain) {
+  const urlPattern=terrain ? "*/api/map/elevation?tile=*" : "*/tiles/*.pbf*";
+  await whilePending(urlPattern,async()=>{
+    await open(cambridge);
+    if(terrain){
+      await page.waitForFunction(()=>{
+        const m=window.__addrMap,s=m?.getLayer("real-roof-3d")?.implementation;
+        return m?.getTerrain() && s?.selected?.address.id===29790 && !s.computing && s.installed?.counts.tree;
+      });
+      await paint();
+      assert(await page.evaluate(()=>{
+        const m=window.__addrMap,s=m.getLayer("real-roof-3d").implementation;
+        return !m.isSourceLoaded(m.getTerrain().source) && !s.installedGround &&
+          document.querySelector(".map-stage").dataset.terrain==="loading";
+      }));
+    }else{
+      await ready();
+      assert(await page.evaluate(()=>!window.__addrMap.isSourceLoaded("local-vector")));
+      await surface();
+    }
+    await shot(terrain ? "elevation-before-dem" : "elevation-before-streets");
+  });
+  await ready();
+  await page.waitForFunction(()=>window.__addrMap.isSourceLoaded("local-vector"));
+  await surface();
 }
 
 async function simulateOutage() {
@@ -206,7 +293,7 @@ async function simulateOutage() {
     await page.waitForFunction(()=>{
       const m=window.__addrMap,s=m?.getLayer("real-roof-3d")?.implementation;
       return document.querySelector(".map-stage")?.dataset.terrain==="unavailable" &&
-        m?.isStyleLoaded() && !m.getTerrain() && s?.selected?.address.id===29790 &&
+        m?.getLayer("selected-property-fill") && !m.getTerrain() && s?.selected?.address.id===29790 &&
         !s.computing && !s.installedGround && s.output?.batches.some(b=>b.role==="selection");
     });
     await shot(tiles ? "elevation-tile-error" : "elevation-grid-error");
@@ -245,6 +332,20 @@ try {
   await ready();
   await shot("elevation-map");
   const first=await surface();
+  // Reproduce a DEM load racing the initial flight. With the camera aimed
+  // at zero the entire lot can project outside a short viewport.
+  const stale=await page.evaluate(()=>{
+    const m=window.__addrMap, centre=m.getCenter().toArray();
+    m.setCenterElevation(0);
+    return {centre, elevation:m.getCenterElevation()};
+  });
+  assert.equal(stale.elevation,0);
+  await page.waitForFunction(()=>{
+    const m=window.__addrMap, ground=m.queryTerrainElevation(m.getCenter());
+    return !m.isMoving() && ground>60 && Math.abs(m.getCenterElevation()-ground)<.01;
+  });
+  assert.deepEqual(await page.evaluate(()=>window.__addrMap.getCenter().toArray()),stale.centre);
+  console.log("Ground-clamped camera recovered the loaded terrain without moving the pin.");
   // Geographic targets for the initial Cambridge view. The tree overlaps the numbered pin.
   await inspectReading(145.3125924,-37.7902987,"Ground below",102.4,"elevation-roof-point");
   await inspectReading(145.3125822,-37.7904720,"Ground at trunk",104.1,"elevation-tree-point");
@@ -289,7 +390,8 @@ try {
   assert(!new URL(page.url()).searchParams.has("elevation"));
   await page.waitForFunction(()=>{
     const m=window.__addrMap;
-    return m.isStyleLoaded() && !m.queryRenderedFeatures({layers:["selected-property-fill"]})
+    return m.getLayer("selected-property-fill") && m.isSourceLoaded("selected-property-evidence") &&
+      !m.queryRenderedFeatures({layers:["selected-property-fill"]})
       .some(f=>f.properties.role==="property");
   });
   await textClick(".property-terrain label","Elevation");
@@ -319,8 +421,7 @@ try {
   await wait(".ex-result");
   assert.equal(new URL(page.url()).searchParams.get("metric"),"grade");
   await shot("elevation-comparison");
-  await open(sheldon);
-  await ready(50998190);
+  await delayedAddress();
   assert.match(await page.$eval('[aria-label="Elevation profile"]',e=>e.innerText),/rise/);
   await shot("elevation-sheldon");
   await open("/explore?address=15912&addressUuid=9be74790-58d5-40fb-ba20-75230b9c8a56&layer=elevation");
@@ -369,13 +470,20 @@ try {
   await page.waitForFunction(()=>document.body.innerText.includes("Elevation unavailable"));
   await shot("elevation-missing");
   await page.setViewport({width:1440,height:900,isMobile:false,hasTouch:false});
+  await slowTiles(true);
+  await slowTiles(false);
   await simulateOutage();
+  if (process.env.ADDR_EXPECT_SURVEY_MARKS==="1") {
+    const receive=await browserDownloads(browser,downloads,timeout);
+    await verifySurveyMarks({page,open,click,paint,wait,shot,textClick,receive,cambridge,explore});
+  }
   assert.deepEqual(errors,[]);
   console.log("Elevation journey passed");
 } catch(error) {
   console.log("Trouble",await page.evaluate(()=>{
     const m=window.__addrMap,l=m?.getLayer("real-roof-3d")?.implementation;
     return {url:location.href,src:m?.getTerrain(),z:m?.getZoom(),level:m?.queryTerrainElevation(m.getCenter()),area:l?.selected?.address.id,
+      pending:Object.keys(m?.getStyle()?.sources ?? {}).filter(id=>!m.isSourceLoaded(id)),
       ready:m?.isStyleLoaded(),ground:!!l?.installedGround,build:l?.computing,counts:l?.output?.counts,
       map:document.querySelector(".map-stage")?.dataset.terrain,studio:document.querySelector(".studio-view")?.dataset.ground};
   }).catch(()=>null));

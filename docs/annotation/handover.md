@@ -1,5 +1,9 @@
 # Fieldwork handover
 
+For the local property data workflow see [Maintain property data in Fieldwork](property-data.md).
+It covers source versions, private plans, human decisions, coordinate editing, API visibility,
+source changes and repeatable checks. The hosted release described below is independent.
+
 Fieldwork is deployed at **https://fieldwork-annotations.ben-ebsworth.workers.dev**.
 The React/Tailwind workspace runs on Cloudflare; its Go Connect service runs in
 Cloudflare Containers and stores canonical documents and change history in Neon

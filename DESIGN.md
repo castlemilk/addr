@@ -9,14 +9,33 @@ colors:
   foreground: "#edf3f8"
   muted: "#a0b1c5"
   primary: "#67d7e7"
+  home-paper: "#fbfaf3"
+  home-ink: "#103a34"
+  home-body: "#496166"
+  home-accent: "#006858"
+  report-paper: "#f7faf7"
+  report-ink: "#102f33"
+  report-body: "#4d6666"
+  report-accent: "#00695b"
+  report-edge: "#d2e1dc"
+  report-mint: "#e1f2e9"
+  photo-surface: "#10282d"
+  photo-control: "#19373b"
+  photo-earlier: "#ffcd7a"
+  photo-later: "#a4f1d6"
 typography:
   sans:
     fontFamily: "Geist, system-ui, sans-serif"
   mono:
     fontFamily: "Geist Mono, ui-monospace, monospace"
+  display:
+    fontFamily: "Newsreader, Georgia, serif"
 rounded:
   DEFAULT: "6px"
   panel: "8px"
+  property-control: "10px"
+  property-panel: "16px"
+  photo-example: "20px"
 spacing:
   workspace: "28px"
   panel-gap: "14px"
@@ -94,13 +113,39 @@ panel and canvas. On narrow screens the Map button opens the workspace menu.
 Escape closes it and returns focus. Run `node scripts/test-workbench-nav.mjs`
 and `task verify:map-shell` to check both layouts.
 
+## Home search, property reports and dated photos
+
+Keep the home heading in Geist with a single Newsreader italic phrase.
+Map, Property report and Photo history share one address field. Changing
+the destination keeps the typed query. A report or a comparison needs a
+record from the property register. Map also accepts places and coordinates.
+
+Keep the address, its suburb and the way back visible above the report.
+The short section names form a horizontal strip on phones. Compare the
+address with nearby sites and the suburb on one scale per measure. Keep
+the counts and units visible. Leave gaps in official price series intact.
+Suburb medians and estimates for this address have separate headings.
+
+The public controls adapt Gamma’s ElasticSegment, ArcImageCompare and
+LightboxViewer patterns locally. The native range input and dialog give
+keyboard users access to the same dates and full screen. Report and home
+previews share the viewer’s registered images, lot mask and lighting
+exclusions. The public photo colours live in `src/app/globals.css`.
+Use amber for the earlier acquisition and mint for the later one. Keep
+both dates in the report and viewer controls. On a small preview, hide a
+date label when the divider leaves too little room on that side. The
+slider still announces both dates. Full screen keeps the street and
+the source credits available. Keep the two frames at the same scale
+between review points. The grid marks missing overlap. Hatched areas
+failed the lighting check. A colour difference is a prompt for inspection.
+
 ## Property search, Studio and Fieldwork
 
 The public page in `src/components/landing` uses off-white surfaces, dark
 teal type and a labelled property illustration. Each example layer answers a
 property question. Compare layers over one registered illustration and keep
 the example caption visible. The flood extent and light direction are
-illustrative. Address search opens a separate property record on the map.
+illustrative. Map is the default search destination.
 Use a north-up plan from the matched parcel and supported building shapes
 for search results. Keep house numbers legible over the aerial and model views.
 Use a white label for a single address and a dark circle for a group. Retain the

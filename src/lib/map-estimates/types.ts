@@ -19,12 +19,17 @@ export type MapObject = Footprint & Evidence & {
   kind: Exclude<SceneKind, "building">;
   model: SceneModel;
   footprintOnly: boolean;
+  /** An unreviewed patch beyond the footprint range for a single crown. */
+  canopyPatch?: boolean;
+  /** Qualifying historical observations inside a completely covered patch. */
+  patchHeights?: { count: number; low: number; median: number; high: number };
   parent?: string;
   possibleFixture?: boolean;
   vicmap?: { ufi: string; height: number };
 };
 
 export type MapCapture = Pick<AerialRoof["photo"], "sha" | "provider" | "width" | "height" | "scene" | "pixelToMeters">;
+export type SurveyMarker = { ufi: string; xy: ScenePoint; height: number; radius: number };
 export type Neighbourhood = {
   /** All object XY and photo affines use these east/north local Mercator metres.
    * Roof surfaces keep their own centred Studio frames and precision. */
@@ -32,6 +37,8 @@ export type Neighbourhood = {
   captures: MapCapture[];
   roofs: MapRoof[];
   objects: MapObject[];
+  /** Historical points, independent of present-day masks and height matches. */
+  survey?: SurveyMarker[];
   unavailable: number;
   limited: boolean;
 };
@@ -39,9 +46,9 @@ export type Neighbourhood = {
 export const DETAIL_ZOOM = 17;
 export const DETAIL_RADIUS = 145;
 export const VICMAP_TREES = "https://discover.data.vic.gov.au/dataset/vicmap-vegetation-tree-urban-point";
-export type MapKind = SceneKind | "roof_fixture";
+export type MapKind = SceneKind | "roof_fixture" | "tree_survey";
 export const OBJECT_TITLES: Record<MapKind, string> = {
-  building: "Roof", tree: "Tree crown", vegetation: "Low vegetation", car: "Vehicle", road: "Road",
+  tree_survey: "Historical tree height", building: "Roof", tree: "Tree crown", vegetation: "Low vegetation", car: "Vehicle", road: "Road",
   driveway: "Driveway", footpath: "Footpath", solar_panel: "Solar array", chimney: "Chimney",
   skylight: "Skylight", pool: "Pool", water: "Water", other: "Object", roof_fixture: "Possible roof fixture",
 };

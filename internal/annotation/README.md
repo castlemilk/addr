@@ -41,16 +41,24 @@ The migration is embedded, idempotent and transactionally serialized. Runtime
 startup verifies schema version 1; it does not silently migrate or choose a local
 database when Postgres is unavailable. Deploy behind HTTPS.
 
-Every REST, Connect and MCP data call requires `Authorization: Bearer <token>` in
-cloud mode. Static client files, `/healthz` and `/readyz` are public. Health reports
+Single-workspace cloud clients send `Authorization: Bearer <token>` on
+every REST, Connect and MCP data call. Static client files, `/healthz` and `/readyz` are public. Health reports
 process availability; readiness checks the database without exposing its details.
 Origin checks reject unapproved cross-origin requests, and data responses use
 `Cache-Control: no-store`.
 
-This version has one workspace administrator credential and an audit actor of
-`workspace` (`local-dev` in explicit development). Projects organize content;
-they are not separate permission domains. Multi-user identity and roles can be
-added at the service boundary.
+The original administrator credential writes as `workspace`. Explicit local
+development writes as `local-dev`. In [shared mode](../../deploy/annotation/SHARED-WORKSPACES.md)
+the edge attests to a signed-in account. The actor is `user:<uid>`. Each
+personal or team workspace has its own data. Projects inside a workspace share
+a permission boundary.
+
+With shared mode enabled, use `GetInfo` for the account ID and current workspace
+receipt, then `ListTeams` to discover available workspaces. `CreateTeam` takes
+`name` and `memberName`. The owner can use `SetTeamMember` with `teamId`,
+`expectedRevision`, `uid`, `name` and `role` inside that team. Roles are
+`editor`, `reviewer`, `viewer` and `removed`. Creation establishes the owner.
+The server checks the signed scope and current permissions on every operation.
 
 ## Document contract
 

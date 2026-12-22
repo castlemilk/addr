@@ -19,6 +19,7 @@ const IdentityHeader = "X-Fieldwork-Identity"
 // Only the service's edge verifier can issue these short-lived, request-bound
 // assertions. This key is separate from the old single-workspace credential.
 type BridgeIdentity struct {
+	Team          string `json:"team,omitempty"`
 	UID           string `json:"uid"`
 	Email         string `json:"email"`
 	EmailVerified bool   `json:"emailVerified"`

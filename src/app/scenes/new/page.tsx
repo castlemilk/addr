@@ -173,6 +173,7 @@ export default function NewScenePage() {
               >
                 <option value="google">Google aerial</option>
                 <option value="esri">ESRI World Imagery</option>
+                <option value="apple">Apple Maps satellite</option>
               </select>
             </label>
             <label>

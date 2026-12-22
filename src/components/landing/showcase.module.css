@@ -186,3 +186,7 @@
 @media (max-width: 380px) {
   .editor figcaption button svg { display: none; }
 }
+
+.siteLinks { display:flex; gap:10px 20px; align-items:center; flex-wrap:wrap; }
+.siteLinks a { display:inline-flex; align-items:center; gap:5px; }
+.siteLinks a + a { font-size:14px; }

@@ -3,7 +3,11 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { MultiPolygon, Polygon } from "geojson";
+import type { PropertyMapping } from "./property-register";
 import type { Address } from "./geo-engine";
+import { horizontalMetres } from "./geodesy";
+import { checkPin, type SitePinCheck } from "./pin-check";
+import { compareSurroundings, surroundingsAt, type PinContext } from "./surroundings";
 import reviewedLandUse from "../../docs/mooroolbark-residential/reviewed-land-use.json";
 
 export const districtFile = path.join(
@@ -227,6 +231,73 @@ export function officialAddress(id: number): Address | null {
       o.unit,o.number,o.street,'3138' postcode FROM record r JOIN official o ON o.pfi=r.address_id
       WHERE o.active AND o.numbered AND o.pfi=? AND r.uuid=?`).get(id,"vicmap-addr-"+id) as unknown as Address) ?? null;
   } finally { db.close(); }
+}
+
+/** Compare a previously unresolved local pin without assigning the Vicmap
+ * record to it. Unit, number and street are separate fields in both sources,
+ * even where the labels use different unit conventions. */
+export function districtAlternative(address:Address,title:string,surfaceKey:string,database=file):SitePinCheck["vicmapAlternative"] {
+  if (address.state!=="VIC" || address.suburb?.toUpperCase()!=="MOOROOLBARK" || address.postcode!=="3138" ||
+    !address.street || !address.number || !existsSync(database)) return;
+  const db = new DatabaseSync(database, { readOnly:true });
+  try {
+    const rows=db.prepare(`SELECT r.address_id id,r.uuid,r.full_address,r.lat,r.lon,r.state,r.suburb,
+      o.government_property,r.property_ids,s.geometry
+      FROM local_link l JOIN official o ON o.street=? AND o.number=? AND coalesce(o.unit,'')=?
+      JOIN record r ON o.pfi=r.address_id AND r.uuid='vicmap-addr-' || o.pfi AND r.full_address=o.title
+      LEFT JOIN property p ON p.id=o.government_property LEFT JOIN surface s ON s.id=p.surface
+      WHERE l.reason='position_conflict' AND l.pfi IS NULL AND l.local_uuid=? AND l.local_id=?
+        AND l.full_address=? AND l.lat=? AND l.lon=? AND o.active AND o.numbered AND o.inside_boundary
+        AND r.suburb='MOOROOLBARK' AND r.state='VIC' LIMIT 2`)
+      .all(address.street,address.number,address.unit ?? "",address.uuid,address.id,address.full_address,address.lat,address.lon) as unknown as (Address & {government_property:string;property_ids:string;geometry:string|null})[];
+    const other=rows[0];
+    if (rows.length!==1 || other.government_property!==title || !other.geometry) return;
+    const ids=JSON.parse(other.property_ids);
+    if (!Array.isArray(ids) || ids.length!==1 || ids[0]!==title ||
+        createHash("sha256").update(other.geometry).digest("hex")!==surfaceKey) return;
+    const position=checkPin(other,[JSON.parse(other.geometry)]);
+    if(position?.relation!=="inside")return;
+    const {id,uuid,full_address:name,lon,lat}=other;
+    const distance=horizontalMetres([address.lon,address.lat],[lon,lat]);
+    return {address:{id,uuid,name,lon,lat,state:"VIC",suburb:"MOOROOLBARK",postcode:"3138"},
+      separationM:Math.round(distance*1000)/1000,edgeDistanceM:position.edgeDistanceM};
+  } finally { db.close(); }
+}
+
+// Start only from unresolved pairs in this district release. A title can be
+// repeated across units, so require an unambiguous street, number and unit
+// before running the same title, geometry and pin checks as the forward link.
+export function localConflict(address:Address,geo:DatabaseSync,database=file):Address|undefined {
+  if(!address.street || !address.number || !existsSync(database))return;
+  const db=new DatabaseSync(database,{readOnly:true});
+  try {
+    const conflicts=db.prepare("SELECT local_uuid FROM local_link WHERE reason='position_conflict' AND pfi IS NULL").all();
+    if(!conflicts.length)return;
+    const local=geo.prepare(`SELECT id,uuid,unit,number,street,suburb,state,postcode,full_address,lat,lon
+      FROM addresses WHERE uuid IN (SELECT value FROM json_each(?))
+        AND street=? AND number=? AND coalesce(unit,'')=? LIMIT 2`)
+      .all(JSON.stringify(conflicts.map(c=>c.local_uuid)),address.street,address.number,address.unit ?? "") as unknown as Address[];
+    if(local.length===1)return local[0];
+  } finally { db.close(); }
+}
+
+export async function compareDistrictPin(address:Address,mapping:PropertyMapping,local:PinContext,selectedVicmap?:PinContext):Promise<SitePinCheck|undefined> {
+  const {pinCheck,surfaceKey,propertyIds}=mapping;
+  if (pinCheck?.relation==="outside" && surfaceKey && propertyIds.length===1) {
+    try {
+      const vicmapAlternative=districtAlternative(address,propertyIds[0],surfaceKey);
+      if(vicmapAlternative){
+        if(local && vicmapAlternative.address){
+          const vicmap=selectedVicmap ?? await surroundingsAt(vicmapAlternative.address);
+          vicmapAlternative.nearby=compareSurroundings(local,vicmap);
+        }
+        return {...pinCheck,vicmapAlternative};
+      }
+    } catch {
+      // The independent local measurement survives an unavailable district release.
+    }
+  }
+  return pinCheck;
 }
 
 /** A shared street location can have several active unit or parcel records. */

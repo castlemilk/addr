@@ -1,0 +1,188 @@
+syntax = "proto3";
+
+package property.v1;
+
+import "buf/validate/validate.proto";
+import "gnostic/openapi/v3/annotations.proto";
+import "google/api/field_behavior.proto";
+import "property/v1/rainfall.proto";
+
+option go_package = "github.com/benebsworth/addr/gen/go/property/v1;propertyv1";
+
+message GetStationWindRequest {
+  option (buf.validate.message).cel = {
+    id: "station_wind.rain_date"
+    message: "Choose a gauge day or filter the historical sample, separately."
+    expression: "!has(this.rain_date) || ((!has(this.season) || this.season == 'all') && !has(this.hour) && !has(this.year) && !has(this.min_air_c))"
+  };
+
+  // The registered pin is used only to locate and order nearby stations.
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+    (gnostic.openapi.v3.property).example.yaml = "28756"
+  ];
+  // Group by local month. Summer is Dec–Feb within the selected calendar years.
+  optional string season = 2 [
+    (buf.validate.field).string = {
+      in: "all"
+      in: "summer"
+      in: "autumn"
+      in: "winter"
+      in: "spring"
+    },
+    (gnostic.openapi.v3.property).default.string = "all"
+  ];
+  // Melbourne clock hour 0–23, including daylight saving. Omit for every hour.
+  optional uint32 hour = 3 [(buf.validate.field).uint32 = {
+    gte: 0
+    lte: 23
+  }];
+  // Melbourne calendar year. Omit for the full 2020–24 sample.
+  optional uint32 year = 4 [(buf.validate.field).uint32 = {
+    gte: 2020
+    lte: 2024
+  }];
+  // Each station needs its own checked air reading at or above this threshold.
+  optional double min_air_c = 5 [(buf.validate.field).double = {
+    gte: -40
+    lte: 55
+    finite: true
+  }];
+  // Pin the source archive for a repeatable comparison.
+  optional string version = 6 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+  // Gauge day ending at 09:00 AEST. Instead of the seasonal filters, return the 24 closing
+  // observations plus the opening instant for comparison with GetRainfall. See rain_periods
+  // for coverage, which is separate from the five complete years used by the wind rose.
+  optional string rain_date = 7 [(buf.validate.field).string.pattern = "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"];
+}
+
+message GetStationWindResponse {
+  string uuid = 1;
+  uint32 address_pfi = 2;
+  double lon = 3;
+  double lat = 4;
+  string snapshot = 5;
+  string version = 6;
+  // Inclusive local dates of the seasonal sample. Gauge replay uses rain_periods separately.
+  string first = 7;
+  string last = 8;
+  string time_zone = 9;
+  string season = 10;
+  optional uint32 hour = 11;
+  optional uint32 year = 12;
+  optional double min_air_c = 13;
+  // Possible observation hours before wind quality and station air filters.
+  uint32 scheduled = 14;
+  repeated WindStation stations = 15;
+  repeated WindAgreement pairs = 16;
+  string credit = 17;
+  string source = 18;
+  string format_url = 19;
+  repeated string notes = 20;
+  optional string rain_date = 21;
+  // Only for rainDate. Index 0 is the opening instant, outside the 24 counts in stations.
+  // Indices 1–24 match GetRainfall.hours[].hour at the exact end of each gauge interval.
+  repeated WindMoment timeline = 22;
+  // Complete gauge windows offered by the station archive. Missing reports remain explicit.
+  // A date can be present here even when the separate rainfall archive has no data for it.
+  repeated RainPeriod rain_periods = 23;
+}
+
+message WindMoment {
+  uint32 step = 1;
+  // Same instant in fixed UTC+10 and Melbourne local time. Both include the UTC offset.
+  string gauge_time = 2;
+  string local_time = 3;
+  repeated WindReading readings = 4;
+}
+
+message WindReading {
+  string station_id = 1;
+  // directional, calm, missing (no report) or rejected (unusable wind pair).
+  string status = 2;
+  // Only directional winds have a bearing. North is zero. Explicit calm has zero speed.
+  optional uint32 from_degrees = 3;
+  optional double speed_kmh = 4;
+  // Air can be available independently of a rejected wind observation.
+  optional double air_c = 5;
+}
+
+message WindStation {
+  string id = 1;
+  string name = 2;
+  string source_name = 3;
+  double lat = 4;
+  double lon = 5;
+  double elevation_m = 6;
+  double distance_m = 7;
+  // Hours with no station report.
+  uint32 missing = 8;
+  // Present but no usable wind observation.
+  uint32 rejected = 9;
+  // Usable winds excluded by the air filter because temperature is missing or suspect.
+  uint32 missing_air = 10;
+  // Usable winds below the selected minimum station air temperature.
+  uint32 below_minimum = 11;
+  // All qualifying winds including calm. Divide sector counts by this denominator when positive.
+  uint32 count = 12;
+  uint32 calm = 13;
+  repeated WindSector sectors = 14;
+  // Checked air readings at the qualifying hours only. Omitted when none exist.
+  optional WindAir air = 15;
+  repeated WindSource sources = 16;
+  // Coordinates and elevation use the Bureau record for the selected period. Distance is approximate.
+  WindLocation location = 17 [(google.api.field_behavior) = REQUIRED];
+}
+
+message WindLocation {
+  string bureau_id = 1;
+  // Publication date when stated on the Bureau station information sheet.
+  string compiled = 2;
+  string url = 3;
+  // Preserve the separate position published in NOAA's annual CSVs for comparison.
+  double csv_lat = 4;
+  double csv_lon = 5;
+  double csv_elevation_m = 6;
+  // Explain any historical match or difference between sources for this gauge period.
+  optional string note = 7;
+  // True when the older site identity is inferred from dates, location and elevation.
+  bool inferred = 8;
+}
+
+message WindSector {
+  // Direction the wind comes from. Nearest of eight bearings clockwise from true north.
+  uint32 bearing = 1;
+  uint32 count = 2;
+  // Number of non-calm winds in each speed band in km/h. Upper bounds are exclusive.
+  uint32 under_10 = 3;
+  uint32 from_10 = 4;
+  uint32 from_20 = 5;
+  uint32 from_30 = 6;
+}
+
+message WindAir {
+  uint32 count = 1;
+  double mean_c = 2;
+  double low_c = 3;
+  double high_c = 4;
+}
+
+message WindAgreement {
+  string station_a = 1;
+  string station_b = 2;
+  // Exact same UTC hour, both qualifying at their own stations.
+  uint32 both = 3;
+  uint32 both_calm = 4;
+  uint32 both_directional = 5;
+  // Subsets of bothDirectional. Opposite means four sectors apart.
+  uint32 same_sector = 6;
+  uint32 opposite_sector = 7;
+}
+
+message WindSource {
+  // The 2019 UTC file supplies the beginning of the first local day.
+  uint32 year = 1;
+  string url = 2;
+  string sha256 = 3;
+}

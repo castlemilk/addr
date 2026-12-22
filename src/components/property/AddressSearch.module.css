@@ -41,40 +41,56 @@
 .field button { display: inline-flex; justify-content: center; align-items: center; cursor: pointer; }
 .clear { width: 32px; height: 32px; border-radius: 6px; }
 .clear:hover { background: var(--hover); }
+.hero { container-type: inline-size; }
 .hero .field { height: 64px; border-radius: 13px; padding: 7px 7px 7px 19px; gap: 12px; box-shadow: 0 5px 18px #113e3510, 0 1px 3px #113e350a; }
 .hero .field input { font-size: 16px; }
 .submit { height: 100%; padding: 0 18px; border-radius: 8px; background: var(--accent); color: white; font-weight: 580; gap: 12px; font-size: 15px; }
 .submit:hover { background: #005248; }
+@container (max-width: 414px) {
+  .submit { width: 46px; padding: 0; }
+  .submit span { display: none; }
+}
+@container (max-width: 320px) {
+  .field input::placeholder { font-size: 13px; }
+}
 .popup {
   position: absolute; inset: calc(100% + 6px) 0 auto;
   background: var(--paper); border: 1px solid var(--border); border-radius: 10px;
   overflow: hidden; box-shadow: 0 12px 26px #0f372b20;
 }
 .popup ul { max-height: min(424px, 52dvh); overflow-y: auto; overscroll-behavior: contain; }
-.popup li { cursor: pointer; display: flex; align-items: center; gap: 13px; padding: 10px 14px; }
+.popup [role=option] { color:inherit; text-decoration:none; cursor: pointer; display: flex; align-items: center; gap: 13px; padding: 10px 14px; }
 .popup li + li { border-top: 1px solid var(--border); }
 @media (min-width: 761px) {
-  .hero .popup li { padding-block: 7px; }
+  .hero .popup [role=option] { padding-block: 7px; }
   .hero .popup ul { max-height: min(302px, 36dvh); }
 }
-.popup li:hover, .popup li[aria-selected=true] { background: var(--hover); }
-.popup li[aria-selected=true] { box-shadow: inset 3px 0 var(--accent); }
-.popup li svg { flex: none; color: var(--accent); }
+.popup [role=option]:hover, .popup [role=option][aria-selected=true] { text-decoration:none; background: var(--hover); }
+.popup [role=option][aria-selected=true] { box-shadow: inset 3px 0 var(--accent); }
+.popup [role=option] svg { flex: none; color: var(--accent); }
 .identity { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .plan {
   display: grid; place-items: center; flex:none; width: 52px; height: 52px; color: var(--accent);
   border-radius: 7px; background-color:color-mix(in srgb,var(--lot) 24%,var(--paper)); overflow: hidden;
 }
+.plan > [data-scene] { position:relative; width:100%; height:100%; }
+.plan > [data-scene] img { object-fit:cover; object-position:70% center; }
 .plan svg[data-preview] { width:100%; height:100%; }
+.popup .position { font-weight:600; font-variant-numeric:tabular-nums; color:var(--ink); }
+.popup .position[data-pin-position="outside"] { color:#985700; }
+.dark .popup .position[data-pin-position="outside"] { color:#f9c980; }
 .popup .facts { color:var(--accent); font-variant-numeric:tabular-nums; }
 .popup .distance { white-space: nowrap; font-variant-numeric:tabular-nums; }
 .arrow { opacity:.45; }
-.popup li:is(:hover,[aria-selected=true]) .arrow {opacity:1;}
+.popup [role=option]:is(:hover,[aria-selected=true]) .arrow {opacity:1;}
 .group { padding:11px 15px 5px; font-weight:540; font-size:13px; line-height:1.45; color:var(--secondary); }
 .popup strong, .popup small { display: block; }
 .popup strong { font-size: 14px; font-weight: 570; line-height: 1.35; }
 .popup small { font-size: 12px; color: var(--secondary); margin-top: 2px; }
 .state { padding: 14px; font-size: 14px; line-height: 1.5; }
+.failure { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;margin-block:-6px }
+.failure button { display:inline-flex;align-items:center;gap:6px;min-height:42px;padding-inline:12px;border-radius:8px;background:var(--hover);color:var(--accent);font-weight:620 }
+.failure button:hover { text-decoration:underline;text-underline-offset:3px }
 @media (prefers-reduced-motion: no-preference) {
   .spinner { animation: wait 1s linear infinite; }
   @keyframes wait { to { transform: rotate(360deg); } }
@@ -85,7 +101,7 @@
   .submit { width: 42px; padding: 0; }
   .submit span, .spinner { display: none; }
   .popup ul { max-height:min(322px,43dvh); }
-  .popup li { padding:9px 10px; gap:10px; }
+  .popup [role=option] { padding:9px 10px; gap:10px; }
   .plan { width:42px; height:46px; }
-  .popup li .arrow { display:none; }
+  .popup [role=option] .arrow { display:none; }
 }

@@ -1,11 +1,12 @@
 // Offline browser journey through the local register, district and navigation map.
 // Requires both street and explorer snapshots. Never submits a scene or a human review.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
+import { browserDownloads } from "./browser-downloads.mjs";
 import puppeteer from "puppeteer-core";
+import { graphicsArgs } from "./browser-graphics.mjs";
 
 const base = process.env.APP_URL || "http://127.0.0.1:3008";
 const output = process.env.SHOT_DIR || path.join(tmpdir(),"addr-explorer");
@@ -18,7 +19,7 @@ const district = "/explore?view=area&suburb=MOOROOLBARK-VICMAP&metric=strip";
 const browser = await puppeteer.launch({
   executablePath:process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   headless:true, protocolTimeout:Math.max(timeout,180000),
-  args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"],
+  args:graphicsArgs(),
 });
 const page = await browser.newPage();
 const errors = [];
@@ -26,8 +27,7 @@ page.on("pageerror",error=>errors.push(error.message));
 page.setDefaultTimeout(timeout);
 mkdirSync(output,{recursive:true});
 const downloads = mkdtempSync(path.join(tmpdir(),"addr-downloads-"));
-const cdp = await page.createCDPSession();
-await cdp.send("Page.setDownloadBehavior",{behavior:"allow",downloadPath:downloads});
+const file = await browserDownloads(browser,downloads,timeout);
 const visit = route=>page.goto(base+route,{waitUntil:"domcontentloaded"});
 const shown = selector=>page.waitForSelector(selector,{visible:true});
 const click = async selector=>{await shown(selector);await page.click(selector);};
@@ -47,14 +47,6 @@ async function property(title) {
   await page.waitForFunction(title=>document.querySelector(".ex-board") &&
     document.querySelector(".ex-title h1")?.textContent.includes(title) && !document.querySelector(".ex-status"),{},title);
   assert.equal(await count("main [role=alert]"),0);
-}
-async function file(name) {
-  const filename = path.join(downloads,name);
-  for (let i=0;i<120;i++) {
-    if (existsSync(filename)) return readFileSync(filename,"utf8");
-    await delay(100);
-  }
-  throw Error("Missing download "+name);
 }
 async function addressInput(value) {
   const input='input[role="combobox"]';
@@ -108,12 +100,10 @@ try {
   await click(".ex-back");
   await page.type('input[aria-label="Filter features"]',"Vicmap Tree Urban");
   assert.equal(await count(".ex-table tbody tr"),6);
-  await click(".ex-downloads button:first-child");
-  const csv=await file("addr-29790.csv");
+  const csv=await file("addr-29790.csv",()=>click(".ex-downloads button:first-child"));
   assert.equal(csv.trim().split("\r\n").length,7);
   assert(csv.includes(uuid));
-  await click(".ex-downloads button:last-child");
-  const geo=JSON.parse(await file("addr-29790.geojson"));
+  const geo=JSON.parse(await file("addr-29790.geojson",()=>click(".ex-downloads button:last-child")));
   assert.equal(geo.features.length,6);
   assert(geo.features.every(f=>f.geometry.type==="Point" && f.properties.addressUuid===uuid &&
     Math.abs(f.geometry.coordinates[0]-145.3125)<.001 && Math.abs(f.geometry.coordinates[1]+37.79044)<.001));
@@ -169,8 +159,7 @@ try {
   await shown(".ex-result");
   assert.equal(new URL(page.url()).searchParams.get("suburb"),"MOOROOLBARK");
   assert.match(await page.$eval(".ex-result",el=>el.href),/metric=solar/);
-  await click(".ex-records button.ex-btn");
-  const solarCsv = await file("addr-mooroolbark-solar.csv");
+  const solarCsv = await file("addr-mooroolbark-solar.csv",()=>click(".ex-records button.ex-btn"));
   const solarRows = Number((await text(".ex-records h2 span")).replaceAll(",",""));
   assert(solarRows>15);
   assert.equal(solarCsv.trim().split("\r\n").length,solarRows+1);
@@ -225,7 +214,10 @@ try {
   assert.match(await page.$eval(".ex-result",link=>link.href),/vicmap-addr-50998190/);
   await click(".ex-header nav button");
   await property("32 Sheldon Avenue");
-  const districtMap = new URL(await page.$eval(".ex-header nav a",a=>a.href));
+  const districtMap = new URL(await page.$eval('.ex-header nav a[href^="/map"]',a=>a.href));
+  const siteLink = new URL(await page.$eval('.ex-header nav .ex-site-link',a=>a.href));
+  assert.equal(siteLink.searchParams.get("view"),"sites");
+  assert.equal(siteLink.searchParams.get("site"),"vicmap-addr-50998190");
   assert.equal(districtMap.pathname,"/map");
   assert.equal(districtMap.searchParams.get("addressUuid"),"vicmap-addr-50998190");
   assert.equal(new URL(page.url()).searchParams.get("addressUuid"),"vicmap-addr-50998190");
@@ -258,12 +250,15 @@ try {
   await shot("phone-comparison");
   await page.setViewport({width:1380,height:970});
   await visit(map);
-  await shown(".property-explore input");
+  await shown('input[name="nature_strip"]');
   await waitMap(false);
-  await click(".property-explore input");
+  await click('input[name="nature_strip"]');
   await waitMap(true);
   assert.equal(new URL(page.url()).searchParams.get("street"),"1");
-  assert.match(await page.$eval(".property-explore a",el=>el.href),/layer=street/);
+  const streetLink = new URL(await page.$eval('input[name="nature_strip"]',el=>el.closest(".property-explore").querySelector("a").href));
+  assert.equal(streetLink.pathname,"/explore");
+  assert.equal(streetLink.searchParams.get("addressUuid"),uuid);
+  assert.equal(streetLink.searchParams.get("layer"),"street");
   await shot("map-3d");
   await click('button[aria-label="Switch to 2D"]');
   await page.waitForFunction(()=>window.__addrMap?.getPitch()===0);
@@ -283,16 +278,54 @@ try {
   await shot("map-2d");
   await click('.maplibregl-popup-content a[href*="/explore?"]');
   await property("27 Cambridge Road");
-  await click(".ex-header nav a");
+  await click('.ex-header nav a[href^="/map"]');
   await waitMap(true);
-  assert(await page.$eval(".property-explore input",el=>el.checked));
+  assert(await page.$eval('input[name="nature_strip"]',el=>el.checked));
   await page.reload({waitUntil:"domcontentloaded"});
   await waitMap(true);
-  await click(".property-explore input");
+  await click('input[name="nature_strip"]');
   await waitMap(false);
   assert(!new URL(page.url()).searchParams.has("street"));
   assert.deepEqual(errors,[]);
   console.log("Passed phone layouts, 3D and 2D map visibility, popup, return link and reload.");
+  // Start at the selected map record, then return without letting the
+  // example address or a district record silently replace that selection.
+  await click('.property-explore a[href*="view=design"]');
+  await shown('main canvas[aria-label^="Interactive site"]');
+  assert.match(await text("main h1"),/27 Cambridge Road/);
+  assert.equal(new URL(page.url()).searchParams.get("addressUuid"),uuid);
+  await click('.ex-header nav a[href^="/map"]');
+  await waitMap(false);
+  assert.equal(new URL(page.url()).searchParams.get("addressUuid"),uuid);
+  console.log("Passed map to site design and back on the selected record.");
+  await shown(".property-studies");
+  const heatAvailable=!!await page.$('.property-studies a[href*="theme=heat"]');
+  if (process.env.ADDR_EXPECT_HEAT==="1") assert(heatAvailable);
+  for (const [route,result] of [
+    ["tool=storms","[data-storm], main [role=alert]"],
+    ...(heatAvailable ? [["theme=heat",'[data-heat-site="50999467"]']] : []),
+    ["scenario=heat",'[data-hours="addedShade"]'],
+    ["scenario=wind","[data-result=wind]"],
+  ]) {
+    await click('.property-studies a[href*="'+route+'"]');
+    await shown(result);
+    const params=new URL(page.url()).searchParams;
+    assert.equal(params.get("addressUuid")??params.get("site"),uuid,route);
+    if (route==="tool=storms") {
+      assert.equal(params.get("through"),"8");
+      if (await page.$("[data-storm]")) {
+        assert.equal(await page.$eval('[aria-label="Select gauge hour"]',el=>el.value),"8");
+        assert.match(await text("[data-storm]"),/41\.8 mm/);
+      } else {
+        assert.notEqual(process.env.ADDR_EXPECT_RAINFALL,"1");
+        assert.match(await text("main [role=alert]"),/Recorded rain unavailable/);
+      }
+    }
+    await page.goBack({waitUntil:"domcontentloaded"});
+    await shown(".property-studies");
+    assert.equal(new URL(page.url()).searchParams.get("addressUuid"),uuid);
+  }
+  console.log("Passed weather and shade links from the map and return to the selected property.");
   for (const start of ["map","home"]) {
     if (start==="home") await visit("/");
     await addressInput("32 Sheldon");
@@ -300,6 +333,11 @@ try {
       && document.querySelector(".property-estimates")?.textContent.includes("155.9 m²"));
     assert.equal(new URL(page.url()).pathname,"/map");
     assert.equal(new URL(page.url()).searchParams.get("addressUuid"),"vicmap-addr-50998190");
+    await shown(".property-studies");
+    assert(await page.$$eval(".property-studies a",links=>links.every(a=>{
+      const q=new URL(a.href).searchParams;
+      return (q.get("addressUuid")??q.get("site"))==="vicmap-addr-50998190";
+    })));
     await waitMap(false);
   }
   console.log("Passed district-only search from the navigation map and landing page.");

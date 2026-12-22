@@ -3,6 +3,13 @@
 @import "leaflet/dist/leaflet.css";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
+/* Shared by the landing page and the application header. */
+.addr-weekly-alert { background:#005f53;color:white;font:550 14px/1.4 var(--font-geist-sans),system-ui,sans-serif }
+.addr-weekly-alert a { display:flex;align-items:center;justify-content:center;padding:11px 16px;gap:12px;color:inherit;text-decoration:none }
+.addr-weekly-alert a:focus-visible { outline:2px solid white;outline-offset:-4px }
+.addr-weekly-alert a:hover strong { text-decoration:underline;text-underline-offset:3px }
+.addr-weekly-alert svg { flex-shrink:0 }
+
 .building-address-summary { margin: 12px 0; padding: 12px 14px; border: 1px solid #2d4255; border-radius: 8px; background: #101f2e; font-size: 13px; color: #b6c8d8; }
 .building-address-summary > strong { color: #84dcda; font-size: 12px; }
 .building-address-summary p { margin: 6px 0; line-height: 1.5; }
@@ -26,6 +33,11 @@
 :root {
   --background: #0f172a;
   --foreground: #f8fafc;
+  /* Shared by the report, Explorer and both inline photo comparisons. */
+  --addr-photo-surface: #10282d;
+  --addr-photo-control: #19373b;
+  --addr-photo-earlier: #ffcd7a;
+  --addr-photo-later: #a4f1d6;
 }
 
 body {

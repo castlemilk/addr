@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
+import { graphicsArgs, mapReady } from "./browser-graphics.mjs";
 
 const base = process.env.APP_URL || "http://127.0.0.1:3008";
 const timeout = Number(process.env.ADDR_VERIFY_TIMEOUT_MS) || 90000;
@@ -14,7 +15,7 @@ const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   headless: true,
   protocolTimeout: Math.max(timeout, 180000),
-  args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  args: ["--no-sandbox", ...graphicsArgs()],
 });
 const page = await browser.newPage();
 page.setDefaultTimeout(timeout);
@@ -25,10 +26,7 @@ const wait = selector => page.waitForSelector(selector, { visible: true });
 const click = async selector => { await wait(selector); await page.click(selector); };
 const search = 'input[role="combobox"]';
 const studio = 'dialog.studio[open]';
-const waitForMap = () => page.waitForFunction(() => {
-  const map = window.__addrMap;
-  return map?.isStyleLoaded() && !!map.getLayer("selected-property-lines") && !map.isMoving();
-});
+const waitForMap = () => page.waitForFunction(mapReady);
 const activeId = async () => new URL(page.url()).searchParams.get("address");
 const addressText = async () => page.$eval('[aria-label="Selected address"] h1', el => el.title || el.textContent);
 const button = label => `button[aria-label="${label}"]`;
@@ -399,7 +397,7 @@ try {
   const beforeCapture = await camera();
   await click(".map-review");
   await wait(".map-edit-toolbar");
-  await page.waitForFunction(() => window.__addrMap.getPitch() === 0 && window.__addrMap.isStyleLoaded());
+  await page.waitForFunction(mapReady, {}, {property:false,flat:true});
   const tiny = await page.$eval(".maplibregl-canvas", node => {
     const box = node.getBoundingClientRect();
     return [box.x + box.width / 2, box.y + box.height / 2];
@@ -438,7 +436,7 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no horizontal page scroll on phone");
   await page.tap(".map-review");
   await wait(".map-edit-toolbar");
-  await page.waitForFunction(() => window.__addrMap.getPitch() === 0 && window.__addrMap.isStyleLoaded());
+  await page.waitForFunction(mapReady, {}, {property:false,flat:true});
   const [x, y] = await page.$eval(".maplibregl-canvas", node => {
     const bounds = node.getBoundingClientRect();
     return [bounds.x + bounds.width / 2, bounds.y + bounds.height / 2];

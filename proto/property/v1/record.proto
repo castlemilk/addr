@@ -1,0 +1,292 @@
+syntax = "proto3";
+
+package property.v1;
+
+import "buf/validate/validate.proto";
+import "gnostic/openapi/v3/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/struct.proto";
+import "property/v1/evidence.proto";
+
+option go_package = "github.com/benebsworth/addr/gen/go/property/v1;propertyv1";
+
+message GetPropertyRecordRequest {
+  // Exact uuid, Vicmap address key or positive local ID.
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+    (gnostic.openapi.v3.property).example.yaml = "29790"
+  ];
+  // Optional dimension ID from the first response.
+  optional string dimension = 2 [(buf.validate.field).string.pattern = "^[a-z][a-z0-9-]{0,39}$"];
+  // Return only matching, shared and approved observations.
+  optional bool reviewed_only = 3 [(gnostic.openapi.v3.property).default.boolean = false];
+  // Include the source shape and any separately observed position or shape in WGS84.
+  optional bool include_geometry = 4 [(gnostic.openapi.v3.property).default.boolean = false];
+  // Maximum results. Large geometry may shorten a page. Follow page.nextOffset with version.
+  optional uint32 limit = 5 [
+    (buf.validate.field).uint32 = {
+      gte: 1
+      lte: 4096
+    },
+    (gnostic.openapi.v3.property).default.number = 50
+  ];
+  optional uint32 offset = 6 [
+    (buf.validate.field).uint32.gte = 0,
+    (gnostic.openapi.v3.property).default.number = 0
+  ];
+  // Pin the returned version when paging. Restart if the source or approved readings change.
+  optional string version = 7 [(buf.validate.field).string.pattern = "^[a-f0-9]{32}$"];
+}
+
+message RecordDimension {
+  string id = 1;
+  string name = 2;
+  uint32 total = 3;
+  uint32 measured = 4;
+  uint32 reviewed = 5;
+}
+
+// Opt-in reading from a saved, human-reviewed Fieldwork revision. No private text, authors or drafts.
+message ReviewedReading {
+  string value = 1;
+  string method = 2;
+  string observed_on = 3;
+  uint32 revision = 4;
+  bool confirmed = 5;
+  optional google.protobuf.Struct geometry = 6;
+}
+
+message PropertyReading {
+  string key = 1;
+  string dimension = 2;
+  string subject = 3;
+  string label = 4;
+  // number, integer, text or boolean. All values are strings so source codes retain leading zeros.
+  string kind = 5;
+  string unit = 6;
+  // Absence indicates a gap in source coverage. Zero is a real reading.
+  optional string original = 7;
+  string source = 8;
+  // Fingerprint of this field's source, address, location, value and units.
+  string version = 9;
+  optional double minimum = 10;
+  optional double maximum = 11;
+  optional google.protobuf.Struct geometry = 12;
+  optional ReviewedReading reviewed = 13;
+  // Effective value after an explicit human application. Original always stays intact.
+  optional AppliedValue applied = 14;
+}
+
+message GetPropertyRecordResponse {
+  Address address = 1 [(google.api.field_behavior) = REQUIRED];
+  string version = 2 [(google.api.field_behavior) = REQUIRED];
+  // "connected", "unavailable" or "disabled". A failed reader never reports a successful review.
+  string fieldwork = 3 [(google.api.field_behavior) = REQUIRED];
+  repeated RecordDimension dimensions = 4;
+  repeated PropertyReading readings = 5;
+  Page page = 6 [(google.api.field_behavior) = REQUIRED];
+  string attribution = 7;
+  repeated string notes = 8;
+  optional PropertyIdentity identity = 9;
+}
+
+message QueryPropertyQualityRequest {
+  // One installed locality. The response lists the other choices.
+  optional string suburb = 1 [
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 80
+      pattern: "\\S"
+    },
+    (gnostic.openapi.v3.property).default.string = "MOOROOLBARK"
+  ];
+  // An ID from the catalogue metrics.
+  optional string metric = 2 [
+    (buf.validate.field).string = {
+      in: "strip"
+      in: "frontage"
+      in: "width"
+      in: "remaining"
+      in: "green"
+      in: "dark"
+      in: "streetTrees"
+      in: "paths"
+      in: "crossings"
+      in: "planningOverlap"
+      in: "grade"
+      in: "relief"
+      in: "elevation"
+      in: "lot"
+      in: "buildings"
+      in: "built"
+      in: "aerialRoof"
+      in: "savedRoof"
+      in: "crowns"
+      in: "canopy"
+      in: "survey"
+      in: "solar"
+      in: "pool"
+    },
+    (gnostic.openapi.v3.property).default.string = "width"
+  ];
+  // Filter by a source signal. Blank differs from an observed zero.
+  optional string signal = 3 [
+    (buf.validate.field).string = {
+      in: "all"
+      in: "linked"
+      in: "review"
+      in: "missing"
+      in: "outlier"
+      in: "conflict"
+    },
+    (gnostic.openapi.v3.property).default.string = "all"
+  ];
+  optional uint32 limit = 4 [
+    (buf.validate.field).uint32 = {
+      gte: 1
+      lte: 2500
+    },
+    (gnostic.openapi.v3.property).default.number = 50
+  ];
+  optional uint32 offset = 5 [
+    (buf.validate.field).uint32.gte = 0,
+    (gnostic.openapi.v3.property).default.number = 0
+  ];
+  optional string version = 6 [(buf.validate.field).string.pattern = "^[a-f0-9]{32}$"];
+}
+
+message QualityDifference {
+  string key = 1;
+  double local = 2;
+  double district = 3;
+  string unit = 4;
+}
+
+// Coverage of a single comparison before pagination or signal filtering.
+// A missing measurement on either side excludes the pair from this count.
+message QualityComparison {
+  string key = 1;
+  uint32 compared = 2;
+  uint32 conflicts = 3;
+}
+
+message QualityAddress {
+  string uuid = 1;
+  string name = 2;
+  double lon = 3;
+  double lat = 4;
+  string state = 5;
+  string reason = 6;
+  optional string peer_uuid = 7;
+  optional string peer_name = 8;
+  optional double value = 9;
+  optional double peer_value = 10;
+  bool outlier = 11;
+  repeated QualityDifference differences = 12;
+  string group_id = 13;
+  // Opaque identifier for the exact lot geometry in PropertyIdentity.
+  // Multiple address groups can share it. Unresolved matches omit it.
+  optional string site_group = 14;
+}
+
+message QueryPropertyQualityResponse {
+  string version = 1 [(google.api.field_behavior) = REQUIRED];
+  string suburb = 2;
+  repeated string suburbs = 3;
+  string metric = 4;
+  string label = 5;
+  string unit = 6;
+  uint32 addresses = 7;
+  uint32 records = 8;
+  uint32 linked = 9;
+  uint32 review = 10;
+  uint32 missing = 11;
+  uint32 outliers = 12;
+  uint32 conflicts = 13;
+  optional double lower = 14;
+  optional double upper = 15;
+  Page page = 16 [(google.api.field_behavior) = REQUIRED];
+  repeated QualityAddress rows = 17;
+  repeated string notes = 18;
+  string attribution = 19;
+  // Each entry counts only linked addresses with two comparable values.
+  // An address may disagree on several fields but contributes once to conflicts.
+  repeated QualityComparison comparisons = 20;
+}
+
+message QueryMeasurementSitesRequest {
+  // One installed suburb.
+  optional string suburb = 1 [
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 80
+      pattern: "\\S"
+    },
+    (gnostic.openapi.v3.property).default.string = "MOOROOLBARK"
+  ];
+  // Choose a site-level measurement distinct from the selection criteria.
+  optional string metric = 2 [
+    (buf.validate.field).string = {
+      in: "width"
+      in: "frontage"
+      in: "strip"
+      in: "buildings"
+      in: "crowns"
+      in: "canopy"
+    },
+    (gnostic.openapi.v3.property).default.string = "width"
+  ];
+  optional uint32 limit = 3 [
+    (buf.validate.field).uint32 = {
+      gte: 1
+      lte: 64
+    },
+    (gnostic.openapi.v3.property).default.number = 12
+  ];
+  optional uint32 offset = 4 [
+    (buf.validate.field).uint32.gte = 0,
+    (gnostic.openapi.v3.property).default.number = 0
+  ];
+  optional string version = 5 [(buf.validate.field).string.pattern = "^[a-f0-9]{32}$"];
+}
+
+message MeasurementSite {
+  // Representative address with the selected measurement.
+  string uuid = 1;
+  string name = 2;
+  string site_group = 3;
+  // All resolved register entries at this site, including the representative.
+  repeated string members = 4;
+  // One of shared, partial, flat or slope. Used for selection only.
+  string stratum = 5;
+}
+
+message QueryMeasurementSitesResponse {
+  string version = 1 [(google.api.field_behavior) = REQUIRED];
+  string suburb = 2;
+  string metric = 3;
+  string label = 4;
+  string unit = 5;
+  // Site counts before paging and before any private local exclusions.
+  map<string, uint32> counts = 6;
+  Page page = 7 [(google.api.field_behavior) = REQUIRED];
+  repeated MeasurementSite rows = 8;
+  repeated string notes = 9;
+  string attribution = 10;
+}
+
+message ListMeasurementAreasRequest {}
+
+message MeasurementArea {
+  string suburb = 1;
+  // Distinct outlines with a numeric source reading, keyed by measurement.
+  // Missing keys have no coverage. Includes zero readings and unresolved pins.
+  map<string, uint32> counts = 2;
+}
+
+message ListMeasurementAreasResponse {
+  repeated MeasurementArea areas = 1;
+  repeated string notes = 2;
+  string attribution = 3;
+}

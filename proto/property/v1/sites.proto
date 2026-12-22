@@ -1,0 +1,944 @@
+syntax = "proto3";
+
+package property.v1;
+
+import "buf/validate/validate.proto";
+import "gnostic/openapi/v3/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/wrappers.proto";
+import "property/v1/evidence.proto";
+
+option go_package = "github.com/benebsworth/addr/gen/go/property/v1;propertyv1";
+
+message QuerySitesRequest {
+  option (buf.validate.message).cel = {
+    id: "sites.hydro_filter"
+    message: "Choose a Vicmap Hydro layer before setting a distance or version."
+    expression: "has(this.hydro_layer) || !(has(this.max_hydro_distance_m) || has(this.hydro_version))"
+  };
+
+  option (buf.validate.message).cel = {
+    id: "sites.region"
+    message: "Choose a bounding box or a polygon."
+    expression: "!has(this.bbox) || !has(this.polygon)"
+  };
+
+  option (buf.validate.message).cel = {
+    id: "sites.control"
+    message: "Choose a planning code before setting minimum site coverage."
+    expression: "!has(this.min_control_percent) || has(this.planning_code)"
+  };
+
+  option (buf.validate.message).cel = {
+    id: "sites.control_preview"
+    message: "Choose a planning code to draw control clips."
+    expression: "this.overview != 'control' || has(this.planning_code)"
+  };
+
+  option (buf.validate.message).cel = {
+    id: "sites.utility_layer"
+    message: "Choose a mapped utility line layer before setting an inset test or pinning the utility file."
+    expression: "has(this.utility_layer) || (!has(this.utility_inset) && !has(this.utility_digest))"
+  };
+
+  option (buf.validate.message).cel = {
+    id: "sites.water_distance"
+    message: "Choose a water layer before setting a maximum distance."
+    expression: "!has(this.max_water_distance_m) || has(this.water_layer)"
+  };
+
+  option (buf.validate.message).cel = {
+    id: "sites.drainage"
+    message: "Choose a catchment or nearby water filter before pinning the drainage map."
+    expression: "!has(this.drainage_version) || has(this.catchment_code) || has(this.catchment_split) || has(this.water_layer)"
+  };
+
+  option (buf.validate.message).cel = {
+    id: "sites.sewer"
+    message: "Choose a sewer review filter when pinning the local sewer check."
+    expression: "!has(this.sewer_version) || has(this.sewer_review)"
+  };
+
+  option (buf.validate.message).cel = {
+    id: "sites.photos"
+    message: "Choose a photo overlap or review filter when pinning the photo archive."
+    expression: "!has(this.photo_version) || has(this.min_photo_percent) || has(this.photo_review)"
+  };
+
+  option (buf.validate.message).cel = {
+    id: "sites.heat"
+    message: "Use a heat filter or heatScope=all to pin the neighbourhood heat layer."
+    expression: "!has(this.heat_version) || has(this.heat_scope) || has(this.min_heat_c) || has(this.block_trees_below) || has(this.heat_block)"
+  };
+
+  option (buf.validate.message).cel = {
+    id: "sites.heat_gap"
+    message: "Unmapped pins cannot be filtered by a block or its readings."
+    expression: "this.heat_scope != 'unmapped' || !(has(this.min_heat_c) || has(this.block_trees_below) || has(this.heat_block))"
+  };
+
+  // WGS84 west,south,east,north. A boundary touch alone does not select a site.
+  // Both spatial filters return whole-site measurements and extra areas inside the drawing.
+  optional string bbox = 1 [
+    (buf.validate.field).string = {
+      min_len: 7
+      max_len: 100
+    },
+    (gnostic.openapi.v3.property).example.yaml = "145.31,-37.795,145.32,-37.78"
+  ];
+  // A JSON array of 3–64 longitude,latitude pairs. Simple exterior ring, closing point optional.
+  optional string polygon = 2 [(buf.validate.field).string = {
+    min_len: 13
+    max_len: 3200
+  }];
+  // Positive lot intersections. Either, both, only, different and neither require both sources.
+  optional string flood = 3 [(buf.validate.field).string = {
+    in: "planning"
+    in: "study"
+    in: "both"
+    in: "either"
+    in: "planningOnly"
+    in: "studyOnly"
+    in: "different"
+    in: "neither"
+  }];
+  // Study hit, miss and unknown apply only on lots with a study intersection.
+  optional string building = 4 [(buf.validate.field).string = {
+    in: "supported"
+    in: "unknown"
+    in: "studyHit"
+    in: "studyMiss"
+    in: "studyUnknown"
+    in: "planningHit"
+  }];
+  // Inclusive minimum slope in percent.
+  optional double min_grade = 5 [(buf.validate.field).double = {
+    finite: true
+    gte: 0
+    lte: 1000
+  }];
+  // Strict upper bound in percent. Missing tree scans do not count as zero.
+  optional double canopy_below = 6 [(buf.validate.field).double = {
+    finite: true
+    gt: 0
+    lte: 100
+  }];
+  // Partial means that only some frontage segments have strip estimates.
+  optional string strip = 7 [(buf.validate.field).string = {
+    in: "estimated"
+    in: "partial"
+    in: "missing"
+    in: "trail"
+  }];
+  // Evidence checks. Trees compares zero detected canopy against at least five survey points.
+  // Boundary requires 100 m² of study intersection with an unconfirmed cross-boundary candidate.
+  optional string review = 8 [(buf.validate.field).string = {
+    in: "trees"
+    in: "boundary"
+    in: "tiny"
+    in: "nested"
+    in: "shared"
+  }];
+  // Require this release version. A different installed release fails the read.
+  optional string snapshot = 9 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+  // Opaque continuation from nextCursor, bound to this release and selection.
+  optional string cursor = 10 [(buf.validate.field).string.pattern = "^[1-9][0-9]{0,7}[.][0-9a-f]{24}$"];
+  optional uint32 limit = 11 [
+    (buf.validate.field).uint32 = {
+      gte: 1
+      lte: 250
+    },
+    (gnostic.openapi.v3.property).default.number = 25
+  ];
+  // Include original WGS84 lot or lot and evidence geometry on this page.
+  optional string geometry = 12 [(buf.validate.field).string = {
+    in: "lot"
+    in: "all"
+  }];
+  // Return IDs, compact display outlines with roads, or evidence clips across all pages.
+  // Control returns matched IDs and preview clips of only the selected planningCode.
+  optional string overview = 13 [(buf.validate.field).string = {
+    in: "ids"
+    in: "map"
+    in: "clips"
+    in: "control"
+  }];
+  // Ground coverage at the first linked address. Lot includes buffered and
+  // lotOnly. Buffered verifies terrain only. Other scenario inputs may be absent.
+  optional string ground = 14 [(buf.validate.field).string = {
+    in: "lot"
+    in: "buffered"
+    in: "lotOnly"
+    in: "slopeOnly"
+    in: "missing"
+  }];
+  // Inclusive minimum estimated nature strip width, in metres. Requires a measurement.
+  optional double min_strip_width = 15 [(buf.validate.field).double = {
+    finite: true
+    gte: 0
+  }];
+  // Exact code from planning.options, including zones, overlays, BPA or VHR.
+  // Select sites with any positive mapped area unless a higher minimum is given.
+  optional string planning_code = 16 [
+    (buf.validate.field).string.pattern = "^[A-Z][A-Z0-9]{0,23}$",
+    (gnostic.openapi.v3.property).example.yaml = "SBO"
+  ];
+  // Inclusive percentage of the whole site, independent of any spatial filter.
+  // Requires planningCode. Set 1 to omit intersections smaller than one percent.
+  optional double min_control_percent = 17 [(buf.validate.field).double = {
+    finite: true
+    gte: 0
+    lte: 100
+  }];
+  // Require the planning.version returned by QuerySites or GetSiteDesign.
+  optional string planning_version = 18 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+  // Full registered street including type. Case and repeated spaces are ignored.
+  // Any linked address can match. A shared site is counted once.
+  optional string street_name = 19 [
+    (buf.validate.field).string = {
+      pattern: "\\S"
+      max_len: 96
+    },
+    (gnostic.openapi.v3.property).example.yaml = "Cambridge Road"
+  ];
+  // Minimum share of the whole lot covered by both registered photo dates.
+  // Zero requires some overlap. Use 100 for full coverage. Check litM2
+  // separately before comparing colours. Omit both photo filters to skip the archive.
+  optional double min_photo_percent = 20 [(buf.validate.field).double = {
+    finite: true
+    gte: 0
+    lte: 100
+  }];
+  // Pin photoArchive.version from the first page of the same photo search.
+  optional string photo_version = 21 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+  // Only sites with visible differences on the representative address. Use
+  // flagged for any outline, or select the current outline category. Context
+  // filters still return every flagged point on each matching whole lot.
+  optional string photo_review = 22 [(buf.validate.field).string = {
+    in: "flagged"
+    in: "roof"
+    in: "canopy"
+    in: "paving"
+    in: "other"
+  }];
+  // Local checks only. Select any flagged record in range, at least one
+  // flagged record inside the lot, or flags only at the edge or nearby.
+  // Incomplete selects records with missing evidence, independently of flags.
+  // The same record may be in range of several lots.
+  optional string sewer_review = 23 [(buf.validate.field).string = {
+    in: "flagged"
+    in: "inside"
+    in: "outside"
+    in: "incomplete"
+  }];
+  // Pin sewerArchive.version from the first page of this local search.
+  optional string sewer_version = 24 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+  // Local provider linework with positive length inside the whole site.
+  // Choose an option from utilityIndex. Excludes edge-only and point contacts.
+  optional string utility_layer = 25 [(buf.validate.field).string = {
+    in: "vic_easements_approved"
+    in: "vic_easements_proposed"
+    in: "mw_drains_survey_2021"
+    in: "vic_watercourses"
+    in: "yvw_sewer_pipes"
+    in: "yvw_sewer_branches"
+    in: "yvw_water_pipes"
+    in: "yvw_water_service_lines"
+    in: "yvw_recycled_pipes"
+    in: "yvw_recycled_service_lines"
+    in: "ga_power_lines"
+  }];
+  // Retained means at least one line has at least 1 m remaining after a
+  // 2 m inward buffer. Below means none do. Unavailable means no inset fits.
+  optional string utility_inset = 26 [(buf.validate.field).string = {
+    in: "retained"
+    in: "below"
+    in: "unavailable"
+  }];
+  // Pin utilityIndex.sha256 from the first page of a local crossing search.
+  optional string utility_digest = 27 [(buf.validate.field).string.pattern = "^[0-9a-f]{64}$"];
+  // Positive whole-site overlap with a code in drainageIndex.catchments.
+  // Keep leading zeroes. An address pin alone cannot select a site.
+  optional string catchment_code = 28 [(buf.validate.field).string.pattern = "^[0-9]{4}$"];
+  // Multiple requires positive area in two or more catchments. AboveOne
+  // requires at least two shares strictly greater than 1% of the whole site.
+  optional string catchment_split = 29 [(buf.validate.field).string = {
+    in: "multiple"
+    in: "aboveOne"
+  }];
+  // At least one nearby feature on the selected layer. Any requires
+  // all four local layers to be available.
+  optional string water_layer = 30 [(buf.validate.field).string = {
+    in: "any"
+    in: "mw_waterways"
+    in: "mw_retarding_basins"
+    in: "mw_wetlands_lakes"
+    in: "mw_waterway_structures"
+  }];
+  // Inclusive metres from the nearest part of the site. Default 150.
+  // Zero includes touching and overlapping shapes.
+  optional double max_water_distance_m = 31 [(buf.validate.field).double = {
+    finite: true
+    gte: 0
+    lte: 150
+  }];
+  // Pin drainageIndex.version from the first page.
+  optional string drainage_version = 32 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+  // Return historical neighbourhood context. Mapped and unmapped test the
+  // chosen address pin. Multiple and partial test the whole lot, independently.
+  // All includes gaps. Any heat filter also includes site.heat.
+  optional string heat_scope = 33 [(buf.validate.field).string = {
+    in: "all"
+    in: "mapped"
+    in: "unmapped"
+    in: "multiple"
+    in: "partial"
+  }];
+  // Inclusive minimum 2018 mesh block surface excess in °C relative to
+  // the study's non-urban baseline. Applied at the displayed address pin.
+  optional double min_heat_c = 34 [(buf.validate.field).double = {
+    finite: true
+    gte: -50
+    lte: 50
+  }];
+  // Strict upper bound on mapped block tree cover (%), independent of
+  // canopyBelow which tests the lot's own estimated canopy.
+  optional double block_trees_below = 35 [(buf.validate.field).double = {
+    finite: true
+    gt: 0
+    lte: 100
+  }];
+  // Exact 2016 ABS mesh block code at the displayed address pin.
+  optional string heat_block = 36 [(buf.validate.field).string.pattern = "^[0-9]{11}$"];
+  // Pin heatIndex.version when paging a heat search.
+  optional string heat_version = 37 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+  // Select public Vicmap Hydro features, independently of waterLayer and
+  // local service records. Connectors are cartographic links only.
+  optional string hydro_layer = 38 [(buf.validate.field).string = {
+    in: "streams"
+    in: "drains"
+    in: "waterbodies"
+    in: "dams"
+    in: "hydrants"
+    in: "tanks"
+    in: "pipelines"
+    in: "structures"
+    in: "connectors"
+  }];
+  // Inclusive distance to the closest point on the whole site. Default
+  // 150 m. Zero includes a boundary contact.
+  optional double max_hydro_distance_m = 39 [(buf.validate.field).double = {
+    finite: true
+    gte: 0
+    lte: 150
+  }];
+  // Pin hydroIndex.version when paging a Vicmap Hydro search.
+  optional string hydro_version = 40 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+  // ABS 2021 locality. An uninstalled district returns 422.
+  optional string sal_code = 41 [(buf.validate.field).string.pattern = "^[1-8][0-9]{4}$"];
+  // Inclusive screening thresholds. Unknown measurements never pass a threshold.
+  optional double min_lot_m2 = 42 [(buf.validate.field).double = {finite: true gte: 0}];
+  optional double max_lot_m2 = 43 [(buf.validate.field).double = {finite: true gte: 0}];
+  optional double min_frontage_m = 44 [(buf.validate.field).double = {finite: true gte: 0}];
+  // Equivalent rectangular depth using the longest named frontage.
+  optional double min_depth_m = 45 [(buf.validate.field).double = {finite: true gte: 0}];
+  optional double max_grade = 46 [(buf.validate.field).double = {finite: true gte: 0 lte: 1000}];
+  optional double max_coverage_percent = 47 [(buf.validate.field).double = {finite: true gte: 0 lte: 100}];
+  optional double min_remaining_m2 = 48 [(buf.validate.field).double = {finite: true gte: 0}];
+  // Candidate corner requires frontages on two different named roads.
+  optional string corner = 49 [(buf.validate.field).string = {in: "candidate" in: "single"}];
+  // Largest potential pair with a shared edge of at least two metres. Zero requires a neighbour.
+  optional double min_combined_m2 = 50 [(buf.validate.field).double = {finite: true gte: 0}];
+  // Positive mapped HO or VHR intersection. Can be combined with a zone or overlay.
+  optional string heritage = 51 [(buf.validate.field).string = {in: "mapped"}];
+  // Exact zone, independently of planning_code.
+  optional string zone_code = 52 [(buf.validate.field).string.pattern = "^[A-Z][A-Z0-9]{0,23}$"];
+}
+
+message GetSiteAssessmentRequest {
+  // An exact address key with a single matching district site outline.
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+    (gnostic.openapi.v3.property).example.yaml = "vicmap-addr-50998375"
+  ];
+  optional string snapshot = 2 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+  // Fail if the optional historical heat release is absent or has changed.
+  optional string heat_version = 3 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+}
+
+message QuerySitesResponse {
+  SiteRelease release = 1 [(google.api.field_behavior) = REQUIRED];
+  SiteTotals totals = 2 [(google.api.field_behavior) = REQUIRED];
+  repeated SiteRecord results = 3 [(google.api.field_behavior) = REQUIRED];
+  optional string next_cursor = 4;
+  repeated uint32 matched_ids = 5;
+  repeated SiteOutline outlines = 6;
+  repeated StreetAxis streets = 7;
+  string note = 8 [(google.api.field_behavior) = REQUIRED];
+  repeated SiteClip clips = 9;
+  // Omitted if the matching planning index is unavailable.
+  optional DistrictPlanning planning = 10;
+  // Whole-site percentages keyed by representative address ID for matched
+  // outlines. Returned with a planningCode and overview=ids, map or control.
+  map<string, double> control_percent = 11;
+  // Distinct registered street names for sites across the district, before filters.
+  // Returned with overview=map for the street selector.
+  repeated string street_names = 12;
+  // Returned with minPhotoPercent or photoReview.
+  optional PhotoArchive photo_archive = 13;
+  // Whole-site overlap by representative address ID for the selected
+  // sites. Returned for a photo search with overview=ids, map or control.
+  map<string, double> photo_percent = 14;
+  // Point sets for every matching representative ID when a photoReview
+  // search requests overview=ids, map or control. Independent of page size.
+  map<string, SitePhotoReview> photo_reviews = 15;
+  // True for an enabled, verified local utility snapshot on the map or
+  // during a sewer search. Without sewerReview no record checks are sent.
+  bool sewer_review_available = 16;
+  optional SewerArchive sewer_archive = 17;
+  // Representative address ID to matching counts for this page. With
+  // overview=map, ids or control this covers the whole selection.
+  map<string, SiteSewerMatch> sewer_matches = 18;
+  // Installed, verified provider line layers on the district map or a
+  // crossing search. Omitted when private utilities are unavailable.
+  optional UtilityLineIndex utility_index = 19;
+  // Per representative address ID, for this page or the entire selection
+  // when overview=map, ids or control. Includes no utility geometry.
+  map<string, SiteLineMatch> utility_matches = 20;
+  // Street searches only. When a site's representative address is on a
+  // different street, use this first matching registered address for its
+  // map pin, label and link. Keyed by the representative address ID.
+  // Covers this page, or all matches for overview=ids, control or map.
+  map<string, SiteAddress> street_matches = 21;
+  // Present on the local district map and when filtering by drainage.
+  optional DrainageIndex drainage_index = 22;
+  // Whole-site matches by representative address ID. Covers this page,
+  // or the entire selection for overview=ids, control or map.
+  map<string, SiteDrainageMatch> drainage_matches = 23;
+  // Available on the map and on heat searches. Site readings are per page.
+  optional HeatIndex heat_index = 24;
+  // Full district context for overview=map, independent of any selection.
+  repeated HeatBlock heat_blocks = 25;
+  // Independent public Vicmap Hydro catalogue. No catchments or service connections.
+  optional DrainageIndex hydro_index = 26;
+  // Per representative address ID. Count and nearest selected feature.
+  map<string, NearbyWater> hydro_matches = 27;
+  optional string sal_code = 28;
+}
+
+// A historical layer published for Melbourne. The figure is the mean
+// land surface difference over the urban part of an area, relative to
+// the study's non-urban baseline. No air or site temperatures are known.
+message HeatIndex {
+  string version = 1;
+  uint32 year = 2;
+  string url = 3;
+  string credit = 4;
+  string note = 5;
+  string timing = 6;
+  string study_url = 7;
+  string dictionary_url = 8;
+  HeatSource block_source = 9 [(google.api.field_behavior) = REQUIRED];
+  HeatSource suburb_source = 10 [(google.api.field_behavior) = REQUIRED];
+  string block_licence = 11;
+}
+
+message HeatSource {
+  uint32 layer = 1;
+  uint32 count = 2;
+  string url = 3;
+  string sha256 = 4;
+  string ids_url = 5;
+  string ids_sha256 = 6;
+  string retrieved = 7;
+}
+
+// Code is MB_CODE16 for a mesh block or LOCALITY for a suburb.
+// Vegetation percentages refer to the mapped urban area in this layer.
+message HeatReading {
+  string code = 1;
+  uint32 source_id = 2;
+  // Published UHI18_M, in degrees Celsius above the non-urban baseline.
+  double excess_c = 3;
+  double vegetation_percent = 4;
+  double tree_percent = 5;
+  double grass_percent = 6;
+  double shrub_percent = 7;
+  // Tree height bands of 3–10 m, 10–15 m and 15 m or taller.
+  double small_tree_percent = 8;
+  double medium_tree_percent = 9;
+  double large_tree_percent = 10;
+}
+
+message HeatBlock {
+  HeatReading values = 1 [(google.api.field_behavior) = REQUIRED];
+  // All returned blocks in the district window use the SiteOutline
+  // preview scale and even-odd fill rule. Boundaries can extend past it.
+  repeated SiteRing rings = 2;
+}
+
+message SiteHeatShare {
+  HeatReading block = 1 [(google.api.field_behavior) = REQUIRED];
+  // Positive area as a percentage of the entire lot, largest first.
+  double percent = 2;
+}
+
+message SiteHeat {
+  // The exact selected Vicmap address. QuerySites uses the first address
+  // on the requested street, or the representative when no street is set.
+  uint32 address_id = 1;
+  // Each status is mapped, outside or boundary (more than one possible area).
+  string pin_status = 2;
+  optional HeatReading block = 3;
+  string suburb_status = 4;
+  optional HeatReading suburb = 5;
+  // Lot intersections are independent of the pin. No value is interpolated.
+  double coverage_percent = 6;
+  repeated SiteHeatShare shares = 7;
+}
+
+// The local map window can contain catchments beyond the registered sites.
+// A recognised code with no matching sites returns an empty selection.
+message DrainageIndex {
+  string version = 1;
+  double radius_m = 2;
+  string provider = 3;
+  string retrieved = 4;
+  string credit = 5;
+  string reuse = 6;
+  string note = 7;
+  repeated DrainageLayer sources = 8;
+  repeated DrainageRegion catchments = 9;
+}
+
+message DrainageLayer {
+  string layer = 1;
+  string label = 2;
+  bool available = 3;
+  string source_date = 4;
+  string url = 5;
+  string sha256 = 6;
+}
+
+message DrainageRegion {
+  string code = 1;
+  string name = 2;
+  string source_id = 3;
+}
+
+message SiteDrainageMatch {
+  // All positive shares, largest first, independent of the chosen street.
+  repeated CatchmentShare catchments = 1;
+  // Present only when filtering by waterLayer.
+  optional NearbyWater nearby = 2;
+}
+
+message CatchmentShare {
+  string code = 1;
+  double percent = 2;
+}
+
+message NearbyWater {
+  // Count within the requested distance, before clipping for display.
+  uint32 count = 1;
+  // Nearest record in GetSiteDesign with waterContext=map for drainage
+  // matches or waterContext=hydro for public Vicmap Hydro matches.
+  string layer = 2;
+  string source_id = 3;
+  double distance_m = 4;
+  optional VicmapHydroRecord vicmap = 5;
+  // Present for hydroLayer=waterbodies. Includes all overlapping water
+  // areas in the selection, independently of which record was nearest.
+  optional HydroOverlap hydro_area = 6;
+}
+
+message HydroOverlap {
+  // Area of the union of mapped water polygons within the complete lot.
+  double area_m2 = 1;
+  double percent = 2;
+  // Count of records with positive area inside the site. A touch adds none.
+  uint32 features = 3;
+}
+
+// Original Vicmap Hydro identifiers. The date is a record timestamp,
+// independent of construction, imagery or site inspection dates.
+message VicmapHydroRecord {
+  uint32 ufi = 1;
+  uint32 pfi = 2;
+  string code = 3;
+  // Retain the published feature_quality_id, including a literal zero.
+  uint32 quality_id = 4 [(google.api.field_behavior) = REQUIRED];
+  string created = 5;
+}
+
+message UtilityLineIndex {
+  string sha256 = 1;
+  string retrieved = 2;
+  double inset_m = 3;
+  double min_line_m = 4;
+  repeated UtilityLineOption options = 5;
+  string note = 6;
+}
+
+// Counts across the district before filters. One line can cross several sites.
+message UtilityLineOption {
+  string layer = 1;
+  string label = 2;
+  string provider = 3;
+  string url = 4;
+  string source_date = 5;
+  string credit = 6;
+  string reuse = 7;
+  string limitations = 8;
+  uint32 sites = 9;
+  uint32 retained_sites = 10;
+  uint32 unavailable_sites = 11;
+}
+
+message SiteLineMatch {
+  // Records on the chosen layer with positive interior length.
+  uint32 lines = 1;
+  // Null when no inset fits. Zero means the test ran and none qualified.
+  google.protobuf.UInt32Value inset_lines = 2;
+  // Prefer a qualifying inset, then source ID. Use with the requested
+  // layer and representative address to inspect the record in GetSiteDesign.
+  string first_source_id = 3;
+}
+
+// Local review only. Source levels and utility coordinates are excluded.
+message SewerArchive {
+  string version = 1;
+  string provider = 2;
+  string retrieved = 3;
+  string sha256 = 4;
+  string source_url = 5;
+  string note = 6;
+}
+
+message SiteSewerMatch {
+  // Counts of all flags for this site, or all incomplete records when
+  // sewerReview=incomplete. Nearby uses 2 m for branches and 30 m otherwise.
+  uint32 inside = 1;
+  uint32 boundary = 2;
+  uint32 nearby = 3;
+  // Inspect this record in GetSiteDesign for the same representative.
+  // Interior records take priority, then those at the edge, then nearby.
+  string first_layer = 4;
+  string first_source_id = 5;
+}
+
+// Counts across the district before filters, with one pair per outline.
+message PhotoArchive {
+  string version = 1;
+  uint32 covered_sites = 2;
+  uint32 full_sites = 3;
+  uint32 lit_sites = 4;
+}
+
+message SitePhotoCoverage {
+  repeated HistoryCapture captures = 1;
+  double coverage_percent = 2;
+  double sampled_m2 = 3;
+  double shared_m2 = 4;
+  double lit_m2 = 5;
+  // Present only for photoReview searches. Colour differences alone
+  // cannot establish physical changes to a building or the land.
+  optional SitePhotoReview review = 6;
+}
+
+message SitePhotoReview {
+  // Inspect GetProperty with this key and includeHistory=true.
+  string address_uuid = 1;
+  // Version of the whole property comparison, independent of the filter.
+  string version = 2;
+  double flagged_m2 = 3;
+  repeated HistorySpot spots = 4;
+}
+
+message DistrictPlanning {
+  string version = 1;
+  uint32 mapped_sites = 2;
+  // District-wide counts before any filters or drawing.
+  repeated ControlOption options = 3;
+  repeated PlanningSource sources = 4;
+  string credit = 5;
+}
+
+message ControlOption {
+  string code = 1;
+  string layer = 2;
+  string name = 3;
+  uint32 sites = 4;
+  uint32 small_sites = 5;
+}
+
+// Union of all matching pieces on the whole site, even across councils.
+message ControlMatch {
+  string code = 1;
+  double area_m2 = 2;
+  double percent = 3;
+  // Less than one percent of site area.
+  bool small = 4;
+  // Map source IDs repaired before clipping, possibly outside this site.
+  repeated string repaired_source_ids = 5;
+}
+
+message GetSiteAssessmentResponse {
+  string uuid = 1 [(google.api.field_behavior) = REQUIRED];
+  SiteRelease release = 2 [(google.api.field_behavior) = REQUIRED];
+  SiteRecord site = 3 [(google.api.field_behavior) = REQUIRED];
+  string note = 4 [(google.api.field_behavior) = REQUIRED];
+  // Present when the installed layer matches this register, even for an
+  // address outside the mapped urban area. Read site.heat for the evidence.
+  optional HeatIndex heat_index = 5;
+}
+
+message SiteRelease {
+  string version = 1 [(google.api.field_behavior) = REQUIRED];
+  string district = 2;
+  string register = 3;
+  string planning = 4;
+  string elevation = 5;
+  string streets = 6;
+  string planning_date = 7;
+  string street_date = 8;
+  repeated SiteSource sources = 9;
+  // SHA-256 of the checked 1% AEP existing-condition response. Empty when unavailable.
+  string study = 10;
+  string study_url = 11;
+  repeated double bounds = 12;
+  double metres_lon = 13;
+  double metres_lat = 14;
+  string credit = 15;
+}
+
+message SiteSource {
+  string name = 1;
+  string date = 2;
+  string sha256 = 3;
+}
+
+message SiteAddress {
+  uint32 id = 1;
+  string uuid = 2;
+  string name = 3;
+  double lon = 4;
+  double lat = 5;
+  // The search address, only when the ID, name, pin and exact lot were independently matched.
+  optional AddressChoice local = 6;
+  // Vicmap street, joined by address PFI. Empty if the name is unknown.
+  string street_name = 7;
+}
+
+message SiteControl {
+  string code = 1;
+  uint32 ufi = 2;
+  string layer = 3;
+  string name = 4;
+}
+
+// Melbourne Water 1% AEP, existing-condition study features intersecting this site.
+message SiteStudy {
+  uint32 object_id = 1;
+  uint32 study_id = 2;
+  string name = 3;
+  google.protobuf.StringValue date = 4;
+  google.protobuf.StringValue accepted = 5;
+  string source = 6;
+  bool repaired = 7;
+}
+
+message SiteFrontage {
+  string road = 1;
+  uint32 road_id = 2;
+  repeated string reserve_ids = 3;
+  double length_m = 4;
+  string status = 5;
+  google.protobuf.DoubleValue width_m = 6;
+  google.protobuf.DoubleValue area_m2 = 7;
+  // Fraction of sampled transects supporting the road edge.
+  google.protobuf.DoubleValue support = 8;
+}
+
+message SiteLayer {
+  // Planning, study, footprint, candidate, strip, path or crossing.
+  // With geometry=all and planningCode, control is the union of that code inside the lot.
+  string kind = 1;
+  Geometry geometry = 2;
+}
+
+// One exact outline. The first address is the stable representative.
+// Missing measurements are unknown. Lot, controls and buildings are clipped to
+// the lot. The estimated nature strip is in the road reserve outside the lot.
+message SiteRecord {
+  // SHA-256 of the source outline.
+  string key = 1 [(google.api.field_behavior) = REQUIRED];
+  repeated SiteAddress addresses = 2 [(google.api.field_behavior) = REQUIRED];
+  string status = 3;
+  double lot_m2 = 4 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.DoubleValue planning_m2 = 5;
+  google.protobuf.DoubleValue study_m2 = 6;
+  google.protobuf.DoubleValue common_m2 = 7;
+  google.protobuf.DoubleValue either_m2 = 8;
+  repeated SiteControl controls = 9;
+  repeated SiteStudy studies = 10;
+  repeated string footprint_ids = 11;
+  google.protobuf.DoubleValue footprint_m2 = 12;
+  google.protobuf.DoubleValue planning_building_m2 = 13;
+  google.protobuf.DoubleValue study_building_m2 = 14;
+  // Unconfirmed candidate, excluded from all supported building metrics.
+  google.protobuf.DoubleValue candidate_study_m2 = 15;
+  google.protobuf.DoubleValue grade_percent = 16;
+  google.protobuf.DoubleValue elevation_ahd = 17;
+  google.protobuf.DoubleValue relief_m = 18;
+  google.protobuf.DoubleValue downhill_bearing = 19;
+  google.protobuf.DoubleValue canopy_percent = 20;
+  google.protobuf.UInt32Value crowns = 21;
+  google.protobuf.UInt32Value survey_trees = 22;
+  google.protobuf.UInt32Value street_trees = 23;
+  google.protobuf.DoubleValue frontage_m = 24;
+  google.protobuf.DoubleValue strip_width_m = 25;
+  google.protobuf.DoubleValue strip_m2 = 26;
+  google.protobuf.DoubleValue paving_m2 = 27;
+  google.protobuf.DoubleValue green_m2 = 28;
+  google.protobuf.DoubleValue dark_m2 = 29;
+  google.protobuf.DoubleValue reserve_percent = 30;
+  google.protobuf.DoubleValue trail_m = 31;
+  google.protobuf.UInt32Value crossings = 32;
+  google.protobuf.DoubleValue support = 33;
+  uint32 measured_sides = 34;
+  repeated SiteFrontage frontages = 35;
+  repeated uint32 overlapping_ids = 36;
+  repeated string checks = 37;
+  optional Geometry lot = 38;
+  repeated SiteLayer layers = 39;
+  repeated Geometry trails = 40;
+  // Present for a box or polygon selection. Geometry stays at full extent.
+  optional DrawnAreas within = 41;
+  // At the district representative. One of buffered, lotOnly, slopeOnly or missing.
+  string ground_coverage = 42;
+  // Strict in-lot centre count and spacing in metres. Null if no export is available.
+  google.protobuf.UInt32Value ground_samples = 43;
+  google.protobuf.DoubleValue ground_step_m = 44;
+  // Compares this site's width to all measured district sites before filters.
+  optional StripComparison strip_comparison = 45;
+  // Present for a planningCode search. Separate from flood planning_m2 above.
+  optional ControlMatch planning_match = 46;
+  // Coverage only. GetProperty with includeHistory reports review locations.
+  optional SitePhotoCoverage photo_coverage = 47;
+  // Historic mesh block and suburb values at the chosen address plus
+  // independent block shares across the entire lot. See heatIndex.
+  optional SiteHeat heat = 48;
+  optional SiteScreening screening = 49;
+}
+
+// Geometry screening only. Common title, availability and approval are unknown.
+message SiteScreening {
+  google.protobuf.DoubleValue depth_m = 1;
+  google.protobuf.DoubleValue coverage_percent = 2;
+  google.protobuf.DoubleValue remaining_m2 = 3;
+  google.protobuf.BoolValue corner_candidate = 4;
+  repeated AdjoiningSite adjoining = 5;
+  google.protobuf.DoubleValue longest_frontage_m = 6;
+}
+
+message AdjoiningSite {
+  uint32 id = 1;
+  string label = 2;
+  double shared_m = 3;
+  double combined_m2 = 4;
+}
+
+message StripComparison {
+  double median_m = 1;
+  uint32 measured_sites = 2;
+  // Includes ties and the selected site itself.
+  uint32 at_least_as_wide = 3;
+}
+
+// Intersection with the drawn area in square metres. A missing measurement
+// means unavailable. A measured layer outside the drawing has zero area.
+message DrawnAreas {
+  double lot_m2 = 1;
+  google.protobuf.DoubleValue planning_m2 = 2;
+  google.protobuf.DoubleValue study_m2 = 3;
+  google.protobuf.DoubleValue either_m2 = 4;
+  google.protobuf.DoubleValue footprint_m2 = 5;
+  google.protobuf.DoubleValue strip_m2 = 6;
+  google.protobuf.DoubleValue paving_m2 = 7;
+}
+
+// Dissolved areas over measured whole sites across all pages. Each geographic
+// location contributes at most once per layer. Coverage counts accompany sums.
+message SiteTotals {
+  uint32 sites = 1;
+  uint32 addresses = 2;
+  uint32 planning_checked = 3;
+  uint32 study_checked = 4;
+  uint32 supported = 5;
+  uint32 estimated_strips = 6;
+  uint32 graded = 7;
+  uint32 canopy_scanned = 8;
+  uint32 planning_hits = 9;
+  uint32 study_hits = 10;
+  uint32 both = 11;
+  uint32 study_building_hits = 12;
+  uint32 study_building_unknown = 13;
+  double lot_m2 = 14;
+  google.protobuf.DoubleValue planning_m2 = 15;
+  google.protobuf.DoubleValue study_m2 = 16;
+  google.protobuf.DoubleValue either_m2 = 17;
+  google.protobuf.DoubleValue footprint_m2 = 18;
+  google.protobuf.DoubleValue strip_m2 = 19;
+  google.protobuf.DoubleValue paving_m2 = 20;
+  uint32 compared = 21;
+  // Areas inside the drawing after dissolving each layer across all selected
+  // sites. Counts and primary area fields always refer to the whole sites.
+  optional DrawnAreas within = 22;
+  // Counts of site representatives. The first includes sites in the second.
+  uint32 lot_grids = 23;
+  uint32 buffered_grids = 24;
+  // Number of in-lot centres, summed across sites. Overlapping outlines may share ground.
+  uint32 ground_samples = 25;
+}
+
+// Map preview only. Each ring has alternating longitude, latitude in 10⁻⁷
+// degrees, without a closing coordinate. Render rings with the even-odd rule.
+message SiteOutline {
+  uint32 id = 1;
+  string label = 2;
+  repeated SiteRing rings = 3;
+  google.protobuf.DoubleValue planning_percent = 4;
+  google.protobuf.DoubleValue study_percent = 5;
+  google.protobuf.DoubleValue grade_percent = 6;
+  google.protobuf.DoubleValue canopy_percent = 7;
+  google.protobuf.DoubleValue strip_width_m = 8;
+  google.protobuf.DoubleValue footprint_percent = 9;
+  repeated string checks = 10;
+  string building = 11;
+  string ground_coverage = 12;
+  // The representative registered address in the same 10⁻⁷ degree units
+  // as the rings, longitude then latitude. Only a site marker, never the
+  // position of a service, building or photo difference. A street
+  // selection can specify a different marker in street_matches.
+  repeated sint32 address_pin = 13;
+}
+
+message SiteRing {
+  repeated sint32 path = 1;
+}
+
+// Preview geometry with the same scale and fill rule as SiteOutline.
+message SiteClip {
+  uint32 id = 1;
+  string kind = 2;
+  repeated SiteRing rings = 3;
+}
+
+message StreetAxis {
+  string name = 1;
+  bool major = 2;
+  // Alternating WGS84 longitude and latitude.
+  repeated double path = 3;
+}

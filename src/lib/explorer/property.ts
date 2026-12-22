@@ -2,6 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { addressDetails } from "../address-details";
 import { ENRICHMENT_ROOT, parseEnrichment } from "../address-enrichment";
+import { savedAnalysisFacts } from "../records/saved";
 import type { AddressRoofRecord } from "../address-roofs";
 import type { Address } from "../geo-engine";
 import { readNeighbourhood } from "../map-estimates/read";
@@ -9,16 +10,17 @@ import { DETAIL_RADIUS, type MapCapture } from "../map-estimates/types";
 import { propertyMapping, type PropertyMapping } from "../property-register";
 import { districtFile } from "../mooroolbark";
 import { planningFor } from "../scenarios/planning";
-import { propertyRoof, type PropertyRoof } from "../property-roof";
+import { hasSharedRoof, propertyRoof, type PropertyRoof } from "../property-roof";
 import { buildingSurface } from "../roof-surface";
 import { registeredPhoto, registeredRings, registration } from "../studio-site";
-import { areaOf, outlines, streetItems, elevationItems, surveyItems } from "./geometry";
+import { outlineAreas } from "../property-layers";
+import { outlines, streetItems, elevationItems, surveyItems } from "./geometry";
 import { indexedSite } from "./index-read";
 import { scannedItems } from "./scans";
 import type { Fact, Item, PropertyData } from "./types";
 
 let cache: { key: string; records: Promise<AddressRoofRecord[]> } | undefined;
-async function records() {
+export async function sourceRoofRecords() {
   const file = path.join(process.cwd(),"public/address-roofs.json");
   const info = await stat(file);
   const key = [file,info.ino,info.ctimeMs,info.size].join("/");
@@ -28,7 +30,7 @@ async function records() {
   return cache.records;
 }
 
-function mainRoof(address: Address, roof: PropertyRoof | null): Item | null {
+export function mainRoof(address: Address, roof: PropertyRoof | null): Item | null {
   if (!roof) return null;
   const { building, aerial, source } = roof;
   const { measurements: m, registered } = buildingSurface(building);
@@ -48,22 +50,16 @@ function mainRoof(address: Address, roof: PropertyRoof | null): Item | null {
   return { key:"primary", group:"roofs", kind:"primary", label:"Selected roof", source, rings, segments, facts,
     scene:usePhoto ? aerial?.photo.scene : undefined, object:usePhoto ? aerial?.objectId : undefined,
     area:m.plan, height:massing ? undefined : m.peak, width:building.widthMeters, length:building.depthMeters,
-    notes:roof.record?.shared_with?.length ? "A shared roof may serve multiple addresses."
+    notes:hasSharedRoof(roof) ? "A shared roof may serve multiple addresses."
       : massing ? "Only the footprint is supported. The 3D profile is illustrative."
       : "Plan area and roof surface come from the same geometry as 3D Studio. Heights are estimates." };
 }
 
-async function savedDetails(address: Address): Promise<Fact[]> {
+async function savedDetails(address: Address): Promise<PropertyData["saved"]> {
   const file = path.join(process.cwd(),ENRICHMENT_ROOT,String(address.id)+".json");
   const doc = parseEnrichment(await readFile(file,"utf8"));
   if (!doc || doc.address_id!==address.id || doc.full_address!==address.full_address || doc.allocation?.status!=="matched") return [];
-  const facts: Fact[] = [];
-  if (doc.computed_at) facts.push({ name:"Analysis date", value:doc.computed_at.slice(0,10) });
-  if (doc.primary_roof?.area_m2) facts.push({ name:"Saved scan roof", value:doc.primary_roof.area_m2, unit:"m²" });
-  if (doc.solar.count > 0) facts.push({ name:"Solar detections", value:doc.solar.count }, { name:"Solar area", value:doc.solar.area_m2, unit:"m²" });
-  if (doc.pool.present != null) facts.push({ name:"Pool signal", value:doc.pool.present ? "Possible" : "None detected" });
-  for (const s of doc.structures) facts.push({ name:s.sub_kind.replaceAll("-"," "), value:s.area_m2 ?? "Possible", unit:s.area_m2 ? "m²" : "" });
-  return facts;
+  return savedAnalysisFacts(doc);
 }
 
 function registerItems(mapping: PropertyMapping, origin: Address, roof: Item | null) {
@@ -71,8 +67,11 @@ function registerItems(mapping: PropertyMapping, origin: Address, roof: Item | n
   for (const feature of mapping.outlines.features) {
     const p = feature.properties;
     if (!p) continue;
-    outlines(feature.geometry,origin).forEach((rings,i) => {
-      const base = { key:p.role+"-"+(p.id ?? p.pfi ?? p.scene ?? "scan")+"-"+i, rings, area:areaOf(rings) };
+    const projected = outlines(feature.geometry,origin);
+    const areas = outlineAreas(feature.geometry);
+    projected.forEach((rings,i) => {
+      const base = { key:p.role+"-"+(p.id ?? p.pfi ?? p.scene ?? "scan")+"-"+i, rings,
+        area:areas.length===projected.length ? areas[i] : undefined };
       if (p.role==="property") items.push({ ...base, group:"lot", kind:"lot", label:"Lot boundary", source:"Property register",
         facts:[{name:"Record", value:String(p.id)}], notes:"Mapped site boundary. A site can include several units." });
       if (p.role==="building") items.push({ ...base, group:"roofs",kind:"building", label:"Mapped building",
@@ -91,7 +90,7 @@ function registerItems(mapping: PropertyMapping, origin: Address, roof: Item | n
 
 function surfaceData(mapping:PropertyMapping|null) {
   const e=mapping?.elevation;
-  const planning=planningFor(mapping?.surfaceKey);
+  const planning=mapping?.propertyIds[0]?.startsWith("VIC:") ? planningFor(mapping.surfaceKey) : null;
   const metrics={
     ...(e && {grade:e.grade,elevation:e.mean,relief:Number((e.high-e.low).toFixed(2))}),
     ...(planning && {planningOverlap:planning.percent}),
@@ -111,16 +110,17 @@ export function registerContext(address:Address,official=false):PropertyContext 
   items.push(...streetItems(street,address));
   const {metrics,planning}=surfaceData(mapping);
   const data:PropertyData = { address, pinCount:mapping?.pinCount ?? 1, other:[], titles:mapping?.propertyIds ?? [],
-    status:mapping?.status, street, canopy:mapping?.canopy ?? null, items, photos:[], saved:[], warnings:[],
+    status:mapping?.status, pinCheck:mapping?.pinCheck, street, canopy:mapping?.canopy ?? null, items, photos:[], saved:[], warnings:[],
     elevation:mapping?.elevation, metrics, sources:mapping?.sources ?? [], study:false };
-  return {data,planning,selected:null,scans:null,roofs:[]};
+  return {data,planning,selected:null,scans:null,roofs:[],surfaceKey:mapping?.surfaceKey,
+    lotGeometry:mapping?.outlines.features.find(f=>f.properties?.role==="property")?.geometry};
 }
 
 /** The API, scenarios and Explorer all use this exact roof and scan selection. */
-export async function propertyContext(address: Address, signal: AbortSignal, official=false) {
+export async function propertyContext(address: Address, signal: AbortSignal, official=false, includeStudio=false) {
   const warnings: string[] = [];
   const [details,saved,roofs] = await Promise.all([addressDetails(address,true,official), official ? [] : savedDetails(address).catch(() => []),
-    official ? [] : records().catch(() => { warnings.push("Saved roof models are unavailable."); return []; })]);
+    official ? [] : sourceRoofRecords().catch(() => { warnings.push("Saved roof models are unavailable."); return []; })]);
   const { mapping, mappingIssue, pin } = details;
   if (mappingIssue) warnings.push(mappingIssue);
   const street = mapping?.street ?? [];
@@ -158,16 +158,23 @@ export async function propertyContext(address: Address, signal: AbortSignal, off
     item.label += " " + n;
   }
   const bound = new Set(items.filter(i=>i.scene && i.object).map(i=>i.scene+"/"+i.object));
-  const studio = official && aerial ? {
-    site:{ ...origin, title:address.full_address, building:aerial.building, source:roof?.source ?? "Aerial outline", aerial, elevation:mapping?.elevation, outlines:mapping?.outlines },
+  // A report can inspect the exact selected local roof as well as a district
+  // outline. Never replace a named address with a nearby model.
+  const studio = (official || includeStudio) && selected ? {
+    site:{ ...origin, title:address.full_address, building:selected.building, source:selected.source,
+      aerial:selected.building===selected.aerial?.building ? selected.aerial : undefined,
+      elevation:mapping?.elevation, outlines:mapping?.outlines },
     neighbourhood:scans ? { ...scans, roofs:[], objects:scans.objects.filter(o=>bound.has(o.scene+"/"+o.id)) } : undefined,
   } : undefined;
   const {metrics,planning}=surfaceData(mapping);
   const data:PropertyData = { address, studio, district:mapping?.district, pinCount:official ? mapping?.pinCount ?? 1 : pin.count,
     other:pin.options.filter(p => p.id!==address.id).map(p => ({id:p.id, uuid:p.uuid,name:p.full_address})),
     titles:mapping?.propertyIds ?? [], status:mapping?.status, street, canopy, items, photos, saved, warnings,
-    elevation:mapping?.elevation, metrics:{...extra?.metrics,...metrics}, sources:mapping?.sources ?? [], study:extra?.study ?? false };
-  return { data, scans, selected, roofs, planning };
+    elevation:mapping?.elevation, surveyMarks:mapping?.surveyMarks, serviceAreas:details.serviceAreas,
+    stormwater:details.stormwater,surroundings:details.surroundings,pinCheck:mapping?.pinCheck,
+    metrics:{...extra?.metrics,...metrics}, sources:mapping?.sources ?? [], study:extra?.study ?? false };
+  return { data, scans, selected, roofs, planning, surfaceKey:mapping?.surfaceKey,
+    lotGeometry:mapping?.outlines.features.find(f=>f.properties?.role==="property")?.geometry };
 }
 
 export type PropertyContext = Awaited<ReturnType<typeof propertyContext>>;

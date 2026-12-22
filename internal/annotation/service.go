@@ -45,6 +45,14 @@ func summariseItems(docs []json.RawMessage) ([]json.RawMessage, error) {
 		for _, key := range summaryDrop {
 			delete(fields, key)
 		}
+		if string(fields["adapter"]) == `"addr-fact"` {
+			var source Object
+			if err := json.Unmarshal(fields["source"], &source); err != nil {
+				return nil, err
+			}
+			delete(source, "geometry")
+			fields["source"], _ = json.Marshal(source)
+		}
 		fields["annotations"] = json.RawMessage("[]")
 		fields["annotationCount"], _ = json.Marshal(len(annotations))
 		fields["summary"] = json.RawMessage("true")
@@ -85,6 +93,8 @@ func (s *Service) Call(ctx context.Context, method string, data Object) (result 
 		data = Object{}
 	}
 	switch method {
+	case "ListTeams", "CreateTeam", "SetTeamMember":
+		return teamOperation(ctx, method, data)
 	case "SaveAgentReview":
 		return s.saveAgentReview(ctx, data)
 	case "GetInfo":
@@ -277,11 +287,19 @@ func (s *Service) Call(ctx context.Context, method string, data Object) (result 
 	case "ListChanges":
 		var req struct {
 			ProjectID string `json:"projectId"`
+			ItemID    string `json:"itemId"`
 			Cursor    string `json:"cursor"`
 			Limit     int    `json:"limit"`
 		}
 		if err := decodeObject(data, &req); err != nil {
 			return nil, err
+		}
+		if req.ItemID != "" {
+			page, err := s.Store.ItemHistory(ctx, req.ProjectID, req.ItemID, req.Cursor, req.Limit)
+			if err != nil {
+				return nil, err
+			}
+			return objectOf(page)
 		}
 		page, err := s.Store.Changes(ctx, req.ProjectID, req.Cursor, req.Limit)
 		if err != nil {
@@ -310,6 +328,8 @@ func (s *Service) Call(ctx context.Context, method string, data Object) (result 
 
 func connectError(err error) error {
 	switch {
+	case errors.Is(err, errTeamPermission):
+		return connect.NewError(connect.CodePermissionDenied, err)
 	case errors.Is(err, ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, ErrConflict):

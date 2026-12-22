@@ -1,0 +1,73 @@
+.dialog {
+  margin: auto;
+  padding: 0;
+  width: min(1080px, 96vw);
+  max-width: 100%;
+  max-height: 94dvh;
+  border: 1px solid #cfdcd6;
+  border-radius: 16px;
+  box-shadow: 0 20px 65px #102f4138;
+  color: #193335;
+  font-size: 14px;
+  overscroll-behavior: contain;
+  background: white;
+}
+.dialog::backdrop { background: #0f292884; }
+.dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: white;
+  padding: 16px 22px;
+  border-bottom: 1px solid #dce6e3;
+}
+.dialog header p { font-size: 12px; font-weight: 650; color: #007363; }
+.dialog h2 { font-size: 22px; line-height: 1.25; letter-spacing: -.035em; }
+.dialog header button, .notes button { display: flex; align-items: center; justify-content: center; cursor: pointer; min-height: 40px; color: #08695e; font-size: 13px; font-weight: 600; }
+.dialog header button { width: 40px; flex-shrink: 0; background: #f0f5f2; border-radius: 50%; }
+.dialog :focus-visible { outline: 3px solid #328c85; outline-offset: 2px; }
+.content { display: grid; grid-template-columns: minmax(0,1fr) 340px; }
+.dialog .editor { min-width: 0; min-height: 420px; height: clamp(540px, 72dvh, 760px); }
+.editor :global(.fw-image-canvas) { background: #edf3ef; }
+.editor :global(.fw-canvas-controls > button[aria-label="Show only selected annotation"]) { display: none; }
+.notes { display: flex; flex-direction: column; gap: 13px; padding: 20px; border-left: 1px solid #dce6e3; line-height: 1.45; }
+.notes h3 { display: flex; align-items: center; gap: 7px; font-size: 16px; }
+.notes i { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+.notes p, .notes a { font-size: 12px; color: #465f62; overflow-wrap: anywhere; }
+.notes a { text-decoration: underline; color: #08695e; }
+.notes .result, .notes .warning { padding: 14px; border-radius: 10px; background: #eef6f2; }
+.notes .warning { background: #fff2cd; color: #663004; }
+.result strong { display: block; font-weight: 650; line-height: 1.1; color: #00564d; font-size: 28px; letter-spacing: -.03em; }
+.result p { margin-top: 5px; }
+.notes label { display: grid; gap: 6px; font-weight: 600; }
+.notes fieldset { border: none; padding: 0; min-width: 0; }
+.notes legend { font-weight: 600; margin-bottom: 4px; }
+.coordinates { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
+.coordinates label { color: #465f62; font-size: 12px; }
+.coordinates input, .notes textarea { padding: 9px; width: 100%; font-size: 14px; font-weight: 400; border: 1px solid #afc6bf; border-radius: 9px; }
+.coordinates input { color: #193335; padding: 8px 6px; font-variant-numeric: tabular-nums; }
+.notes textarea { resize: vertical; }
+.actions, .saved { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; }
+.notes .primary { background: #006a5e; color: white; padding: 0 15px; border-radius: 8px; }
+.notes .primary:disabled { background: #e5ede8; color: #516563; cursor: default; }
+.notes .primary:hover:enabled { background: #004f46; }
+.saved { border-top: 1px solid #dce6e3; padding-top: 8px; }
+.saved button { color: #933c20; }
+.saved button:hover { text-decoration: underline; }
+@media (max-width: 810px) {
+  .dialog { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; border: none; }
+  .dialog > header { padding: 10px 16px; }
+  .dialog h2 { font-size: 19px; }
+  .content { grid-template-columns: minmax(0,1fr); }
+  .dialog .editor { height: clamp(320px, 50dvh, 470px); min-height: 0; }
+  .notes { padding: 14px 16px 24px; gap: 12px; border-left: none; }
+  .coordinates input, .notes textarea { font-size: 16px; }
+  .actions { position: sticky; bottom: 0; background: white; padding-block: 8px; gap: 5px 10px; }
+  .notes .primary { padding-inline: 10px; }
+  .dialog .editor :global(.fw-canvas-controls) { padding-inline: 5px; gap: 2px; }
+  .dialog .editor :global(.fw-canvas-controls > button[aria-label="Show annotation labels"]) { display: none; }
+}

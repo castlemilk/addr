@@ -62,6 +62,9 @@ func (s *Service) callMCP(ctx context.Context, name string, arguments Object) (O
 	}
 	// Domain validation, optimistic revisions, auth context and persistence all
 	// remain at the same boundary as REST and Connect.
+	if name == "save_item" || name == "save_annotation" || name == "delete_annotation" {
+		ctx = context.WithValue(ctx, factMCPWrite{}, true)
+	}
 	value, err := s.Call(ctx, tool.method, arguments)
 	if err != nil {
 		return nil, err

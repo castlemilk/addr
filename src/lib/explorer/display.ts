@@ -1,3 +1,5 @@
+import { clearGround } from "../ground/view";
+import { localMercator } from "../local-mercator";
 import { byAddress, type AreaRow, type Item, type Layer, type Metric, type PropertyData } from "./types";
 import { activeProfile, ELEVATION_CREDIT, ELEVATION_SOURCE, type Transect } from "../elevation";
 import { explorerLink } from "./street";
@@ -5,11 +7,15 @@ import { scenarioLink } from "../scenarios/types";
 
 export function addressParts(text: string) {
   const [street,...place]=text.replace(/ MOOROOLBARK 3138$/,", Mooroolbark VIC 3138").split(",");
-  return { street:nice(street), place:place.join(",").trim() };
+  return { street:nice(street).replace(/\d[a-z]\b/g,s=>s.toUpperCase()), place:place.join(",").trim() };
 }
 
 export function nice(text: string) {
   return text.replace(/^Unit\s+UNIT\s+/i,"Unit ").toLowerCase().replace(/(^|[\s\-/])([a-z])/g, (_, sep, letter) => sep+letter.toUpperCase());
+}
+
+export function waterName(text:string) {
+  return nice(text).replace(/\(\w|\b(?:[a-z]\.){2,}/gi,s=>s.toUpperCase()).replace(/\bR\/B\b|\bRb\b/g,"R/B");
 }
 
 export function format(value: number | undefined | null, unit = "", digits = unit ? 1 : 0) {
@@ -22,7 +28,7 @@ export function format(value: number | undefined | null, unit = "", digits = uni
   return value.toLocaleString("en-AU", { maximumFractionDigits:digits }) + (unit ? (unit === "%" || unit === "°" ? "" : " ") + unit : "");
 }
 
-export function mapLink({ address }: PropertyData, studio = false, street = false, elevation = false) {
+export function mapLink({ address }: {address:Pick<PropertyData["address"],"id"|"uuid"|"lat"|"lon">}, studio = false, street = false, elevation = false) {
   const query = new URLSearchParams({ address:String(address.id), addressUuid:address.uuid,
     lat:String(address.lat), lon:String(address.lon) });
   if (studio) query.set("studio","1");
@@ -66,24 +72,24 @@ export function defaultItem(items: Item[], layer: Layer, metric?: Metric) {
   return items[0];
 }
 
-export const resetFilters = { q:null,page:null,group:null,missing:null,range:null,pin:null,sort:null };
+export const resetFilters = { ...clearGround,groundView:null,nearby:null,siteOutline:null,surroundings:null,vicmapFeature:null,vicmapVersion:null,vicmapScope:null,vicmapPeer:null,markUfi:null,q:null,page:null,group:null,missing:null,range:null,pin:null,sort:null };
 
-export function changeQuery(changes: Record<string,string | null>, replace = false) {
+export function changeQuery(changes: Record<string,string | null>, replace = false, fragment = "") {
   const url = new URL(window.location.href);
   for (const [key,value] of Object.entries(changes)) {
     if (value===null || value==="") url.searchParams.delete(key);
     else url.searchParams.set(key,value);
   }
-  const href = url.pathname + url.search;
-  if (href !== window.location.pathname + window.location.search) {
+  const href = url.pathname + url.search + fragment;
+  if (href !== window.location.pathname + window.location.search + window.location.hash) {
     if (replace) window.history.replaceState(null,"",href);
     else window.history.pushState(null,"",href);
   }
 }
 
-export function download(source: string, name: string, type: string) {
+export function download(source: string | Blob, name: string, type: string) {
   const a = document.createElement("a");
-  const url = URL.createObjectURL(new Blob([source],{type}));
+  const url = URL.createObjectURL(source instanceof Blob ? source : new Blob([source],{type}));
   a.href = url;
   a.download = name;
   a.click();
@@ -125,7 +131,7 @@ export function saveItems(data: PropertyData, items: Item[]) {
   download(itemCsv(data,items),"addr-"+data.address.id+".csv","text/csv;charset=utf-8");
 }
 
-function closed(ring:number[][], index:number) {
+export function closed(ring:number[][], index:number) {
   const points=[...ring];
   const a=points[0], b=points[points.length-1];
   if (a[0]!==b[0] || a[1]!==b[1]) points.push(a);
@@ -136,14 +142,11 @@ function closed(ring:number[][], index:number) {
 }
 
 export function featureCollection(data: PropertyData, items: Item[]) {
-  const { lat,lon,uuid } = data.address;
-  const scale = 40075016.686 * Math.cos(lat*Math.PI/180);
-  const north = Math.asinh(Math.tan(lat*Math.PI/180));
+  const { uuid } = data.address;
+  const frame = localMercator(data.address);
   const features = items.map(({ rings, shape, ...properties }) => {
     delete properties.segments;
-    const coords = rings.map(r => r.map(([x,y]) => [
-      lon+x/scale*360, Math.atan(Math.sinh(north+y/scale*2*Math.PI))*180/Math.PI,
-    ]));
+    const coords = rings.map(r => r.map(([x,y]) => frame.unproject(x,y)));
     const geometry = shape==="point" ? {type:"Point", coordinates:coords[0][0]} :
       shape==="line" ? {type:"LineString",coordinates:coords[0]} :
       {type:"Polygon",coordinates:coords.map(closed)};

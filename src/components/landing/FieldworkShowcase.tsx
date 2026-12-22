@@ -20,6 +20,14 @@ function area(corner: Point) {
 }
 const arrows: Record<string, Point> = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0] };
 
+export function FieldworkPreview() {
+  return <svg viewBox="0 0 1536 1024" aria-hidden preserveAspectRatio="xMidYMid slice">
+    <polygon points={outline(initial).join(" ")} fill="#00625d44" stroke="#65ffeb" strokeWidth="9"/>
+    {outline(initial).map(([x,y],i) => <circle key={i} cx={x} cy={y} r={i===1 ? 28 : 12}
+      fill={i===1 ? "#ffbc58" : "#073a40"} stroke="#fff" strokeWidth="6"/>)}
+  </svg>;
+}
+
 export default function FieldworkShowcase() {
   const [corner, setCorner] = useState(initial);
   const drag = useRef<{ pointer: number; start: Point; corner: Point; moved: boolean } | null>(null);

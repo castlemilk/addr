@@ -1,0 +1,66 @@
+.panel {
+  --accent: var(--map-accent, #076e64);
+  --muted: var(--map-secondary, #526570);
+  --edge: var(--map-line, #d6e3e1);
+  font-size: 13px;
+  line-height: 1.5;
+  border-bottom: 1px solid var(--edge);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+details.panel { margin-top: 12px; border-top: 1px solid var(--edge); }
+.panel summary { cursor: pointer; color: var(--accent); padding-block: 11px; font-weight: 560; }
+.panel p { color: var(--muted); margin: 0 0 10px; font-size: 12px; }
+.panel a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.toggle, .record dl > div, .tools {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-items: baseline;
+}
+.toggle label, .tools a, .toggle button, .tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 560;
+  min-height: 42px;
+}
+.toggle label { cursor: pointer; flex-wrap: wrap; }
+.toggle span, .record dt { color: var(--muted); font-weight: 400; }
+.toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+.panel button { color: var(--accent); border: 0; padding: 0; cursor: pointer; background: none; }
+.panel button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.list { max-height: 172px; overflow: auto; margin: 2px -2px 10px; padding: 2px; }
+.list button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 9px;
+  min-height: 40px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: inherit;
+}
+.list button span:first-child { overflow-wrap: anywhere; }
+.list small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+.list button[aria-pressed="true"] {
+  background: var(--map-tint, #eaf6f4);
+  color: var(--accent);
+  font-weight: 600;
+}
+.list button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.record dl { margin: 0; font-size: 12px; }
+.record dl > div { padding: 3px 0; }
+.record dd { margin-left: auto; text-align: right; font-weight: 550; }
+.record details { margin-top: 6px; border-block: 1px solid var(--edge); }
+.record details dl { margin-bottom: 8px; }
+.record summary { font-size: 12px; }
+.tools { font-size: 12px; }
+.tools a { text-decoration: none; }
+@media (min-width: 821px) {
+  .tools .jump { display: none; }
+}

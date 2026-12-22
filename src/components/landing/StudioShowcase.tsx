@@ -90,12 +90,13 @@ export default function StudioShowcase({ href, showPhoto, slope }: { href: strin
         {slope && <Link className={styles.slope} href={explorerLink(SAMPLE_ADDRESS,"elevation")}>
           <Mountain size={23} aria-hidden/>
           <span><b>{slope.grade.toFixed(1)}% slope toward {downhill(slope.bearing)}</b>
-            {street && <span>{Math.abs(drop).toFixed(1)} m {drop>0 ? "fall" : "rise"} over {street.length.toFixed(1)} m from the street</span>}
+            {street && <span>{Math.abs(drop).toFixed(1)} m {drop>0 ? "fall" : "rise"} over {street.length.toFixed(1)} m from the front boundary</span>}
           </span>
           <ArrowUpRight size={18} aria-hidden/>
         </Link>}
         <div className={styles.studioLinks}>
           <Link className={styles.action} href={href+"&studio=1"+(slope ? "&elevation=1" : "")}>Open 3D Studio <ArrowUpRight size={18} aria-hidden /></Link>
+          {slope && <Link href={explorerLink(SAMPLE_ADDRESS,"elevation")+"&section=1&runoff=1"}>Street section and runoff <ArrowUpRight size={17} aria-hidden /></Link>}
           {showPhoto && <Link href={`${href}&studio=photo`}>Check aerial outline <ArrowUpRight size={17} aria-hidden /></Link>}
         </div>
         <small>Saved roof at 27 Cambridge Road, Mooroolbark. Dimensions are estimates. Sunlight is illustrative.

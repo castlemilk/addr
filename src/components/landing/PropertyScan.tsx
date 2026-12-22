@@ -13,7 +13,7 @@ type Callout = (typeof callouts)[number]["id"];
 
 // Hand-drawn layers in the illustration's pixel frame. The comparison never
 // samples a user's imagery or requires the mapping or WebGL bundles.
-function SurveyDrawing() {
+export function SurveyDrawing() {
   const key = useId();
   const hatch = `url(#${key}-hatch)`;
   const mesh = `url(#${key}-mesh)`;

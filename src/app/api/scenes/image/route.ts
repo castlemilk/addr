@@ -119,6 +119,9 @@ async function stackView(id: string, version: string, view: string, params: URLS
   }
   const bound = await stackReport(id, version, stack, STACK_VIEW_STATUSES);
   if (!bound) return new Response("Image unavailable", { status: 404 });
+  if (view === ALIGNED_VIEW && params.has("digest") && params.get("digest") !== bound.report.assets?.[name]?.sha256) {
+    return new Response("This registered image has changed.", { status: 409 });
+  }
   if (view === COMPOSITE_VIEW) name = bound.report.assets?.[MULTIDATE_ASSET] ? MULTIDATE_ASSET : PAIR_ASSET;
   return stackAsset(bound.folder, bound.report, name, STACK_VIEW_ROLE);
 }

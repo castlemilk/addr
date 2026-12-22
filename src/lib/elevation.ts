@@ -52,6 +52,13 @@ export function groundPixel({lon,lat}:Centre) {
   };
 }
 
+/** Centimetre samples may straddle tile edges. All four must be observed. */
+export function interpolateGround(a:number,b:number,c:number,d:number,x:number,y:number):number|null {
+  if (Math.min(a,b,c,d)===NO_GROUND) return null;
+  const top=a+(b-a)*x, bottom=c+(d-c)*x;
+  return (top+(bottom-top)*y)/100;
+}
+
 /** One interpolation rule for a corrected roof, its neighbours and the Studio photo.
  * Pixels are centred at half-integers. Rows increase south, scene Y increases north. */
 export function localGround(grid: GroundGrid, origin:Centre): Ground {
@@ -63,9 +70,7 @@ export function localGround(grid: GroundGrid, origin:Centre): Ground {
     if (!(u>=0 && v>=0 && u<size-1 && v<size-1)) return null;
     const i=Math.floor(u), j=Math.floor(v), k=j*size+i;
     const a=values[k], b=values[k+1], c=values[k+size], d=values[k+size+1];
-    if (Math.min(a,b,c,d)===NO_GROUND) return null;
-    const top=a+(b-a)*(u-i), bottom=c+(d-c)*(u-i);
-    return (top+(bottom-top)*(v-j))/100;
+    return interpolateGround(a,b,c,d,u-i,v-j);
   };
 }
 

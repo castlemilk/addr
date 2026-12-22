@@ -34,7 +34,8 @@ try {
   for (const [width, height] of [[1440,900],[390,844]]) {
     const mobile = width < 600;
     await page.setViewport({ width, height, hasTouch: mobile, isMobile: mobile });
-    await page.goto(base, { waitUntil: "networkidle2" });
+    // Wait for the client bundles before sending a single, non-replayed hover.
+    await page.goto(base, { waitUntil: "networkidle0" });
     const click = selector => mobile ? page.tap(selector) : page.click(selector);
     await page.waitForSelector(scan);
     await page.evaluate(async () => {
@@ -47,14 +48,52 @@ try {
     });
     await shot(width+"-hero");
     assert.equal(await page.$(".maplibregl-canvas"), null);
+    const products = 'button[aria-controls="products"]', features = 'button[aria-controls="features"]';
+    const find = '#products a[href="#community"]', community = '#community [role=combobox]';
+    await page.waitForSelector('header nav a[href="/community"]', { visible: true });
     if (mobile) {
       const menu = 'button[aria-controls="platform-links"]';
       await click(menu);
       await page.waitForSelector("#platform-links", { visible:true });
+      await page.waitForSelector('header nav a[href="/brief"]', { visible:true });
+      await click(products);
+      await page.waitForSelector(find, { visible: true });
+      await click(features);
+      await page.waitForSelector('#features a[href="#layers"]', { visible: true });
+      await page.waitForSelector(find, { hidden: true });
+      await shot(width+"-menu");
       await page.keyboard.press("Escape");
       await page.waitForSelector("#platform-links", { hidden:true });
       assert.equal(await page.$eval(menu, el => el === document.activeElement), true);
+      await click(menu);
+    } else {
+      await page.waitForSelector('header nav a[href="/brief"]', { visible:true });
+      await page.hover(products);
+      await page.waitForSelector(find, { visible: true });
+      await page.hover('#products a[href="#studio"]');
+      await page.waitForFunction(() => document.querySelectorAll('#products a[href="#studio"]').length===2);
+      await shot(width+"-menu");
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(find, { hidden: true });
+      assert.equal(await page.$eval(products, el => el === document.activeElement), true);
+      await page.keyboard.press("Enter");
     }
+    if (mobile) await click(products);
+    await page.waitForSelector(find, { visible: true });
+    await click(find);
+    await page.waitForFunction(() => location.hash==="#community");
+    await page.waitForSelector(find, { hidden: true });
+    await waitForFrame();
+    assert(await page.evaluate(() => document.querySelector("#community-title").getBoundingClientRect().top >=
+      document.querySelector("header").getBoundingClientRect().bottom));
+    await shot(width+"-community");
+    await click(community);
+    await page.waitForSelector('#community [role=option][href="/community?place=VIC"]', { visible:true });
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await page.$eval('#community [aria-selected=true]', el => el.getAttribute("href")), "/community");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector('#community [role=listbox]', { hidden:true });
+    await page.evaluate(() => window.scrollTo({top:0, behavior:"instant"}));
     await page.focus(scan);
     await page.keyboard.press("Home");
     assert.equal(await read(scan), "0");
@@ -149,7 +188,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   }
   assert.deepEqual(errors, []);
-  console.log("Verified desktop and touch survey split, roof views, shadows, lot filters, corner edits, keyboard controls, workflow presets and address focus.");
+  console.log("Verified desktop and touch menus, community lookup, survey split, roof views, shadows, lot filters, corner edits, keyboard controls, workflow presets and address focus.");
 } finally {
   await browser.close();
 }

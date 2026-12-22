@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
       const issue = regionIssue(body.bounds);
       if (issue) throw new ReviewError(issue);
       if (
-        !["google", "esri"].includes(body.provider) ||
+        !["google", "esri", "apple"].includes(body.provider) ||
         body.scene_id !== undefined ||
         body.address_id !== undefined
       )

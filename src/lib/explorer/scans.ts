@@ -17,6 +17,8 @@ export function boundStudy(entry: Comparison | undefined, object: MapObject, add
   return { one:entry.one, nearby:entry.nearby };
 }
 
+const patchNote = "Large canopy patch. Individual heights and trunk positions are unresolved.";
+
 function objectFacts(object: MapObject) {
   const { solar, tree, surface, car, height_source: source, height_verified: verified } = object.model;
   const facts: Fact[] = [];
@@ -24,7 +26,14 @@ function objectFacts(object: MapObject) {
   if (solar?.azimuth_deg != null) facts.push({ name:"Facing", value:solar.azimuth_deg, unit:"°" });
   if (surface?.grade_percent != null) facts.push({ name:"Estimated grade", value:surface.grade_percent, unit:"%" });
   if (car) facts.push({name:"Vehicle profile",value:car.profile});
-  if (tree) facts.push({name:"Crown profile",value:tree.crown_profile});
+  if (object.canopyPatch) facts.push({name:"Extent",value:"Canopy patch"});
+  else if (tree) facts.push({name:"Crown profile",value:tree.crown_profile});
+  if (object.patchHeights) {
+    const { count, low, median, high } = object.patchHeights;
+    facts.push({name:"2019 positions with heights",value:count},
+      {name:"2017–18 LiDAR range",value:`${low.toFixed(2)}–${high.toFixed(2)} m`},
+      {name:"Median historical height",value:Number(median.toFixed(2)),unit:"m"});
+  }
   if (!object.footprintOnly && object.model.height_m > 0) {
     facts.push({ name:"Height source", value:verified ? "Verified in scene" : source === "class-prior"
       ? object.kind === "tree" ? "Crown size" : "Typical value" : source.replace(/[_-]/g," ") });
@@ -80,10 +89,11 @@ export function scannedItems(items: Item[], address: Address, mapping: PropertyM
     if (registeredTree) {
       if (!compatible || !replacementTest(registeredTree.rings[0],registeredTree.rings.slice(1))(item.ring,item.holes)) continue;
       Object.assign(registeredTree,{
+        label:item.canopyPatch ? "Canopy patch" : registeredTree.label,
         height:footprintOnly ? undefined : model.height_m, width:model.width_m, length:model.length_m,
         reference:item.vicmap, trial:boundStudy(comparisons.get(id),item,address),
         facts:objectFacts(item),
-        notes:footprintOnly ? "Partial crown. Only its visible outline can be assessed." : registeredTree.notes,
+        notes:item.canopyPatch ? patchNote : footprintOnly ? "Partial crown. Only its visible outline can be assessed." : registeredTree.notes,
       });
       continue;
     }
@@ -92,11 +102,11 @@ export function scannedItems(items: Item[], address: Address, mapping: PropertyM
     const surface = ["road","driveway","footpath","vegetation","pool","water"].includes(kind);
     const type = item.possibleFixture ? "roof_fixture" : kind;
     items.push({ ...where, key:"scan-"+scene+"-"+id, group:kind==="tree" ? "trees" : surface ? "ground" : "objects",
-      scene, object:id, label:OBJECT_TITLES[type], kind:type, rings, source:reviewed ? "Reviewed outline" : "Aerial estimate",
+      scene, object:id, label:item.canopyPatch ? "Canopy patch" : OBJECT_TITLES[type], kind:type, rings, source:reviewed ? "Reviewed outline" : "Aerial estimate",
       height:!footprintOnly && model.height_m>0 && (!surface || type==="vegetation") ? model.height_m : undefined,
       width:model.width_m, length:model.length_m, reference:item.vicmap, facts:objectFacts(item),
       trial:kind==="tree" && compatible && scene === selectedScan.scene ? boundStudy(comparisons.get(id), item, address) : undefined,
-      notes:footprintOnly ? "Only the visible part is shown." : item.possibleFixture ? "This could be a vent or a small panel."
+      notes:item.canopyPatch ? patchNote : footprintOnly ? "Only the visible part is shown." : item.possibleFixture ? "This could be a vent or a small panel."
         : "The full outline is shown. It may extend beyond the site." });
   }
 }

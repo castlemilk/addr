@@ -23,7 +23,7 @@ const reviewUrl = (scene: string, object: string) => `/scenes?scene=${encodeURIC
 type Row = { scene_id: string; object_id: string; other_scene_id: string; other_object_id: string; payload: string };
 
 /** The `--hidden-low` document, read from the index without Python. */
-export function readHiddenLow(file: string) {
+function readHiddenLow(file: string) {
   if (!existsSync(file)) return { version: HIDDEN_VERSION, count: 0, rows: [], index_available: false, note: NOTE };
   let db: DatabaseSync | null = null;
   try {

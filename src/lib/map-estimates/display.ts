@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { pickSurvey, surveyMarks } from "./survey-marks";
 import { loadCaptureBitmap } from "../studio-site";
 import type { MeshBatch, MeshOutput, ModelHit } from "./mesh";
 import { DEFAULT_DISPLAY, type LayerDisplay, type MapCapture } from "./types";
@@ -9,6 +10,7 @@ type Layer = {
   depth?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   lines?: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
   batch: MeshBatch;
+  marks?: ReturnType<typeof surveyMarks>;
 };
 type Texture = { request: AbortController; texture?: THREE.Texture };
 
@@ -100,8 +102,9 @@ export class MapModels {
         geometry.computeBoundingBox();
         geometry.computeBoundingSphere();
       }
-      mesh.castShadow = role !== "outline" && (role !== "object" || ["car", "chimney", "solar_panel", "roof_fixture"].includes(kind));
-      mesh.receiveShadow = true;
+      mesh.castShadow = role !== "marker" && role !== "outline" && (role !== "object" || ["car", "chimney", "solar_panel", "roof_fixture"].includes(kind));
+      mesh.receiveShadow = role !== "marker";
+      if (role === "marker") material.emissive.setHex(0xbc6b05);
       mesh.name = kind + "/" + role;
       mesh.userData.hits = batch.hits;
       mesh.userData.historical = false;
@@ -127,7 +130,9 @@ export class MapModels {
         lines.name = kind + "/edges";
         this.group.add(lines);
       }
-      return { mesh, batch, lines, depth };
+      const marks = role === "marker" ? surveyMarks(batch) : undefined;
+      if (marks) mesh.add(marks);
+      return { mesh, batch, lines, depth, marks };
     });
     this.setDisplay(this.display);
   }
@@ -197,7 +202,13 @@ export class MapModels {
 
   /** MapLibre supplies a combined world-to-clip transform. Invert it at two
    * depths to cast from the pointer through the tilted model, not its shadow. */
-  pick(projection: THREE.Matrix4, x: number, y: number): (ModelHit & { point: THREE.Vector3 }) | undefined {
+  pick(projection: THREE.Matrix4, x: number, y: number, viewport?: { clientWidth: number; clientHeight: number }):
+    (ModelHit & { point: THREE.Vector3 }) | undefined {
+    if (viewport) {
+      const layer = this.layers.find(l => l.marks && l.mesh.visible);
+      const target = layer && pickSurvey(layer.batch,projection,x,y,viewport);
+      if (target) return target;
+    }
     const inverse = projection.clone().invert();
     const near = new THREE.Vector3(x, y, -1).applyMatrix4(inverse);
     const direction = new THREE.Vector3(x, y, 1).applyMatrix4(inverse).sub(near).normalize();
@@ -215,7 +226,9 @@ export class MapModels {
   }
 
   clear(keep = new Set<string>()) {
-    for (const { mesh, lines, depth } of this.layers) {
+    for (const { mesh, lines, depth, marks } of this.layers) {
+      marks?.geometry.dispose();
+      marks?.material.dispose();
       mesh.geometry.dispose();
       mesh.material.dispose();
       depth?.material.dispose();

@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { FIELDWORK_URL } from "@/lib/fieldwork-url";
+import { recordQuery } from "@/lib/records/client";
 import React, { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   FeatureKind,
@@ -39,6 +41,7 @@ interface CrmPanelProps {
   isOpen: boolean;
   addressId: bigint | null;
   fullAddress: string;
+  addressUuid?: string;
   currentLocation: { lat: number; lon: number };
   refreshToken: number;
   pendingGeometry: {
@@ -106,6 +109,7 @@ export default function CrmPanel({
   isOpen,
   addressId,
   fullAddress,
+  addressUuid,
   currentLocation,
   refreshToken,
   pendingGeometry,
@@ -445,6 +449,10 @@ export default function CrmPanel({
             </button>
           </div>
         </div>
+        {!hasDrawing && addressUuid && <div className="crm-fieldwork">
+          <div><strong>Property data</strong><p>Compare mapped values, add dated observations and review changes.</p></div>
+          <a href={FIELDWORK_URL+recordQuery(addressUuid)}>Fieldwork <ExternalLink size={14}/></a>
+        </div>}
         {hasDrawing && (drawingError ? <div role="alert" className="crm-drawing-error">
           <p>Save unconfirmed. Your drawing is still here. {drawingError}</p>
           <button onClick={() => { setDrawingError(""); setDrawingAttempt(n => n + 1); }}>Retry drawing</button>

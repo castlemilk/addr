@@ -19,7 +19,7 @@ const code = buildSync({
 const out = {exports:{}};
 new Function("module","exports","require",code)(out,out.exports,name=>name==="three" ? three : require(name));
 const { areaOf, areaSnapshot, boundStudy, comparisonLink, csv, defaultItem, displayOutlines, explorerLink, featureCollection,
-  filterLayer, itemCsv, localPoint, mapLink, metricLayer, rankedPhotos, contextPhotos, streetForGeometry,
+  filterLayer, itemCsv, localPoint, coversPlan, streetBounds, surveyFrame, mapLink, metricLayer, rankedPhotos, contextPhotos, streetForGeometry,
   streetItems, surveyItems, uniqueSites, addressQuery, propertyMapping, indexedSite } = out.exports;
 const close = (x,y,eps=.00001) => assert(Math.abs(x-y)<eps, x+" differs from "+y);
 const address = { id:29790, uuid:"32db808e-1bd3-454c-a020-8512ee05b6e5", full_address:"27 CAMBRIDGE ROAD, Mooroolbark VIC 3138",
@@ -99,6 +99,28 @@ const narrow=photo("narrow",18,-9), wide=photo("wide",44,-22);
 const same=photo("neighbour",18,21), other=photo("other",120,-60,"google");
 assert.equal(rankedPhotos([narrow,wide],[[0,0],[1,-16],[12,0]])[0],wide);
 assert.deepEqual(contextPhotos([wide,same,other],wide,70,70,35,35,1),[same]);
+assert.equal(coversPlan(narrow,[[0,0],[12,0]]),false);
+assert.equal(coversPlan(wide,[[0,0],[12,0]]),true);
+const bbox=streetBounds(address,250).split(",").map(Number);
+for(const i of [0,2]) {
+  const corner=localPoint(address,bbox[i],bbox[i+1]);
+  close(corner[0],i===0?-430:430);
+  close(corner[1],i===0?-430:430);
+}
+// The pin and mark share the aerial frame. Reserve space for the longest
+// local label, the right-hand controls and the scale in both orientations.
+for(const [w,h] of [[274,356],[345,377],[420,445],[659,540],[659,713]]) {
+  for(let a=0;a<360;a+=5) for(const length of [8.59,42.39,211.44,249.975]) {
+    const x=Math.sin(a*Math.PI/180)*length,y=Math.cos(a*Math.PI/180)*length;
+    const {scale,shift}=surveyFrame({w,h},[x,y]);
+    const run=scale*length;
+    assert(run>=97 && run<=340.001);
+    for(const sign of [-1,1]) {
+      const px=w/2+shift+sign*scale*x/2,py=h/2-sign*scale*y/2;
+      assert(px-44>=20 && px+44<=w-60 && py-38>=69 && py+38<=h-69);
+    }
+  }
+}
 const sandbox=mkdtempSync(path.join(tmpdir(),"addr-frontage-"));
 try {
   const file=path.join(sandbox,"current.sqlite");

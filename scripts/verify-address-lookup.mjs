@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
+import { graphicsArgs } from "./browser-graphics.mjs";
 
 const base = process.env.APP_URL || "http://127.0.0.1:3008";
 const output = process.env.SHOT_DIR || path.join(tmpdir(),"addr-lookup");
@@ -17,7 +18,7 @@ const numbered = ".custom-address-marker[data-number]:not([inert])";
 const browser = await puppeteer.launch({
   executablePath:process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   headless:true, protocolTimeout:Math.max(timeout,180000),timeout,
-  args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"],
+  args:graphicsArgs(),
 });
 const page = await browser.newPage();
 page.setDefaultTimeout(timeout);
@@ -49,24 +50,43 @@ const property=async (title,id)=>{
   await heading(title);
   await page.waitForFunction(id=>{
     const map=window.__addrMap, layer=map?.getLayer("real-roof-3d")?.implementation;
-    return map?.isStyleLoaded() && !map.isMoving() && layer?.selected?.address.uuid===id &&
-      layer.data?.captures.length && document.querySelector(".property-estimates");
+    return map?.getLayer("selected-property-lines") && map.isSourceLoaded("selected-property-evidence") &&
+      !map.isMoving() && layer?.selected?.address.uuid===id && layer.data?.captures.length &&
+      layer.isVisible && !layer.computing && layer.output && layer.output===layer.installed &&
+      !!document.querySelector(".property-estimates");
   },{},id);
 };
 const street=async active=>page.waitForFunction(active=>{
   const map=window.__addrMap;
   return map?.getLayer("selected-property-fill") && !map.isMoving() &&
-    document.querySelector(".property-explore input")?.checked===active &&
+    document.querySelector('input[name="nature_strip"]')?.checked===active &&
     map.queryRenderedFeatures({layers:["selected-property-fill"]}).some(f=>f.properties.role==="nature_strip")===active;
 },{},active);
 
 try {
   await page.setViewport({width:1440,height:900});
-  await page.goto(base + "/?q=32+Sheldon+Ave",{waitUntil:"domcontentloaded"});
+  // A submission that wins the race with hydration must keep the text and
+  // both UUIDs. The same record links work with scripting turned off.
+  await page.setJavaScriptEnabled(false);
+  await page.goto(base,{waitUntil:"domcontentloaded"});
+  await type("2 Newman Road");
+  await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),press("Enter")]);
+  assert.equal(new URL(page.url()).searchParams.get("q"),"2 Newman Road");
+  const choices=await page.$$eval(options,rows=>rows.map(row=>[
+    new URL(row.href).searchParams.get("addressUuid"),row.querySelector("[data-pin-position]")?.dataset.pinPosition,
+  ]));
+  assert.deepEqual(Object.fromEntries(choices),{"vicmap-addr-54164070":"inside","60aa7490-c2a0-4154-ab05-732cedc0a658":"outside"});
+  await shot("lookup-before-scripts");
+  await page.setJavaScriptEnabled(true);
+  await page.reload({waitUntil:"networkidle2"});
+  await waitOption("263.2 m outside");
+  assert.equal(await page.$$eval(options,rows=>rows.length),2);
+  assert(!requests.includes("/api/explore/search"),"Server results should not require another register lookup");
+  await page.goto(base + "/?q=32+Sheldon+Ave",{waitUntil:"networkidle2"});
   await waitOption("3.8 m strip");
   assert.equal(await page.$eval(search,e=>e.value),"32 Sheldon Ave");
   assert.equal(new URL(page.url()).pathname,"/");
-  await page.reload({waitUntil:"domcontentloaded"});
+  await page.reload({waitUntil:"networkidle2"});
   await waitOption("32 SHELDON AVENUE");
   await page.waitForFunction(()=>document.querySelector('img[src*="property"]')?.naturalWidth);
   await page.click('form[role="search"] button[aria-label="Clear search"]');
@@ -96,6 +116,9 @@ try {
   await press("Enter");
   await property("32 SHELDON AVENUE",sheldon);
   assert.equal(urlId(),sheldon);
+  const briefLink='.property-explore a[href^="/brief?"]';
+  await page.waitForSelector(briefLink,{visible:true});
+  assert.equal(await page.$eval(briefLink,a=>a.getAttribute("href")),"/brief?place="+sheldon);
   const summary=await page.$eval(".property-estimates",el=>el.innerText);
   for (const value of ["155.9 m²","865 m²","3.8 m"]) assert(summary.includes(value),summary);
   assert(!requests.some(p=>p==="/api/address/enrichment" || p==="/api/scenes/house"));
@@ -103,7 +126,7 @@ try {
   await page.waitForSelector(numbered,{visible:true});
   await page.waitForSelector(".nearby-addresses button");
   await shot("lookup-map");
-  await page.click(".property-explore input");
+  await page.click('input[name="nature_strip"]');
   await street(true);
   await shot("lookup-strip");
   const compare=new URL(await page.$eval(".address-index a",a=>a.href));

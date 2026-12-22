@@ -18,7 +18,7 @@ export interface RoofPhoto {
   sha: string;
   width: number;
   height: number;
-  provider: "google" | "esri" | "unknown";
+  provider: "google" | "esri" | "apple" | "unknown";
   pixelToMeters: number[][];
 }
 

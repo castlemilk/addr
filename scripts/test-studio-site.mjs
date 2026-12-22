@@ -13,14 +13,16 @@ function load(name, modules = {}) {
   return exports;
 }
 const model = load("deep-3d-model");
-const { studioFrame, depthWindow, sunDirection } = load("studio-site", { "./deep-3d-model": model });
+const { studioFrame, depthWindow, sunDirection } = load("studio-site", { "./deep-3d-model": model, "./local-mercator":load("local-mercator") });
 const near = (actual, expected) => assert(Math.abs(expected - actual) < 1e-7, `${actual} != ${expected}`);
 const centroid = { lat: -37.79, lon: 145.31 };
 const site = { lat: -37.7901, lon: 145.3101, building: {
   centroid, widthMeters: 25, depthMeters: 10, ringMeters: [[0, 0], [25, 0], [25, 10], [0, 10]],
 } };
+const metres = 40075016.686 * Math.cos(centroid.lat * Math.PI / 180);
+const north = Math.log(Math.tan(Math.PI/4 + centroid.lat * Math.PI/360));
 const ring = (x, y, r) => [[x,y],[x+r,y],[x+r,y+r],[x,y+r],[x,y]].map(([e,n]) => [
-  centroid.lon + e / (111320 * Math.cos(centroid.lat * Math.PI / 180)), centroid.lat + n / 111320,
+  centroid.lon + e * 360 / metres, Math.atan(Math.exp(north + n*2*Math.PI/metres))*360/Math.PI - 90,
 ]);
 const polygon = (role, coordinates, type = "Polygon") => ({ properties: { role }, geometry: { type, coordinates } });
 const parcel = polygon("property", [ring(-15,-15,30), ring(-5,-5,3)]);

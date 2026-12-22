@@ -2,7 +2,7 @@ import { surfaceValues } from "./surface-values";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { inflateSync } from "node:zlib";
-import { ELEVATION_ZOOM, NO_GROUND, groundPixel, type Centre, type SiteElevation } from "./elevation";
+import { ELEVATION_ZOOM, NO_GROUND, groundPixel, interpolateGround, type Centre, type Ground, type SiteElevation } from "./elevation";
 
 const filename = path.join(process.cwd(),"data/property-register/elevation.sqlite");
 
@@ -53,6 +53,54 @@ export function elevationTile(z:number,x:number,y:number,version:string) {
     .get(z,x,y)?.png as Uint8Array | undefined,version);
 }
 
+function rawTile(data:unknown) {
+  if (!(data instanceof Uint8Array)) return;
+  const bytes=inflateSync(data,{maxOutputLength:256*256*2});
+  return bytes.length===256*256*2 ? bytes : undefined;
+}
+
+function tileSampler(db:DatabaseSync) {
+  const query=db.prepare("SELECT raw FROM tile WHERE z=? AND x=? AND y=?");
+  const tiles=new Map<string,Buffer|undefined>();
+  const sample=(x:number,y:number)=>{
+    const tx=Math.floor(x/256),ty=Math.floor(y/256),key=tx+"/"+ty;
+    if (!tiles.has(key)) tiles.set(key,rawTile(query.get(ELEVATION_ZOOM,tx,ty)?.raw));
+    const tile=tiles.get(key);
+    return tile?.readInt16LE(((y-256*ty)*256+(x-256*tx))*2)??NO_GROUND;
+  };
+  return (u:number,v:number,west=0,north=0)=>{
+    const i=Math.floor(u),j=Math.floor(v),a=west+i,b=north+j;
+    return interpolateGround(sample(a,b),sample(a+1,b),sample(a,b+1),sample(a+1,b+1),u-i,v-j);
+  };
+}
+
+// Keep the database open for one synchronous traversal, reading tiles only
+// as connected branches need them. Use the same pixel origin as localGround.
+export function withGroundSampler<T>(origin:Centre,version:string,run:(sample:Ground)=>T) {
+  return read(db=>{
+    const sample=tileSampler(db);
+    const {x,y,step}=groundPixel(origin);
+    const west=Math.floor(x),north=Math.floor(y);
+    const cx=x-west-.5,cy=y-north-.5;
+    return run((east,northM)=>sample(cx+east/step,cy-northM/step,west,north));
+  },version);
+}
+
+// Pin the release when comparing with another measurement. A standalone
+// point can still use the installed grid when a lot profile is unavailable.
+// Read the release ID and samples from the same database handle.
+export function elevationSamples(points:readonly [number,number][],expected?:string) {
+  if (!points.length || expected==="") return;
+  return read((db,version)=>{
+    const sample=tileSampler(db);
+    const heights=points.map(([lon,lat])=>{
+      const {x,y}=groundPixel({lon,lat});
+      return sample(x-.5,y-.5);
+    });
+    return {version,heights};
+  },expected);
+}
+
 export function elevationGrid(origin:Centre, width:number, version:string) {
   const {x,y,step}=groundPixel(origin);
   const radius=Math.ceil(width/(2*step))+2;
@@ -71,8 +119,8 @@ export function elevationGrid(origin:Centre, width:number, version:string) {
       for (let ty=Math.floor(north/256);ty*256<north+size;ty++) {
         const data=query.get(ELEVATION_ZOOM,tx,ty)?.raw;
         if (!(data instanceof Uint8Array)) continue;
-        const raw=inflateSync(data,{maxOutputLength:256*256*2});
-        if (raw.length!==256*256*2) return;
+        const raw=rawTile(data);
+        if (!raw) return;
         const left=Math.max(west,tx*256);
         const length=Math.min(west+size,(tx+1)*256)-left;
         for (let row=Math.max(north,ty*256);row<Math.min(north+size,(ty+1)*256);row++) {

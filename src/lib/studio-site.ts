@@ -1,6 +1,7 @@
 import type { FeatureCollection, Geometry, Position } from "geojson";
 import type { AerialRoof, AerialWindow, Deep3DBuildingData, Deep3DTerrain } from "./deep-3d-model";
 import { latLonToTile } from "./deep-3d-model";
+import { localMercator } from "./local-mercator";
 
 export type Site = {
   lat: number;
@@ -37,14 +38,14 @@ type Ring = [number, number][];
 export function projectPolygons(geometry: Geometry, lon: number, lat: number): Ring[][] {
   const polygons = geometry.type === "Polygon" ? [geometry.coordinates]
     : geometry.type === "MultiPolygon" ? geometry.coordinates : [];
-  const east = 111320 * Math.cos(lat * Math.PI / 180);
+  const frame = localMercator({lon,lat});
   function valid(ring: Position[]) {
     const first = ring[0], last = ring[ring.length - 1];
     return ring.length >= 4 && first[0] === last[0] && first[1] === last[1] &&
       ring.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 180 && Math.abs(y) <= 90);
   }
   return polygons.filter(p => p.length && p.every(valid)).map(p => p.map(ring =>
-    ring.slice(0, -1).map(([x, y]): [number, number] => [(x - lon) * east, (y - lat) * 111320])));
+    ring.slice(0, -1).map(([x, y]) => frame.project(x,y))));
 }
 
 /** Keep one geographic scale for the centred texture, displacement, roof and parcel. */
@@ -101,10 +102,9 @@ export function studioUV(positions: ArrayLike<number>, width: number) {
 /** A correction and a scan may have different origins. Put both drawings
  * and the photograph in the active model's local Mercator metre frame. */
 export function registration(from: Deep3DBuildingData["centroid"], lon: number, lat: number) {
-  const y = (value: number) => Math.asinh(Math.tan(value * Math.PI / 180));
-  const metres = 40075016.686 * Math.cos(lat * Math.PI / 180);
+  const [dx,dy] = localMercator({lon,lat}).project(from.lon,from.lat);
   const scale = Math.cos(lat * Math.PI / 180) / Math.cos(from.lat * Math.PI / 180);
-  return { scale, dx: (from.lon - lon) * metres / 360, dy: (y(from.lat) - y(lat)) * metres / (2 * Math.PI) };
+  return { scale, dx, dy };
 }
 
 export function registeredRings(building: Deep3DBuildingData, lon: number, lat: number) {

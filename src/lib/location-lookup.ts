@@ -15,6 +15,9 @@ export interface AddressDetails {
   pin: { count: number; options: Pick<Address, "id" | "uuid" | "full_address">[] };
   mapping: PropertyMapping | null;
   mappingIssue?: string;
+  serviceAreas?: import("./service-areas").AreaSummary;
+  stormwater?: import("./stormwater").CityDrains;
+  surroundings?: import("./surroundings").ContextSummary;
 }
 
 export async function readAddress(id: number, uuid: string | undefined, signal: AbortSignal, options?: { allUnits: boolean }): Promise<AddressDetails> {

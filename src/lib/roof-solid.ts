@@ -112,3 +112,54 @@ export function roofSolid(building: Deep3DBuildingData) {
   }
   return null;
 }
+
+export type Solid = NonNullable<ReturnType<typeof roofSolid>>;
+
+/** Rain and sunlight use exactly the same adjacent, coplanar triangles.
+ * A flat face has no downhill bearing. */
+export function roofFacets({points,groups}:Solid) {
+  const faces=new Map<number,{normal:Point;surface:number;neighbours:number[]}>();
+  const edges=new Map<number,number>();
+  for (let i=0;i<groups.roof.length;i+=3) {
+    const face=groups.roof.slice(i,i+3),index=i/3;
+    const [a,b,c]=face.map(k=>points[k]);
+    const n=cross(subtract(b,a),subtract(c,a)),size=length(n);
+    if (n[2]<=size*1e-5) continue;
+    const normal:Point=[n[0]/size,n[1]/size,n[2]/size];
+    const neighbours:number[]=[];
+    faces.set(index,{normal,surface:size/2,neighbours});
+    face.forEach((u,j)=>{
+      const v=face[(j+1)%3],across=edges.get(v*points.length+u);
+      if (across!=null) {
+        neighbours.push(across);
+        faces.get(across)!.neighbours.push(index);
+      }
+      edges.set(u*points.length+v,index);
+    });
+  }
+  const facets=[];
+  for (const [seed,{normal}] of faces) {
+    const triangles:number[]=[],todo=[seed];
+    let surfaceM2=0,planM2=0;
+    while (todo.length) {
+      const i=todo.pop()!,face=faces.get(i);
+      if (!face || dot(normal,face.normal)<1-1e-8) continue;
+      faces.delete(i);
+      triangles.push(i);
+      todo.push(...face.neighbours);
+      surfaceM2+=face.surface;
+      planM2+=face.surface*face.normal[2];
+    }
+    const [x,y,z]=normal;
+    facets.push({triangles,planM2,surfaceM2,
+      pitchDegrees:Math.atan2(Math.hypot(x,y),z)*180/Math.PI,
+      bearing:Math.hypot(x,y)<1e-5 ? null : (Math.atan2(x,y)*180/Math.PI+360)%360});
+  }
+  return facets.sort((a,b)=>b.planM2-a.planM2);
+}
+
+export function roofCatchment(solid:Solid,rainMm:number,facets=roofFacets(solid)) {
+  return {rainMm,grossLitres:solid.measurements.plan*rainMm,
+    facets:facets.map(f=>({...f,grossLitres:rainMm*f.planM2})),
+    note:"Vertical rainfall over the horizontal roof plan before losses. Drainage connections and storage are unknown. Triangle numbers index groups.roof in triples from zero."};
+}

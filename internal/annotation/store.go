@@ -29,6 +29,7 @@ type Store interface {
 	Save(context.Context, string, string, int64, string, json.RawMessage) (json.RawMessage, error)
 	Delete(context.Context, string, string, int64, string) error
 	Changes(context.Context, string, string, int) (ChangePage, error)
+	ItemHistory(context.Context, string, string, string, int) (ChangePage, error)
 	Export(context.Context, string) (Export, error)
 	Ping(context.Context) error
 	Close() error
@@ -271,10 +272,18 @@ func (s *SQLStore) beginWrite(ctx context.Context) (*sql.Tx, int64, error) {
 		tx.Rollback()
 		return nil, 0, err
 	}
+	if err = s.checkTeamWrite(ctx, tx); err != nil {
+		tx.Rollback()
+		return nil, 0, err
+	}
 	return tx, cursor, nil
 }
 
 func (s *SQLStore) Save(ctx context.Context, kind, id string, expected int64, actor string, input json.RawMessage) (json.RawMessage, error) {
+	if ws, _ := ctx.Value(workspaceKey{}).(Workspace); ws.Role != "" && ws.Role != roleOwner && kind != "item" &&
+		(kind != "project" || expected != 0 || strings.HasSuffix(id, "-review")) {
+		return nil, errTeamPermission
+	}
 	if err := checkID(id); err != nil {
 		return nil, err
 	}
@@ -393,6 +402,20 @@ func (s *SQLStore) validateDocument(ctx context.Context, tx *sql.Tx, kind string
 		if err := validateItem(&item, s.adapters); err != nil {
 			return nil, "", err
 		}
+		if err := checkTeamItem(ctx, tx, &prior, &item); err != nil {
+			return nil, "", err
+		}
+		if isFact(item.Adapter) {
+			if err := validateFactTransition(ctx, &prior, &item); err != nil {
+				return nil, "", err
+			}
+			if err := s.checkApplication(ctx, tx, &prior, &item); err != nil {
+				return nil, "", err
+			}
+			if err := s.checkEvidenceLink(ctx, tx, &prior, &item); err != nil {
+				return nil, "", err
+			}
+		}
 		if len(previous) > 0 {
 			var old Item
 			_ = json.Unmarshal(previous, &old)
@@ -489,6 +512,9 @@ func (s *SQLStore) appendChange(ctx context.Context, tx *sql.Tx, cursor int64, c
 }
 
 func (s *SQLStore) Delete(ctx context.Context, kind, id string, expected int64, actor string) error {
+	if ws, _ := ctx.Value(workspaceKey{}).(Workspace); ws.Role != "" && ws.Role != roleOwner {
+		return errTeamPermission
+	}
 	if kind != "label" && kind != "item" {
 		return invalid("this document kind cannot be deleted")
 	}
@@ -507,12 +533,17 @@ func (s *SQLStore) Delete(ctx context.Context, kind, id string, expected int64, 
 	var doc struct {
 		Base
 		ProjectID string `json:"projectId"`
+		Adapter   string `json:"adapter"`
 	}
 	if err = json.Unmarshal(data, &doc); err != nil {
 		return err
 	}
 	if doc.Revision != expected {
 		return ErrConflict
+	}
+	// A tombstone would permanently block checks against this exact source.
+	if isFact(doc.Adapter) {
+		return invalid("reject or reopen this check to retain the measurement history")
 	}
 	if kind == "label" {
 		rows, err := tx.QueryContext(ctx, s.query("SELECT body FROM annotation_documents WHERE kind='item' AND project_id=$1"), doc.ProjectID)
@@ -556,6 +587,17 @@ func (s *SQLStore) Delete(ctx context.Context, kind, id string, expected int64, 
 }
 
 func (s *SQLStore) Changes(ctx context.Context, project, cursor string, limit int) (ChangePage, error) {
+	return s.changes(ctx, project, "", cursor, limit)
+}
+
+func (s *SQLStore) ItemHistory(ctx context.Context, project, item, cursor string, limit int) (ChangePage, error) {
+	if checkID(project) != nil || checkID(item) != nil {
+		return ChangePage{}, invalid("a valid projectId and itemId are required for item history")
+	}
+	return s.changes(ctx, project, item, cursor, limit)
+}
+
+func (s *SQLStore) changes(ctx context.Context, project, item, cursor string, limit int) (ChangePage, error) {
 	if cursor == "" {
 		cursor = "0"
 	}
@@ -571,6 +613,14 @@ func (s *SQLStore) Changes(ctx context.Context, project, cursor string, limit in
 	if project != "" {
 		args = append(args, project)
 		where += " AND project_id=$2"
+	}
+	if item != "" {
+		args = append(args, item)
+		if s.driver == "postgres" {
+			where += " AND body->>'kind'='item' AND body->>'id'=$3"
+		} else {
+			where += " AND json_extract(body,'$.kind')='item' AND json_extract(body,'$.id')=$3"
+		}
 	}
 	args = append(args, limit+1)
 	rows, err := s.db.QueryContext(ctx, s.query("SELECT body FROM annotation_changes WHERE ")+where+fmt.Sprintf(" ORDER BY cursor LIMIT $%d", len(args)), args...)

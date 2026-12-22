@@ -221,6 +221,14 @@ try {
   assert.equal(response.headers.get('etag'), `"${sha256(ALIGNED)}"`, 'immutable cache keyed by the asset sha');
   assert.equal(response.headers.get('x-image-role'), 'display-view');
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), ALIGNED);
+  const dated = { id: SCENE, version: VERSION, view: 'multidate-aligned', stack: PAIR, index: '0' };
+  response = await exports.GET(request({ ...dated, digest: sha256(ALIGNED) }));
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), ALIGNED, 'the viewer requests the exact compared image');
+  for (const digest of [sha256(OTHER_PNG), '']) {
+    response = await exports.GET(request({ ...dated, digest }));
+    assert.equal(response.status, 409, 'never display a newer image against stale comparison marks');
+    assert(!response.headers.get('cache-control')?.includes('immutable'));
+  }
   response = await exports.GET(request({ id: SCENE, version: VERSION, view: 'multidate-composite', stack: PAIR }));
   assert.equal(response.status, 200, 'the pair composite streams');
   assert.equal(response.headers.get('etag'), `"${sha256(OTHER_PNG)}"`);

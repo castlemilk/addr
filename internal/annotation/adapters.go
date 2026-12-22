@@ -33,7 +33,7 @@ func (imageAdapter) Info() AdapterInfo {
 }
 
 func DefaultAdapters() map[string]Adapter {
-	return map[string]Adapter{"map": mapAdapter{}, "image": imageAdapter{}, "addr-scene": addrSceneAdapter{}, "addr-report": addrReportAdapter{}}
+	return map[string]Adapter{"map": mapAdapter{}, "image": imageAdapter{}, "addr-scene": addrSceneAdapter{}, "addr-report": addrReportAdapter{}, "addr-fact": propertyFactAdapter{}, suburbAdapterID: suburbFactAdapter{}}
 }
 
 func (mapAdapter) Validate(item *Item) error {

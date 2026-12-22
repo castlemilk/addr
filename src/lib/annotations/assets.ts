@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { connectionSettings, getConnectionGeneration } from "./api";
+import { activeTeam, connectionSettings, getConnectionGeneration } from "./api";
 import { firebaseToken } from "./firebase";
 
 export interface AssetRef { url?: string; sha256: string; bytes?: number; contentType?: string; mimeType?: string; chunks?: AssetRef[] }
@@ -24,6 +24,7 @@ export async function assetBytes(ref: AssetRef): Promise<ArrayBuffer> {
     if (hash !== ref.sha256 || (ref.bytes !== undefined && offset !== ref.bytes)) throw new Error("The reconstructed file does not match its saved content hash or length.");
     return joined.buffer;
   }
+  const team=activeTeam();
   const { url, token: workspaceToken } = connectionSettings();
   const generation = getConnectionGeneration();
   const base = new URL(url || window.location.origin);
@@ -31,13 +32,17 @@ export async function assetBytes(ref: AssetRef): Promise<ArrayBuffer> {
   if (address.origin !== base.origin || address.pathname !== `/api/v1/assets/${ref.sha256}` || address.search || address.hash) throw new Error("This source is not a protected asset on the connected server.");
   const token = workspaceToken || await firebaseToken(url);
   if (generation !== getConnectionGeneration()) throw new Error("Connection changed. Retry loading this source.");
-  const scope = `${base.origin}\n${token}`;
+  if (team && (!token || workspaceToken)) throw new Error("Sign in to the selected Fieldwork team.");
+  const scope = `${base.origin}\n${team}\n${token}`;
   if (cacheScope !== scope) { pending.clear(); cacheScope = scope; }
   const key = address.href;
   let request = pending.get(key);
   if (!request) {
     request = (async () => {
-      const response = await fetch(address, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store", redirect: "error" });
+      const headers=new Headers();
+      if (token) headers.set("Authorization","Bearer "+token);
+      if (team) headers.set("X-Fieldwork-Team",team);
+      const response = await fetch(address, { headers, cache: "no-store", redirect: "error" });
       if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "Access to this source was denied. Sign in again through Connection." : `Source could not load (HTTP ${response.status}).`);
       const bytes = await response.arrayBuffer();
       const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((value) => value.toString(16).padStart(2, "0")).join("");

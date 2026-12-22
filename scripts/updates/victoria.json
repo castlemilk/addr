@@ -1,0 +1,33 @@
+{
+  "source": {
+    "id": "vic-planning",
+    "name": "Planning Victoria",
+    "category": "legislation",
+    "url": "https://www.planning.vic.gov.au/guides-and-resources/legislation-regulation-and-fees/legislation-and-regulations",
+    "places": ["VIC"],
+    "credit": "Selected Victorian planning and building changes. Dates shown apply only to the named provisions."
+  },
+  "items": [
+    {
+      "title": "Planning scheme amendment reforms",
+      "summary": "The March start date covers changes to planning scheme amendments. The compensation provisions took effect separately on 28 October 2026.",
+      "stage": "enacted",
+      "reference": "Planning Amendment (Better Decisions Made Faster) Act 2026",
+      "effectiveOn": "2027-03-01",
+      "url": "https://www.planning.vic.gov.au/guides-and-resources/legislation-regulation-and-fees/updating-the-planning-and-environment-act"
+    },
+    {
+      "title": "Changes to flood risk terminology in Victoria’s building regulations",
+      "reference": "Building Regulations 2018",
+      "publishedOn": "2026-10-29",
+      "url": "https://www.planning.vic.gov.au/news/articles/updates-to-building-regulations-2018"
+    },
+    {
+      "title": "First Resort Home Warranty Scheme and rectification orders",
+      "reference": "Buyer Protections Act 2025",
+      "stage": "enacted",
+      "effectiveOn": "2026-07-01",
+      "url": "https://www.planning.vic.gov.au/guides-and-resources/building-policy/building-reform"
+    }
+  ]
+}

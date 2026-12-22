@@ -85,6 +85,27 @@ try {
   assert.equal((await read()).review.revision,2);
   await assert.rejects(()=>local.exports.mapSnapshot("../elsewhere"));
   assert.deepEqual(treePoints(origin,path.join(fakeRoot,"missing.sqlite")),[]);
+
+  const { DatabaseSync } = await import("node:sqlite");
+  const surveyFile = path.join(fakeRoot,"survey.sqlite");
+  const db = new DatabaseSync(surveyFile);
+  try {
+    db.exec("PRAGMA user_version=1; CREATE TABLE provenance(details TEXT); CREATE TABLE tree(ufi, lon, lat, radius, height)");
+    const data = {
+      source:"https://discover.data.vic.gov.au/dataset/vicmap-vegetation-tree-urban-point",
+      sourceId:"ANZVI0008103701", sourceDates:["2019-10-23","2019-11-05"],
+      heightId:"ANZVI0008103503", heightDates:["2017-11-28","2018-10-27"],
+      bounds:[145,-38,146,-37],
+    };
+    db.prepare("INSERT INTO provenance VALUES (?)").run(JSON.stringify(data));
+    db.prepare("INSERT INTO tree VALUES (?,?,?,?,?)").run("a".repeat(32),origin.lon,origin.lat,3,8);
+    assert.equal(treePoints(origin,surveyFile).length,1);
+    for (const invalid of [{heightDates:["2020","2021"]},{sourceId:"other"},{bounds:null},
+      {bounds:[146,-38,145,-37]}, {bounds:[145,-38,146,-37.9]}]) {
+      db.prepare("UPDATE provenance SET details=?").run(JSON.stringify({...data,...invalid}));
+      assert.deepEqual(treePoints(origin,surveyFile),[]);
+    }
+  } finally { db.close(); }
 } finally {
   rmSync(fakeRoot,{recursive:true,force:true});
 }
@@ -279,6 +300,79 @@ view.setDisplay({...withTree,historicalHeights:false});
 assert.deepEqual(position.array,original,"restore every crown coordinate exactly");
 close(view.pick(camera,16/50,16/50).point.z,tree.model.height_m,.001);
 view.clear();
+
+// A single merged mask can span a wetland. Record the plan once and allow
+// historical markers without inventing one trunk or treating dots as matches.
+{
+  const patch = object("grove","tree",square(12,12,70),{
+    model:{ ...model, area_m2:4900, height_m:24 },
+  });
+  const survey = [{ ...point,xy:[-15,-15] }, { ...point,ufi:"other",xy:[-9,-9],height:8 }];
+  const scan = obj => registerScan(origin,frame,{ ...seed,objects:[obj] },null);
+  const collect = async obj => (await combineScans(origin,[scan(obj)],[],[seed.id])).objects[0];
+  const grove = await collect(patch);
+  assert(grove.canopyPatch && grove.footprintOnly);
+  assert.equal(grove.model,patch.model);
+  assert.equal(grove.model.height_m,24,"do not mutate the original estimate");
+  assert(!matchHeights([grove],survey)[0].vicmap);
+  assert(!matchHeights([grove],[{...point,xy:[-3,-3],radius:40}])[0].vicmap);
+  for (const accepted of [
+    {...patch,model:{...patch.model,height_verified:true}},
+    {...patch,model:{...patch.model,height_source:"edited"}},
+    {...patch,status:"confirmed",geometry_reviewed:true},
+    {...patch,ring:square(20,20,12),model:{...patch.model,area_m2:144}},
+  ]) {
+    const item=await collect(accepted);
+    assert(!item.canopyPatch && !item.footprintOnly);
+  }
+  const complete={left:-150,right:150,bottom:-150,top:150};
+  assert.deepEqual(out.exports.patchHeights(grove,survey,complete),{count:2,low:8,high:14,median:11});
+  assert.deepEqual(out.exports.patchHeights({...grove,holes:[square(-10,-10,3)]},survey,complete),
+    {count:1,low:14,high:14,median:14});
+  assert.equal(out.exports.patchHeights(grove,survey,{...complete,top:20}),undefined);
+  assert.equal(out.exports.patchHeights(grove,[],complete),undefined);
+  assert.equal(out.exports.patchHeights({...grove,ring:square(-125,-125,150)},survey,complete),undefined);
+  const eligible = out.exports.surveyMarkers([...survey,{...point,height:null},{...point,height:47},
+    {...point,xy:[144,144]}, {...point,height:NaN}, {...point,radius:null}]);
+  assert.deepEqual(eligible,survey);
+  const district={...data,objects:[grove],survey};
+  const strong=buildMapMeshes({...input,data:district});
+  assert.equal(strong.counts.tree,1);
+  assert.equal(strong.counts.tree_survey,2);
+  const trees=strong.batches.filter(b=>b.kind==="tree");
+  assert.deepEqual(trees.map(b=>b.role),["outline"]);
+  assert(!trees[0].hits[0].info.height);
+  assert(trees[0].hits[0].info.canopyPatch);
+  view.install(strong);
+  view.setDisplay(withTree);
+  const target=view.pick(camera,-15/50,-15/50);
+  assert(target.canopyPatch && target.point.z<.1);
+  view.setDisplay({...params,kinds:["tree_survey"]});
+  const measurement=view.pick(camera,-15/50,-15/50);
+  assert.equal(measurement.survey.ufi,survey[0].ufi);
+  assert.equal(measurement.kind,"tree_survey");
+  close(measurement.point.z,14,.001);
+  const screen={clientWidth:1000,clientHeight:800};
+  const nearby=view.pick(camera,-15/50+.015,-15/50,screen);
+  assert.equal(nearby.survey.ufi,survey[0].ufi);
+  close(nearby.point.z,14);
+  assert(!view.pick(camera,-15/50+.025,-15/50,screen));
+  view.setDisplay({...params,kinds:[]});
+  assert(!view.pick(camera,-15/50,-15/50,screen),"hidden tip is not pickable");
+  assert(view.group.children.every(m=>!m.visible || !m.castShadow));
+  view.clear();
+  const siteSurvey=out.exports.siteSurvey(yard,district);
+  assert.equal(siteSurvey.length,1,"ignore a point in the parcel courtyard");
+  close(siteSurvey[0].xy[0],-15);
+  close(siteSurvey[0].xy[1],-15);
+  assert.deepEqual(siteMeshes(yard,[],null,null,null,siteSurvey).counts,{tree_survey:1});
+  const slope=out.exports.meshBatches({origin,roofs:[],objects:[]},undefined,undefined,(x,y)=>x===-15?y+35:null,survey);
+  assert.equal(slope.counts.tree_survey,1,"do not guess a ground height outside terrain coverage");
+  const z=slope.batches[0].positions.filter((_,i)=>i%3===2);
+  close(Math.min(...z),20);
+  close(Math.max(...z),34);
+}
+
 console.log("Map estimates passed capture binding, frame selection, overlap, visibility, roof support, registration, layer isolation and picking.");
 
 if (process.argv.includes("--register")) {

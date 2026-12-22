@@ -21,6 +21,7 @@ import (
 	"github.com/benebsworth/addr/gen/go/geo/v1/geov1connect"
 	"github.com/benebsworth/addr/internal/crm"
 	"github.com/benebsworth/addr/internal/geo"
+	"github.com/benebsworth/addr/internal/property"
 	"github.com/benebsworth/addr/internal/service"
 	"github.com/benebsworth/addr/internal/tile"
 	"github.com/rs/cors"
@@ -46,6 +47,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	fs.SetOutput(stderr)
 
 	var (
+		propertiesOnly       = fs.Bool("properties-only", false, "Serve property discovery and reads without opening the geo, tile or CRM stores")
+		propertyWorker       = fs.String("property-worker", "bin/property-evidence.cjs", "Path to the local Explorer data reader")
 		bindHost             = fs.String("bind", "", "Host or IP address to listen on")
 		port                 = fs.String("port", "8080", "Port to listen on")
 		dbPath               = fs.String("db", "data/australia_geo.db", "Path to SQLite database")
@@ -60,6 +63,15 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return err
 	}
 
+	if *propertiesOnly && *bindHost == "" {
+		*bindHost = "127.0.0.1"
+	}
+	if getenv("ADDR_LOCAL_FLOOD_STUDY") == "1" && !net.ParseIP(*bindHost).IsLoopback() {
+		return fmt.Errorf("the private flood study requires a loopback bind address")
+	}
+	if getenv("ADDR_LOCAL_UTILITIES") == "1" && !net.ParseIP(*bindHost).IsLoopback() {
+		return fmt.Errorf("local utility records require a loopback bind address")
+	}
 	if envPort := getenv("PORT"); envPort != "" {
 		*port = envPort
 	}
@@ -94,51 +106,60 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	logger := slog.New(slog.NewJSONHandler(stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	slog.SetDefault(logger)
 
-	slog.Info("initializing offline geo store", "db", *dbPath)
-	store, err := geo.NewStore(*dbPath)
-	if err != nil {
-		return fmt.Errorf("initializing store: %w", err)
+	root := http.NewServeMux()
+	explorer := property.NewExplorer(*propertyWorker)
+	defer explorer.Close()
+	if err := property.Mount(root, explorer); err != nil {
+		return fmt.Errorf("initializing property service: %w", err)
 	}
-	defer store.Close()
 
-	geoServer := service.NewGeoServer(store)
 	mux := http.NewServeMux()
-
-	// Mount Connect-Go service handler
-	path, handler := geov1connect.NewGeoServiceHandler(geoServer)
-	mux.Handle(path, handler)
-
-	// Mount per-address CRM (RBAC enforced per RPC via the auth interceptor)
-	if crmStore, crmErr := crm.NewStore(*dbPath); crmErr != nil {
-		slog.Warn("CRM store unavailable; CRM RPCs disabled", "error", crmErr)
-	} else {
-		defer crmStore.Close()
-		crmServer := crm.NewServer(crmStore)
-		crmPath, crmHandler := crmv1connect.NewCrmServiceHandler(
-			crmServer,
-			connect.WithInterceptors(crm.NewAuthInterceptor(crmStore, *crmNoAuth)),
-		)
-		mux.Handle(crmPath, crmHandler)
-		slog.Info("CRM engine enabled", "path", crmPath)
-		if *crmNoAuth {
-			slog.Warn("CRM API-key auth disabled: unauthenticated requests run as local admin (dev only)")
+	if !*propertiesOnly {
+		slog.Info("initializing offline geo store", "db", *dbPath)
+		store, err := geo.NewStore(*dbPath)
+		if err != nil {
+			return fmt.Errorf("initializing store: %w", err)
 		}
-	}
+		defer store.Close()
 
-	// Mount in-memory LRU vector tile store
-	tileStore, err := tile.NewStore(*mbtilesPath, *tileCacheMB*1024*1024)
-	if err != nil {
-		slog.Warn("tile store initialization warning", "error", err)
-	} else {
-		defer tileStore.Close()
-		if *tileGeneratorURL != "" {
-			tileStore.SetGenerator(tile.NewGenerator(*tileGeneratorURL, *tileGeneratorTimeout))
-			slog.Info("realtime AI tile generation enabled",
-				"generator", *tileGeneratorURL,
-				"timeout", tileGeneratorTimeout.String(),
+		geoServer := service.NewGeoServer(store)
+
+		// Mount Connect-Go service handler
+		path, handler := geov1connect.NewGeoServiceHandler(geoServer)
+		mux.Handle(path, handler)
+
+		// Mount per-address CRM (RBAC enforced per RPC via the auth interceptor)
+		if crmStore, crmErr := crm.NewStore(*dbPath); crmErr != nil {
+			slog.Warn("CRM store unavailable; CRM RPCs disabled", "error", crmErr)
+		} else {
+			defer crmStore.Close()
+			crmServer := crm.NewServer(crmStore)
+			crmPath, crmHandler := crmv1connect.NewCrmServiceHandler(
+				crmServer,
+				connect.WithInterceptors(crm.NewAuthInterceptor(crmStore, *crmNoAuth)),
 			)
+			mux.Handle(crmPath, crmHandler)
+			slog.Info("CRM engine enabled", "path", crmPath)
+			if *crmNoAuth {
+				slog.Warn("CRM API-key auth disabled: unauthenticated requests run as local admin (dev only)")
+			}
 		}
-		mux.Handle("/tiles/", tileStore.Handler())
+
+		// Mount in-memory LRU vector tile store
+		tileStore, err := tile.NewStore(*mbtilesPath, *tileCacheMB*1024*1024)
+		if err != nil {
+			slog.Warn("tile store initialization warning", "error", err)
+		} else {
+			defer tileStore.Close()
+			if *tileGeneratorURL != "" {
+				tileStore.SetGenerator(tile.NewGenerator(*tileGeneratorURL, *tileGeneratorTimeout))
+				slog.Info("realtime AI tile generation enabled",
+					"generator", *tileGeneratorURL,
+					"timeout", tileGeneratorTimeout.String(),
+				)
+			}
+			mux.Handle("/tiles/", tileStore.Handler())
+		}
 	}
 
 	// Kubernetes Liveness & Readiness endpoints
@@ -151,7 +172,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		_, _ = w.Write([]byte("ready"))
 	})
 
-	// Setup CORS for Connect-Web frontend
+	// Geo and CRM have existing cross-origin web clients. Explorer proxies its
+	// property reads through the app origin, so keep that API outside this rule.
 	corsHandler := cors.New(cors.Options{
 		AllowedOrigins: []string{"*"},
 		AllowedMethods: connectcors.AllowedMethods(),
@@ -160,8 +182,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		MaxAge:         7200,
 	})
 
+	root.Handle("/", corsHandler.Handler(mux))
 	// Wrap in h2c (HTTP/2 cleartext) for gRPC, Connect, and HTTP/1.1
-	h2Handler := h2c.NewHandler(corsHandler.Handler(mux), &http2.Server{})
+	h2Handler := h2c.NewHandler(root, &http2.Server{})
 
 	server := &http.Server{
 		Addr:              net.JoinHostPort(*bindHost, *port),
@@ -174,7 +197,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 
 	serverErr := make(chan error, 1)
 	go func() {
-		slog.Info("starting connect-go geo microservice", "port", *port, "protocol", "connect/grpc/http2")
+		slog.Info("starting Connect-Go server", "address", server.Addr, "properties_only", *propertiesOnly)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serverErr <- err
 		}

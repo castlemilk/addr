@@ -63,6 +63,13 @@ const worker = {
       // PostgreSQL holds all durable state; container disk is disposable.
       const backend = env.ANNOTATION_BACKEND.getByName("fieldwork");
       const identity=verifiedIdentity(forwarded);
+      const team=forwarded.headers.get("X-Fieldwork-Team") || "";
+      const mcp=path==="/mcp" || path.startsWith("/mcp/");
+      // Existing read grants and the legacy token retain their original scope.
+      if(team && (!identity || mcp || !/^team_[a-f0-9]{32}$/.test(team))) {
+        return Response.json({code:"permission_denied",message:"Choose an available team in Fieldwork."},
+          {status:403,headers:{"Cache-Control":"no-store"}});
+      }
       const scopedBackend={fetch:async(input:RequestInfo|URL,init?:RequestInit)=>{
         const actual=input instanceof Request && !init?input:new Request(input,init);
         return backend.fetch(identity?await signBackendRequest(actual,identity,env.FIELDWORK_IDENTITY_BRIDGE_KEY??""):actual);
@@ -70,13 +77,21 @@ const worker = {
       if(path==="/api/v1/assets" || path.startsWith("/api/v1/assets/")){
         if(!identity)return serveAsset(forwarded,env);
         if(request.method==="OPTIONS")return serveAsset(forwarded,env);
-        const receipt=await scopedBackend.fetch(new Request(new URL("/api/v1/info",request.url)));
-        if(!receipt.ok){await receipt.body?.cancel();return Response.json({code:"unavailable",message:"Your private asset workspace could not be opened."},{status:503});}
-        const info=await receipt.json() as {workspace?:{id?:unknown}};
-        if(typeof info.workspace?.id!=="string")throw new Error("Missing authenticated workspace receipt.");
-        return serveAsset(forwarded,env,{workspaceId:info.workspace.id});
+        const receipt=await scopedBackend.fetch(new Request(new URL("/api/v1/info",request.url),{
+          headers:team ? {"X-Fieldwork-Team":team} : {},
+        }));
+        if(!receipt.ok) {
+          await receipt.body?.cancel();
+          const refused=receipt.status===401 || receipt.status===403;
+          return Response.json({code:refused ? "permission_denied" : "unavailable",message:"The asset workspace could not be opened."},
+            {status:refused ? 403 : 503,headers:{"Cache-Control":"no-store"}});
+        }
+        const info=await receipt.json() as {workspace?:{id?:unknown;role?:unknown}};
+        const {id,role}=info.workspace ?? {};
+        if(typeof id!=="string" || (team ? id!==team : id.startsWith("team_"))) throw new Error("Missing authenticated workspace receipt.");
+        return serveAsset(forwarded,env,{workspaceId:id,role:typeof role==="string" ? role : undefined});
       }
-      if (path === "/mcp" || path.startsWith("/mcp/")) {
+      if (mcp) {
         // Independent save_agent_review assessments are allowed in review
         // projects. Ordinary MCP edits remain refused (mcp-guard.ts).
         // A tools/call is forwarded exactly as checked (re-serialised). The
@@ -99,4 +114,8 @@ const worker = {
     }
   },
 } satisfies ExportedHandler<WorkerEnv>;
-export default {fetch(request,env,ctx){return withRequestDiagnostics(request,incoming=>worker.fetch(incoming,env));}} satisfies ExportedHandler<WorkerEnv>;
+export default {
+  fetch(request, env) {
+    return withRequestDiagnostics(request, incoming => worker.fetch(incoming, env));
+  },
+} satisfies ExportedHandler<WorkerEnv>;

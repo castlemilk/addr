@@ -4,6 +4,9 @@ import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
+import { graphicsArgs } from "./browser-graphics.mjs";
+import { verifyPlanting } from "./verify-planting.mjs";
+import { verifyHistory } from "./verify-history.mjs";
 
 const base=process.env.APP_URL || "http://127.0.0.1:3008";
 const output=process.env.SHOT_DIR || path.join(tmpdir(),"addr-scenarios");
@@ -12,7 +15,7 @@ mkdirSync(output,{recursive:true});
 const browser=await puppeteer.launch({
   executablePath:process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   headless:true,timeout,protocolTimeout:Math.max(timeout,180000),
-  args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"],
+  args:graphicsArgs(),
 });
 const page=await browser.newPage();
 page.setDefaultTimeout(timeout);
@@ -141,6 +144,29 @@ try {
   const currentUrl=await page.$eval(".ex-access code",e=>e.textContent);
   assert.match(currentUrl,/scenarios\/heat\?/);
   assert.match(currentUrl,/season=winter/);
+  const discovery=await page.$$eval(".ex-access a",links=>Object.fromEntries(links.map(a=>[a.textContent.trim(),a.href])));
+  assert.equal(discovery["API catalogue"],new URL("/api/v1",base).href);
+  assert.equal(discovery.OpenAPI,new URL("/api/v1/openapi.json",base).href);
+  const catalog=await (await fetch(discovery["API catalogue"])).json();
+  const spec=await (await fetch(discovery.OpenAPI)).json();
+  assert.equal(spec.openapi,"3.1.0");
+  assert.equal(catalog.operations.length,Object.keys(spec.paths).length);
+  assert.equal(discovery["Open JSON"],currentUrl);
+  await textClick(".ex-access button","Connect");
+  const snippet=await page.$eval(".ex-access code",e=>e.textContent);
+  const heatProcedure=catalog.operations.find(op=>op.operationId==="heat").procedure;
+  const endpoint=new URL(heatProcedure,base);
+  assert(snippet.startsWith(`curl -fsS '${endpoint.href}'`));
+  assert(snippet.includes("-H 'Connect-Protocol-Version: 1'"));
+  const body=snippet.match(/--data '([^']+)'$/)?.[1];
+  assert.deepEqual(JSON.parse(body),{key:query("addressUuid"),trees:false,hour:8,season:"winter",series:true});
+  const reply=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json","Connect-Protocol-Version":"1"},body});
+  const connected=await reply.json();
+  assert.equal(connected.uuid,query("addressUuid"));
+  assert.equal(connected.input.trees,false);
+  assert.equal(connected.input.hour,8);
+  assert(connected.series.points.length>1);
+  await shot("connect");
   await textClick(".ex-access button","MCP");
   const command=JSON.parse(await page.$eval(".ex-access code",e=>e.textContent));
   assert.equal(command.name,"explore_property_scenario");
@@ -216,17 +242,28 @@ try {
   await page.setViewport({width:345,height:745,hasTouch:true,isMobile:true});
   await open("wind","28 Central Avenue");
   await shot("narrow-wind",true);
+  await click(".ex-access summary");
+  await textClick(".ex-access button","Connect");
+  await page.select(".ex-access select","layer/trees");
+  const treeRequest=await page.$eval(".ex-access code",e=>e.textContent);
+  assert(treeRequest.includes(catalog.operations.find(op=>op.operationId==="layer").procedure));
+  assert.deepEqual(JSON.parse(treeRequest.match(/--data '([^']+)'$/)?.[1]),{key:query("addressUuid"),layer:"trees"});
+  await page.$eval(".ex-access",e=>e.scrollIntoView({block:"center"}));
+  await shot("mobile-connect");
   await page.setViewport({width:880,height:920});
   await page.goto(url(29790,"heat"),{waitUntil:"domcontentloaded"});
   await wait('[data-result="heat"]');
   await shot("tablet");
 
+  await verifyPlanting({page,output,base,wait,frame,read,click,textClick,top,shot,query,parity});
+  await verifyHistory({page,output,base,wait,frame,read,click,textClick,top,shot,query});
   let fail=true;
   await page.setRequestInterception(true);
   page.on("request",req=>{
     const u=new URL(req.url());
     if (u.pathname==="/api/explore" && !u.searchParams.has("preview") && fail) {
-      fail=false;
+      // The development server can abort its first load and issue another.
+      // Keep the simulated outage active until the retry button is visible.
       return req.respond({status:503,contentType:"application/json",body:JSON.stringify({error:"Test outage"})});
     }
     return req.continue();
@@ -234,6 +271,7 @@ try {
   await page.goto(url(29790,"heat"),{waitUntil:"domcontentloaded"});
   await wait("main [role=alert] button");
   await shot("retry");
+  fail=false;
   await textClick("main [role=alert] button","Try again");
   await wait('[data-result="heat"]');
   assert.deepEqual(errors,[]);
@@ -243,5 +281,9 @@ try {
   await shot("failure").catch(()=>{});
   throw error;
 } finally {
+  const chrome=browser.process();
   await browser.close();
+  // Chrome's updater can inherit the output pipes after the browser has exited.
+  chrome?.stderr?.destroy();
+  chrome?.stdout?.destroy();
 }

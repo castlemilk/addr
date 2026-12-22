@@ -1,3 +1,4 @@
+import { pointInRoof } from "../roof-annotations";
 import { localGround, type Ground } from "../elevation";
 import type { StudioGround } from "../studio-terrain";
 import type { Deep3DBuildingData } from "../deep-3d-model";
@@ -7,7 +8,7 @@ import { registration, studioUV, type Site, type StudioFrame } from "../studio-s
 import { Footprints } from "./coverage";
 import { meshBatches } from "./mesh";
 import { placeRoof, planObjects, type PlannedRoof } from "./plan";
-import type { MapObject, Neighbourhood } from "./types";
+import type { MapObject, Neighbourhood, SurveyMarker } from "./types";
 
 /** Use the map's registered detections, expressed in the active Studio frame.
  * Keep complete crowns belonging to the selected evidence even when their
@@ -23,7 +24,7 @@ export function siteObjects(frame: StudioFrame, outlines: Site["outlines"], data
   const [lot, ...voids] = frame.parcel;
   const share = lot && overlapArea(lot, voids);
   for (const object of data.objects) {
-    if (object.footprintOnly) continue;
+    if (object.footprintOnly && !object.canopyPatch) continue;
     const tree = object.kind === "tree";
     if (tree && !crowns.has(object.scene + "/" + object.id)) continue;
     const ring = object.ring.map(project);
@@ -39,9 +40,26 @@ export function siteObjects(frame: StudioFrame, outlines: Site["outlines"], data
   return objects;
 }
 
+/** Reproject historical points independently. Only show markers in
+ * the displayed parcel, excluding holes and positions outside the frame. */
+export function siteSurvey(frame: StudioFrame, data?: Neighbourhood | null): SurveyMarker[] {
+  const [lot, ...holes] = frame.parcel;
+  if (!lot || !data?.survey?.length) return [];
+  const { scale, dx, dy } = registration(data.origin, frame.lon, frame.lat);
+  const markers: SurveyMarker[] = [];
+  for (const marker of data.survey) {
+    const [x,y] = marker.xy;
+    const xy: ScenePoint = [x * scale + dx, y * scale + dy];
+    if (xy.every(v => Math.abs(v) < frame.width/2) && pointInRoof(xy,lot,holes,0)) {
+      markers.push({ ...marker, xy });
+    }
+  }
+  return markers;
+}
+
 export function siteMeshes(frame: StudioFrame, objects: MapObject[], building: Deep3DBuildingData | null,
-  surface: ReturnType<typeof buildingSurface> | null, terrain?:StudioGround | null) {
-  if (!objects.length) return null;
+  surface: ReturnType<typeof buildingSurface> | null, terrain?:StudioGround | null, survey?: SurveyMarker[]) {
+  if (!objects.length && !survey?.length) return null;
   const origin = { lon: frame.lon, lat: frame.lat };
   const supports = new Footprints<PlannedRoof>();
   if (building && surface) {
@@ -56,7 +74,7 @@ export function siteMeshes(frame: StudioFrame, objects: MapObject[], building: D
       return z==null ? null : z-terrain.datum;
     };
   }
-  const output = meshBatches({ origin, roofs: [], objects: planned },undefined,undefined,ground);
+  const output = meshBatches({ origin, roofs: [], objects: planned },undefined,undefined,ground,survey);
   for (const batch of output.batches) {
     if (batch.role === "crown") batch.uv = studioUV(batch.positions, frame.width);
   }

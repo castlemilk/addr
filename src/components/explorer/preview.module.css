@@ -1,0 +1,69 @@
+.preview {
+  isolation:isolate;
+  position:relative;
+  aspect-ratio:660/408;
+  container-type:inline-size;
+  width:100%;
+  overflow:hidden;
+  background:var(--addr-photo-surface);
+  border-radius:14px;
+  color:#f7fff9;
+  user-select:none;
+}
+.preview>svg { width:100%;height:100%;display:block }
+.preview input[type=range] {
+  position:absolute;
+  margin:0;
+  inset:0 -22px;
+  appearance:none;
+  opacity:0;
+  cursor:ew-resize;
+  touch-action:pan-y;
+  height:100%;
+  width:calc(100% + 44px);
+  max-width:none;
+  z-index:1;
+}
+.preview input::-webkit-slider-thumb { appearance:none;width:44px;height:44px }
+.preview input::-moz-range-thumb { width:44px;height:44px;border:none }
+.rule {
+  position:absolute;
+  inset-block:0;
+  width:2px;
+  background:#fff;
+  box-shadow:0 3px 6px #10282d7f;
+  transform:translateX(-50%);
+  pointer-events:none;
+}
+.rule svg {
+  box-sizing:border-box;
+  position:absolute;
+  left:1px;
+  top:50%;
+  transform:translate(-50%,-50%);
+  width:40px;
+  height:40px;
+  padding:8px;
+  color:#0f3433;
+  background:white;
+  border-radius:50%;
+  box-shadow:0 3px 10px #08292959;
+}
+.preview input:hover+.rule svg { background:var(--addr-photo-later) }
+.preview input:focus-visible+.rule svg { outline:3px solid #008069;outline-offset:3px;box-shadow:0 0 0 8px white }
+.preview>span {
+  position:absolute;left:14px;top:14px;padding:7px 11px;
+  background:#0a2025ed;border-radius:8px;pointer-events:none;
+  line-height:1.35;font-size:14px;font-weight:590;font-variant-numeric:tabular-nums;
+}
+.preview .late { left:auto;right:14px }
+.preview .overlap { top:auto;bottom:14px }
+.status { position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:12px;font-size:14px;padding:12px }
+.status button { display:flex;align-items:center;gap:8px;background:#28504e;border-radius:9px;padding:10px 14px }
+.status button:hover { background:#326561 }
+@container(max-width:420px) {
+  .preview>span { font-size:12px;padding:6px 9px;top:9px;left:9px }
+  .preview .late { left:auto;right:9px }
+  .preview .overlap { top:auto;bottom:9px }
+  .rule svg { width:34px;height:34px;padding:6px }
+}

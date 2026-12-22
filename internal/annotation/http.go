@@ -62,6 +62,11 @@ func NewHTTPHandler(store Store, config HTTPConfig) (http.Handler, error) {
 	path, handler := annotationv1connect.NewAnnotationServiceHandler(service, connect.WithReadMaxBytes(MaxRequestBytes), connect.WithSendMaxBytes(40<<20))
 	dataMux.Handle(path, handler)
 	dataMux.HandleFunc("/api/v1/", service.serveREST)
+	if config.Dev {
+		dataMux.HandleFunc("GET /api/auth/config", func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, Object{"enabled": false})
+		})
+	}
 	if config.AssetDir != "" {
 		assets, err := localAssets(config.AssetDir)
 		if err != nil {
@@ -158,12 +163,17 @@ func protect(next http.Handler, config HTTPConfig, allowed map[string]bool) http
 			}
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Add("Vary", "Origin")
-			w.Header().Set("Access-Control-Allow-Headers", "Authorization,Content-Type,Connect-Protocol-Version,Connect-Timeout-Ms,Grpc-Timeout,X-Grpc-Web,X-User-Agent,MCP-Protocol-Version")
+			w.Header().Set("Access-Control-Allow-Headers", "Authorization,Content-Type,Connect-Protocol-Version,Connect-Timeout-Ms,Grpc-Timeout,X-Grpc-Web,X-User-Agent,X-Fieldwork-Team,MCP-Protocol-Version")
 			w.Header().Set("Access-Control-Allow-Methods", "GET,HEAD,POST,PUT,DELETE,OPTIONS")
 			w.Header().Set("Access-Control-Expose-Headers", "Grpc-Status,Grpc-Message,Connect-Content-Encoding,MCP-Protocol-Version,X-Content-SHA256,ETag,Content-Length")
 		}
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		team := r.Header.Get(TeamHeader)
+		if team != "" && (config.Workspaces == nil || r.Header.Get(IdentityHeader) == "" || !teamPattern.MatchString(team) || strings.HasPrefix(r.URL.Path, "/mcp")) {
+			writeError(w, errTeamPermission)
 			return
 		}
 		var workspace Workspace
@@ -174,7 +184,15 @@ func protect(next http.Handler, config HTTPConfig, allowed map[string]bool) http
 				writeJSON(w, http.StatusUnauthorized, Object{"code": "unauthenticated", "message": "a valid service identity is required"})
 				return
 			}
+			if identity.Team != team {
+				writeError(w, errTeamPermission)
+				return
+			}
 			workspace, err = config.Workspaces.resolve(r.Context(), identity)
+			if errors.Is(err, errTeamPermission) {
+				writeError(w, err)
+				return
+			}
 			if err != nil {
 				writeJSON(w, http.StatusServiceUnavailable, Object{"code": "unavailable", "message": "Your private workspace could not be opened. Retry shortly."})
 				return
@@ -218,6 +236,8 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 func writeError(w http.ResponseWriter, err error) {
 	status, code, message := http.StatusInternalServerError, "internal", "annotation storage request failed"
 	switch {
+	case errors.Is(err, errTeamPermission):
+		status, code, message = http.StatusForbidden, "permission_denied", err.Error()
 	case errors.Is(err, ErrInvalid):
 		status, code, message = http.StatusBadRequest, "invalid_argument", err.Error()
 	case errors.Is(err, ErrNotFound):

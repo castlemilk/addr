@@ -1,0 +1,57 @@
+.warning {
+  color:var(--map-ink,#143033);
+  background:color-mix(in srgb,#efa931 10%,var(--map-paper,#fff));
+  border:1px solid color-mix(in srgb,#b67815 46%,var(--map-line,#dbe3e9));
+  border-radius:10px;
+  display:flex;
+  gap:6px 10px;
+  align-items:flex-start;
+  flex-wrap:wrap;
+  font-size:13px;
+  line-height:1.48;
+  margin:12px 0 16px;
+  padding:13px 15px;
+}
+.warning > svg { margin-top:1px; flex:none; }
+.warning > div:first-of-type { flex:1 0 min(80%,410px); min-width:0; }
+.warning strong { font-size:14px; font-weight:620; }
+.warning p { margin:2px 0 0; color:var(--map-secondary,#4f5e65); }
+.comparison { margin-top:5px; max-width:490px; }
+.comparison summary {
+  color:var(--map-accent,#076e64);
+  font-weight:600;
+  cursor:pointer;
+  padding-block:7px;
+}
+.comparison summary:hover { text-decoration:underline; text-underline-offset:3px; }
+.comparison table {
+  width:100%;
+  border-collapse:collapse;
+  table-layout:fixed;
+  font-size:12px;
+  font-variant-numeric:tabular-nums;
+  line-height:1.35;
+}
+.comparison caption { text-align:left; padding:6px 0; font-weight:600; }
+.comparison th,.comparison td { padding:6px 2px; text-align:center; border-bottom:1px solid color-mix(in srgb,currentColor 15%,transparent); }
+.comparison th:first-child { width:33%; text-align:left; padding-left:0; }
+.comparison tbody th { font-weight:430; }
+.comparison tfoot,.comparison thead th { font-weight:600; }
+.comparison p { font-size:12px; margin-block:7px; }
+.actions { display:flex; flex-wrap:wrap; gap:0 14px; align-self:center; }
+.warning:has(.comparison[open]) .actions { align-self:flex-start; }
+.actions a {
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  padding:6px 0;
+  color:var(--map-accent,#076e64);
+  font-weight:600;
+  min-height:36px;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.actions a:hover { text-decoration-thickness:2px; }
+
+.toggle { display:flex; align-items:center; gap:7px; min-height:38px; cursor:pointer; font-weight:560; }
+.toggle input { width:16px; height:16px; accent-color:var(--map-accent,#076e64); }

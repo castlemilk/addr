@@ -1,16 +1,26 @@
 "use client";
 
+import Image from "next/image";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Newsreader } from "next/font/google";
+import { historyExamples, historyLink } from "@/lib/history/links";
+import WeeklyAlert from "../brief/WeeklyAlert";
+import { useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, Building2, House, Layers3, Map, Menu, X,
+  ArrowRight, ArrowUpRight, Building2, House, Layers3,
   MapPinned, Sun, Trees, Waves,
 } from "lucide-react";
 import { SAMPLE_ADDRESS } from "@/lib/explorer/street";
 import { examples,scenarioLink } from "@/lib/scenarios/types";
 import ScenarioExamples from "../explorer/ScenarioExamples";
-import { FIELDWORK_URL } from "@/lib/fieldwork-url";
-import AddressSearch from "../property/AddressSearch";
+import LandingNav from "./LandingNav";
+import AddressSearch, { type PropertyMode } from "../property/AddressSearch";
+import PropertyModes from "./PropertyModes";
+import type { Match } from "@/lib/address-matches";
+import type { NearbyExample } from "@/lib/nearby-examples";
+import NearbyShowcase from "./NearbyShowcase";
 import PropertyScan from "./PropertyScan";
 import StudioShowcase, { type SampleSlope } from "./StudioShowcase";
 import FieldworkShowcase from "./FieldworkShowcase";
@@ -19,8 +29,11 @@ import type { StreetSample } from "@/lib/neighbourhood-sample";
 import LayerPreview from "./LayerPreview";
 import styles from "./platform.module.css";
 
+const editorial=Newsreader({subsets:["latin"],style:"italic",weight:"500"});
 const sample = "/map?address="+SAMPLE_ADDRESS.id+"&addressUuid="+SAMPLE_ADDRESS.uuid;
-
+const HistoryShowcase=dynamic(()=>import("./HistoryShowcase"),{
+  loading:()=> <div className={styles.waiting} role="status">Opening the photo archive…</div>,
+});
 const layers = [
   {
     id: "roofs", name: "Roofs & solar", icon: House,
@@ -75,10 +88,24 @@ function Brand() {
   return <Link className={styles.brand} href="/" aria-label="addr home"><Layers3 size={32} strokeWidth={2.1} aria-hidden />addr</Link>;
 }
 
-export default function Platform({ street, slope, initialQuery }: { street: StreetSample; slope?: SampleSlope; initialQuery?: string }) {
-  const menuButton = useRef<HTMLButtonElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
+export default function Platform({ street, nearby, slope, initialQuery, initialMatches, communityQuery, communities }: {
+  communityQuery?:string; communities?:Match[];
+  street: StreetSample; nearby:NearbyExample[]; slope?:SampleSlope; initialQuery?:string; initialMatches?:Match[];
+}) {
   const [active, setActive] = useState<LayerId>("roofs");
+  const open=useSearchParams().get("open");
+  const mode=open==="report" || open==="history" ? open : "map";
+  const [index,select]=useState(0);
+  const site=historyExamples[index];
+  const example=mode==="history" ? {url:historyLink(site),label:"Compare photos of "+site.name}
+    : mode==="report" ? {url:"/reports/"+site.uuid,label:"Read the report for "+site.name}
+    : {url:sample,label:"Try 27 Cambridge Road, Mooroolbark"};
+  const changeMode=(next:PropertyMode)=>{
+    const url=new URL(window.location.href);
+    if (next==="map") url.searchParams.delete("open");
+    else url.searchParams.set("open",next);
+    window.history.replaceState(null,"",url);
+  };
   const [secondary, setSecondary] = useState<LayerId | "">("");
   const layer = layers.find(entry => entry.id === active)!;
   const comparison = layers.find(entry => entry.id === secondary);
@@ -90,44 +117,32 @@ export default function Platform({ street, slope, initialQuery }: { street: Stre
 
   return (
     <div className={styles.platform}>
-      <header className={styles.header} onKeyDown={event => {
-        if (menuOpen && event.key === "Escape") {
-          setMenuOpen(false);
-          menuButton.current?.focus();
-        }
-      }} onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
-      }}>
-        <div className={styles.bounds}>
-          <Brand />
-          <button className={styles.menu} ref={menuButton} aria-controls="platform-links"
-            aria-label="Navigation menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>
-            {menuOpen ? <X size={21}/> : <Menu size={21}/>}
-          </button>
-          <nav id="platform-links" aria-label="Platform" data-open={menuOpen} onClick={() => setMenuOpen(false)}>
-            <Link href="/explore">Explorer</Link>
-            <a href="#layers">Data layers</a>
-            <a href="#studio">3D Studio</a>
-            <a href="#scenarios">Scenarios</a>
-            <a href="#neighbourhood">Neighbourhood</a>
-            <a href="#workflows">Workflows</a>
-            <a href={FIELDWORK_URL}>Fieldwork <ArrowUpRight size={15} aria-hidden /></a>
-          </nav>
-          <Link href="/map" className={styles.open}><Map size={17} aria-hidden />Open map</Link>
-        </div>
-      </header>
+      <LandingNav example={nearby[0]}><Brand /></LandingNav>
       <main>
         <section id="search" className={styles.hero}>
           <div className={styles.bounds}>
             <div className={styles.intro}>
-              <h1>Property intelligence, <br />layer by layer.</h1>
-              <p>Search an Australian address to explore roofs, land slope, tree cover and shadows in 3D.</p>
-              <AddressSearch key={initialQuery} initialQuery={initialQuery} />
-              <Link className={styles.example} href={sample}>
-                <span>Try 27 Cambridge Road, Mooroolbark</span><ArrowUpRight size={15} aria-hidden />
+              <WeeklyAlert/>
+              <h1>Get to know <br/><em className={editorial.className}>an address.</em></h1>
+              <p>{mode==="history" ? "Compare dated aerial photos of the same lot. Coverage varies by address." :
+                mode==="report" ? "Check land size, buildings, planning and nearby sales evidence for an Australian property." :
+                "Explore Australian homes and suburbs. Check the land, compare aerial photos and see what’s happening nearby."}</p>
+              <PropertyModes mode={mode} choose={changeMode}/>
+              <AddressSearch key={initialQuery} propertyMode={mode} initialQuery={initialQuery} initialMatches={initialMatches} />
+              <Link className={styles.example} href={example.url} prefetch={false}>
+                <span>{example.label}</span><ArrowUpRight size={15} aria-hidden />
               </Link>
             </div>
-            <PropertyScan onLayer={chooseLayer} />
+            {mode==="history" ? <HistoryShowcase index={index} select={select}/> : <PropertyScan onLayer={chooseLayer} />}
+          </div>
+        </section>
+        <section id="community" className={styles.community} aria-labelledby="community-title">
+          <Image src="/addr/community/neighbourhood.webp" alt="" width={2173} height={724}
+            className={styles.street} sizes="(max-width: 760px) 100vw, 62vw" />
+          <div className={styles.bounds}>
+            <h2 id="community-title">Find your community</h2>
+            <p>Ask neighbours a question, share local news and follow council updates.</p>
+            <AddressSearch destination="community" key={communityQuery} initialQuery={communityQuery} initialMatches={communities} />
           </div>
         </section>
         <section id="layers" className={`${styles.layers} ${styles.bounds}`} tabIndex={-1} aria-labelledby="layers-title">
@@ -159,6 +174,7 @@ export default function Platform({ street, slope, initialQuery }: { street: Stre
             </div>
           </div>
         </section>
+        <NearbyShowcase examples={nearby}/>
         <StudioShowcase href={sample} slope={slope} showPhoto={!street.illustrated} />
         <section id="scenarios" className={styles.bounds} aria-labelledby="scenario-examples">
           <ScenarioExamples landing/>
@@ -193,6 +209,8 @@ export default function Platform({ street, slope, initialQuery }: { street: Stre
           window.scrollTo({ top: 0 });
           input.focus({ preventScroll: true });
         }}>Find an address</a>
+        <Link href="/suburbs">Suburb profiles</Link>
+        <Link href="/community" prefetch={false}>Community</Link>
         <Link href="/map">Property map</Link>
         <Link href="/explore?view=area">Compare properties</Link>
       </footer>

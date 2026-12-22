@@ -58,6 +58,11 @@ export const LABEL_COLORS = ["#2563eb", "#0891b2", "#059669", "#d97706", "#e11d4
 export const uid = () => crypto.randomUUID();
 export const cloneItem = (item: Item): Item => JSON.parse(JSON.stringify(item));
 export const isDirty = (saved: Item, draft: Item) => JSON.stringify(saved) !== JSON.stringify(draft);
+// A round trip through a protobuf Struct can reorder object keys. Array order
+// remains part of the evidence, particularly for shape vertices.
+const canonical = (value: unknown): string => JSON.stringify(value, (_key, entry) => entry && typeof entry === "object" && !Array.isArray(entry)
+  ? Object.fromEntries(Object.keys(entry).sort().map((key) => [key, entry[key]])) : entry);
+export const sameEvidence = (left: unknown, right: unknown) => canonical(left) === canonical(right);
 export function vertices(geometry: Geometry): Position[] {
   if (geometry.type === "Point") return [geometry.coordinates];
   if (geometry.type === "LineString") return geometry.coordinates;

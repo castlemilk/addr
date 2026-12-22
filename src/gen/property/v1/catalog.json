@@ -1,0 +1,2852 @@
+{
+  "compare": "/api/v1/compare?metric=grade",
+  "conventions": {
+    "coordinates": "WGS84 longitude, latitude. Local grids use metres east and north of origin.",
+    "grid": "North-up, row-major from the north-west corner. Cell centres are offset by half a step. Null is masked.",
+    "height": "Ground in metres above Australian Height Datum (AHD). Object heights in metres above their base.",
+    "missing": "Missing data is unknown. Empty feature lists alone cannot establish absence.",
+    "scenarios": "Exploratory geometry only. No flood, temperature or wind forecasts."
+  },
+  "examples": [
+    {
+      "api": "/api/v1/properties/c4fd2bc1-740a-41cd-98a9-71cb846e561c/scenarios/flood",
+      "detail": "Compare the low ground with a mapped flood overlay.",
+      "explore": "/explore?address=29676\u0026view=scenarios\u0026scenario=flood\u0026addressUuid=c4fd2bc1-740a-41cd-98a9-71cb846e561c",
+      "id": 29676,
+      "label": "7 Hyde Park Walk",
+      "place": "Mooroolbark, Victoria",
+      "property": "/api/v1/properties/c4fd2bc1-740a-41cd-98a9-71cb846e561c",
+      "scenario": "flood",
+      "settings": {
+        "rise": 0.5,
+        "scenario": "flood"
+      },
+      "title": "Where would water reach?",
+      "uuid": "c4fd2bc1-740a-41cd-98a9-71cb846e561c"
+    },
+    {
+      "api": "/api/v1/properties/976f665f-0322-468d-b136-e29b4643b951/scenarios/heat",
+      "detail": "Follow the sun through a garden with dense canopy.",
+      "explore": "/explore?address=30288\u0026view=scenarios\u0026scenario=heat\u0026addressUuid=976f665f-0322-468d-b136-e29b4643b951",
+      "id": 30288,
+      "label": "16 Cambridge Road",
+      "place": "Mooroolbark, Victoria",
+      "property": "/api/v1/properties/976f665f-0322-468d-b136-e29b4643b951",
+      "scenario": "heat",
+      "settings": {
+        "hour": 15,
+        "scenario": "heat",
+        "season": "summer",
+        "trees": true
+      },
+      "title": "How much shade do trees add?",
+      "uuid": "976f665f-0322-468d-b136-e29b4643b951"
+    },
+    {
+      "api": "/api/v1/properties/2d0850bc-1aa4-47b9-b7cf-c748f395bbc7/scenarios/wind",
+      "detail": "Change the wind direction on a steep block.",
+      "explore": "/explore?address=28756\u0026view=scenarios\u0026scenario=wind\u0026addressUuid=2d0850bc-1aa4-47b9-b7cf-c748f395bbc7",
+      "id": 28756,
+      "label": "28 Central Avenue",
+      "place": "Mooroolbark, Victoria",
+      "property": "/api/v1/properties/2d0850bc-1aa4-47b9-b7cf-c748f395bbc7",
+      "scenario": "wind",
+      "settings": {
+        "bearing": 315,
+        "scenario": "wind",
+        "trees": true
+      },
+      "title": "Which side is sheltered?",
+      "uuid": "2d0850bc-1aa4-47b9-b7cf-c748f395bbc7"
+    }
+  ],
+  "layers": {
+    "elevation": "Elevation",
+    "ground": "Ground",
+    "lot": "Lot boundary",
+    "objects": "Objects",
+    "planning": "Flood planning controls",
+    "providers": "Utility service areas",
+    "roofs": "Buildings",
+    "stormwater": "Stormwater pits and drains",
+    "street": "Nature strip",
+    "surroundings": "Nearby parcels and roads",
+    "survey": "Tree survey",
+    "trees": "Trees"
+  },
+  "mcp": {
+    "guide": "https://github.com/castlemilk/addr/blob/main/docs/design/property-api.md",
+    "server": "addr-properties",
+    "transport": "stdio"
+  },
+  "metrics": [
+    {
+      "label": "Nature strip area",
+      "meaning": "From the lot to the visible road edge, including any path and crossings. Only sides with image support contribute.",
+      "metric": "strip",
+      "siteGrouping": true,
+      "unit": "m²"
+    },
+    {
+      "label": "Street frontage",
+      "meaning": "Total length of supported straight edges along named roads, including edges without a width.",
+      "metric": "frontage",
+      "siteGrouping": true,
+      "unit": "m"
+    },
+    {
+      "label": "Strip width",
+      "meaning": "Estimated distance to the road edge. A corner uses a length-weighted mean of its measured sides.",
+      "metric": "width",
+      "siteGrouping": true,
+      "unit": "m"
+    },
+    {
+      "label": "Strip after paving",
+      "meaning": "Area after subtracting detected paths and crossings. Other paving and obstructions may remain.",
+      "metric": "remaining",
+      "siteGrouping": true,
+      "unit": "m²"
+    },
+    {
+      "label": "Visible green on strip",
+      "meaning": "Green pixels on the remainder, including overhanging plants. This does not measure lawn area.",
+      "metric": "green",
+      "siteGrouping": true,
+      "unit": "m²"
+    },
+    {
+      "label": "Dark or obscured strip",
+      "meaning": "Dark image cells over the strip after subtracting detected paving. They can reflect shade, the surface itself or poor visibility.",
+      "metric": "dark",
+      "siteGrouping": true,
+      "unit": "m²"
+    },
+    {
+      "label": "Street tree points",
+      "meaning": "Historical Vicmap tree positions inside the estimated strip, regardless of ownership.",
+      "metric": "streetTrees",
+      "siteGrouping": true,
+      "unit": ""
+    },
+    {
+      "label": "Possible path area",
+      "meaning": "Area of visible parallel paving bands. Missing evidence does not rule out a path.",
+      "metric": "paths",
+      "siteGrouping": true,
+      "unit": "m²"
+    },
+    {
+      "label": "Possible crossings",
+      "meaning": "Continuous paved bands between the lot and the street. Only positive detections are listed.",
+      "metric": "crossings",
+      "siteGrouping": true,
+      "unit": ""
+    },
+    {
+      "label": "Flood planning overlap",
+      "meaning": "Share of the mapped lot intersecting a checked Vicmap flood planning control. Overlap alone cannot establish flood risk.",
+      "metric": "planningOverlap",
+      "siteGrouping": true,
+      "unit": "%"
+    },
+    {
+      "label": "Land slope",
+      "meaning": "Grade of a plane fitted to the mapped ground across a single lot. A 10% grade means a 1 m fall over 10 m horizontally.",
+      "metric": "grade",
+      "siteGrouping": true,
+      "unit": "%"
+    },
+    {
+      "label": "Elevation range",
+      "meaning": "Difference between the highest and lowest estimated ground on the lot. Excludes buildings and trees.",
+      "metric": "relief",
+      "siteGrouping": true,
+      "unit": "m"
+    },
+    {
+      "label": "Mean elevation",
+      "meaning": "Average estimated ground level above Australian Height Datum (AHD), from historical Vicmap contours and spot heights.",
+      "metric": "elevation",
+      "siteGrouping": true,
+      "unit": "m"
+    },
+    {
+      "label": "Site area",
+      "meaning": "Plan area within a single mapped property boundary, excluding holes and the street.",
+      "metric": "lot",
+      "siteGrouping": true,
+      "unit": "m²"
+    },
+    {
+      "label": "Building candidates",
+      "meaning": "Footprint candidates for a site with mapped building coverage. A footprint may serve several addresses.",
+      "metric": "buildings",
+      "siteGrouping": true,
+      "unit": ""
+    },
+    {
+      "label": "Building coverage",
+      "meaning": "Share of the site under supported building footprints. Overlaps count once.",
+      "metric": "built",
+      "siteGrouping": true,
+      "unit": "%"
+    },
+    {
+      "label": "Registered aerial roof",
+      "meaning": "Original complete roof outline where the aerial and building records agree. A later correction can change the selected model.",
+      "metric": "aerialRoof",
+      "siteGrouping": false,
+      "unit": "m²"
+    },
+    {
+      "label": "Saved roof footprint",
+      "meaning": "Plan area in the saved roof file. The selected model can use a newer outline.",
+      "metric": "savedRoof",
+      "siteGrouping": false,
+      "unit": "m²"
+    },
+    {
+      "label": "Crown centres",
+      "meaning": "Crown centres on the lot in a scan covering the full lot. They can differ from trunk positions.",
+      "metric": "crowns",
+      "siteGrouping": true,
+      "unit": ""
+    },
+    {
+      "label": "Canopy cover",
+      "meaning": "Combined crown area over the lot, including overhangs. Overlapping outlines count once. Full scans only.",
+      "metric": "canopy",
+      "siteGrouping": true,
+      "unit": "%"
+    },
+    {
+      "label": "Survey points on lot",
+      "meaning": "Tree positions from the historical Vicmap survey. Some points have no height.",
+      "metric": "survey",
+      "siteGrouping": true,
+      "unit": ""
+    },
+    {
+      "label": "Saved solar detections",
+      "meaning": "Positive solar detections from matched address analyses. An array may span multiple panels.",
+      "metric": "solar",
+      "siteGrouping": false,
+      "unit": ""
+    },
+    {
+      "label": "Possible pool",
+      "meaning": "Addresses with a positive detection in a matched analysis. Check the photograph.",
+      "metric": "pool",
+      "siteGrouping": false,
+      "unit": ""
+    }
+  ],
+  "openapi": "/api/v1/openapi.json",
+  "operations": [
+    {
+      "operationId": "catalog",
+      "parameters": [],
+      "path": "/api/v1",
+      "procedure": "/property.v1.PropertyService/GetCatalog",
+      "responseMediaType": "application/json",
+      "summary": "Browse property operations, layers, metrics and examples"
+    },
+    {
+      "operationId": "openapi",
+      "parameters": [],
+      "path": "/api/v1/openapi.json",
+      "procedure": "/property.v1.PropertyService/GetOpenApi",
+      "responseMediaType": "application/json",
+      "summary": "Read the generated OpenAPI document"
+    },
+    {
+      "operationId": "suburbs",
+      "parameters": [
+        {
+          "in": "query",
+          "name": "q",
+          "schema": {
+            "maxLength": 128,
+            "title": "q",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "state",
+          "schema": {
+            "pattern": "(?i)^(ACT|NSW|NT|QLD|SA|TAS|VIC|WA)$",
+            "title": "state",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "postcode",
+          "schema": {
+            "pattern": "^[0-9]{4}$",
+            "title": "postcode",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "measure",
+          "schema": {
+            "default": "population",
+            "enum": [
+              "population",
+              "income",
+              "rent",
+              "price",
+              "growth",
+              "amenities",
+              "elevation",
+              "flood",
+              "bushfire",
+              "planning",
+              "properties"
+            ],
+            "title": "measure",
+            "type": "string"
+          }
+        },
+        {
+          "description": "double.finite = true\n",
+          "in": "query",
+          "name": "min",
+          "schema": {
+            "format": "double",
+            "title": "min",
+            "type": "number"
+          }
+        },
+        {
+          "description": "double.finite = true\n",
+          "in": "query",
+          "name": "max",
+          "schema": {
+            "format": "double",
+            "title": "max",
+            "type": "number"
+          }
+        },
+        {
+          "in": "query",
+          "name": "coverage",
+          "schema": {
+            "enum": [
+              "installed",
+              "profile",
+              "measured",
+              "missing"
+            ],
+            "title": "coverage",
+            "type": "string"
+          }
+        },
+        {
+          "description": "West,south,east,north. Select locality bounding boxes intersecting the viewport.",
+          "in": "query",
+          "name": "bbox",
+          "schema": {
+            "maxLength": 140,
+            "title": "bbox",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "schema": {
+            "default": 25,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "limit",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "schema": {
+            "default": 0,
+            "maximum": 1000000,
+            "minimum": 0,
+            "title": "offset",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "version",
+          "schema": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "version",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "sort",
+          "schema": {
+            "enum": [
+              "ascending",
+              "descending",
+              "name"
+            ],
+            "title": "sort",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/suburbs",
+      "procedure": "/property.v1.PropertyService/SearchSuburbs",
+      "responseMediaType": "application/json",
+      "summary": "Find localities by name, state, postcode, map extent and evidence"
+    },
+    {
+      "operationId": "suburbProfile",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "sal",
+          "required": true,
+          "schema": {
+            "pattern": "^[1-8][0-9]{4}$",
+            "title": "sal",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "version",
+          "schema": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "version",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/suburbs/{sal}",
+      "procedure": "/property.v1.PropertyService/GetSuburbProfile",
+      "responseMediaType": "application/json",
+      "summary": "Read demographics, planning, amenities, hazards and official market history"
+    },
+    {
+      "operationId": "suburbBoundary",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "sal",
+          "required": true,
+          "schema": {
+            "pattern": "^[1-8][0-9]{4}$",
+            "title": "sal",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "version",
+          "schema": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "version",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "preview",
+          "schema": {
+            "title": "preview",
+            "type": "boolean"
+          }
+        }
+      ],
+      "path": "/api/v1/suburbs/{sal}/boundary",
+      "procedure": "/property.v1.PropertyService/GetSuburbBoundary",
+      "responseMediaType": "application/json",
+      "summary": "Read a preview or detailed ABS locality boundary"
+    },
+    {
+      "operationId": "suburbProperties",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "sal",
+          "required": true,
+          "schema": {
+            "pattern": "^[1-8][0-9]{4}$",
+            "title": "sal",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "q",
+          "schema": {
+            "maxLength": 128,
+            "title": "q",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "street",
+          "schema": {
+            "maxLength": 100,
+            "title": "street",
+            "type": "string"
+          }
+        },
+        {
+          "description": "An installed address UUID. Show records sharing the exact pin.",
+          "in": "query",
+          "name": "pin",
+          "schema": {
+            "pattern": "^[a-zA-Z0-9-]{1,64}$",
+            "title": "pin",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "bbox",
+          "schema": {
+            "maxLength": 140,
+            "title": "bbox",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "schema": {
+            "default": 30,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "limit",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "schema": {
+            "default": 0,
+            "maximum": 1000000,
+            "minimum": 0,
+            "title": "offset",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "version",
+          "schema": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "version",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "parcel",
+          "schema": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "parcel",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Return this specific selection separately from the page. Resolve a verified alias only.",
+          "in": "query",
+          "name": "selected",
+          "schema": {
+            "pattern": "^[a-zA-Z0-9-]{1,64}$",
+            "title": "selected",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "mapped",
+          "schema": {
+            "title": "mapped",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "With selected, return the page containing this address in the current\n filtered order. Refuse a selection outside the filter. Overrides offset.",
+          "in": "query",
+          "name": "locate",
+          "schema": {
+            "title": "locate",
+            "type": "boolean"
+          }
+        }
+      ],
+      "path": "/api/v1/suburbs/{sal}/properties",
+      "procedure": "/property.v1.PropertyService/ListSuburbProperties",
+      "responseMediaType": "application/json",
+      "summary": "Browse installed streets, parcels and exact units in a locality"
+    },
+    {
+      "operationId": "compareSuburbs",
+      "parameters": [
+        {
+          "description": "Two to six distinct SAL codes, in display order.",
+          "in": "query",
+          "name": "codes",
+          "required": true,
+          "schema": {
+            "pattern": "^[1-8][0-9]{4}(,[1-8][0-9]{4}){1,5}$",
+            "title": "codes",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "version",
+          "schema": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "version",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/compare/suburbs",
+      "procedure": "/property.v1.PropertyService/CompareSuburbs",
+      "responseMediaType": "application/json",
+      "summary": "Compare two to six localities from the same snapshot"
+    },
+    {
+      "operationId": "comparables",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "version",
+          "schema": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "version",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}/comparables",
+      "procedure": "/property.v1.PropertyService/GetPropertyComparables",
+      "responseMediaType": "application/json",
+      "summary": "Read permitted dated sales and matching criteria"
+    },
+    {
+      "operationId": "valuation",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "version",
+          "schema": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "version",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}/valuation",
+      "procedure": "/property.v1.PropertyService/GetPropertyValuation",
+      "responseMediaType": "application/json",
+      "summary": "Check indicative value evidence and independent validation"
+    },
+    {
+      "operationId": "search",
+      "parameters": [
+        {
+          "description": "Street, unit or locality.",
+          "in": "query",
+          "name": "q",
+          "required": true,
+          "schema": {
+            "examples": [
+              "27 Cambridge Road"
+            ],
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "q",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Maximum number of address candidates to return.",
+          "in": "query",
+          "name": "limit",
+          "schema": {
+            "default": 8,
+            "maximum": 12,
+            "minimum": 1,
+            "title": "limit",
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Latitude of the ranking origin. Supply longitude too.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "lat",
+          "schema": {
+            "format": "double",
+            "maximum": 90,
+            "minimum": -90,
+            "title": "lat",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Longitude of the ranking origin. Supply latitude too.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "lon",
+          "schema": {
+            "format": "double",
+            "maximum": 180,
+            "minimum": -180,
+            "title": "lon",
+            "type": "number"
+          }
+        }
+      ],
+      "path": "/api/v1/search",
+      "procedure": "/property.v1.PropertyService/SearchProperties",
+      "responseMediaType": "application/json",
+      "summary": "Search the address registers"
+    },
+    {
+      "operationId": "compare",
+      "parameters": [
+        {
+          "description": "Metric key from the catalogue.",
+          "in": "query",
+          "name": "metric",
+          "required": true,
+          "schema": {
+            "enum": [
+              "strip",
+              "frontage",
+              "width",
+              "remaining",
+              "green",
+              "dark",
+              "streetTrees",
+              "paths",
+              "crossings",
+              "planningOverlap",
+              "grade",
+              "relief",
+              "elevation",
+              "lot",
+              "buildings",
+              "built",
+              "aerialRoof",
+              "savedRoof",
+              "crowns",
+              "canopy",
+              "survey",
+              "solar",
+              "pool"
+            ],
+            "examples": [
+              "grade"
+            ],
+            "title": "metric",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Exact locality, ALL for the local index or MOOROOLBARK-VICMAP for the separate district register.",
+          "in": "query",
+          "name": "suburb",
+          "schema": {
+            "default": "MOOROOLBARK",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "suburb",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Inclusive lower bound in the metric's unit.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "min",
+          "schema": {
+            "format": "double",
+            "title": "min",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Inclusive upper bound in the metric's unit.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "max",
+          "schema": {
+            "format": "double",
+            "title": "max",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Use site to collapse addresses sharing a measured site.",
+          "in": "query",
+          "name": "group",
+          "schema": {
+            "default": "address",
+            "enum": [
+              "address",
+              "site"
+            ],
+            "title": "group",
+            "type": "string"
+          }
+        },
+        {
+          "description": "For planningOverlap only. Any means strictly positive overlap.",
+          "in": "query",
+          "name": "overlap",
+          "schema": {
+            "enum": [
+              "any",
+              "none",
+              "partial",
+              "full"
+            ],
+            "title": "overlap",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Sort by the selected metric. Ties use ascending address ID.",
+          "in": "query",
+          "name": "order",
+          "schema": {
+            "default": "desc",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "title": "order",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Maximum number of records on this page.",
+          "in": "query",
+          "name": "limit",
+          "schema": {
+            "default": 25,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "limit",
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Start at zero or use page.nextOffset from the previous response.",
+          "in": "query",
+          "name": "offset",
+          "schema": {
+            "default": 0,
+            "maximum": 1000000,
+            "minimum": 0,
+            "title": "offset",
+            "type": "integer"
+          }
+        }
+      ],
+      "path": "/api/v1/compare",
+      "procedure": "/property.v1.PropertyService/CompareProperties",
+      "responseMediaType": "application/json",
+      "summary": "Rank addresses or sites by a measured property value"
+    },
+    {
+      "operationId": "sites",
+      "parameters": [
+        {
+          "description": "WGS84 west,south,east,north. A boundary touch alone does not select a site.\n Both spatial filters return whole-site measurements and extra areas inside the drawing.",
+          "in": "query",
+          "name": "bbox",
+          "schema": {
+            "examples": [
+              "145.31,-37.795,145.32,-37.78"
+            ],
+            "maxLength": 100,
+            "minLength": 7,
+            "title": "bbox",
+            "type": "string"
+          }
+        },
+        {
+          "description": "A JSON array of 3–64 longitude,latitude pairs. Simple exterior ring, closing point optional.",
+          "in": "query",
+          "name": "polygon",
+          "schema": {
+            "maxLength": 3200,
+            "minLength": 13,
+            "title": "polygon",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Positive lot intersections. Either, both, only, different and neither require both sources.",
+          "in": "query",
+          "name": "flood",
+          "schema": {
+            "enum": [
+              "planning",
+              "study",
+              "both",
+              "either",
+              "planningOnly",
+              "studyOnly",
+              "different",
+              "neither"
+            ],
+            "title": "flood",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Study hit, miss and unknown apply only on lots with a study intersection.",
+          "in": "query",
+          "name": "building",
+          "schema": {
+            "enum": [
+              "supported",
+              "unknown",
+              "studyHit",
+              "studyMiss",
+              "studyUnknown",
+              "planningHit"
+            ],
+            "title": "building",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Inclusive minimum slope in percent.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "minGrade",
+          "schema": {
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "title": "min_grade",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Strict upper bound in percent. Missing tree scans do not count as zero.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "canopyBelow",
+          "schema": {
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "maximum": 100,
+            "title": "canopy_below",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Partial means that only some frontage segments have strip estimates.",
+          "in": "query",
+          "name": "strip",
+          "schema": {
+            "enum": [
+              "estimated",
+              "partial",
+              "missing",
+              "trail"
+            ],
+            "title": "strip",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Evidence checks. Trees compares zero detected canopy against at least five survey points.\n Boundary requires 100 m² of study intersection with an unconfirmed cross-boundary candidate.",
+          "in": "query",
+          "name": "review",
+          "schema": {
+            "enum": [
+              "trees",
+              "boundary",
+              "tiny",
+              "nested",
+              "shared"
+            ],
+            "title": "review",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Require this release version. A different installed release fails the read.",
+          "in": "query",
+          "name": "snapshot",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "snapshot",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Opaque continuation from nextCursor, bound to this release and selection.",
+          "in": "query",
+          "name": "cursor",
+          "schema": {
+            "pattern": "^[1-9][0-9]{0,7}[.][0-9a-f]{24}$",
+            "title": "cursor",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "schema": {
+            "default": 25,
+            "maximum": 250,
+            "minimum": 1,
+            "title": "limit",
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Include original WGS84 lot or lot and evidence geometry on this page.",
+          "in": "query",
+          "name": "geometry",
+          "schema": {
+            "enum": [
+              "lot",
+              "all"
+            ],
+            "title": "geometry",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Return IDs, compact display outlines with roads, or evidence clips across all pages.\n Control returns matched IDs and preview clips of only the selected planningCode.",
+          "in": "query",
+          "name": "overview",
+          "schema": {
+            "enum": [
+              "ids",
+              "map",
+              "clips",
+              "control"
+            ],
+            "title": "overview",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Ground coverage at the first linked address. Lot includes buffered and\n lotOnly. Buffered verifies terrain only. Other scenario inputs may be absent.",
+          "in": "query",
+          "name": "ground",
+          "schema": {
+            "enum": [
+              "lot",
+              "buffered",
+              "lotOnly",
+              "slopeOnly",
+              "missing"
+            ],
+            "title": "ground",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Inclusive minimum estimated nature strip width, in metres. Requires a measurement.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "minStripWidth",
+          "schema": {
+            "format": "double",
+            "minimum": 0,
+            "title": "min_strip_width",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Exact code from planning.options, including zones, overlays, BPA or VHR.\n Select sites with any positive mapped area unless a higher minimum is given.",
+          "in": "query",
+          "name": "planningCode",
+          "schema": {
+            "examples": [
+              "SBO"
+            ],
+            "pattern": "^[A-Z][A-Z0-9]{0,23}$",
+            "title": "planning_code",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Inclusive percentage of the whole site, independent of any spatial filter.\n Requires planningCode. Set 1 to omit intersections smaller than one percent.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "minControlPercent",
+          "schema": {
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "title": "min_control_percent",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Require the planning.version returned by QuerySites or GetSiteDesign.",
+          "in": "query",
+          "name": "planningVersion",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "planning_version",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Full registered street including type. Case and repeated spaces are ignored.\n Any linked address can match. A shared site is counted once.",
+          "in": "query",
+          "name": "streetName",
+          "schema": {
+            "examples": [
+              "Cambridge Road"
+            ],
+            "maxLength": 96,
+            "pattern": "\\S",
+            "title": "street_name",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Minimum share of the whole lot covered by both registered photo dates.\n Zero requires some overlap. Use 100 for full coverage. Check litM2\n separately before comparing colours. Omit both photo filters to skip the archive.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "minPhotoPercent",
+          "schema": {
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "title": "min_photo_percent",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Pin photoArchive.version from the first page of the same photo search.",
+          "in": "query",
+          "name": "photoVersion",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "photo_version",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Only sites with visible differences on the representative address. Use\n flagged for any outline, or select the current outline category. Context\n filters still return every flagged point on each matching whole lot.",
+          "in": "query",
+          "name": "photoReview",
+          "schema": {
+            "enum": [
+              "flagged",
+              "roof",
+              "canopy",
+              "paving",
+              "other"
+            ],
+            "title": "photo_review",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Local checks only. Select any flagged record in range, at least one\n flagged record inside the lot, or flags only at the edge or nearby.\n Incomplete selects records with missing evidence, independently of flags.\n The same record may be in range of several lots.",
+          "in": "query",
+          "name": "sewerReview",
+          "schema": {
+            "enum": [
+              "flagged",
+              "inside",
+              "outside",
+              "incomplete"
+            ],
+            "title": "sewer_review",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Pin sewerArchive.version from the first page of this local search.",
+          "in": "query",
+          "name": "sewerVersion",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "sewer_version",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Local provider linework with positive length inside the whole site.\n Choose an option from utilityIndex. Excludes edge-only and point contacts.",
+          "in": "query",
+          "name": "utilityLayer",
+          "schema": {
+            "enum": [
+              "vic_easements_approved",
+              "vic_easements_proposed",
+              "mw_drains_survey_2021",
+              "vic_watercourses",
+              "yvw_sewer_pipes",
+              "yvw_sewer_branches",
+              "yvw_water_pipes",
+              "yvw_water_service_lines",
+              "yvw_recycled_pipes",
+              "yvw_recycled_service_lines",
+              "ga_power_lines"
+            ],
+            "title": "utility_layer",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Retained means at least one line has at least 1 m remaining after a\n 2 m inward buffer. Below means none do. Unavailable means no inset fits.",
+          "in": "query",
+          "name": "utilityInset",
+          "schema": {
+            "enum": [
+              "retained",
+              "below",
+              "unavailable"
+            ],
+            "title": "utility_inset",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Pin utilityIndex.sha256 from the first page of a local crossing search.",
+          "in": "query",
+          "name": "utilityDigest",
+          "schema": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "utility_digest",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Positive whole-site overlap with a code in drainageIndex.catchments.\n Keep leading zeroes. An address pin alone cannot select a site.",
+          "in": "query",
+          "name": "catchmentCode",
+          "schema": {
+            "pattern": "^[0-9]{4}$",
+            "title": "catchment_code",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Multiple requires positive area in two or more catchments. AboveOne\n requires at least two shares strictly greater than 1% of the whole site.",
+          "in": "query",
+          "name": "catchmentSplit",
+          "schema": {
+            "enum": [
+              "multiple",
+              "aboveOne"
+            ],
+            "title": "catchment_split",
+            "type": "string"
+          }
+        },
+        {
+          "description": "At least one nearby feature on the selected layer. Any requires\n all four local layers to be available.",
+          "in": "query",
+          "name": "waterLayer",
+          "schema": {
+            "enum": [
+              "any",
+              "mw_waterways",
+              "mw_retarding_basins",
+              "mw_wetlands_lakes",
+              "mw_waterway_structures"
+            ],
+            "title": "water_layer",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Inclusive metres from the nearest part of the site. Default 150.\n Zero includes touching and overlapping shapes.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "maxWaterDistanceM",
+          "schema": {
+            "format": "double",
+            "maximum": 150,
+            "minimum": 0,
+            "title": "max_water_distance_m",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Pin drainageIndex.version from the first page.",
+          "in": "query",
+          "name": "drainageVersion",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "drainage_version",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Return historical neighbourhood context. Mapped and unmapped test the\n chosen address pin. Multiple and partial test the whole lot, independently.\n All includes gaps. Any heat filter also includes site.heat.",
+          "in": "query",
+          "name": "heatScope",
+          "schema": {
+            "enum": [
+              "all",
+              "mapped",
+              "unmapped",
+              "multiple",
+              "partial"
+            ],
+            "title": "heat_scope",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Inclusive minimum 2018 mesh block surface excess in °C relative to\n the study's non-urban baseline. Applied at the displayed address pin.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "minHeatC",
+          "schema": {
+            "format": "double",
+            "maximum": 50,
+            "minimum": -50,
+            "title": "min_heat_c",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Strict upper bound on mapped block tree cover (%), independent of\n canopyBelow which tests the lot's own estimated canopy.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "blockTreesBelow",
+          "schema": {
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "maximum": 100,
+            "title": "block_trees_below",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Exact 2016 ABS mesh block code at the displayed address pin.",
+          "in": "query",
+          "name": "heatBlock",
+          "schema": {
+            "pattern": "^[0-9]{11}$",
+            "title": "heat_block",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Pin heatIndex.version when paging a heat search.",
+          "in": "query",
+          "name": "heatVersion",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "heat_version",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Select public Vicmap Hydro features, independently of waterLayer and\n local service records. Connectors are cartographic links only.",
+          "in": "query",
+          "name": "hydroLayer",
+          "schema": {
+            "enum": [
+              "streams",
+              "drains",
+              "waterbodies",
+              "dams",
+              "hydrants",
+              "tanks",
+              "pipelines",
+              "structures",
+              "connectors"
+            ],
+            "title": "hydro_layer",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Inclusive distance to the closest point on the whole site. Default\n 150 m. Zero includes a boundary contact.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "maxHydroDistanceM",
+          "schema": {
+            "format": "double",
+            "maximum": 150,
+            "minimum": 0,
+            "title": "max_hydro_distance_m",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Pin hydroIndex.version when paging a Vicmap Hydro search.",
+          "in": "query",
+          "name": "hydroVersion",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "hydro_version",
+            "type": "string"
+          }
+        },
+        {
+          "description": "ABS 2021 locality. An uninstalled district returns 422.",
+          "in": "query",
+          "name": "salCode",
+          "schema": {
+            "pattern": "^[1-8][0-9]{4}$",
+            "title": "sal_code",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Inclusive screening thresholds. Unknown measurements never pass a threshold.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "minLotM2",
+          "schema": {
+            "format": "double",
+            "minimum": 0,
+            "title": "min_lot_m2",
+            "type": "number"
+          }
+        },
+        {
+          "description": "double.finite = true\n",
+          "in": "query",
+          "name": "maxLotM2",
+          "schema": {
+            "format": "double",
+            "minimum": 0,
+            "title": "max_lot_m2",
+            "type": "number"
+          }
+        },
+        {
+          "description": "double.finite = true\n",
+          "in": "query",
+          "name": "minFrontageM",
+          "schema": {
+            "format": "double",
+            "minimum": 0,
+            "title": "min_frontage_m",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Equivalent rectangular depth using the longest named frontage.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "minDepthM",
+          "schema": {
+            "format": "double",
+            "minimum": 0,
+            "title": "min_depth_m",
+            "type": "number"
+          }
+        },
+        {
+          "description": "double.finite = true\n",
+          "in": "query",
+          "name": "maxGrade",
+          "schema": {
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "title": "max_grade",
+            "type": "number"
+          }
+        },
+        {
+          "description": "double.finite = true\n",
+          "in": "query",
+          "name": "maxCoveragePercent",
+          "schema": {
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "title": "max_coverage_percent",
+            "type": "number"
+          }
+        },
+        {
+          "description": "double.finite = true\n",
+          "in": "query",
+          "name": "minRemainingM2",
+          "schema": {
+            "format": "double",
+            "minimum": 0,
+            "title": "min_remaining_m2",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Candidate corner requires frontages on two different named roads.",
+          "in": "query",
+          "name": "corner",
+          "schema": {
+            "enum": [
+              "candidate",
+              "single"
+            ],
+            "title": "corner",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Largest potential pair with a shared edge of at least two metres. Zero requires a neighbour.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "minCombinedM2",
+          "schema": {
+            "format": "double",
+            "minimum": 0,
+            "title": "min_combined_m2",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Positive mapped HO or VHR intersection. Can be combined with a zone or overlay.",
+          "in": "query",
+          "name": "heritage",
+          "schema": {
+            "enum": [
+              "mapped"
+            ],
+            "title": "heritage",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Exact zone, independently of planning_code.",
+          "in": "query",
+          "name": "zoneCode",
+          "schema": {
+            "pattern": "^[A-Z][A-Z0-9]{0,23}$",
+            "title": "zone_code",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/sites",
+      "procedure": "/property.v1.PropertyService/QuerySites",
+      "responseMediaType": "application/json",
+      "summary": "Select sites by area, heat, drainage, planning, terrain, building, street or photo coverage"
+    },
+    {
+      "operationId": "assessment",
+      "parameters": [
+        {
+          "description": "An exact address key with a single matching district site outline.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "examples": [
+              "vicmap-addr-50998375"
+            ],
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "snapshot",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "snapshot",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Fail if the optional historical heat release is absent or has changed.",
+          "in": "query",
+          "name": "heatVersion",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "heat_version",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}/assessment",
+      "procedure": "/property.v1.PropertyService/GetSiteAssessment",
+      "responseMediaType": "application/json",
+      "summary": "Compare mapped controls, available study extents, supported footprints and street evidence"
+    },
+    {
+      "operationId": "rainfall",
+      "parameters": [
+        {
+          "description": "Exact address key. The registered pin is only used to calculate distance.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "examples": [
+              "28374"
+            ],
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Date ending the 24 hours at 09:00 AEST (UTC+10, including summer).",
+          "in": "query",
+          "name": "date",
+          "schema": {
+            "default": "2022-10-26",
+            "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$",
+            "title": "date",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Station ID from gauges. Defaults to the nearest installed gauge.",
+          "in": "query",
+          "name": "gauge",
+          "schema": {
+            "pattern": "^[0-9]{6}[A-Z]?$",
+            "title": "gauge",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Pin rain and levels independently of the site snapshot. Optional streamflow has its own response version.",
+          "in": "query",
+          "name": "version",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "version",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Return the selected station's available dates for this calendar month.",
+          "in": "query",
+          "name": "includeMonth",
+          "schema": {
+            "default": false,
+            "title": "include_month",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "Include the five highest readings per measure and annual coverage for this gauge across all installed periods.",
+          "in": "query",
+          "name": "includePeaks",
+          "schema": {
+            "default": false,
+            "title": "include_peaks",
+            "type": "boolean"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}/rainfall",
+      "procedure": "/property.v1.PropertyService/GetRainfall",
+      "responseMediaType": "application/json",
+      "summary": "Compare rain, creek levels and flow at local gauges"
+    },
+    {
+      "operationId": "stationWind",
+      "parameters": [
+        {
+          "description": "The registered pin is used only to locate and order nearby stations.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "examples": [
+              "28756"
+            ],
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Group by local month. Summer is Dec–Feb within the selected calendar years.",
+          "in": "query",
+          "name": "season",
+          "schema": {
+            "default": "all",
+            "enum": [
+              "all",
+              "summer",
+              "autumn",
+              "winter",
+              "spring"
+            ],
+            "title": "season",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Melbourne clock hour 0–23, including daylight saving. Omit for every hour.",
+          "in": "query",
+          "name": "hour",
+          "schema": {
+            "maximum": 23,
+            "minimum": 0,
+            "title": "hour",
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Melbourne calendar year. Omit for the full 2020–24 sample.",
+          "in": "query",
+          "name": "year",
+          "schema": {
+            "maximum": 2024,
+            "minimum": 2020,
+            "title": "year",
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Each station needs its own checked air reading at or above this threshold.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "minAirC",
+          "schema": {
+            "format": "double",
+            "maximum": 55,
+            "minimum": -40,
+            "title": "min_air_c",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Pin the source archive for a repeatable comparison.",
+          "in": "query",
+          "name": "version",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "version",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Gauge day ending at 09:00 AEST. Instead of the seasonal filters, return the 24 closing\n observations plus the opening instant for comparison with GetRainfall. See rain_periods\n for coverage, which is separate from the five complete years used by the wind rose.",
+          "in": "query",
+          "name": "rainDate",
+          "schema": {
+            "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$",
+            "title": "rain_date",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}/station-wind",
+      "procedure": "/property.v1.PropertyService/GetStationWind",
+      "responseMediaType": "application/json",
+      "summary": "Compare observed wind directions and air temperatures at nearby stations"
+    },
+    {
+      "operationId": "design",
+      "parameters": [
+        {
+          "description": "An exact address key with a single matching district site outline.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "examples": [
+              "vicmap-addr-50998367"
+            ],
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "snapshot",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "snapshot",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Proposed roof plan in WGS84. JSON array of 3–64 longitude,latitude pairs wholly inside the site.",
+          "in": "query",
+          "name": "polygon",
+          "schema": {
+            "maxLength": 3200,
+            "minLength": 13,
+            "title": "polygon",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Uniform event total in millimetres. The default only applies without rainRecord.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "rainMm",
+          "schema": {
+            "default": 30,
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "title": "rain_mm",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Event retention on uncovered ground in millimetres, capped by rainfall.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "lossMm",
+          "schema": {
+            "default": 10,
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "title": "loss_mm",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Available empty storage in litres receiving only newly covered roof area.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "storageL",
+          "schema": {
+            "default": 0,
+            "format": "double",
+            "maximum": 1000000,
+            "minimum": 0,
+            "title": "storage_l",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Include the site, terrain, shade samples, mapped lines, control clips and remaining sketch area.",
+          "in": "query",
+          "name": "detail",
+          "schema": {
+            "default": false,
+            "title": "detail",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "Top of the flat proposal above its highest sampled ground in metres.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "heightM",
+          "schema": {
+            "default": 3,
+            "format": "double",
+            "maximum": 12,
+            "minimum": 1,
+            "title": "height_m",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Representative Melbourne summer or winter day.",
+          "in": "query",
+          "name": "season",
+          "schema": {
+            "default": "winter",
+            "enum": [
+              "summer",
+              "winter"
+            ],
+            "title": "season",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Civil hour on 15 January or 15 July.",
+          "in": "query",
+          "name": "hour",
+          "schema": {
+            "default": 15,
+            "maximum": 16,
+            "minimum": 9,
+            "title": "hour",
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Position along the proposed perimeter in drawing order, from 0 to 100.\n Both endpoints mean the first vertex. Omit to spread roof runoff under new cover.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "outletPercent",
+          "schema": {
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "title": "outlet_percent",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Personal minimum distance from every site edge in metres, including holes. Zero leaves the outline unchanged.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "setbackM",
+          "schema": {
+            "default": 0,
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "title": "setback_m",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Additional minimum on identified street edges. The larger of the two distances applies there.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "streetSetbackM",
+          "schema": {
+            "default": 0,
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "title": "street_setback_m",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Comma-separated mapped codes to leave out of this sketch, e.g. SBO,BPA. No automatic exclusions.",
+          "in": "query",
+          "name": "avoidCodes",
+          "schema": {
+            "maxLength": 339,
+            "pattern": "^[A-Z][A-Z0-9]{0,15}(,[A-Z][A-Z0-9]{0,15}){0,19}$",
+            "title": "avoid_codes",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Pin the optional public planning and parcel release separately from the district snapshot.",
+          "in": "query",
+          "name": "planningVersion",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "planning_version",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Optional second outline for paving or a rain garden. Same coordinate rules as polygon.\n Existing buildings and the proposed roof are excluded from the effective area.",
+          "in": "query",
+          "name": "surfacePolygon",
+          "schema": {
+            "maxLength": 3200,
+            "minLength": 13,
+            "title": "surface_polygon",
+            "type": "string"
+          }
+        },
+        {
+          "description": "The material describes the scenario. It does not imply a storage capacity.",
+          "in": "query",
+          "name": "surfaceType",
+          "schema": {
+            "enum": [
+              "paving",
+              "garden"
+            ],
+            "title": "surface_type",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Total available storage depth for direct rain on this surface in this event.\n Replaces lossMm on the effective area. No incoming run-on or outlet connection.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "surfaceRetentionMm",
+          "schema": {
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "title": "surface_retention_mm",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Include the parcel grid behind the flow and proposal shadow maps. Independent of detail.",
+          "in": "query",
+          "name": "includeCells",
+          "schema": {
+            "default": false,
+            "title": "include_cells",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "Use summary or map for local drainage catchments and nearby assets.\n Use hydro for the separate public Vicmap Hydro layers within 150 m.\n Map and hydro include WGS84 geometry. Independent of detail and includeCells.",
+          "in": "query",
+          "name": "waterContext",
+          "schema": {
+            "enum": [
+              "summary",
+              "map",
+              "hydro"
+            ],
+            "title": "water_context",
+            "type": "string"
+          }
+        },
+        {
+          "description": "A checked station, end date, hour count and local archive version returned by GetRainfall.",
+          "in": "query",
+          "name": "rainRecord",
+          "schema": {
+            "pattern": "^[0-9]{6}[A-Z]?:[0-9]{4}-[0-9]{2}-[0-9]{2}:(?:[1-9]|1[0-9]|2[0-4]):[0-9a-f]{24}$",
+            "title": "rain_record",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Pin hydroIndex.version from QuerySites when inspecting a Vicmap match.",
+          "in": "query",
+          "name": "hydroVersion",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "hydro_version",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}/design",
+      "procedure": "/property.v1.PropertyService/GetSiteDesign",
+      "responseMediaType": "application/json",
+      "summary": "Compare a sketch with planning controls, setbacks, rainfall and shade"
+    },
+    {
+      "operationId": "property",
+      "parameters": [
+        {
+          "description": "Exact UUID from search, vicmap-addr-PFI or a positive local row ID.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "examples": [
+              "32db808e-1bd3-454c-a020-8512ee05b6e5"
+            ],
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Compare local dated imagery only where both acquisitions have registration support.",
+          "in": "query",
+          "name": "includeHistory",
+          "schema": {
+            "default": false,
+            "title": "include_history",
+            "type": "boolean"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}",
+      "procedure": "/property.v1.PropertyService/GetProperty",
+      "responseMediaType": "application/json",
+      "summary": "Read a property, its evidence, profiles and links"
+    },
+    {
+      "operationId": "propertyQuality",
+      "parameters": [
+        {
+          "description": "One installed locality. The response lists the other choices.",
+          "in": "query",
+          "name": "suburb",
+          "schema": {
+            "default": "MOOROOLBARK",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "suburb",
+            "type": "string"
+          }
+        },
+        {
+          "description": "An ID from the catalogue metrics.",
+          "in": "query",
+          "name": "metric",
+          "schema": {
+            "default": "width",
+            "enum": [
+              "strip",
+              "frontage",
+              "width",
+              "remaining",
+              "green",
+              "dark",
+              "streetTrees",
+              "paths",
+              "crossings",
+              "planningOverlap",
+              "grade",
+              "relief",
+              "elevation",
+              "lot",
+              "buildings",
+              "built",
+              "aerialRoof",
+              "savedRoof",
+              "crowns",
+              "canopy",
+              "survey",
+              "solar",
+              "pool"
+            ],
+            "title": "metric",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Filter by a source signal. Blank differs from an observed zero.",
+          "in": "query",
+          "name": "signal",
+          "schema": {
+            "default": "all",
+            "enum": [
+              "all",
+              "linked",
+              "review",
+              "missing",
+              "outlier",
+              "conflict"
+            ],
+            "title": "signal",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "schema": {
+            "default": 50,
+            "maximum": 2500,
+            "minimum": 1,
+            "title": "limit",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "schema": {
+            "default": 0,
+            "minimum": 0,
+            "title": "offset",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "version",
+          "schema": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "version",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/quality",
+      "procedure": "/property.v1.PropertyService/QueryPropertyQuality",
+      "responseMediaType": "application/json",
+      "summary": "Inspect address coverage, source disagreements and unusual values"
+    },
+    {
+      "operationId": "measurementAreas",
+      "parameters": [],
+      "path": "/api/v1/measurement-areas",
+      "procedure": "/property.v1.PropertyService/ListMeasurementAreas",
+      "responseMediaType": "application/json",
+      "summary": "List suburbs and available field measurements"
+    },
+    {
+      "operationId": "measurementSites",
+      "parameters": [
+        {
+          "description": "One installed suburb.",
+          "in": "query",
+          "name": "suburb",
+          "schema": {
+            "default": "MOOROOLBARK",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "suburb",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Choose a site-level measurement distinct from the selection criteria.",
+          "in": "query",
+          "name": "metric",
+          "schema": {
+            "default": "width",
+            "enum": [
+              "width",
+              "frontage",
+              "strip",
+              "buildings",
+              "crowns",
+              "canopy"
+            ],
+            "title": "metric",
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "schema": {
+            "default": 12,
+            "maximum": 64,
+            "minimum": 1,
+            "title": "limit",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "schema": {
+            "default": 0,
+            "minimum": 0,
+            "title": "offset",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "version",
+          "schema": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "version",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/measurement-sites",
+      "procedure": "/property.v1.PropertyService/QueryMeasurementSites",
+      "responseMediaType": "application/json",
+      "summary": "Choose distinct lots for independent field measurements"
+    },
+    {
+      "operationId": "propertyRecord",
+      "parameters": [
+        {
+          "description": "Exact uuid, Vicmap address key or positive local ID.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "examples": [
+              "29790"
+            ],
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Optional dimension ID from the first response.",
+          "in": "query",
+          "name": "dimension",
+          "schema": {
+            "pattern": "^[a-z][a-z0-9-]{0,39}$",
+            "title": "dimension",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Return only matching, shared and approved observations.",
+          "in": "query",
+          "name": "reviewedOnly",
+          "schema": {
+            "default": false,
+            "title": "reviewed_only",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "Include the source shape and any separately observed position or shape in WGS84.",
+          "in": "query",
+          "name": "includeGeometry",
+          "schema": {
+            "default": false,
+            "title": "include_geometry",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "Maximum results. Large geometry may shorten a page. Follow page.nextOffset with version.",
+          "in": "query",
+          "name": "limit",
+          "schema": {
+            "default": 50,
+            "maximum": 4096,
+            "minimum": 1,
+            "title": "limit",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "schema": {
+            "default": 0,
+            "minimum": 0,
+            "title": "offset",
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Pin the returned version when paging. Restart if the source or approved readings change.",
+          "in": "query",
+          "name": "version",
+          "schema": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "version",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}/record",
+      "procedure": "/property.v1.PropertyService/GetPropertyRecord",
+      "responseMediaType": "application/json",
+      "summary": "Read property measurements and explicitly shared Fieldwork observations"
+    },
+    {
+      "operationId": "layer",
+      "parameters": [
+        {
+          "description": "Exact UUID from search, vicmap-addr-PFI or a positive local row ID.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "examples": [
+              "32db808e-1bd3-454c-a020-8512ee05b6e5"
+            ],
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Layer key from the catalogue or a property summary.",
+          "in": "path",
+          "name": "layer",
+          "required": true,
+          "schema": {
+            "enum": [
+              "lot",
+              "street",
+              "elevation",
+              "roofs",
+              "trees",
+              "ground",
+              "objects",
+              "survey",
+              "planning",
+              "providers",
+              "stormwater",
+              "surroundings"
+            ],
+            "examples": [
+              "roofs"
+            ],
+            "title": "layer",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Maximum number of features on this page.",
+          "in": "query",
+          "name": "limit",
+          "schema": {
+            "default": 25,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "limit",
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Start at zero or use page.nextOffset from the previous response.",
+          "in": "query",
+          "name": "offset",
+          "schema": {
+            "default": 0,
+            "maximum": 1000000,
+            "minimum": 0,
+            "title": "offset",
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Use the first response's layerVersion to reject changes while paging. Omit to read the latest version.",
+          "in": "query",
+          "name": "layerVersion",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "layer_version",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}/layers/{layer}",
+      "procedure": "/property.v1.PropertyService/GetPropertyLayer",
+      "responseMediaType": "application/geo+json",
+      "summary": "Read a GeoJSON layer"
+    },
+    {
+      "operationId": "model",
+      "parameters": [
+        {
+          "description": "Exact UUID from search, vicmap-addr-PFI or a positive local row ID.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "examples": [
+              "32db808e-1bd3-454c-a020-8512ee05b6e5"
+            ],
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Request the original model before explicitly applied Fieldwork corrections.",
+          "in": "query",
+          "name": "original",
+          "schema": {
+            "title": "original",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "Preview a new peak in metres above the building base on the original model.\n Keeps the outline and pitch. No observation or model is saved.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "trialHeightM",
+          "schema": {
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "maximum": 150,
+            "title": "trial_height_m",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Optional event rainfall in mm. Returns gross projected roof catchment before losses.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "rainMm",
+          "schema": {
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "title": "rain_mm",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Compare January and July direct sun by roof facet with and without modelled tree crowns.\n Results are geometric estimates within a 40 m neighbourhood. No electrical output is inferred.",
+          "in": "query",
+          "name": "includeSun",
+          "schema": {
+            "default": false,
+            "title": "include_sun",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "Checked station, date, hour and archive version from GetRainfall. Supply instead of rainMm.",
+          "in": "query",
+          "name": "rainRecord",
+          "schema": {
+            "pattern": "^[0-9]{6}[A-Z]?:[0-9]{4}-[0-9]{2}-[0-9]{2}:(?:[1-9]|1[0-9]|2[0-4]):[0-9a-f]{24}$",
+            "title": "rain_record",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}/model",
+      "procedure": "/property.v1.PropertyService/GetPropertyModel",
+      "responseMediaType": "application/json",
+      "summary": "Read the selected 3D building with optional roof rainfall and sunlight by facet"
+    },
+    {
+      "operationId": "terrain",
+      "parameters": [
+        {
+          "description": "Exact UUID from search, vicmap-addr-PFI or a positive local row ID.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "examples": [
+              "32db808e-1bd3-454c-a020-8512ee05b6e5"
+            ],
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Lot uses strict in-lot centres. Buffered retains the original scenario neighbourhood requirement.",
+          "in": "query",
+          "name": "scope",
+          "schema": {
+            "default": "buffered",
+            "enum": [
+              "buffered",
+              "lot"
+            ],
+            "title": "scope",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}/terrain",
+      "procedure": "/property.v1.PropertyService/GetPropertyTerrain",
+      "responseMediaType": "application/json",
+      "summary": "Read interpolated ground elevations for the lot"
+    },
+    {
+      "operationId": "groundSection",
+      "parameters": [
+        {
+          "description": "Exact UUID, Vicmap address key or positive local ID.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "examples": [
+              "29790"
+            ],
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "description": "One-based number from frontages. Omit for the longest supported edge.",
+          "in": "query",
+          "name": "frontage",
+          "schema": {
+            "minimum": 1,
+            "title": "frontage",
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Position on that edge from its first to its last vertex.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "alongPercent",
+          "schema": {
+            "default": 50,
+            "format": "double",
+            "maximum": 100,
+            "minimum": 0,
+            "title": "along_percent",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Uniform mobile water after losses, applied only to exterior cells. Zero keeps the paths dry.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "excessMm",
+          "schema": {
+            "default": 10,
+            "format": "double",
+            "maximum": 1000,
+            "minimum": 0,
+            "title": "excess_mm",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Include WGS84 features, representative traces and the full terrain routing grid.",
+          "in": "query",
+          "name": "includeMap",
+          "schema": {
+            "default": false,
+            "title": "include_map",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "Reuse the returned version when moving a section or changing the water input.",
+          "in": "query",
+          "name": "version",
+          "schema": {
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "version",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Metres beyond the lot's bounding box, snapped out to the 2 m grid.",
+          "in": "query",
+          "name": "marginM",
+          "schema": {
+            "default": 40,
+            "enum": [
+              40,
+              80
+            ],
+            "title": "margin_m",
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Follow contiguous uphill contributors past the margin. Keep the original window totals.",
+          "in": "query",
+          "name": "includeUpstream",
+          "schema": {
+            "default": false,
+            "title": "include_upstream",
+            "type": "boolean"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}/ground-section",
+      "procedure": "/property.v1.PropertyService/GetGroundSection",
+      "responseMediaType": "application/json",
+      "summary": "Inspect a street-to-lot section and trace potential runoff from surrounding ground"
+    },
+    {
+      "operationId": "flood",
+      "parameters": [
+        {
+          "description": "Exact UUID from search, vicmap-addr-PFI or a positive local row ID.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "examples": [
+              "32db808e-1bd3-454c-a020-8512ee05b6e5"
+            ],
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Metres above the estimated low ground on the lot.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "rise",
+          "schema": {
+            "default": 0.5,
+            "format": "double",
+            "maximum": 5,
+            "minimum": 0,
+            "title": "rise",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Include nine water levels.",
+          "in": "query",
+          "name": "series",
+          "schema": {
+            "default": false,
+            "title": "series",
+            "type": "boolean"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}/scenarios/flood",
+      "procedure": "/property.v1.PropertyService/ExploreFlood",
+      "responseMediaType": "application/json",
+      "summary": "Compare connected water levels with mapped planning controls"
+    },
+    {
+      "operationId": "heat",
+      "parameters": [
+        {
+          "description": "Exact UUID from search, vicmap-addr-PFI or a positive local row ID.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "examples": [
+              "32db808e-1bd3-454c-a020-8512ee05b6e5"
+            ],
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Use the January or July sun position for Melbourne.",
+          "in": "query",
+          "name": "season",
+          "schema": {
+            "default": "summer",
+            "enum": [
+              "summer",
+              "winter"
+            ],
+            "title": "season",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Melbourne local time, decimal hours on 15 January or 15 July.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "hour",
+          "schema": {
+            "default": 15,
+            "format": "double",
+            "maximum": 17,
+            "minimum": 8,
+            "title": "hour",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Include estimated crowns as opaque screens.",
+          "in": "query",
+          "name": "trees",
+          "schema": {
+            "default": true,
+            "title": "trees",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "Include paired hourly shade estimates, added tree shade and direct sun hours.",
+          "in": "query",
+          "name": "series",
+          "schema": {
+            "default": false,
+            "title": "series",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "Optional sensitivity test. Substitute 2017–18 Vicmap heights for unambiguously matched default crowns only.",
+          "in": "query",
+          "name": "historicalHeights",
+          "schema": {
+            "title": "historical_heights",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "Retain existing trees and test up to eight more. Supply a JSON list of objects with\n lon, lat (WGS84), heightM (1.5–45), diameterM (2–30) and baseM (0 to below heightM).\n Pins snap to distinct open lot cell centres. Set trees=true to see the change.",
+          "in": "query",
+          "name": "planting",
+          "schema": {
+            "maxLength": 1800,
+            "minLength": 4,
+            "title": "planting",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}/scenarios/heat",
+      "procedure": "/property.v1.PropertyService/ExploreHeat",
+      "responseMediaType": "application/json",
+      "summary": "Explore direct sunlight and shade from buildings and trees"
+    },
+    {
+      "operationId": "wind",
+      "parameters": [
+        {
+          "description": "Exact UUID from search, vicmap-addr-PFI or a positive local row ID.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "examples": [
+              "32db808e-1bd3-454c-a020-8512ee05b6e5"
+            ],
+            "pattern": "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+            "title": "key",
+            "type": "string"
+          }
+        },
+        {
+          "description": "Upwind direction, degrees clockwise from true north.\ndouble.finite = true\n",
+          "in": "query",
+          "name": "bearing",
+          "schema": {
+            "default": 315,
+            "format": "double",
+            "maximum": 359.99,
+            "minimum": 0,
+            "title": "bearing",
+            "type": "number"
+          }
+        },
+        {
+          "description": "Include estimated crowns as opaque screens.",
+          "in": "query",
+          "name": "trees",
+          "schema": {
+            "default": true,
+            "title": "trees",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "Include eight upwind directions.",
+          "in": "query",
+          "name": "series",
+          "schema": {
+            "default": false,
+            "title": "series",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "Optional sensitivity test. Substitute 2017–18 Vicmap heights for unambiguously matched default crowns only.",
+          "in": "query",
+          "name": "historicalHeights",
+          "schema": {
+            "title": "historical_heights",
+            "type": "boolean"
+          }
+        },
+        {
+          "description": "Retain existing trees and test up to eight more. Supply a JSON list of objects with\n lon, lat (WGS84), heightM (1.5–45), diameterM (2–30) and baseM (0 to below heightM).\n Pins snap to distinct open lot cell centres. Set trees=true to see the change.",
+          "in": "query",
+          "name": "planting",
+          "schema": {
+            "maxLength": 1800,
+            "minLength": 4,
+            "title": "planting",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/properties/{key}/scenarios/wind",
+      "procedure": "/property.v1.PropertyService/ExploreWind",
+      "responseMediaType": "application/json",
+      "summary": "Estimate directional exposure to unobstructed wind paths"
+    }
+  ],
+  "search": "/api/v1/search?q=27+Cambridge+Road",
+  "version": "1"
+}

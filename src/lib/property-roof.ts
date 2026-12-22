@@ -14,6 +14,10 @@ export type PropertyRoof = {
   mappedSupport?: Site["mappedSupport"];
 };
 
+export function hasSharedRoof(roof:PropertyRoof) {
+  return !!roof.record?.shared_with?.length;
+}
+
 export type SelectedRoof = PropertyRoof & {
   address: Address;
   surface: ReturnType<typeof buildingSurface>;

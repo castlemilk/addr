@@ -62,7 +62,7 @@ function summary() {
 /** "ready" only for a cached inventory inside its TTL with no refresh running; a stale or refreshing one is "warming". */
 const inventoryState = (): InventoryState => (cached && !pending && cached.until > Date.now() ? "ready" : "warming");
 
-export async function GET(request?: NextRequest) {
+export async function GET(request: NextRequest) {
   const params = request?.nextUrl?.searchParams ?? new URLSearchParams();
   const part = params.get("part") || "";
   const headers = { "Cache-Control": "no-store" };

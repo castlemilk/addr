@@ -3,6 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { ScenePoint } from "../scene-types";
 import { landUseFor } from "../mooroolbark";
+import { localRegisterFile } from "../register-files";
 import { DETAIL_RADIUS, type Origin } from "./types";
 
 export type Link = Origin & {
@@ -106,7 +107,7 @@ export function mapCatalogue(origin: Origin, preferred: string[],
  * wider set of bound scans. A single indexed canopy vertex gives a cheap
  * search window. Only the capture affine determines actual coverage. */
 export function nearbyCaptures({ lat, lon }: Origin, preferred: string[],
-  file = path.join(process.cwd(), "data/property-register/current.sqlite")): Binding[] {
+  file = localRegisterFile()): Binding[] {
   if (!existsSync(file)) return [];
   const db = new DatabaseSync(file, { readOnly: true });
   try {

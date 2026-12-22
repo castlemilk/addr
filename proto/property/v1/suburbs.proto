@@ -1,0 +1,391 @@
+syntax = "proto3";
+
+package property.v1;
+
+import "buf/validate/validate.proto";
+import "gnostic/openapi/v3/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/wrappers.proto";
+import "property/v1/evidence.proto";
+
+option go_package = "github.com/benebsworth/addr/gen/go/property/v1;propertyv1";
+
+// Pin version when following links or paging. A stale release returns 422.
+message SuburbRelease {
+  string version = 1;
+  string created_at = 2;
+  uint32 geographic_localities = 3;
+  uint32 source_entries = 4;
+  uint32 linked_pairs = 5;
+  uint32 addresses = 6;
+  uint32 market_rows = 7;
+  map<string, uint32> coverage = 8;
+  map<string, uint32> states = 9;
+  repeated SuburbSource sources = 10;
+}
+
+message SuburbSource {
+  string id = 1;
+  string attribution = 2;
+  string licence = 3;
+  string vintage = 4;
+  string url = 5;
+  uint32 count = 6;
+  string sha256 = 7;
+}
+
+message SuburbSummary {
+  string sal_code = 1;
+  string state = 2;
+  string slug = 3;
+  string name = 4;
+  string official_name = 5;
+  repeated string aliases = 6;
+  // Approximate ABS Postal Areas, ordered by number of shared Mesh Blocks.
+  repeated string postcodes = 7;
+  double lon = 8;
+  double lat = 9;
+  repeated double bounds = 10;
+  double area_km2 = 11;
+  // Shorted illustration category, derived from amenity density. Not a built-form observation.
+  string character = 12;
+  google.protobuf.UInt32Value population = 13;
+  google.protobuf.DoubleValue median_age = 14;
+  google.protobuf.DoubleValue median_income = 15;
+  google.protobuf.DoubleValue median_rent = 16;
+  // Official house median in AUD. Check period and frequency before comparing.
+  google.protobuf.DoubleValue price = 17;
+  google.protobuf.StringValue period = 18;
+  google.protobuf.StringValue frequency = 19;
+  // Same-period year-on-year percent. Missing preceding periods stay unknown.
+  google.protobuf.DoubleValue growth = 20;
+  google.protobuf.DoubleValue amenity_score = 21;
+  google.protobuf.DoubleValue elevation_m = 22;
+  google.protobuf.DoubleValue flood_percent = 23;
+  google.protobuf.DoubleValue bushfire_percent = 24;
+  google.protobuf.DoubleValue planning_coverage = 25;
+  google.protobuf.StringValue zone = 26;
+  // Installed records only. Never a claim of complete address coverage.
+  uint32 addresses = 27;
+  uint32 analysed = 28;
+  uint32 linked_pairs = 29;
+  uint32 sites = 30;
+}
+
+message SearchSuburbsRequest {
+  optional string q = 1 [(buf.validate.field).string.max_len = 128];
+  optional string state = 2 [(buf.validate.field).string.pattern = "(?i)^(ACT|NSW|NT|QLD|SA|TAS|VIC|WA)$"];
+  optional string postcode = 3 [(buf.validate.field).string.pattern = "^[0-9]{4}$"];
+  optional string measure = 4 [
+    (buf.validate.field).string = {
+      in: "population"
+      in: "income"
+      in: "rent"
+      in: "price"
+      in: "growth"
+      in: "amenities"
+      in: "elevation"
+      in: "flood"
+      in: "bushfire"
+      in: "planning"
+      in: "properties"
+    },
+    (gnostic.openapi.v3.property).default.string = "population"
+  ];
+  optional double min = 5 [(buf.validate.field).double.finite = true];
+  optional double max = 6 [(buf.validate.field).double.finite = true];
+  optional string coverage = 7 [(buf.validate.field).string = {
+    in: "installed"
+    in: "profile"
+    in: "measured"
+    in: "missing"
+  }];
+  // West,south,east,north. Select locality bounding boxes intersecting the viewport.
+  optional string bbox = 8 [(buf.validate.field).string.max_len = 140];
+  optional uint32 limit = 9 [
+    (buf.validate.field).uint32 = {
+      gte: 1
+      lte: 200
+    },
+    (gnostic.openapi.v3.property).default.number = 25
+  ];
+  optional uint32 offset = 10 [
+    (buf.validate.field).uint32 = {
+      gte: 0
+      lte: 1000000
+    },
+    (gnostic.openapi.v3.property).default.number = 0
+  ];
+  optional string version = 11 [(buf.validate.field).string.pattern = "^[a-f0-9]{64}$"];
+  optional string sort = 12 [(buf.validate.field).string = {
+    in: "ascending"
+    in: "descending"
+    in: "name"
+  }];
+}
+
+message SearchSuburbsResponse {
+  SuburbRelease release = 1;
+  repeated SuburbSummary results = 2;
+  Page page = 3;
+  string measure = 4;
+  uint32 measured = 5;
+}
+
+message GetSuburbProfileRequest {
+  string sal = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^[1-8][0-9]{4}$"
+  ];
+  optional string version = 2 [(buf.validate.field).string.pattern = "^[a-f0-9]{64}$"];
+}
+
+message SuburbMarketObservation {
+  string period = 1;
+  string frequency = 2;
+  double value = 3;
+  string source = 4;
+  string licence = 5;
+  string fetched_at = 6;
+  bool preliminary = 7;
+  google.protobuf.DoubleValue growth = 8;
+}
+
+message GetSuburbProfileResponse {
+  SuburbRelease release = 1;
+  SuburbSummary suburb = 2;
+  repeated SuburbMarketObservation market = 3;
+  // Curated provider fields, preserving their original names, units and nulls.
+  google.protobuf.Struct census = 4;
+  google.protobuf.Struct amenities = 5;
+  google.protobuf.Struct connectivity = 6;
+  google.protobuf.Struct council = 7;
+  google.protobuf.Struct hazards = 8;
+  google.protobuf.Struct planning = 9 [
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/google.protobuf.Struct"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  google.protobuf.Struct elevation = 10;
+  google.protobuf.Struct heat = 11 [
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/google.protobuf.Struct"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  google.protobuf.Struct listings = 12 [
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/google.protobuf.Struct"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  google.protobuf.Struct benchmarks = 13 [
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/google.protobuf.Struct"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  repeated SuburbSummary neighbours = 14;
+  repeated SuburbSummary similar = 15;
+  repeated string notes = 16;
+}
+
+message GetSuburbBoundaryRequest {
+  string sal = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^[1-8][0-9]{4}$"
+  ];
+  optional string version = 2 [(buf.validate.field).string.pattern = "^[a-f0-9]{64}$"];
+  optional bool preview = 3;
+}
+
+message GetSuburbBoundaryResponse {
+  SuburbRelease release = 1;
+  string sal_code = 2;
+  Geometry geometry = 3;
+  repeated double bounds = 4;
+  bool preview = 5;
+  string note = 6;
+}
+
+message ListSuburbPropertiesRequest {
+  string sal = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^[1-8][0-9]{4}$"
+  ];
+  optional string q = 2 [(buf.validate.field).string.max_len = 128];
+  optional string street = 3 [(buf.validate.field).string.max_len = 100];
+  // An installed address UUID. Show records sharing the exact pin.
+  optional string pin = 4 [(buf.validate.field).string.pattern = "^[a-zA-Z0-9-]{1,64}$"];
+  optional string bbox = 5 [(buf.validate.field).string.max_len = 140];
+  optional uint32 limit = 6 [
+    (buf.validate.field).uint32 = {
+      gte: 1
+      lte: 200
+    },
+    (gnostic.openapi.v3.property).default.number = 30
+  ];
+  optional uint32 offset = 7 [
+    (buf.validate.field).uint32 = {
+      gte: 0
+      lte: 1000000
+    },
+    (gnostic.openapi.v3.property).default.number = 0
+  ];
+  optional string version = 8 [(buf.validate.field).string.pattern = "^[a-f0-9]{64}$"];
+  optional string parcel = 9 [(buf.validate.field).string.pattern = "^[a-f0-9]{64}$"];
+  // Return this specific selection separately from the page. Resolve a verified alias only.
+  optional string selected = 10 [(buf.validate.field).string.pattern = "^[a-zA-Z0-9-]{1,64}$"];
+  optional bool mapped = 11;
+  // With selected, return the page containing this address in the current
+  // filtered order. Refuse a selection outside the filter. Overrides offset.
+  optional bool locate = 12;
+}
+
+message SuburbAddress {
+  string uuid = 1;
+  uint32 id = 2;
+  string name = 3;
+  string number = 4;
+  string street = 5;
+  string unit = 6;
+  string postcode = 7;
+  double lat = 8;
+  double lon = 9;
+  string status = 10;
+  google.protobuf.StringValue peer_uuid = 11;
+  google.protobuf.StringValue parcel = 12;
+  google.protobuf.DoubleValue area_m2 = 13;
+  google.protobuf.DoubleValue built_percent = 14;
+  google.protobuf.DoubleValue grade_percent = 15;
+  google.protobuf.DoubleValue canopy_percent = 16;
+  google.protobuf.DoubleValue frontage_m = 17;
+  google.protobuf.DoubleValue roof_m2 = 18;
+  uint32 at_pin = 19;
+  bool outside_boundary = 20;
+  string explore = 21;
+}
+
+message SuburbStreet {
+  string name = 1;
+  uint32 addresses = 2;
+}
+
+message ListSuburbPropertiesResponse {
+  SuburbRelease release = 1;
+  SuburbSummary suburb = 2;
+  Page page = 3;
+  repeated SuburbAddress results = 4;
+  repeated SuburbStreet streets = 5;
+  SuburbAddress selected = 6 [
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/property.v1.SuburbAddress"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  Geometry selected_lot = 7 [
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/property.v1.Geometry"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  string note = 8;
+  // Installed distinct other lots with a pin within 500 m of the selection.
+  // Each area, built, grade, canopy and frontage entry has a count and nullable median.
+  google.protobuf.Struct nearby = 9 [
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/google.protobuf.Struct"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+}
+
+message CompareSuburbsRequest {
+  // Two to six distinct SAL codes, in display order.
+  string codes = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^[1-8][0-9]{4}(,[1-8][0-9]{4}){1,5}$"
+  ];
+  optional string version = 2 [(buf.validate.field).string.pattern = "^[a-f0-9]{64}$"];
+}
+
+message CompareSuburbsResponse {
+  SuburbRelease release = 1;
+  repeated SuburbSummary results = 2;
+  repeated string notes = 3;
+  bool same_period = 4;
+}
+
+message GetPropertyComparablesRequest {
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$"
+  ];
+  optional string version = 2 [(buf.validate.field).string.pattern = "^[a-f0-9]{64}$"];
+}
+
+message ComparableSale {
+  string id = 1;
+  string label = 2;
+  string sold_on = 3;
+  double price = 4;
+  double distance_m = 5;
+  double land_m2 = 6;
+  double building_m2 = 7;
+  string dwelling_type = 8;
+  string source = 9;
+  string licence = 10;
+  string attribution = 11;
+  string as_of = 12;
+  double adjustment_percent = 13;
+}
+
+message GetPropertyComparablesResponse {
+  SuburbRelease release = 1;
+  string uuid = 2;
+  SuburbSummary suburb = 3;
+  repeated ComparableSale results = 4;
+  string method = 5;
+  repeated string reasons = 6;
+}
+
+message GetPropertyValuationRequest {
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$"
+  ];
+  optional string version = 2 [(buf.validate.field).string.pattern = "^[a-f0-9]{64}$"];
+}
+
+message GetPropertyValuationResponse {
+  GetPropertyComparablesResponse evidence = 1;
+  bool available = 2;
+  google.protobuf.DoubleValue low_aud = 3;
+  google.protobuf.DoubleValue high_aud = 4;
+  string confidence = 5;
+  google.protobuf.Struct validation = 6 [
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/google.protobuf.Struct"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  string note = 7;
+}

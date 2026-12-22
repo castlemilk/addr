@@ -1,10 +1,11 @@
 import type { FeatureCollection } from "geojson";
 import type { Map as PropertyMap, MapMouseEvent } from "maplibre-gl";
-import { canopyView, lotDetails, outlineArea } from "@/lib/property-layers";
-import { explorerLink, isDistrictAddress } from "@/lib/explorer/street";
+import { canopyView, FLOOD_LAYERS, lotDetails, outlineArea } from "@/lib/property-layers";
+import { sitesLink, designLink, explorerLink, isDistrictAddress } from "@/lib/explorer/street";
 import { featurePopup, inspectGround } from "./featurePopup";
 
 const LABELS = {
+  flood_plan: "Planning control", flood_extent:"1% AEP flood study",
   nature_strip: "Nature strip", elevation:"Elevation",
   canopy: "Tree crown", aerial_roof: "Aerial roof outline", building: "Building candidate", property: "Property boundary",
 };
@@ -17,8 +18,10 @@ export function outlinePopup(
   const layers = ["selected-property-lines", "selected-property-fill"].filter(id => map.getLayer(id));
   if (!layers.length) return null;
   const hits = map.queryRenderedFeatures(event.point, { layers });
-  // Prefer the edge the user chose, then smaller objects above the building.
+  // Keep an explicitly chosen edge first. A study fill often lies entirely
+  // underneath tree outlines. Inspect active flood fills together at a point.
   const hit = hits.find(f => f.layer.id === "selected-property-lines")
+    ?? hits.find(f => FLOOD_LAYERS.some(l=>l.role===f.properties.role))
     ?? hits.find(f => f.properties.role === "canopy")
     ?? hits.find(f => f.properties.role !== "property") ?? hits[0];
   if (!hit) return null;
@@ -40,11 +43,31 @@ export function outlinePopup(
     content.append(line);
   };
   const interior = role === "property" && terrainVersion && hit.layer.id === "selected-property-fill";
-  const area = !interior && outlineArea(feature.geometry);
+  const flood=role==="flood_plan" || role==="flood_extent";
+  const area = !interior && !flood && outlineArea(feature.geometry);
   if (area) describe(`Approx. ${Math.round(area).toLocaleString("en-AU")} m² in plan`);
   if (!interior && role === "property" && props.id) describe(`Property record ${props.id}`);
   if (role === "building") describe("A mapped footprint can serve more than one address.");
   const popup = featurePopup(content, 12);
+  if (flood) {
+    const visible=FLOOD_LAYERS.filter(layer=>hits.some(h=>h.properties.role===layer.role));
+    if (visible.length>1) title.textContent="Planning and 1% AEP study";
+    for (const layer of visible) {
+      const p=outlines.features.find(item=>item.properties?.role===layer.role)?.properties;
+      if (typeof p?.area!=="number") continue;
+      describe(p.source);
+      describe(p.area.toFixed(2)+" m² on this lot. "+(p.building==null ? "Building overlap unknown." :
+        p.building.toFixed(2)+" m² on supported buildings."));
+    }
+    describe("Mapped intersection only. No water depth or safety assessment.");
+    const link=document.createElement("a");
+    link.href=sitesLink(address.uuid)+"&clips=1";
+    link.textContent="Compare flood maps";
+    const design=document.createElement("a");
+    design.href=designLink(address);
+    design.textContent="Test a footprint and rain";
+    content.append(link,design);
+  }
   if (terrainVersion && !String(props.id).startsWith("contour-")) {
     inspectGround(content, popup, event.lngLat, terrainVersion);
   }

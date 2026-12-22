@@ -16,6 +16,21 @@ service AnnotationService {
   // buf:lint:ignore RPC_REQUEST_STANDARD_NAME
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc GetInfo(APIRequest) returns (APIResponse);
+  // Authenticated Fieldwork team management. Excluded from MCP grants.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc ListTeams(APIRequest) returns (APIResponse);
+  // Authenticated Fieldwork team management. Excluded from MCP grants.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc CreateTeam(APIRequest) returns (APIResponse);
+  // Authenticated Fieldwork team management. Excluded from MCP grants.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc SetTeamMember(APIRequest) returns (APIResponse);
   // The shared JSON adapter envelope is intentional across this service.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_REQUEST_STANDARD_NAME

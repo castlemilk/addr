@@ -1,26 +1,25 @@
 import puppeteer from "puppeteer-core";
 import { mkdirSync } from "node:fs";
+import { graphicsArgs, mapReady } from "./browser-graphics.mjs";
 
 const url = process.env.APP_URL || "http://localhost:3008";
 const chrome =
   process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const outDir = process.env.SHOT_DIR || "/tmp/addr-verify";
 
+const timeout = Number(process.env.ADDR_VERIFY_TIMEOUT_MS) || 90000;
 mkdirSync(outDir, { recursive: true });
 
 const browser = await puppeteer.launch({
   executablePath: chrome,
   headless: "new",
-  args: [
-    "--no-sandbox",
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
-    "--window-size=1400,900",
-  ],
+  timeout,
+  protocolTimeout:Math.max(timeout,180000),
+  args: [...graphicsArgs(), "--window-size=1400,900"],
 });
 
 const page = await browser.newPage();
+page.setDefaultTimeout(timeout);
 await page.setViewport({ width: 1400, height: 900, deviceScaleFactor: 1 });
 
 const errors = [];
@@ -36,22 +35,37 @@ page.on("response", response => {
   if (response.status() >= 400) console.log(`HTTP ${response.status()}: ${response.url()}`);
 });
 
-await page.goto(new URL("/map", url).href, { waitUntil: "networkidle2", timeout: 120000 });
-await page.waitForSelector('button[title="Toggle Satellite Imagery"]', { visible: true, timeout: 90000 });
-await page.waitForFunction(() => window.__addrMap?.isStyleLoaded(), { timeout: 90000 });
-await page.click('button[title="Toggle Satellite Imagery"]');
-await page.waitForSelector('button[title="Toggle Satellite Imagery"][aria-pressed="true"]', { visible: true });
-await page.waitForFunction(() => window.__addrMap?.isStyleLoaded() && window.__addrMap.getLayer("selected-property-lines"), { timeout: 90000 });
-await page.screenshot({ path: `${outDir}/map.png` });
+async function waitForStyle(property = false) {
+  try {
+    await page.waitForFunction(mapReady, {}, {property,satellite:property});
+  } catch (error) {
+    const pending = await page.evaluate(() => {
+      const map = window.__addrMap;
+      return map ? Object.keys(map.getStyle()?.sources ?? {}).filter(id=>!map.isSourceLoaded(id)) : null;
+    }).catch(()=>null);
+    console.error("Map style unavailable", {property,pending,errors});
+    throw error;
+  }
+}
 
-const studioLauncher = await page.waitForSelector('button[title^="Launch Deep 3D Satellite Studio"]', {visible:true});
-await studioLauncher.click();
-await page.waitForSelector('button[title="Close Deep 3D Studio"]', {visible:true, timeout:30000});
-await page.waitForSelector("dialog[open] .studio-metrics", { visible: true, timeout: 60000 });
-await page.waitForSelector('dialog[open] .studio-view[aria-busy="false"]', { visible: true, timeout: 60000 });
-await page.screenshot({ path: `${outDir}/studio.png` });
+try {
+  await page.goto(new URL("/map", url).href, { waitUntil: "domcontentloaded", timeout:Math.max(timeout,120000) });
+  await page.waitForSelector('button[title="Toggle Satellite Imagery"]', { visible: true });
+  await waitForStyle();
+  await page.click('button[title="Toggle Satellite Imagery"]');
+  await page.waitForSelector('button[title="Toggle Satellite Imagery"][aria-pressed="true"]', { visible: true });
+  await waitForStyle(true);
+  await page.screenshot({ path: `${outDir}/map.png` });
 
-await browser.close();
+  const studioLauncher = await page.waitForSelector('button[title^="Launch Deep 3D Satellite Studio"]', {visible:true});
+  await studioLauncher.click();
+  await page.waitForSelector('button[title="Close Deep 3D Studio"]', {visible:true});
+  await page.waitForSelector("dialog[open] .studio-metrics", { visible: true });
+  await page.waitForSelector('dialog[open] .studio-view[aria-busy="false"]', { visible: true });
+  await page.screenshot({ path: `${outDir}/studio.png` });
+} finally {
+  await browser.close();
+}
 
 console.log(`tile requests: ${tileRequests.length}`);
 console.log("studio opened");

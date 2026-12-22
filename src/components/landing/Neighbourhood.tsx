@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, ChevronLeft, ChevronRight, House, Layers, Trees } from "lucide-react";
 import { useState } from "react";
+import { sitesLink } from "@/lib/explorer/street";
 import type { StreetSample, StreetSite } from "@/lib/neighbourhood-sample";
 import styles from "./showcase.module.css";
 
@@ -24,7 +25,7 @@ export default function Neighbourhood({ sample }: { sample: StreetSample }) {
     <div className={styles.layout}>
       <div className={styles.description}>
         <h2 id="district-heading">Which sites fit the brief?</h2>
-        <p>Start with a street. Filter by roof size or tree cover, then select a lot to see its footprint and the tree crowns centred inside its boundary.</p>
+        <p>Filter this street by roof area or trees. Open a lot on the district map to compare mapped flood areas, slope, canopy and nature strips. Draw your own area and export the matching sites.</p>
         <div role="group" className={styles.filters} aria-label="Filter the neighbourhood">
           {filters.map(({label, icon: Icon, includes}, i) => {
             const count = sites.filter(includes).length;
@@ -34,8 +35,12 @@ export default function Neighbourhood({ sample }: { sample: StreetSample }) {
             </button>;
           })}
         </div>
-        <Link className={styles.action} href={site.pfi ? `/mooroolbark?pfi=${site.pfi}` : "/mooroolbark"}
-          prefetch={false}>Explore Mooroolbark <ArrowUpRight size={18} aria-hidden/></Link>
+        <div className={styles.siteLinks}>
+          <Link className={styles.action} href={sitesLink(site.pfi ? "vicmap-addr-"+site.pfi : undefined)+"&clips=1"}
+            prefetch={false}>Explore the district map <ArrowUpRight size={18} aria-hidden/></Link>
+          <Link className={styles.action} href={site.pfi ? `/mooroolbark?pfi=${site.pfi}` : "/mooroolbark"}
+            prefetch={false}>Mooroolbark register <ArrowUpRight size={16} aria-hidden/></Link>
+        </div>
       </div>
       <figure className={styles.street} id="street-preview">
         <div className={styles.atlas}>

@@ -15,8 +15,10 @@ function projection(rows:AreaRow[], width:number, height:number) {
     y:(height-18)/2+((top+bottom)/2-row.lat)*111320*k})) };
 }
 
-export default function AreaMap({ rows, matches, selected, onSelect,unit }: {
+export default function AreaMap({ rows, matches, selected, onSelect,unit,marker,caption }: {
   rows:AreaRow[]; matches:AreaRow[]; selected?:AreaRow; onSelect:(row:AreaRow)=>void; unit:string;
+  marker?:(row:AreaRow)=>string;
+  caption?:(row:AreaRow)=>string | undefined;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size,setSize] = useState({ width:520,height:465 });
@@ -74,21 +76,24 @@ export default function AreaMap({ rows, matches, selected, onSelect,unit }: {
     for(let y=height/2%step;y<height-45;y+=step){context.moveTo(18,y);context.lineTo(width-18,y);}
     context.stroke();
     const radius=points.length>7000 ? 1.35 : points.length>1000 ? 1.9 : 3.1;
-    const bins=Array.from({length:7},()=>new Path2D());
+    const bins=new Map<string,Path2D>();
     for (const {row,x,y} of points) {
       const included=active.has(row.id);
-      const bin=included ? 1+Math.round(5*Math.min(1,(row.value??0)/high)) : 0;
-      const r=included ? radius : .65*radius;
-      bins[bin].moveTo(x+r,y);
-      bins[bin].arc(x,y,r,0,Math.PI*2);
+      const intensity=1+Math.round(5*Math.max(0,Math.min(1,(row.value??0)/high)));
+      const colour=!included ? "#a8c6bf94" : marker?.(row) ?? "rgba(0,110,96,"+(.4+intensity*.1)+")";
+      const r=included ? (marker && matches.length<120 ? 3.5 : radius) : .65*radius;
+      let bin=bins.get(colour);
+      if (!bin) {bin=new Path2D();bins.set(colour,bin);}
+      bin.moveTo(x+r,y);
+      bin.arc(x,y,r,0,Math.PI*2);
     }
-    bins.forEach((points,bin)=>{
-      context.fillStyle=bin ? "#006e60" : "#a8c6bf";
-      context.globalAlpha=bin ? .4+bin*.1 : .58;
-      context.fill(points);
-    });
-    context.globalAlpha=1;
-  },[width,height,points,active,high,metres,scale]);
+    // Draw muted context first so a single matching pin is still visible.
+    if (bins.has("#a8c6bf94")) {
+      context.fillStyle="#a8c6bf94";context.fill(bins.get("#a8c6bf94")!);
+      bins.delete("#a8c6bf94");
+    }
+    bins.forEach((points,colour)=>{context.fillStyle=colour;context.fill(points);});
+  },[width,height,points,active,high,metres,scale,marker,matches.length]);
   function nearest(event:PointerEvent<HTMLCanvasElement>) {
     const rect=event.currentTarget.getBoundingClientRect();
     const x=event.clientX-rect.left,y=event.clientY-rect.top;
@@ -134,11 +139,11 @@ export default function AreaMap({ rows, matches, selected, onSelect,unit }: {
       <button type="button" aria-label="Fit area" disabled={view.zoom===1} onClick={()=>setView(initial)}><Focus size={17}/></button>
     </div>
     <span className="ex-compass">N<br/>↑</span>
-    {focus && <><i className="ex-map-dot" style={{left:focus.x,top:focus.y}}/>
+    {focus && <><i className="ex-map-dot" style={{left:focus.x,top:focus.y,backgroundColor:marker?.(focus.row)}}/>
       <span className="ex-map-label" style={{left:Math.max(125,Math.min(width-125,focus.x)),top:Math.max(101,focus.y-13)}}>
-        <span>{addressParts(focus.row.name).street}</span><b>{format(focus.row.value,unit)}</b>
+        <span>{addressParts(focus.row.name).street}</span><b>{caption?.(focus.row) ?? format(focus.row.value,unit)}</b>
       </span></>}
     <div className="ex-scale">{metres>=1000 ? format(metres/1000,"km") : format(metres,"m")}<i style={{width:metres*scale}}/></div>
-    <span className="ex-key"><i/>Matches <i/>Other sites</span>
+    {!marker && <span className="ex-key"><i/>Matches <i/>Other sites</span>}
   </div>;
 }

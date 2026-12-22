@@ -38,6 +38,7 @@ tasks:
     desc: Install all dependencies (Go modules, Node packages, Python venv)
     cmds:
       - go mod download
+      - go -C tools/protobuf mod download
       - pnpm install
       - task: setup:ml
 
@@ -48,22 +49,57 @@ tasks:
       - uv pip install --python {{.PYTHON}} -r scripts/ml/requirements-dev.txt
 
   generate:
-    desc: Lint protobufs and regenerate Go + TypeScript clients
+    desc: Regenerate protobufs, Connect clients, property OpenAPI and the UI catalogue
     cmds:
       - buf lint
       - buf generate
+      - go run ./internal/property/cmd/catalog
+
+  suburbs:
+    desc: Prepare, export, stage, refresh, verify, activate or roll back the suburb database
+    cmds:
+      - '{{.PYTHON}} -m scripts.suburbs {{.CLI_ARGS}}'
+
+  suburbs:recovery:
+    desc: Check failed refreshes and rollback with two installed snapshots in a disposable directory
+    cmds:
+      - '{{.PYTHON}} -m scripts.suburbs.check_refresh {{.CLI_ARGS}}'
+
+  generate:properties:
+    desc: Regenerate only the property service, its clients, OpenAPI and catalogue
+    cmds:
+      - buf lint
+      - buf generate --path proto/property
+      - go run ./internal/property/cmd/catalog
+
+  check:properties:
+    desc: Check the property contract for stale generated files without touching the workspace
+    cmds:
+      - buf lint
+      - |
+        set -eu
+        out="$(mktemp -d)"
+        trap 'rm -rf "$out"' EXIT
+        buf generate --path proto/property --output "$out"
+        go run ./internal/property/cmd/catalog -out "$out/src/gen/property/v1/catalog.json"
+        diff -qr gen/go/property "$out/gen/go/property"
+        diff -qr src/gen/property "$out/src/gen/property"
+        cmp internal/property/openapi.json "$out/internal/property/openapi.json"
+      - go test ./internal/property/...
 
   build:
-    desc: Build the Go service and the Next.js production bundle
+    desc: Build the Go service, Explorer reader and Next.js production bundle
     cmds:
       - task: build:server
+      - task: build:property-reader
       - task: build:web
 
   build:server:
-    desc: Build the Go microservice binary into bin/geoserver
+    desc: Build the Go microservice
     sources:
       - cmd/**/*.go
       - internal/**/*.go
+      - internal/property/openapi.json
       - gen/**/*.go
       - go.mod
       - go.sum
@@ -71,6 +107,32 @@ tasks:
       - '{{.GO_BIN}}'
     cmds:
       - go build -trimpath -o {{.GO_BIN}} ./cmd/server
+
+  build:property-reader:
+    desc: Bundle the same local property calculations used by Explorer for the Go service
+    sources:
+      - scripts/property-evidence.ts
+      - src/lib/**/*
+      - src/gen/property/**/*
+      - pnpm-lock.yaml
+    generates:
+      - bin/property-evidence.cjs
+    cmds:
+      - pnpm exec esbuild scripts/property-evidence.ts --bundle --platform=node --format=cjs --external:sharp --outfile=bin/property-evidence.cjs
+
+  fieldwork:local:
+    desc: Run local Fieldwork, the property API and addr in the foreground with a persistent private SQLite workspace
+    deps: [build:server, build:property-reader]
+    cmds:
+      - go build -trimpath -o bin/fieldwork ./cmd/annotation-server
+      - node scripts/copy-maplibre-worker.mjs
+      - node scripts/fieldwork-local.mjs
+
+  serve:properties:
+    desc: Serve only the read-only property API on loopback, without Geo, CRM, ML or Next.js
+    deps: [build:server, build:property-reader]
+    cmds:
+      - '{{.GO_BIN}} -properties-only -bind 127.0.0.1 -port {{.SERVER_PORT}}'
 
   build:web:
     desc: Build the Next.js production bundle
@@ -86,6 +148,7 @@ tasks:
       - .next/BUILD_ID
     env:
       NEXT_PUBLIC_GEO_SERVICE_URL: '{{.NEXT_PUBLIC_GEO_SERVICE_URL | default "http://localhost:8085"}}'
+      SERVER_PORT: '{{.SERVER_PORT}}'
     cmds:
       - pnpm build
 
@@ -106,10 +169,25 @@ tasks:
       - node scripts/test-roof-layer.mjs
       - node scripts/test-map-estimates.mjs
       - node scripts/test-explorer.mjs
+      - node scripts/test-suburbs.mjs
+      - node scripts/test-community.mjs
+      - task: test:updates
       - node scripts/test-address-lookup.mjs
       - node scripts/test-elevation.mjs
+      - node scripts/test-ground-section.mjs
+      - node scripts/test-property-records.mjs
+      - node scripts/test-property-quality.mjs
       - node scripts/test-scenarios.mjs
+      - node scripts/test-history.mjs
+      - node scripts/test-sites.mjs
+      - node scripts/test-design.mjs
       - node scripts/test-tree-height-import.mjs
+      - node scripts/test-survey-marks.mjs
+      - node scripts/test-service-areas.mjs
+      - node scripts/test-stormwater.mjs
+      - node scripts/test-surroundings.mjs
+      - node scripts/test-pin-check.mjs
+      - node scripts/test-nearby-examples.mjs
       - node scripts/test-scene-geometry.mjs
       - node scripts/test-shade-sail.mjs
       - node scripts/test-property-parcels.mjs
@@ -169,6 +247,536 @@ tasks:
     cmds:
       - '{{.PYTHON}} -m pytest scripts/ml/tests -q'
 
+  property:roof-network:shadow-backtest:
+    desc: Check the shadow detector on frozen aerials and archived roof drawings
+    cmds:
+      - '{{.PYTHON}} -m pytest -q scripts/ml/tests/test_shadow_eaves.py scripts/ml/tests/test_shadow_eave_backtest.py scripts/ml/tests/test_eave_strips.py scripts/ml/tests/test_eave_junctions.py scripts/ml/tests/test_eave_choice.py scripts/ml/tests/test_eave_returns.py scripts/ml/tests/test_eave_steps.py'
+      - '{{.PYTHON}} -m scripts.ml.training.backtest_shadow_eaves'
+      - '{{.PYTHON}} -m scripts.ml.training.check_eave_strips'
+      - '{{.PYTHON}} -m scripts.ml.training.check_eave_junctions'
+      - '{{.PYTHON}} -m scripts.ml.training.audit_eave_junctions'
+      - '{{.PYTHON}} -m scripts.ml.training.check_eave_choice'
+      - '{{.PYTHON}} -m scripts.ml.training.check_eave_returns'
+      - '{{.PYTHON}} -m scripts.ml.training.check_eave_steps'
+
+  property:roof-network:check:
+    desc: Replay the connected roof drawings against frozen human and height evidence
+    cmds:
+      - task: property:roof-network:shadow-backtest
+      - '{{.PYTHON}} -m pytest scripts/ml/tests/test_scene_roof_network.py scripts/ml/tests/test_fold_retrace.py scripts/ml/tests/test_valley_specialist.py scripts/ml/tests/test_valley_branches.py scripts/ml/tests/test_valley_junctions.py scripts/ml/tests/test_valley_endpoints.py scripts/ml/tests/test_valley_review_model.py scripts/ml/tests/test_valley_traces.py scripts/ml/tests/test_direct_valleys.py scripts/ml/tests/test_direct_roof_crests.py scripts/ml/tests/test_crest_weight_edit.py scripts/ml/tests/test_wing_ridges.py scripts/ml/tests/test_roof_line_continuity.py scripts/ml/tests/test_ridge_crossings.py scripts/ml/tests/test_valley_network.py scripts/ml/tests/test_valley_recovery.py scripts/ml/tests/test_parallel_folds.py scripts/ml/tests/test_fold_consensus.py scripts/ml/tests/test_roof_pair_axes.py scripts/ml/tests/test_stepped_ridges.py scripts/ml/tests/test_height_ridges.py scripts/ml/tests/test_point_folds.py scripts/ml/tests/test_crest_spans.py scripts/ml/tests/test_fold_junctions.py scripts/ml/tests/test_valley_weights.py scripts/ml/tests/test_gable_abutments.py scripts/ml/tests/test_aerial_valleys.py scripts/ml/tests/test_seam_valleys.py -q'
+
+  property:roof-network:train-parallel-folds:
+    desc: Fit competing ridge, hip and valley decisions and validate on separate roofs
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      PYTHONPATH: ".run/valley-branches/deps:."
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.prepare_parallel_folds train validation
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.fit_parallel_folds
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.calibrate_parallel_folds prepare
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.calibrate_parallel_folds select
+
+  property:roof-network:evaluate-parallel-folds:
+    desc: Compare competing roof lines on human edits, held-out roofs and the suburb batch
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      PYTHONPATH: ".run/valley-branches/deps:."
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.prepare_parallel_folds regression additional
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_parallel_folds local
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_parallel_folds regional
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.batch_parallel_folds
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_parallel_folds
+
+  property:roof-network:train-fold-consensus:
+    desc: Fit native endpoint evidence using the twelve pair patterns and calibrate on separate roofs
+    env: &fold_consensus_env
+      OPENBLAS_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      PYTHONPATH: ".run/valley-branches/deps:."
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.fresh_fold_roofs
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_fold_consensus
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.review_fold_pairs
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.prepare_parallel_folds train validation
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.fit_fold_endpoints
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.calibrate_fold_endpoints prepare
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.calibrate_fold_endpoints select
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.calibrate_fold_consensus
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_fold_safeguard
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.freeze_fold_review
+
+  property:roof-network:evaluate-fold-consensus:
+    desc: Compare the frozen pair models on human edits, held-out roofs and the untouched Bern strip
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.prepare_parallel_folds regression additional
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.prepare_fold_consensus
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_fold_endpoints local
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_fold_endpoints regional --workers 1
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_fold_consensus local
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_fold_consensus regional
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_fold_safeguard
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_fold_consensus local --guarded
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_fold_consensus regional --guarded
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_fold_consensus
+
+  property:roof-network:train-pair-axes:
+    desc: Fit single ridge and valley axes and freeze their validation operating point
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_roof_axes
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_roof_axes --final
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.fit_roof_axes
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.calibrate_roof_axes
+
+  property:roof-network:evaluate-pair-axes:
+    desc: Replay single-axis predictions on signed edits, parallel pairs and reserved roofs
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_roof_axes
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_roof_axes
+
+  property:roof-network:train-stepped-ridges:
+    desc: Fit and validate separate ridge sections on stepped roof wings
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_stepped_ridges
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.fit_stepped_ridges
+
+  property:roof-network:evaluate-stepped-ridges:
+    desc: Measure stepped ridge lengths, misses and false positives on frozen roofs
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_stepped_ridges
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_stepped_ridges
+
+  property:roof-network:train-height-ridges:
+    desc: Fit ridge evidence from aerials and the earlier Christchurch laser flight
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_weak_ridge_roofs
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.weak_ridge_heights
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.fit_weak_ridges
+
+  property:roof-network:evaluate-height-ridges:
+    desc: Compare stepped roof length, misses, false ridges and doubles against a separate laser flight
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m unittest scripts.ml.training.tests.test_height_ridge_length
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_weak_ridges
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_ridge_confirmation
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_verified_ridges freeze
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_verified_ridges confirm
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.audit_verified_ridge_lengths
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_weak_ridges
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_verified_ridges
+
+  property:roof-network:evaluate-point-folds:
+    desc: Compare point-verified crests against a separate laser flight on unseen stepped roofs
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_plane_roofs
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.christchurch_roof_returns
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_point_folds freeze
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.roof_return_judge_data
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_point_folds evaluate
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_point_folds
+
+  property:roof-network:evaluate-crest-spans:
+    desc: Check crest endpoints, shared ridges and covered length against two Christchurch laser flights
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_span_roofs reserve
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_span_roofs earlier
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_crest_spans freeze
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_span_roofs later
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_crest_spans evaluate
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_crest_spans
+
+  property:roof-network:evaluate-fold-junctions:
+    desc: Test registered ridge and valley junctions on 96 unseen stepped roofs and replay 152 earlier roofs
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_junction_roofs reserve
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_junction_roofs earlier
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_fold_junctions freeze
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_junction_roofs later
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_fold_junctions evaluate
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_fold_junctions
+
+  property:roof-network:evaluate-valley-weights:
+    desc: Refit the neural valley output and compare frozen drawings against a separate flight and the Mooroolbark human edits
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_weight_roofs reserve
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_weight_roofs earlier
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.edit_valley_weights train
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.edit_valley_weights height-train
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.edit_valley_weights fit
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.edit_valley_weights validation
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.edit_valley_weights height-validation
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.score_valley_weights select
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.score_valley_weights freeze
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.score_valley_weights lock
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_weight_roofs later
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.edit_valley_weights test
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.edit_valley_weights replay
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.score_valley_weights evaluate
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.verify_valley_photos
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_valley_weights
+
+  property:roof-network:evaluate-gable-junctions:
+    desc: Check the gabled roof abutment and replay both models on the frozen aerials and human edits
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_gable_abutments
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_gable_abutments
+
+  property:roof-network:compare-unseen-gables:
+    desc: Compare the earlier and newer valley weights on the separate Christchurch gable and valley panel
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_gable_valley_roofs reserve
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_gable_valley_roofs earlier
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_gable_valley_roofs seal
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_gable_valley_roofs later --workers 12
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_gable_valley_roofs score
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_gable_valley_roofs
+
+  property:roof-network:train-surveyed-endpoints:
+    desc: Fit ridge and valley continuation weights on separate Christchurch roofs
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.endpoint_roofs reserve
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.endpoint_roofs earlier
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.endpoint_roofs train-flight
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.train_surveyed_endpoints
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_surveyed_endpoints freeze
+
+  property:roof-network:evaluate-surveyed-endpoints:
+    desc: Compare the endpoint model with the frozen baselines and audit the common vertices
+    env: *fold_consensus_env
+    deps: [property:roof-network:train-surveyed-endpoints]
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_surveyed_endpoints seal
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.endpoint_roofs test-flight
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_surveyed_endpoints score
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.check_gable_terminal_bearing
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.check_shortened_valleys
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_surveyed_endpoints
+
+  property:roof-network:evaluate-offset-gables:
+    desc: Fit short-wing crest weights and compare offset gable steps against the second Christchurch flight
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.offset_gable_roofs reserve
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.offset_gable_roofs earlier
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.train_offset_gable_crests
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_offset_gable_steps seal
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.offset_gable_roofs later
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_offset_gable_steps score
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.check_gable_crest_alignment
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_offset_gable_steps
+
+  property:roof-network:evaluate-unseeded-ridges:
+    desc: Recover missing roof crests from measured slopes and compare against the later Christchurch flight
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.topology_roofs reserve
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.topology_roofs earlier
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.train_topology_crests
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_topology_crests seal
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.topology_roofs later
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_topology_crests score
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_topology_roofs reserve
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_topology_roofs earlier
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.check_crest_sections seal
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_topology_roofs later
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.check_crest_sections score
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_topology_crests
+
+  property:roof-network:evaluate-valley-placement:
+    desc: Train drainage-line placement and score sealed drawings on independent survey and signed roofs
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.valley_placement_roofs reserve
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.valley_placement_roofs earlier
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.train_valley_placement
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_valley_placement seal
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.valley_placement_roofs later
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_valley_placement score
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_valley_placement_roofs reserve
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_valley_placement_roofs earlier
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.check_valley_outlets seal
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_valley_placement_roofs later
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.check_valley_outlets score
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_valley_placement
+
+  property:roof-network:evaluate-aerial-valleys:
+    desc: Fit aerial valley returns and score frozen drawings on signed edits and independent surveys
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.aerial_valley_roofs reserve
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.aerial_valley_inputs train validation test fresh
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.train_aerial_valleys collect
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.train_aerial_valleys fit
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.calibrate_aerial_valleys
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_aerial_valleys seal
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.aerial_valley_roofs later
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_aerial_valleys score
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_aerial_valleys
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_aerial_valley_roofs reserve
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_aerial_valleys seal
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_aerial_valley_roofs later
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_aerial_valleys score
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.audit_aerial_valley_misses
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_aerial_valleys --confirmation
+
+  property:roof-network:evaluate-seam-valleys:
+    desc: Fit valley seams on separate roofs, seal fresh drawings and compare them with v29.1
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.seam_valley_roofs reserve
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.seam_valley_roofs bern
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.train_seam_valleys collect
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.train_seam_valleys fit
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.train_seam_valley_pairs
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.calibrate_seam_valleys
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_seam_valleys seal
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.seam_valley_roofs later
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_seam_valleys score
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.audit_seam_valleys
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_seam_valleys
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_seam_valley_roofs reserve
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_seam_valleys seal
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_seam_valley_roofs later
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_seam_valleys score
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.audit_seam_valleys --confirmation
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_seam_valleys --confirmation
+
+  property:roof-network:trace-height-ridges:
+    desc: Trace one registered Christchurch building using the original aerial and earlier heights
+    env: *fold_consensus_env
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.trace_height_ridges {{.CLI_ARGS}}
+
+  property:roof-network:train-valley-recovery:
+    desc: Fit the valley verifier and calibrate additions and withdrawals on separate roofs
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      PYTHONPATH: ".run/valley-branches/deps:."
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.fit_valley_recovery
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.calibrate_valley_recovery
+
+  property:roof-network:evaluate-valley-recovery:
+    desc: Compare the two drawings on the same signed edits, survey roofs and local aerials
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_valley_recovery local
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_valley_recovery regional
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.batch_valley_recovery
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_valley_recovery
+
+  property:roof-network:train-valley-network:
+    desc: Fit the optical valley head and choose automatic and review cutoffs on separate roofs
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      PYTHONPATH: ".run/valley-branches/deps:."
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.fit_valley_network train
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.fit_valley_network calibrate
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.calibrate_valley_spans
+
+  property:roof-network:batch-valleys:
+    desc: Draw the matched Mooroolbark roofs, score signed and held-out valleys and render the comparison
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    cmds:
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.batch_valley_network
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_valley_network local
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_valley_network regional
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.calibrate_valley_returns
+      - scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_valley_network
+
+  property:roof-network:train-ridge-crossings:
+    desc: Fit ridge crossing weights and test their operating point on separate survey areas
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.fit_ridge_crossings train'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.fit_ridge_crossings calibrate'
+
+  property:roof-network:evaluate-ridge-crossings:
+    desc: Replay the crossbar correction on the Cambridge original, signed edits and independent roofs
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_ridge_crossings local'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_ridge_crossings regional'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.check_surveyed_junctions'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_ridge_crossings'
+
+  property:roof-network:train-fold-continuity:
+    desc: Train fold continuation and competing-line weights and select policies on geographic validation
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.train_line_continuity'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.train_competing_folds'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.calibrate_line_continuity'
+
+  property:roof-network:evaluate-fold-continuity:
+    desc: Compare endpoint and duplicate errors with signed edits, independent survey roofs and blind Fieldwork photos
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.reserve_line_continuity'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_line_continuity local'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_line_continuity regional'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.freeze_crest_fieldwork --continuity'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.prepare_fold_frame_pairs'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.check_fold_crop_stability'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.report_line_continuity'
+
+  property:roof-network:train-wing-ridges:
+    desc: Fit ridge spans and endpoint weights and choose the operating points on separate validation roofs
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.edit_wing_ridges train'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.fit_ridge_positions'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.edit_wing_ridges calibrate'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.validate_ridge_positions'
+
+  property:roof-network:evaluate-wing-ridges:
+    desc: Replay the wing detector on signed edits, separate survey roofs and the blind Fieldwork photos
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_wing_ridges local'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_wing_ridges regional'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.freeze_crest_fieldwork --wings'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.wing_ridge_example'
+
+  property:roof-network:edit-crest-weights:
+    desc: Edit the ridge, hip and apex filters and fit their biases on independent validation roofs
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.edit_crest_weights prepare'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.local_crest_examples'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.edit_crest_weights fit'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.balance_crest_edits'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_crest_edits biases'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.edit_crest_positions'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_crest_edits calibrate'
+
+  property:roof-network:evaluate-crest-edits:
+    desc: Compare the weight edit with the preceding model and the restored-filter control
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_crest_edits test'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.confirm_crest_edits'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_crest_edits local'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.freeze_crest_fieldwork --detail'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.crest_edit_examples'
+
+  property:roof-network:train-direct-crests:
+    desc: Rewrite and fit ridge, hip and summit weights on development geography
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -m unittest scripts.ml.training.tests.test_roof_crests'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.prepare_roof_crests'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.train_roof_crests'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_roof_crests calibrate'
+
+  property:roof-network:evaluate-direct-crests:
+    desc: Replay the weight edits and compare the frozen model with surveys and local human drawings
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.measure_crest_weight_edits'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_roof_crests test'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.local_roof_crests'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.freeze_crest_fieldwork'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.crest_examples'
+
+  property:roof-network:train-direct-valleys:
+    desc: Train the independent valley network and choose its review threshold on validation roofs
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.prepare_direct_valleys'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.train_direct_valleys'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_direct_valleys calibrate'
+
+  property:roof-network:evaluate-direct-valleys:
+    desc: Compare the frozen direct detector with v5 and v7 on regional and signed local roofs
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_direct_valleys verify'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_direct_valleys history'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_direct_valleys local'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.direct_valley_examples'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.evaluate_direct_valleys signal'
+
+  property:roof-network:train-folds:
+    desc: Train the RGB fold model from registered Christchurch aerials and LiDAR
+    cmds:
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.training.train_fold_retrace'
+
+  property:roof-network:evaluate-folds:
+    desc: Score the learned model against frozen local edits and rerun the Mooroolbark review queue
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.evaluate_fold_retrace'
+
+  property:roof-network:batch:
+    desc: Review all saved roof captures and count coverage on the same inventory
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.roof_network_portfolio --jobs {{default "4" .JOBS}}'
+      - '{{.PYTHON}} -m scripts.ml.summarize_scene_folds --out .run/roof-network/inventory.json --moves .run/roof-network/moved-roofs.csv'
+      - task: property:roof-network:audit
+
+  property:roof-network:audit:
+    desc: Find adjusted junctions that contradict visible roof seams and rank them for retracing
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.audit_scene_folds --moves .run/roof-network/moved-roofs.csv --queue .run/roof-network/review-queue.csv'
+
+  property:roof-network:score:
+    desc: Compare machine drawings with the current human edits and Melbourne building benchmark
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.validate_scene_folds humans --out .run/roof-network/human-edits.json'
+      - '{{.PYTHON}} -m scripts.ml.validate_scene_folds building-uses --city "{{default ".run/roof-use-benchmark-20261120" .BENCHMARK_RUN}}" --out .run/roof-network/building-uses.json'
+
+  property:roof-network:blind-score:
+    desc: Read the eight Fieldwork items and compare completed human drawings with the frozen proposals
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.fieldwork_fold_validation score --refresh --frozen docs/mooroolbark-residential/roof-network-rollout/frozen-predictions.json --receipt docs/mooroolbark-residential/roof-network-rollout/fieldwork.json --items .run/roof-network/fieldwork-items --out .run/roof-network/blind-scores.json'
+
+  verify:scene-roof-network:
+    desc: Check both roof drawings on their original aerial in the scene reviewer
+    cmds:
+      - 'APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-scene-roof-network.mjs'
+
   typecheck:
     desc: Typecheck the frontend with tsc
     cmds:
@@ -178,6 +786,55 @@ tasks:
     desc: Headless Chrome smoke test of the map, roof meshes, and Deep 3D Studio
     cmds:
       - APP_URL="http://localhost:{{.WEB_PORT}}" node scripts/verify-map.mjs
+
+  test:updates:
+    desc: Exercise the updates engine offline with a disposable register
+    cmds:
+      - mkdir -p {{.RUN_DIR}}
+      - pnpm exec esbuild scripts/test-updates.ts --bundle --platform=node --format=cjs --packages=external --outfile={{.RUN_DIR}}/test-updates.cjs
+      - node {{.RUN_DIR}}/test-updates.cjs
+
+  brief:
+    desc: Check official coverage or summarise volunteered pilot results offline
+    cmds:
+      - mkdir -p {{.RUN_DIR}}
+      - pnpm exec esbuild scripts/brief.ts --bundle --platform=node --format=cjs --packages=external --outfile={{.RUN_DIR}}/brief-cli.cjs
+      - node {{.RUN_DIR}}/brief-cli.cjs {{.CLI_ARGS}}
+
+  updates:
+    desc: Refresh public location updates, import selected links or inspect feed health
+    cmds:
+      - mkdir -p {{.RUN_DIR}}
+      - pnpm exec esbuild scripts/updates/cli.ts --bundle --platform=node --format=cjs --packages=external --outfile={{.RUN_DIR}}/updates-cli.cjs
+      - node {{.RUN_DIR}}/updates-cli.cjs {{.CLI_ARGS}}
+
+  community:voices:
+    desc: Run the offline writing model for one existing community profile
+    cmds:
+      - node scripts/community-voices.mjs {{.CLI_ARGS}}
+
+  verify:community:
+    desc: Verify place identities and community discussions in a fresh temporary database
+    cmds:
+      - node scripts/test-community.mjs --register
+      - node scripts/verify-community.mjs
+
+  verify:suburbs:coverage:
+    desc: Read every locality summary, profile and boundary through the local HTTP service
+    cmds:
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-suburb-coverage.mjs
+
+  verify:suburbs:
+    desc: Check national coverage, site screening, reports and isolated Fieldwork review on a local release
+    env:
+      APP_URL: "http://127.0.0.1:{{.WEB_PORT}}"
+    cmds:
+      - node scripts/verify-suburb-api.mjs
+      - '{{.PYTHON}} -m scripts.suburbs.check_mcp'
+      - node scripts/verify-suburbs.mjs
+      - node scripts/verify-suburb-development.mjs
+      - node scripts/verify-suburb-fieldwork.mjs
+
   verify:journey:
     desc: Check landing, search, outline inspection, link copying and 3D on desktop and phone
     cmds:
@@ -199,16 +856,63 @@ tasks:
     cmds:
       - APP_URL="http://localhost:{{.WEB_PORT}}" node scripts/verify-explorer.mjs
 
+  verify:layer-pages:
+    desc: Check Explorer layer previews, versioned requests and complete GeoJSON downloads
+    cmds:
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-layer-pages.mjs
+
+  verify:pin-checks:
+    desc: Compare local and Vicmap pins in Explorer and on the 3D map
+    cmds:
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-pin-checks.mjs
+
+  verify:surroundings:mooroolbark:
+    desc: Check the district and local pins, parcel gaps, road selections and 3D overlay
+    cmds:
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-mooroolbark-surroundings.mjs
+
+  verify:surroundings:
+    desc: Check parcels, road casements, transport lines and drainage together across pin changes
+    cmds:
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-surroundings.mjs
+
+  verify:stormwater:
+    desc: Check City of Melbourne pit and pipe maps, references, paging, mobile and GeoJSON
+    cmds:
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-stormwater.mjs
+
+  verify:service-areas:
+    desc: Check public electricity and water areas on the map, in a phone layout and in GeoJSON
+    cmds:
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-service-areas.mjs
+
   verify:elevation:
     desc: Check terrain, profile measurements and roof alignment in the map, Explorer and 3D Studio
     cmds:
       - node scripts/test-elevation.mjs --register
       - APP_URL="http://localhost:{{.WEB_PORT}}" node scripts/verify-elevation.mjs
 
+  verify:ground-section:
+    desc: Check street sections, upstream cells and toggles in Explorer and on the 3D map
+    cmds:
+      - node scripts/test-ground-section.mjs
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_ground_section'
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-ground-section.mjs
+
+  map:check-ground-section:
+    desc: Audit every unique estimated lot for street section and runoff coverage
+    cmds:
+      - node scripts/test-ground-section.mjs --coverage
+
   map:planning:
     desc: Intersect Vicmap flood planning controls with registered lots (use --refresh to fetch both published layers)
     cmds:
       - '{{.PYTHON}} -m scripts.ml.flood_planning {{.CLI_ARGS}}'
+
+  property:analysis:
+    desc: Build the offline Mooroolbark site index from the district, planning, ground and street registers
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.site_analysis {{.CLI_ARGS}}'
 
   mcp:properties:
     desc: Serve the local read-only property MCP over stdio
@@ -217,11 +921,28 @@ tasks:
       - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.property_mcp'
 
   verify:properties:
-    desc: Check read-only HTTP, MCP and interactive scenarios against the running app and installed data
+    desc: Check Connect, read-only HTTP, MCP and interactive scenarios against installed data
     cmds:
+      - go test ./internal/property/...
       - node scripts/test-scenarios.mjs
+      - node scripts/test-history.mjs
+      - node scripts/test-sites.mjs
+      - node scripts/test-design.mjs
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-property-connect.mjs
       - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_property_api'
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_roof_light'
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_canopy'
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_history'
       - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-scenarios.mjs
+      - task: verify:sites
+
+  verify:sites:
+    desc: Cross-check site areas against GEOS and test district search, map interactions, downloads and failure recovery
+    cmds:
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_site_geometry'
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_planning'
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-sites.mjs
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-design.mjs
 
   map:elevation-sources:
     desc: Fetch Vicmap contours and ground heights by study area or verify them with --offline
@@ -248,10 +969,175 @@ tasks:
     cmds:
       - '{{.PYTHON}} -m scripts.ml.street_index {{.CLI_ARGS}}'
 
+  map:constraint-sources:
+    desc: Fetch public district parcel links, boundaries, bushfire prone areas and heritage records
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.vicmap_constraints {{.CLI_ARGS}}'
+
+  property:constraints:
+    desc: Build and verify the optional planning and boundary index from local snapshots
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.site_constraints'
+
+  map:surroundings:
+    desc: Fetch and index public Vicmap parcel and road context for the inner Melbourne district
+    cmds:
+      - "'{{.PYTHON}}' -m scripts.ml.vicmap_surroundings --download"
+
+  map:surroundings:mooroolbark:
+    desc: Download public ground parcels, road casements and transport lines for both Mooroolbark registers
+    cmds:
+      - "'{{.PYTHON}}' -m scripts.ml.vicmap_surroundings --mooroolbark --download"
+
+  map:check-pins:
+    desc: Check register pins and site edges independently, including Vicmap alternatives with --live
+    cmds:
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_pin_checks {{.CLI_ARGS}}'
+
+  map:check-surroundings:
+    desc: Compare every parcel and road match to the WFS pages and optionally the local property API
+    cmds:
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_surroundings {{.CLI_ARGS}}'
+
+  map:city-stormwater:
+    desc: Index public City of Melbourne pits and drainpipes near registered pins
+    cmds:
+      - "'{{.PYTHON}}' -m scripts.ml.city_stormwater --download"
+
+  map:check-city-stormwater:
+    desc: Check the municipal boundary, nearby drains and pit references (use -- --live for the API)
+    cmds:
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_city_stormwater {{.CLI_ARGS}}'
+
+  map:service-areas:
+    desc: Download and index public Victorian electricity distributor and water corporation areas
+    cmds:
+      - "'{{.PYTHON}}' -m scripts.ml.service_areas --download"
+
+  map:check-service-areas:
+    desc: Check service areas against the public polygons and registered pins (use -- --live for the API)
+    cmds:
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_service_areas {{.CLI_ARGS}}'
+
+  map:survey-marks:
+    desc: Download public Vicmap Position control marks for the Mooroolbark district
+    cmds:
+      - "'{{.PYTHON}}' -m scripts.ml.vicmap_position --download"
+
+  map:check-survey-marks:
+    desc: Check marks, pin distances and estimates against published coordinates and terrain (use -- --live for the API)
+    cmds:
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_position {{.CLI_ARGS}}'
+
+  map:hydro:
+    desc: Download public Vicmap water features across the Mooroolbark map window
+    cmds:
+      - "'{{.PYTHON}}' -m scripts.ml.vicmap_hydro --download"
+
+  map:check-hydro:
+    desc: Check every Vicmap water map and GIS export against the original public files (use -- --live for searches)
+    cmds:
+      - |
+        set -eu
+        out="$(mktemp -d)"
+        trap 'rm -rf "$out"' EXIT
+        node scripts/verify-hydro-index.mjs "$out/maps.ndjson"
+        PROJ_NETWORK=OFF ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" '{{.PYTHON}}' -m scripts.ml.verify_hydro "$out/maps.ndjson" {{.CLI_ARGS}}
+
+  map:heat:
+    desc: Install Victoria's 2018 heat and vegetation layers and match the registered lots and pins
+    cmds:
+      - "'{{.PYTHON}}' -m scripts.ml.urban_heat --download"
+
+  map:check-heat:
+    desc: Compare all joins with the original boundaries in Vicgrid (use -- --download for the first check, --live for API)
+    cmds:
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_urban_heat {{.CLI_ARGS}}'
+
+  map:wind:
+    desc: Install nearby NOAA wind and air observations for the 2020–24 wind rose and recorded rain replay
+    cmds:
+      - "'{{.PYTHON}}' -m scripts.ml.station_wind --download"
+
+  map:check-wind:
+    desc: Check local wind and air observations against separate fixed-width NOAA station files
+    cmds:
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_station_wind {{.CLI_ARGS}}'
+
+  map:rainfall:
+    desc: Download missing public Melbourne Water observations and build the local rainfall archive
+    cmds:
+      - "'{{.PYTHON}}' -m scripts.ml.rainfall --download"
+
+  map:gauge-map:
+    desc: Rebuild the offline station locator from Vicmap (use -- --download to update the source files)
+    cmds:
+      - "'{{.PYTHON}}' -m scripts.ml.gauge_map {{.CLI_ARGS}}"
+
+  map:streamflow:
+    desc: Download and check public hourly creek flows separately from rain and water level
+    cmds:
+      - "'{{.PYTHON}}' -m scripts.ml.streamflow --download"
+
+  map:check-streamflow:
+    desc: Recheck creek flow hours from original observations (use -- --live to compare the local API)
+    cmds:
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_streamflow {{.CLI_ARGS}}'
+
+  map:check-rainfall:
+    desc: Audit the original WaterML files offline (use -- --live to check the local API too)
+    cmds:
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_rainfall {{.CLI_ARGS}}'
+
+  map:compare-rainfall:
+    desc: Compare installed rainfall with three separate gauges (use -- --download for missing public WaterML)
+    cmds:
+      - "'{{.PYTHON}}' -m scripts.ml.compare_rainfall {{.CLI_ARGS}}"
+
+  map:check-drainage:
+    desc: Check whole-lot catchments and nearby water features against the five local source files
+    cmds:
+      - |
+        set -eu
+        out="$(mktemp -d)"
+        trap 'rm -rf "$out"' EXIT
+        ADDR_LOCAL_UTILITIES=1 node scripts/test-design.mjs --water "$out/drainage.ndjson"
+        PROJ_NETWORK=OFF '{{.PYTHON}}' -m scripts.ml.verify_drainage "$out/drainage.ndjson"
+
+  map:check-utility-lines:
+    desc: Compare local service line and inset matches with the original GeoJSON and site register
+    cmds:
+      - |
+        set -eu
+        out="$(mktemp -d)"
+        trap 'rm -rf "$out"' EXIT
+        ADDR_LOCAL_UTILITIES=1 node scripts/test-design.mjs --lines "$out/results.json"
+        PROJ_NETWORK=OFF '{{.PYTHON}}' -m scripts.ml.verify_utility_lines "$out/results.json"
+
+  map:check-service-levels:
+    desc: Compare the optional local sewer checks against all source records and the frozen terrain grid
+    cmds:
+      - |
+        set -eu
+        out="$(mktemp -d)"
+        trap 'rm -rf "$out"' EXIT
+        ADDR_LOCAL_UTILITIES=1 node scripts/test-design.mjs --levels "$out/results.json"
+        '{{.PYTHON}}' -m scripts.ml.verify_service_levels "$out/results.json"
+
+  map:check-constraints:
+    desc: Audit district control shapes, parcel links and boundary records against the original downloads offline
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.verify_constraint_sources'
+
   property:explore:
     desc: Index the local register for comparisons, optionally with --district or --study
     cmds:
       - '{{.PYTHON}} -m scripts.ml.explore_index {{.CLI_ARGS}}'
+
+  map:check-tree-survey:
+    desc: Check the historical markers against the cached Vicmap files (use -- --live for local 3D and API responses)
+    cmds:
+      - ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" '{{.PYTHON}}' -m scripts.ml.verify_tree_survey {{.CLI_ARGS}}
 
   map:tree-heights:
     desc: Index public Mooroolbark tree measurements or replay the cached Vicmap pages with --offline
@@ -288,6 +1174,12 @@ tasks:
     cmds:
       - APP_URL="http://localhost:{{.WEB_PORT}}" node scripts/verify-platform.mjs
 
+  verify:platform:nearby:
+    desc: Compare landing examples with both Vicmap extracts, City drains, Explorer and the 3D map
+    cmds:
+      - node scripts/test-nearby-examples.mjs --register
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-nearby-examples.mjs
+
   verify:boundaries:
     desc: Exercise boundary editing and failed saves against a simulated CRM on desktop and mobile
     cmds:
@@ -298,6 +1190,23 @@ tasks:
     cmds:
       - pnpm build:annotations
       - node scripts/verify-fieldwork-editing.mjs
+
+  verify:fieldwork-teams:
+    desc: Exercise Fieldwork owner, reviewer, editor and viewer accounts in an isolated signed browser test
+    cmds:
+      - FIELDWORK_TEAM_BROWSER=1 go test ./internal/annotation -run '^TestTeamBrowser$' -count=1 -v
+
+  verify:fieldwork-records:
+    desc: Verify property checks in addr and standalone Fieldwork using a disposable local workspace
+    cmds:
+      - pnpm build:annotations
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-fieldwork-records.mjs
+
+  verify:fieldwork-sources:
+    desc: Check all quality metrics and saved structures against the original registers
+    cmds:
+      - 'ADDR_PROPERTY_API_URL="http://127.0.0.1:{{.WEB_PORT}}" {{.PYTHON}} -m scripts.ml.verify_property_quality {{.CLI_ARGS}}'
+      - APP_URL="http://127.0.0.1:{{.WEB_PORT}}" node scripts/verify-fieldwork-sources.mjs
 
   verify:shell:
     desc: App shell on reviews, training, candidates, capture and imagery dates (one nav, one h1, aria-current, no caps, titles)
@@ -464,7 +1373,7 @@ tasks:
     cmds:
       - go vet ./...
       - pnpm lint
-      - '{{.PYTHON}} -m ruff check scripts/ml'
+      - '{{.PYTHON}} -m ruff check scripts/ml scripts/suburbs'
 
   start:
     desc: Start ML generator, Go service, and web UI in the background
@@ -476,7 +1385,7 @@ tasks:
 
   start:server:
     desc: Start the Go microservice in the background
-    deps: [build:server]
+    deps: [build:server, build:property-reader]
     cmds:
       - mkdir -p {{.RUN_DIR}}
       - |
@@ -527,7 +1436,7 @@ tasks:
     cmds:
       - task: start:ml
       - task: start:server
-      - pnpm exec next dev -p {{.WEB_PORT}}
+      - SERVER_PORT={{.SERVER_PORT}} pnpm exec next dev -p {{.WEB_PORT}}
 
   stop:
     desc: Stop all background services started by task start
@@ -792,6 +1701,49 @@ tasks:
     cmds:
       - '{{.PYTHON}} -m scripts.ml.scene_experiment {{.CLI_ARGS}}'
 
+  scene:local-refinement:
+    desc: Compare whole-image and object-local SAM3 outlines on frozen reviewed layers
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.experiments.local_refinement {{.CLI_ARGS}}'
+
+  scene:model-house:cambridge:
+    desc: Replay roof and object comparisons on 27 Cambridge Road and three control houses
+    vars:
+      OUT: .run/cambridge-house-20261120
+    cmds:
+      - >-
+        {{.PYTHON}} -m scripts.ml.experiments.address_views
+        --case 29790/house-30286 --case 29790/roof_training_250-29790
+        --case 25024/roof_training_250-25024 --case 25097/roof_training_250-25097 --case 25119/roof_training_250-25119
+        --objects-for 29790 --out {{.OUT}}/views
+      - >-
+        {{.PYTHON}} -m scripts.ml.experiments.address_model --views {{.OUT}}/views
+        --outlines data/references/roof-outlines-2026-09-22.json
+        --correction data/references/roof-eave-corrections-2026-09-22.json
+        --solar-model data/training/scene-proposals/5d25212ae015892a/model.json --out {{.OUT}}/compare
+      - >-
+        {{.PYTHON}} -m scripts.ml.experiments.address_presentation --compare {{.OUT}}/compare
+        --wide house-30286 --close roof_training_250-29790 --out {{.OUT}}
+
+  scene:roof-benchmark:
+    desc: Compare Melbourne roof detections, building uses and roof folds on the frozen 2018 cohort
+    cmds:
+      - 'test -s .run/cambridge-house-20261120/surface.json || task scene:model-house:cambridge'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.experiments.roof_benchmark.cases chips'
+      - 'scripts/ml/training/.venv/bin/python -m scripts.ml.experiments.roof_benchmark.elevation'
+      - '{{.PYTHON}} -m scripts.ml.experiments.roof_benchmark.detect'
+      - '{{.PYTHON}} -m scripts.ml.experiments.roof_benchmark.crop'
+      - '{{.PYTHON}} -m scripts.ml.experiments.roof_benchmark.structure'
+      - '{{.PYTHON}} -m scripts.ml.experiments.roof_benchmark.outline_selector'
+      - '{{.PYTHON}} -m scripts.ml.experiments.roof_benchmark.roof_form_trial'
+      - '{{.PYTHON}} -m scripts.ml.experiments.roof_benchmark.score'
+      - '{{.PYTHON}} -m scripts.ml.experiments.roof_benchmark.present'
+
+  scene:score-refinement:
+    desc: Score a frozen image-context candidate on the whole-image and local predictions
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.experiments.score_refinement_candidate {{.CLI_ARGS}}'
+
   scene:batch:
     desc: Prepare or resume scene proposals from unextracted train/validation cohort images
     cmds:
@@ -939,6 +1891,11 @@ tasks:
     cmds:
       - '{{.PYTHON}} -m scripts.ml.fieldwork_review status {{.CLI_ARGS}}'
 
+  fieldwork:review:learning:
+    desc: Replay human roof-proposal decisions and build the current commercial reviewer and photo-only worklists from one Fieldwork pull
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.experiments.roof_benchmark.review_learning {{.CLI_ARGS}}'
+
   scene:training:
     desc: Export reviewed scene objects and per-class COCO labels
     cmds:
@@ -1034,6 +1991,7 @@ tasks:
     desc: Rule-based roof-to-address allocation over the inventory (address-allocation-v1; sidecar rows and a before/after report; never rewrites production)
     cmds:
       - '{{.PYTHON}} -m scripts.ml.address_allocation --run {{.CLI_ARGS}}'
+
   verify:property-register:
     desc: Verify every local address identity and exercise shared-pin selection, search, and map outlines in a browser
     cmds:
@@ -1044,10 +2002,85 @@ tasks:
     cmds:
       - '{{.PYTHON}} -m scripts.ml.property_register {{.CLI_ARGS}}'
 
+  property:stage:
+    desc: Build local properties, frontages and Explorer in a new directory for testing before use
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.stage_local_register {{.CLI_ARGS}}'
+
   property:mooroolbark:
     desc: Rebuild Mooroolbark from saved Vicmap records and registered aerial imagery
     cmds:
       - '{{.PYTHON}} -m scripts.ml.mooroolbark_register {{.CLI_ARGS}}'
+
+  property:mooroolbark-pilot:
+    desc: Match registered address lots to whole aerials, then rescan unresolved individual lots
+    vars:
+      PILOT_QUEUE: '{{default "docs/mooroolbark-residential/scale-pilot-100.csv" .PILOT_QUEUE}}'
+      PILOT_RUN: '{{default ".run/mooroolbark-pilot-model-01" .PILOT_RUN}}'
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.mooroolbark_pilot_cadastre --queue "{{.PILOT_QUEUE}}" --out "{{.PILOT_RUN}}/cadastre-with-context.json"'
+      - '{{.PYTHON}} -m scripts.ml.mooroolbark_roof_inference --queue "{{.PILOT_QUEUE}}" --cache "{{.PILOT_RUN}}/predictions"'
+      - '{{.PYTHON}} -m scripts.ml.mooroolbark_roof_matcher --queue "{{.PILOT_QUEUE}}" --cadastre "{{.PILOT_RUN}}/cadastre-with-context.json" --cache "{{.PILOT_RUN}}/predictions" --out "{{.PILOT_RUN}}/machine.json"'
+      - '{{.PYTHON}} -m scripts.ml.mooroolbark_pilot_audit freeze --queue "{{.PILOT_QUEUE}}" --machine "{{.PILOT_RUN}}/machine.json" --out "{{.PILOT_RUN}}/audit"'
+      - '{{.PYTHON}} -m scripts.ml.roof_match_ranker shadow --queue "{{.PILOT_QUEUE}}" --machine "{{.PILOT_RUN}}/machine.json" --cache "{{.PILOT_RUN}}/predictions" --model docs/mooroolbark-residential/pilot-01/roof-match-ranker.json --out "{{.PILOT_RUN}}/shadow.json"'
+      - task: property:mooroolbark-pilot-focus
+        vars:
+          PILOT_QUEUE: '{{.PILOT_QUEUE}}'
+          EARLIER_RUN: '{{.PILOT_RUN}}'
+          FOCUS_RUN: '{{default "" .FOCUS_RUN}}'
+
+  property:mooroolbark-pilot-focus:
+    desc: Recheck unresolved individual lots at the parcel image scale and freeze a separate audit comparison
+    vars:
+      queueFile: '{{default "docs/mooroolbark-residential/scale-pilot-100.csv" .PILOT_QUEUE}}'
+      earlier: '{{default ".run/mooroolbark-pilot-model-01" .EARLIER_RUN}}'
+      current: '{{default (ternary ".run/mooroolbark-pilot-model-02" (printf "%s/parcel-focus" .earlier) (eq .earlier ".run/mooroolbark-pilot-model-01")) .FOCUS_RUN}}'
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.mooroolbark_roof_focus --queue "{{.queueFile}}" --baseline "{{.earlier}}/machine.json" --cadastre "{{.earlier}}/cadastre-with-context.json" --full-cache "{{.earlier}}/predictions" --work "{{.current}}/focus" --out "{{.current}}/machine.json" --checks "{{.current}}/competing-roof-checks.json"'
+      - '{{.PYTHON}} -m scripts.ml.mooroolbark_pilot_audit freeze --queue "{{.queueFile}}" --machine "{{.current}}/machine.json" --out "{{.current}}/audit"'
+
+  property:mooroolbark-pilot-validation:
+    desc: Replay saved eave edits and compare review priorities on separate development properties
+    vars:
+      queueFile: '{{default "docs/mooroolbark-residential/scale-pilot-100.csv" .PILOT_QUEUE}}'
+      decisions: '{{default ".run/mooroolbark-pilot-model-01/live-pull/decisions-5816.json" .DECISIONS}}'
+      corpus: '{{default ".run/mooroolbark-learning-20261121/results/5080-1610bdcaa84c11ec/decision-corpus.json" .CORPUS}}'
+      current: '{{default ".run/mooroolbark-pilot-model-02" .FOCUS_RUN}}'
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.experiments.fieldwork_eave_replay freeze --decisions "{{.decisions}}" --out "{{.current}}/historical/verifiable-predictions.json"'
+      - '{{.PYTHON}} -m scripts.ml.experiments.fieldwork_eave_replay score --decisions "{{.decisions}}" --predictions "{{.current}}/historical/verifiable-predictions.json" --out "{{.current}}/historical/verifiable-metrics.json"'
+      - '{{.PYTHON}} -m scripts.ml.roof_review_priority --corpus "{{.corpus}}" --decisions "{{.decisions}}" --queue "{{.queueFile}}" --out "{{.current}}/priority"'
+
+  property:mooroolbark-pilot-details:
+    desc: Generate review-only roof lines and faces on assisted dwelling crops
+    vars:
+      run: '{{default ".run/mooroolbark-pilot-model-03" .PILOT_RUN}}'
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.experiments.roof_benchmark.pilot_details --staging "{{.run}}/staged.json" --out "{{.run}}/structures"'
+
+  property:roof-detail-validation:
+    desc: Compare frozen line predictions with historical human edits and check pitch on withheld Melbourne surface measurements
+    vars:
+      run: '{{default ".run/mooroolbark-pilot-model-03" .PILOT_RUN}}'
+      benchmark: '{{default ".run/roof-use-benchmark-20261120" .BENCHMARK_RUN}}'
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.experiments.roof_benchmark.pilot_line_replay all --summary "{{.benchmark}}/summary.json" --out "{{.run}}/historical-lines"'
+      - '{{.PYTHON}} -m scripts.ml.experiments.roof_benchmark.line_loss_diagnostic --historical "{{.run}}/historical-lines" --out "{{.run}}/diagnose-line-loss"'
+      - '{{.PYTHON}} -m scripts.ml.experiments.roof_benchmark.pitch_validation freeze --root "{{.benchmark}}" --out "{{.run}}/pitch"'
+      - '{{.PYTHON}} -m scripts.ml.experiments.roof_benchmark.pitch_validation score --root "{{.benchmark}}" --out "{{.run}}/pitch"'
+
+  property:roof-ranker-benchmark:
+    desc: Refit the building candidate ranker on development properties and replay the held-out Melbourne benchmark
+    vars:
+      RANKER_RUN: '{{default ".run/mooroolbark-pilot-model-01" .RANKER_RUN}}'
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.mooroolbark_roof_inference --queue docs/mooroolbark-residential/pilot-01/city-photos.csv --cache "{{.RANKER_RUN}}/city-masks"'
+      - '{{.PYTHON}} -m scripts.ml.roof_match_ranker fit --cache "{{.RANKER_RUN}}/city-masks" --out "{{.RANKER_RUN}}/ranker-replay"'
+
+  property:mooroolbark-benchmark:
+    desc: Compare Mooroolbark property and roof coverage and stage a local review sample
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.experiments.mooroolbark_coverage --out .run/mooroolbark-coverage --figure {{.CLI_ARGS}}'
 
   verify:mooroolbark:
     desc: Exercise suburb search, source imagery and the address-map link in a browser
@@ -1059,6 +2092,10 @@ tasks:
     cmds:
       - '{{.PYTHON}} -m scripts.ml.property_register_sources {{.CLI_ARGS}}'
 
+  property:benchmark:
+    desc: Compare property candidates with reviewed roof outlines and prepare 120 sites for independent review
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.experiments.property_register_benchmark --out .run/property-benchmark {{.CLI_ARGS}}'
 
   eyes:address-enrichment:
     desc: Per-address aggregation of roofs, structures, solar and trees (address-enrichment-v1) into data/reviews/eyes/address-enrichment
@@ -1119,6 +2156,11 @@ tasks:
     desc: 'Google satellite archive (mt1 lyrs=s) paced one request at a time, resumable XYZ + tiles.db; requires --acknowledge-terms because the public endpoint is outside the Map Tiles API licence; CLI_ARGS="--out /Volumes/gamma-systems-2/addr-tiles/google --zooms 18,19,20 --interval 0.5 --acknowledge-terms"'
     cmds:
       - '{{.PYTHON}} -m scripts.ml.google_tiles {{.CLI_ARGS}}'
+
+  imagery:apple-archive:
+    desc: 'Apple Maps satellite archive (sat-cdn style 7, 256 px) paced one request at a time, resumable XYZ + tiles.db; accessKey scraped via scripts/apple-session.mjs (or APPLE_MAPS_ACCESS_KEY/APPLE_TILE_V), never stored; requires --acknowledge-terms (internal review archive, outside MapKit bulk terms); CLI_ARGS="--out /Volumes/gamma-systems-2/addr-tiles/apple --zooms 18,19,20 --interval 0.5 --acknowledge-terms"'
+    cmds:
+      - '{{.PYTHON}} -m scripts.ml.apple_tiles {{.CLI_ARGS}}'
 
   imagery:open:
     desc: 'Open-licence orthophoto COG archive (NAIP, IGN, PNOA, PDOK, swisstopo, NSW): JPEG-compressed COG with overviews plus a SQLite R*Tree catalog; CLI_ARGS="list" or "fetch --source naip --out /Volumes/gamma-systems-2/addr-imagery/open"'

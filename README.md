@@ -1,18 +1,86 @@
 # addr
 
-Explore Australian property data by address. Compare roof geometry, building
-footprints, lot boundaries and tree crowns on a map, inspect a site in 3D,
-and use Fieldwork to record corrections.
+Explore Australian suburbs and properties. Compare markets and neighbourhoods,
+select an address, inspect its site in 3D, and use Fieldwork to review evidence.
 
+- [Explore suburbs](http://127.0.0.1:3008/suburbs) covers 15,329 geographic
+  localities. The [suburb intelligence guide](docs/design/suburb-intelligence.md)
+  explains the separate release, sources, partial address coverage and rollback.
+- [Local brief](http://127.0.0.1:3008/brief) puts nearby notices, housing figures
+  and public discussions on one page. Save a property, street or suburb in this
+  browser to [see what changed](docs/design/updates.md#check-a-local-brief) on your next visit.
+- [Weekly digest](http://127.0.0.1:3008/brief/weekly) brings together the last seven
+  days for your saved places. Choose a reminder day, hide council-wide news or
+  [try the 30-day pilot](docs/design/local-brief-pilot.md). These choices stay in this browser.
+- [Community](http://127.0.0.1:3008/community) has public discussions for
+  Australia, states and territories, suburbs, streets and registered properties. The
+  [community guide](docs/design/community.md) covers posting, avatars and moderation.
+  [Community illustrations](docs/design/community-illustrations.md) follow each
+  locality down to its streets and properties. Open a banner to see the full print.
+  [Browse the public image gallery](https://addr-images.ben-ebsworth.workers.dev/)
+  or [download a sample and verify it](deploy/images/README.md).
+  In [Mooroolbark](http://127.0.0.1:3008/community?place=21755), expand a **Q&A preview**,
+  edit both sides of the conversation and publish it under one profile. Choose from six
+  [writing personas](docs/design/community.md#write-a-qa-with-personas) or use the
+  [optional local AI](docs/design/community.md#optional-local-ai) to draft their replies.
+- [Location updates](http://127.0.0.1:3008/community?view=updates&place=21755) bring
+  news, council notices, legislation, public works and [government data](http://127.0.0.1:3008/community?view=updates&place=21755&kind=data)
+  into the same tree. Run `task updates -- refresh --due` to populate or refresh the local archive.
+  The [updates guide](docs/design/updates.md) covers sources, filters, imports and recovery.
+- [Topics](http://127.0.0.1:3008/community?view=topics&place=21755) turns recent updates
+  into editable questions. Check the original sources, start a thread or join the discussion
+  already under way in that place.
+- Try [Mooroolbark → Cambridge Road](http://127.0.0.1:3008/suburbs/vic/mooroolbark?street=CAMBRIDGE+ROAD#properties).
+  Choose 27, open its report and save it for [comparison](http://127.0.0.1:3008/reports).
+  Use **Screen development sites** to test a project in the installed district.
 - The [landing page](http://localhost:3008/) lets visitors compare two layers over
-  an [illustrated site](docs/design/addr-illustrations.md).
+  an [illustrated site](docs/design/addr-illustrations.md). With the [local data installed](docs/design/city-stormwater.md#rebuild-and-verify),
+  **Examples** opens a [registered site](http://127.0.0.1:3008/?example=parcels#nearby),
+  [two pins for one address](http://127.0.0.1:3008/?example=pins#nearby) or
+  [council drains](http://127.0.0.1:3008/?example=drains#nearby). Follow each plan into Explorer or 3D.
+- [Search for 2 Newman Road](http://127.0.0.1:3008/?q=2+Newman+Road). The initial results show both source records, even before the page scripts load.
+  In [Nearby](http://127.0.0.1:3008/explore?address=28826&addressUuid=60aa7490-c2a0-4154-ab05-732cedc0a658&nearby=1),
+  choose **Shared** to inspect the four records found around both pins, follow one into 3D or download the filtered GeoJSON.
+  See [pin checks in HTTP, Connect and MCP](docs/design/property-api.md#check-an-address-pin).
 - Open [property scenarios](http://localhost:3008/#scenarios) to change a water
   level, compare tree shade or turn the wind on three Mooroolbark sites.
   The simulations explore geometry. They cannot forecast weather or flood risk.
+- Compare [neighbourhood heat and tree cover](http://127.0.0.1:3008/explore?view=sites&theme=heat&focus=site&site=vicmap-addr-50999467) with shade at an address. In [Wind at 28 Central Avenue](http://127.0.0.1:3008/explore?view=scenarios&scenario=wind&address=28756&bearing=45), choose a bearing from three stations and see how trees and terrain screen the site. [Install and check both optional archives](docs/design/heat-and-wind.md#install-and-verify) with `task map:heat` and `task map:wind`.
+- [Try a planting](docs/design/site-explorer.md#try-a-planting) at 16 Cambridge Road. Compare new shade through the day and upwind sightlines from eight directions, then download the readings or reopen the same trees by link.
+- Open [Site explorer](http://localhost:3008/explore?view=sites) to inspect a lot, draw an area, combine filters and download CSV or GeoJSON. The [site guide](docs/design/site-explorer.md) covers terrain availability, roof rainfall, flood evidence and the private local study. Build the offline index with `task property:analysis` after installing the source registers.
+- [Describe a selection](docs/design/site-explorer.md#describe-a-selection) in **Filters**. Try “Cambridge Road with slope at least 10% and canopy below 15%”. Review the fields and apply them. [Compare roof sun](http://127.0.0.1:3008/explore?view=sites&panel=results&streetName=CAMBRIDGE+ROAD&minGrade=10&canopyBelow=15) checks the matching addresses on the current page.
+- Try a 6 × 4 m extension at [34 Kipling Avenue](http://127.0.0.1:3008/explore?view=design&address=28374).
+  [Site design](docs/design/site-design.md) compares utility crossings, rain, tank capture and shadow.
+  [Explore public Vicmap Hydro](docs/design/vicmap-hydro.md) on the 3D map or in Site design. Try [hydrants near 27 Cambridge Road](http://127.0.0.1:3008/map?address=29790&addressUuid=32db808e-1bd3-454c-a020-8512ee05b6e5&hydroLayers=hydrants) and [six sites touching mapped water areas](http://127.0.0.1:3008/explore?view=sites&hydroLayer=waterbodies&maxHydroDistanceM=0&panel=results). Run `task map:hydro` to install the optional public files.
+  [Find sites by drainage](docs/design/site-explorer.md#find-sites-by-drainage) across the district, such as [sites within 30 m of a waterway](http://127.0.0.1:3008/explore?view=sites&theme=drainage&panel=results&waterLayer=mw_waterways&maxWaterDistanceM=30).
+  [Compare drainage catchments](docs/design/site-design.md#compare-catchments-across-a-site) across the whole lot and inspect water features within 150 m using the local Melbourne Water layers.
+  [Show parcels and roads near 27 Cambridge Road](http://127.0.0.1:3008/explore?address=29790&addressUuid=32db808e-1bd3-454c-a020-8512ee05b6e5&nearby=1&siteOutline=1) or [compare both pins at 2 Newman Road in 3D](http://127.0.0.1:3008/map?address=28826&addressUuid=60aa7490-c2a0-4154-ab05-732cedc0a658&surroundings=all&pinDistance=1). [How the pin check works](docs/design/city-stormwater.md#compare-the-address-pin-with-its-site).
+  [Inspect inner Melbourne stormwater, parcels and roads](docs/design/city-stormwater.md) at [301 Footscray Road](http://127.0.0.1:3008/explore?address=2001&addressUuid=b865485a-4e90-4bcd-9caf-9494a9d02754). Try **Nearby** at [818 Bourke Street](http://127.0.0.1:3008/explore?address=5018&addressUuid=006c38b1-3c5f-43ea-95f5-b676f1eaeb8c&nearby=1) to see how the pin relates to a mapped lot.
+  [Check which electricity and water areas cover an address](docs/design/service-areas.md). Switch between roles at [27 Cambridge Road](http://127.0.0.1:3008/map?address=29790&addressUuid=32db808e-1bd3-454c-a020-8512ee05b6e5&serviceArea=electricity) or [inspect a gap in Donvale](http://127.0.0.1:3008/map?address=13342&addressUuid=d87bea1b-524d-4a1c-9688-143554fcdd80&serviceArea=electricity).
+  [Find service crossings](docs/design/site-explorer.md#find-service-crossings) across 11 provider layers, then follow a mapped line into the site plan. Try [survey drains on Kipling Avenue](http://127.0.0.1:3008/explore?view=sites&theme=utilities&panel=results&utilityLayer=mw_drains_survey_2021&streetName=KIPLING+AVENUE).
+  With the optional local utility snapshot, [find sewer records to review](docs/design/site-explorer.md#find-sewer-records-to-review) and [check their source fields against historical ground](docs/design/site-design.md#review-sewer-levels).
+  [Save an offline report](docs/design/site-design.md#save-a-site-report) with both plans and the inputs needed to reproduce them.
+  Check [planning and boundaries](docs/design/site-design.md#check-planning-and-boundaries) at 27 Cambridge Road or [find sites by zone, overlay or protected area](docs/design/site-explorer.md#find-a-mapped-control).
+  Follow the [roadmap](TODO.md) for evidence gaps and the next comparisons.
+- [Explore recorded rainfall](http://127.0.0.1:3008/explore?view=design&address=28374&tool=storms&rainDate=2022-10-26&gauge=229249A&through=8)
+  at 34 Kipling Avenue. Compare four nearby gauges, inspect creek levels and test the accumulated rain on the site or individual roof facets.
+  [Build the local archive](docs/design/site-design.md#install-and-verify-the-gauges) with `task map:rainfall`.
+  Add [hourly creek flow](docs/design/site-design.md#install-and-check-creek-flow) with `task map:streamflow`. Switch between [mean discharge and creek height](http://127.0.0.1:3008/explore?view=design&address=28374&tool=storms&rainDate=2022-08-23&gauge=229249A&through=15&creek=flow) at the same hour.
+  [Replay the same hour at 27 Cambridge Road](http://127.0.0.1:3008/explore?view=design&address=29790&tool=storms&rainDate=2022-10-26&gauge=229249A&through=8#hour-weather) with [three nearby weather stations](docs/design/heat-and-wind.md#replay-a-storm-hour). Try the recorded bearings against the terrain and tree model.
+  [Check how much gauges differ](docs/design/site-design.md#how-much-can-rain-vary-nearby) on days outside the examples.
+- [Compare two photo dates](docs/design/site-explorer.md#compare-dated-photos) at [216–218 Hull Road](http://127.0.0.1:3008/explore?view=history&address=29531).
+  On installations with a registered archive, [find the flagged sites](http://127.0.0.1:3008/explore?view=sites&panel=results&theme=photos&photoReview=flagged) or [repeat the search over the API](docs/design/property-api.md#review-dated-photos).
+  Flags show where the photos differ in colour. A person still needs to inspect both dates.
+- [Compare sun across the roof at 27 Cambridge Road](http://127.0.0.1:3008/explore?address=29790&layer=roofs&roofStudy=sun).
+  Choose a face on the aerial image, vary the minimum hours, compare tree cover and [download the facet measurements](docs/design/site-explorer.md#compare-roof-sunlight).
+- [Trace the street section at 27 Cambridge Road](http://127.0.0.1:3008/explore?address=29790&layer=elevation&section=1&runoff=1).
+  Move from the road to the building, follow incoming paths in 3D or
+  [compare two runoff windows](docs/design/ground-elevation.md#trace-water-arriving-from-outside).
 - The [property API and MCP guide](docs/design/property-api.md) covers the
-  [local catalogue](http://localhost:3008/api/v1), OpenAPI contract, nine map
-  layers, 3D geometry, terrain and eight read-only tools. Run
-  `task mcp:properties` with the same `WEB_PORT` as the app.
+  [local catalogue](http://localhost:3008/api/v1), [OpenAPI 3.1 document](http://localhost:3008/api/v1/openapi.json),
+  [twelve paged property layers](docs/design/property-api.md#read-or-download-a-whole-layer), district queries, 3D geometry, terrain and fourteen read-only tools. Connect-Go
+  serves the API. Run `task serve:properties SERVER_PORT=18091` for the API
+  alone, then `task mcp:properties WEB_PORT=18091` to use that service over stdio.
 - The [property map](http://localhost:3008/map) searches the local register
   and active, numbered Mooroolbark Vicmap addresses. Try
   [27 Cambridge Road](http://localhost:3008/map?address=29790) or
@@ -21,7 +89,8 @@ and use Fieldwork to record corrections.
   Type a street name, unit such as `1309/241 Harbour`, number range such as
   `188–190 Hull Rd`, or decimal latitude and longitude. Select a search result
   or click a house number to inspect the site. Dark circles group nearby points.
-  **Copy link** keeps the selected record, elevation and nature strip settings. **Compare area**
+  **Copy link** keeps the selected address, elevation, flood, nature strip, LiDAR,
+  public water layers, nearby drains, parcels, roads, service area and survey mark selection. **Compare area**
   opens the [property explorer](docs/design/property-explorer.md).
   A [shared address point](http://localhost:3008/map?lat=-37.81317329406738&lon=144.94316864013672)
   lets you page through the units or filter by unit and street number, such as
@@ -31,10 +100,17 @@ and use Fieldwork to record corrections.
   or **3D Studio → Slope view** for the building on the hill. The
   [terrain guide](docs/design/ground-elevation.md) explains how to install,
   check and interpret the historical Vicmap estimates.
+  [Compare nearby survey marks](docs/design/ground-elevation.md#compare-survey-marks-with-the-terrain)
+  with the ground estimate using `task map:survey-marks`.
+  [Inspect LiDAR tree heights on Taylor Road](docs/design/property-explorer.md#compare-aerial-outlines-with-historical-tree-heights)
+  alongside the photographic outlines and wetland.
 - **Review analysed layers** opens the linked building in its saved scan.
   Switch between the aerial and 3D views, use **Filters** to explore objects
   or open **Tools** on a phone to edit an outline. **Map** returns to the
   selected address, including when a scan covers neighbouring properties.
+- **Property record** brings the readings for one address together. **Check this feature**
+  opens the selected feature's measurements. Use [Fieldwork property data](docs/annotation/property-data.md)
+  to plan a visit, check evidence and share a reviewed observation.
 - The [Fieldwork editor](#fieldwork-annotation-workspace) has a separate service and
   sign-in. Set `NEXT_PUBLIC_FIELDWORK_URL` before building to link to a self-hosted
   workspace. The default opens the hosted Fieldwork app.
@@ -85,7 +161,11 @@ Built as a **Go 1.27 microservice** using **Buf v2** and **Connect-Go**, serving
 ## 🚀 Running the Services
 
 ### 1. Start the Go Microservice
+`task build` builds the Go server, local Explorer reader and web app. Run it
+from the repository root with the same `SERVER_PORT` as the Go server.
+
 ```bash
+task build SERVER_PORT=8085 NEXT_PUBLIC_GEO_SERVICE_URL=http://localhost:8085
 ./bin/geoserver -port 8085 -db data/australia_geo.db
 ```
 *Health Check:* `curl http://localhost:8085/healthz`
@@ -104,8 +184,8 @@ All build, run, test, and lint workflows are available through [Task](https://ta
 
 ```bash
 task setup          # Go modules + pnpm install + Python venv
-task generate       # buf lint + buf generate (Go/TS protobuf clients)
-task build          # Go binary + Next.js production bundle
+task generate       # Buf lint, Go/TS clients, property OpenAPI and catalogue
+task build          # Go server, local property reader and Next.js bundle
 
 task test           # go test + pytest + tsc
 task lint           # go vet + eslint + ruff
@@ -123,6 +203,8 @@ task addresses      # extract per-address roof records, e.g. task addresses -- -
 task verify:ui      # headless Chrome smoke test: tiles, roof meshes, Deep 3D Studio (screenshots in /tmp/addr-verify)
 task verify:journey # desktop and mobile search, outline inspection, sharing, 3D and scene selection
 task verify:boundaries # synthetic CRM edits, touch drawing and save recovery
+task verify:fieldwork-teams   # four disposable accounts, assignments, approval and revocation
+task verify:fieldwork-records # disposable private review workflow against a running addr site
 task verify:fieldwork-editing  # local browser fixtures for image, map and scene editing
 task ml             # run the realtime tile generator in the foreground
 ```
@@ -348,19 +430,24 @@ Observe generation with `curl localhost:8085/tiles/stats` (cache hit ratio plus
 
 ## 🛠️ Protobuf & Buf Workflow
 
-API definitions are specified in `proto/geo/v1/geo.proto` and managed via **Buf v2**:
+Buf v2 manages the services under [proto](proto). Edit the [property service](proto/property/v1/property.proto)
+to change its Connect RPCs, HTTP routes, validation rules and OpenAPI annotations.
+The [Connect OpenAPI plugin](https://github.com/connectrpc/protoc-gen-connect-openapi)
+in [buf.gen.yaml](buf.gen.yaml) generates the property API document. All generators
+run locally. [Go tools](tools/protobuf/go.mod) and [pnpm](package.json) pin their
+versions. The other services keep their own Connect clients and stay outside
+this catalogue.
 
 ```bash
-# Lint protobuf definitions
-buf lint
-
-# Generate Go (Connect-Go) and TypeScript (Connect-ES) code
-buf generate
+task generate             # Regenerate every service
+task generate:properties  # Regenerate only the property service and catalogue
+task check:properties     # Compare fresh outputs with the working tree and test the handlers
 ```
 
-Generated outputs:
-* `gen/go/geo/v1/geo.pb.go` & `geov1connect/geo.connect.go`
-* `src/gen/geo/v1/geo_pb.ts` & `geo_connect.ts`
+Keep the generated Go bindings in `gen/go`, TypeScript clients in `src/gen`,
+[embedded OpenAPI document](internal/property/openapi.json) and
+[catalogue snapshot](src/gen/property/v1/catalog.json) together.
+Explorer and MCP use the same catalogue returned by `PropertyService.GetCatalog`.
 
 ---
 
@@ -787,6 +874,17 @@ commands, repair gates and the distinction between model checks and training lab
 
 ### Fieldwork annotation workspace
 
+Run `task fieldwork:local` to start the [property queue](http://127.0.0.1:3094/annotations?properties=1),
+the property API and addr on loopback. Follow the [property data guide](docs/annotation/property-data.md)
+to record assignments, observations and dated corrections across the 17 dimensions.
+The [property record](docs/design/property-api.md#read-maintained-property-data) keeps the source
+and any explicitly shared, approved check side by side. Use [Data quality](http://127.0.0.1:3094/annotations?properties=1&quality=1)
+to inspect cross-register matches and gaps. Review the aerial and model before
+[applying a correction](docs/annotation/property-data.md#check-a-roof-apply-a-correction-and-roll-it-back).
+[Model accuracy](http://127.0.0.1:3094/annotations?properties=1&benchmark=1)
+compares two releases against the same independent field measurements.
+[Team workspaces](deploy/annotation/SHARED-WORKSPACES.md) use a separate authenticated service.
+
 [Fieldwork](https://fieldwork-annotations.ben-ebsworth.workers.dev) is the general
 image and global map annotation workspace, deployed to Cloudflare with Neon
 PostgreSQL. It shares a Go/Connect API across the mobile React editor, CLI and
@@ -810,3 +908,12 @@ On a phone, expand the canvas from the item header. Use two fingers to zoom
 and pan the image without changing a mark. Open the inspector for
 labels, review notes and item navigation. Original predictions and preserved
 revisions remain read-only. Human decisions and agent assessments are separate.
+
+The [research guide](docs/roof-model-loops/README.md) covers the Melbourne
+benchmark, proposed 600-site sample, archived inputs, replay commands and the
+last recorded model decision.
+
+Scene reviewers can compare the saved ridge and valley drawing with an optical
+proposal on the original aerial. The repeatable checks cover the Cambridge model
+house, the saved roof inventory and five building uses. [Coverage, measured
+accuracy and the independent Fieldwork check](docs/roof-model-loops/README.md#roof-network-review).

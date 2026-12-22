@@ -8,7 +8,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { ArrowLeft, ArrowRight, Check, CheckCheck, ChevronDown, Circle, Crop, Download, FolderOpen, Globe2, ImagePlus, Layers3, List, LoaderCircle, MapPin, Maximize2, Minimize2, PanelRight, Plus, Redo2, RefreshCw, Save, Search, Settings2, Shapes, Tag, Trash2, Undo2, WifiOff, X } from "lucide-react";
 import { getAnnotationAdapter, getAnnotationAdapters } from "../../lib/annotations/adapters";
 import { useAnnotationImage } from "../../lib/annotations/assets";
-import { api, apiError, connectionSettings, setConnection } from "../../lib/annotations/api";
+import { hasTeamSelection, api, apiError, connectionSettings, configureLocalFieldwork, setConnection } from "../../lib/annotations/api";
 import { downloadJson, readDraft, reconcileDraft, removeDraft, writeDraft, type LocalDraft } from "../../lib/annotations/drafts";
 import { cloneItem, isDirty, LABEL_COLORS, normaliseItem, replaceVertex, STATUSES, uid, vertices, type AdapterInfo, type Geometry, type Item, type Label, type Position, type Project, type Tool } from "../../lib/annotations/model";
 import { collectQueuePage, LINK_SEEK_PAGES, mergeQueue, normaliseTag, parseQueueSearch, queueCounter, readQueueLink, sharedTags, TAG_SCAN_MAX_PAGES, writeQueueLink, type QueuePage } from "../../lib/annotations/queue";
@@ -19,9 +19,12 @@ import type { AnnotationEditorProps } from "./AnnotationCanvas";
 import GoogleSignIn from "./GoogleSignIn";
 import FieldworkLogin from "./FieldworkLogin";
 import AgentReviews from "./AgentReviews";
+import { factAdapter, factProject, suburbAdapter, suburbProject } from "../../lib/records/types";
+import PropertyDesk from "./records/PropertyDesk";
+import { AccountContext, enterWorkspace, permissions, TeamButton, Teams, type Account } from "./Teams";
 
 interface EditorSession { saved: Item; draft: Item; past: Item[]; future: Item[] }
-type ModalKind = "project" | "item" | "labels" | "connection" | null;
+type ModalKind = "teams" | "project" | "item" | "labels" | "connection" | null;
 /** The search the loaded list belongs to; Load more and Next continue it even while the search box is being edited. */
 interface LoadedQueue { key: string; projectId: string; text: string; tag: string }
 const queueKey = (projectId: string, text: string, tag: string) => JSON.stringify([projectId, text, normaliseTag(tag)]);
@@ -43,9 +46,26 @@ function ImageThumbnail({ source }: { source: Item["source"] }) {
   return <img ref={element} src={image.url} alt="" loading="lazy" />;
 }
 
-export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = {}) {
+export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: string; localPort?: string } = {}) {
+  const [propertyMode,setPropertyMode] = useState(false);
   const [wideCanvas, setWideCanvas] = useState(false);
   const inspectorScroll = useRef<HTMLDivElement>(null);
+  const [account,setAccount]=useState<Account>();
+  const teamId = account?.workspace.id;
+  const teamRole = account?.workspace.role;
+  const refreshMembers = useCallback(async () => {
+    if (!teamId || !teamRole) return;
+    const latest = await api.teams();
+    const selected = latest.teams.find(team => team.id === teamId);
+    if (!selected || selected.role !== teamRole) {
+      throw new Error("Your team role changed. Reload Fieldwork to see your current access.");
+    }
+    setAccount(current => {
+      if (current?.workspace.id !== teamId || current.workspace.role !== teamRole) return current;
+      const previous = current.data.teams.find(team => team.id === teamId);
+      return previous && previous.revision >= selected.revision ? current : {...current, data: latest};
+    });
+  }, [teamId,teamRole]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
   const [items, setItems] = useState<Item[]>([]);
@@ -111,6 +131,10 @@ export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = 
   const itemIndex = items.findIndex((entry) => entry.id === item?.id);
   if (itemIndex >= 0 && itemIndex !== listAnchor) setListAnchor(itemIndex);
   const reviewQueue = isReviewProject(projectId);
+  const access=permissions(account?.workspace.role);
+  const capture=access.edit && (access.review || !reviewQueue);
+  const writable = Boolean(capture && (access.review || !item ||
+    (["image","map"].includes(item.adapter) && item.status!=="approved" && item.status!=="rejected")));
   // The list filter (All, Needs review / Unanswered, Images, Maps) also decides which item Next opens.
   const matchesFilter = (entry: Item) => filter === "all" || (filter === "unanswered" ? entry.status === "unreviewed" : filter === "review" ? entry.status !== "approved" && entry.status !== "rejected" : (getAnnotationAdapter(entry.adapter)?.mediaKind || entry.adapter) === filter);
   // The next matching item in the loaded list after the open item (after the last list item opened, when the open item is not in the
@@ -203,9 +227,15 @@ export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = 
     try {
       // Resolve the authenticated draft workspace before loading any items.
       const info=await api.info();
+      const team=info.workspace?.teams && info.accountUid
+        ? {workspace:info.workspace,uid:info.accountUid,data:await api.teams()} : undefined;
+      if (team?.workspace.role && !team.data.teams.some(t=>t.id===team.workspace.id && t.role===team.workspace.role)) {
+        throw new ConnectError("Team access changed.",Code.PermissionDenied);
+      }
+      setAccount(team);
       const result=await api.projects();
       setProjectsLoaded(true); setAccessRequired(false);
-      const list = result.projects ?? [];
+      const list = (result.projects ?? []).filter(p => p.id !== factProject && p.id !== suburbProject);
       setProjects(list); setAdapters(info.adapters ?? []);
       const link = readQueueLink(window.location.search);
       let linked = link.project;
@@ -213,6 +243,9 @@ export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = 
         try { linked = (await api.item(link.item)).item.projectId; }
         catch { setNotice(`The linked item “${link.item}” was not found on this server.`); }
       }
+      const recordView = new URLSearchParams(window.location.search).has("properties") || linked === factProject || linked === suburbProject;
+      setPropertyMode(recordView);
+      if (recordView) return;
       const known = !!linked && list.some((entry) => entry.id === linked);
       if (linked && !known) setNotice(`The linked project “${linked}” is not available on this server${list[0] ? `; “${list[0].name}” is open instead` : ""}.`);
       const target = known ? linked : list[0]?.id;
@@ -224,7 +257,7 @@ export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = 
 
   // Begin the initial external service load after client mount.
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { configureLocalFieldwork(localPort); void refresh(); }, [refresh,localPort]);
   useEffect(() => {
     // openProject loads the first page of its search; this effect reloads the list when the title text or the tag changes,
     // including clearing them. A tag token still being typed in the box is not part of the search yet.
@@ -268,7 +301,7 @@ export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = 
   }, [dirty, drawing]);
 
   function commit(update: (draft: Item) => Item) {
-    if (saving || recovery) return;
+    if (!writable || saving || recovery) return;
     setSession((current) => {
       if (!current) return current;
       const next = update(cloneItem(current.draft));
@@ -295,7 +328,7 @@ export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = 
   // `draftOverride` lets an adapter save a document it has just committed (the session state has not
   // re-rendered yet); without it the current session draft is saved and a clean draft is a no-op success.
   const save = useCallback(async (draftOverride?: Item): Promise<boolean> => {
-    if (!session || saving || drawing || recovery) return false;
+    if (!session || !writable || saving || drawing || recovery) return false;
     const draft = draftOverride ?? session.draft;
     if (!draftOverride && !dirty) return true;
     setSaving(true); setError("");
@@ -309,9 +342,10 @@ export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = 
       setMessage("Changes saved"); return true;
     } catch (failure) { reportFailure(failure); return false; }
     finally { setSaving(false); }
-  }, [session, saving, drawing, recovery, dirty, reportFailure]);
+  }, [session, saving, drawing, recovery, dirty, reportFailure,writable]);
 
   useEffect(() => {
+    if (propertyMode) return;
     const shortcuts = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
       if (event.defaultPrevented || event.isComposing || modal || pendingNav) return;
@@ -337,7 +371,7 @@ export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = 
     };
     window.addEventListener("keydown", shortcuts);
     return () => window.removeEventListener("keydown", shortcuts);
-  }, [undo, redo, save, modal, pendingNav, saving, recovery, item, panel, wideCanvas, loading, accessRequired, drawing, viewState.sceneView]);
+  }, [propertyMode, undo, redo, save, modal, pendingNav, saving, recovery, item, panel, wideCanvas, loading, accessRequired, drawing, viewState.sceneView]);
 
   function navigate(run: () => void, label: string) {
     if (saving) return;
@@ -387,7 +421,7 @@ export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = 
   const visibleItems = items.filter(matchesFilter);
   // Tags every loaded item carries (the queue's shared set tag) say nothing on a row; the row chips leave them out.
   const commonTags = sharedTags(items);
-  const blocked = saving || !!recovery || loading || accessRequired;
+  const blocked = !writable || saving || !!recovery || loading || accessRequired;
   const editorProps: AnnotationEditorProps | undefined = item ? {
     item, labels, selectedId, activeLabelId, tool, disabled: blocked || !supported,
     onToolChange: setTool, onSelect: setSelectedId, onAdd: addGeometry, onUpdate: updateGeometry,
@@ -401,6 +435,16 @@ export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = 
     onNextItem: hasNext ? () => void openNext() : undefined,
   } : undefined;
 
+  const teamDialog=modal==="teams" && account && <Teams account={account} update={setAccount}
+    properties={propertyMode} close={()=>setModal(null)}/>;
+  if (accessRequired && hasTeamSelection() && !dirty && !drawing && !recovery) return <main className="fw-app">
+    <section className="ft-denied" role="alert"><h2>Team access unavailable</h2>
+      <p>Check your sign-in or ask the team owner to confirm your role. Your personal workspace is separate.</p>
+      <button className="fw-button fw-primary" onClick={()=>enterWorkspace("",propertyMode || new URLSearchParams(window.location.search).has("properties"))}>Open my workspace</button>
+      <button className="fw-button" disabled={loading} onClick={()=>void refresh()}>Retry</button>
+    </section>
+  </main>;
+
   // An unopened or clean signed-out workspace gets the dedicated login. An
   // expired session with a draft keeps its recovery/navigation guards available.
   if ((!session && !projectsLoaded) || (accessRequired && !dirty && !drawing && !recovery)) return <>
@@ -410,11 +454,25 @@ export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = 
     {modal === "connection" && <ConnectionDialog onClose={() => setModal(null)} onSave={() => { setModal(null); void refresh(); }} />}
   </>;
 
+  if (propertyMode) return <AccountContext.Provider value={account && {...account, refreshMembers}}>
+    <PropertyDesk teams={()=>setModal("teams")} live={!!mapHref} enabled={adapters.some(a => a.id === factAdapter)} suburbEnabled={adapters.some(a=>a.id===suburbAdapter)} reconnect={refresh}
+      settings={() => setModal("connection")} />
+    {teamDialog}
+    {modal === "connection" && <ConnectionDialog onClose={() => setModal(null)} onSave={() => { setModal(null); void refresh(); }} />}
+  </AccountContext.Provider>;
+
   return <main ref={workspace} className="fw-app" data-drawing={drawing} data-dirty={dirty}>
     <header className="fw-topbar" inert={!!panel}>
       <span className="fw-brand" aria-label="Fieldwork annotation workspace"><span className="fw-brand-mark"><Layers3 size={21} strokeWidth={1.8} /></span>Fieldwork</span>
       <div className="fw-topbar-divider" /><span className="fw-workspace-name">Annotation workspace</span>
       <div className="fw-topbar-actions">
+        <TeamButton account={account} disabled={saving} open={()=>navigate(()=>setModal("teams"),"open team workspaces")}/>
+        <a href="?properties=1" className="fw-button fw-record-link" onClick={event => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          const url=event.currentTarget.href;
+          event.preventDefault();
+          navigate(() => window.location.assign(url),"open property data");
+        }}><FolderOpen size={15}/>Property data</a>
         {mapHref && <a className="fw-button fw-quiet fw-back-map" href={mapHref} aria-label="Back to property map"
           onClick={event => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -430,9 +488,9 @@ export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = 
       {panel && <button className="fw-panel-backdrop" tabIndex={-1} aria-label="Close side panel" onClick={() => setPanel(null)} />}
       <aside className={`fw-queue ${panel === "queue" ? "is-open" : ""}`} aria-label="Project and item queue" inert={panel === "inspector"}>
         <div className="fw-project-heading"><div className="fw-overline">Project</div><button className="fw-icon-button fw-panel-close" aria-label="Close item queue" onClick={() => setPanel(null)}><X size={18} /></button></div>
-        <div className="fw-project-picker"><select aria-label="Current project" value={workspaceReady ? projectId : ""} onChange={(event) => { const id = event.target.value; navigate(() => void openProject(id), "switch projects"); }} disabled={saving || !workspaceReady}>{(!workspaceReady || !projects.length) && <option value="">{loading ? "Loading projects…" : accessRequired ? "Connection required" : projectsLoaded ? "No projects yet" : "Projects unavailable"}</option>}{workspaceReady && projects.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select><ChevronDown size={16} /><button className="fw-icon-button" aria-label="Create project" title="Create project" disabled={!workspaceReady} onClick={() => navigate(() => setModal("project"), "create a project")}><Plus size={18} /></button></div>
+        <div className="fw-project-picker"><select aria-label="Current project" value={workspaceReady ? projectId : ""} onChange={(event) => { const id = event.target.value; navigate(() => void openProject(id), "switch projects"); }} disabled={saving || !workspaceReady}>{(!workspaceReady || !projects.length) && <option value="">{loading ? "Loading projects…" : accessRequired ? "Connection required" : projectsLoaded ? "No projects yet" : "Projects unavailable"}</option>}{workspaceReady && projects.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select><ChevronDown size={16} /><button className="fw-icon-button" aria-label="Create project" title="Create project" disabled={!workspaceReady || !access.edit} onClick={() => navigate(() => setModal("project"), "create a project")}><Plus size={18} /></button></div>
         {workspaceReady && project?.description && <details className="fw-project-info"><summary>Project details</summary><p className="fw-project-description">{project.description}</p></details>}
-        <div className="fw-queue-heading"><h2>Items {workspaceReady && <span>{items.length}{cursor ? "+" : ""}</span>}</h2><button className="fw-button fw-add-button" disabled={!workspaceReady || !projectId || saving} onClick={() => navigate(() => setModal("item"), "add an item")}><Plus size={15} />Add item</button></div>
+        <div className="fw-queue-heading"><h2>Items {workspaceReady && <span>{items.length}{cursor ? "+" : ""}</span>}</h2><button className="fw-button fw-add-button" disabled={!capture || !workspaceReady || !projectId || saving} onClick={() => navigate(() => setModal("item"), "add an item")}><Plus size={15} />Add item</button></div>
         <label className="fw-search"><Search size={15} /><input placeholder="Search titles, or tag:name…" aria-label="Find an item" title="Type words from item titles. tag:name followed by a space or Enter shows only items with that tag." disabled={!workspaceReady || restoring} value={query}
           onChange={(event) => { const value = event.target.value, parsed = parseQueueSearch(value); if (!parsed.tag) { setQuery(value); return; } setTag(parsed.tag); setQuery([parsed.text, parsed.pendingTag && `tag:${parsed.pendingTag}`].filter(Boolean).join(" ") + (parsed.text && /\s$/.test(value) ? " " : "")); }}
           onKeyDown={(event) => { if (event.key !== "Enter") return; const parsed = parseQueueSearch(query, true); if (parsed.tag) { event.preventDefault(); setTag(parsed.tag); setQuery(parsed.text); } }} />{query && <button aria-label="Clear search" onClick={() => setQuery("")}><X size={14} /></button>}</label>
@@ -483,12 +541,12 @@ export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = 
           <div ref={inspectorScroll} className="fw-inspector-scroll">{Inspector ? <Inspector key={item.id} {...editorProps!} disabled={blocked || drawing}
             onSelect={id => { setSelectedId(id); setPanel(null); }} /> : <><fieldset disabled={blocked || !supported || drawing} className="fw-inspector-fields">
               {selected && <div className="fw-inspector-section fw-selection-detail"><div className="fw-selection-heading"><strong>Selected mark</strong><span>{vertices(selected.geometry).length} {selected.geometry.type === "Point" ? "point" : "vertices"}</span><button className="fw-icon-button fw-danger" title="Delete selected annotation" aria-label="Delete selected annotation" onClick={removeAnnotation}><Trash2 size={15} /></button></div><label className="fw-field">Annotation note<textarea rows={2} placeholder="Describe this mark…" value={selected.notes ?? ""} onChange={(event) => commit((draft) => ({ ...draft, annotations: draft.annotations.map((annotation) => annotation.id === selected.id ? { ...annotation, notes: event.target.value } : annotation) }))} /></label><details className="fw-coordinate-details"><summary>Edit coordinates</summary><p className="fw-field-help">{item.adapter === "image" ? "X and Y are fractions of the original image (0–1)." : "Longitude and latitude in decimal degrees."}</p><div className="fw-vertices">{vertices(selected.geometry).map((point, index) => <CoordinateRow key={`${selected.id}-${index}`} index={index} value={point} image={item.adapter === "image"} onChange={(position) => updateGeometry(selected.id, replaceVertex(selected.geometry, index, position))} />)}</div></details></div>}
-            <section className="fw-inspector-section"><div className="fw-section-heading"><h3><Tag size={15} />Labels</h3><button className="fw-text-button" onClick={() => setModal("labels")}>Manage</button></div><p className="fw-field-help">{selected ? "Label for the selected annotation." : "Choose a label for your next mark."}</p><div className="fw-label-list"><button className={`fw-label-choice ${!(selected ? selected.labelId : activeLabelId) ? "is-active" : ""}`} aria-pressed={!(selected ? selected.labelId : activeLabelId)} onClick={() => { setActiveLabelId(""); if (selected) commit((draft) => ({ ...draft, annotations: draft.annotations.map((annotation) => annotation.id === selected.id ? { ...annotation, labelId: "" } : annotation) })); }}><span className="fw-label-dot fw-unlabelled" />Unlabelled{!(selected ? selected.labelId : activeLabelId) && <Check size={15} />}</button>{labels.map((label) => <button key={label.id} className={`fw-label-choice ${(selected ? selected.labelId : activeLabelId) === label.id ? "is-active" : ""}`} aria-pressed={(selected ? selected.labelId : activeLabelId) === label.id} onClick={() => { setActiveLabelId(label.id); if (selected) commit((draft) => ({ ...draft, annotations: draft.annotations.map((annotation) => annotation.id === selected.id ? { ...annotation, labelId: label.id } : annotation) })); }}><span className="fw-label-dot" style={{ background: label.color }} />{label.name}{(selected ? selected.labelId : activeLabelId) === label.id && <Check size={15} />}</button>)}</div>{!labels.length && <button className="fw-button fw-full" onClick={() => setModal("labels")}><Plus size={14} />Create a label</button>}</section>
+            <section className="fw-inspector-section"><div className="fw-section-heading"><h3><Tag size={15} />Labels</h3><button className="fw-text-button" disabled={!access.admin} onClick={() => setModal("labels")}>Manage</button></div><p className="fw-field-help">{selected ? "Label for the selected annotation." : "Choose a label for your next mark."}</p><div className="fw-label-list"><button className={`fw-label-choice ${!(selected ? selected.labelId : activeLabelId) ? "is-active" : ""}`} aria-pressed={!(selected ? selected.labelId : activeLabelId)} onClick={() => { setActiveLabelId(""); if (selected) commit((draft) => ({ ...draft, annotations: draft.annotations.map((annotation) => annotation.id === selected.id ? { ...annotation, labelId: "" } : annotation) })); }}><span className="fw-label-dot fw-unlabelled" />Unlabelled{!(selected ? selected.labelId : activeLabelId) && <Check size={15} />}</button>{labels.map((label) => <button key={label.id} className={`fw-label-choice ${(selected ? selected.labelId : activeLabelId) === label.id ? "is-active" : ""}`} aria-pressed={(selected ? selected.labelId : activeLabelId) === label.id} onClick={() => { setActiveLabelId(label.id); if (selected) commit((draft) => ({ ...draft, annotations: draft.annotations.map((annotation) => annotation.id === selected.id ? { ...annotation, labelId: label.id } : annotation) })); }}><span className="fw-label-dot" style={{ background: label.color }} />{label.name}{(selected ? selected.labelId : activeLabelId) === label.id && <Check size={15} />}</button>)}</div>{!labels.length && access.admin && <button className="fw-button fw-full" onClick={() => setModal("labels")}><Plus size={14} />Create a label</button>}</section>
             <section className="fw-inspector-section"><div className="fw-section-heading"><h3><Shapes size={15} />Annotations <span>{item.annotations.length}</span></h3></div>{!item.annotations.length ? <p className="fw-field-help">Choose a drawing tool to add your first mark.</p> : <div className="fw-annotation-list">{item.annotations.map((annotation, index) => <button key={annotation.id} aria-pressed={selectedId === annotation.id} className={selectedId === annotation.id ? "is-active" : ""} onClick={() => { setSelectedId(annotation.id); setTool("select"); setPanel(null); }}><span className="fw-label-dot" style={{ background: labels.find((label) => label.id === annotation.labelId)?.color || "#64748b" }} /><span>{labels.find((label) => label.id === annotation.labelId)?.name || `Mark ${index + 1}`}</span><small>{annotation.geometry.type === "LineString" ? "Line" : annotation.geometry.type}</small></button>)}</div>}
               <details className="fw-coordinate-details fw-add-coordinates"><summary>Add a point by coordinates</summary><CoordinateRow index={0} value={item.adapter === "image" ? [.5, .5] : item.source.center ?? [0, 20]} image={item.adapter === "image"} add onChange={(position) => addGeometry({ type: "Point", coordinates: position })} /></details>
             </section>
             {item.crop && <section className="fw-inspector-section"><div className="fw-section-heading"><h3><Crop size={15} />Image crop</h3><button className="fw-text-button" onClick={() => commit((draft) => ({ ...draft, crop: undefined }))}>Reset crop</button></div><p className="fw-field-help">The original image and annotation coordinates are preserved.</p></section>}
-            <section className="fw-inspector-section"><div className="fw-section-heading"><h3><CheckCheck size={15} />Human review</h3></div><label className="fw-field">Status<select value={item.status} onChange={(event) => commit((draft) => ({ ...draft, status: event.target.value as Item["status"] }))}>{STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label><label className="fw-field">Review notes<textarea rows={4} placeholder="What should the next reviewer know?" value={item.notes} onChange={(event) => commit((draft) => ({ ...draft, notes: event.target.value }))} /></label><label className="fw-field">Tags<input value={item.tags.join(", ")} placeholder="Add tags, separated by commas" onChange={(event) => commit((draft) => ({ ...draft, tags: event.target.value.split(",").map((value) => value.trimStart()) }))} /><span className="fw-field-help">Separate tags with commas.</span></label></section>
+            <section className="fw-inspector-section"><div className="fw-section-heading"><h3><CheckCheck size={15} />Human review</h3></div><label className="fw-field">Status<select value={item.status} onChange={(event) => commit((draft) => ({ ...draft, status: event.target.value as Item["status"] }))}>{STATUSES.filter(status=>access.review || status.value==="unreviewed" || status.value==="in_review").map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label><label className="fw-field">Review notes<textarea rows={4} placeholder="What should the next reviewer know?" value={item.notes} onChange={(event) => commit((draft) => ({ ...draft, notes: event.target.value }))} /></label><label className="fw-field">Tags<input value={item.tags.join(", ")} placeholder="Add tags, separated by commas" onChange={(event) => commit((draft) => ({ ...draft, tags: event.target.value.split(",").map((value) => value.trimStart()) }))} /><span className="fw-field-help">Separate tags with commas.</span></label></section>
           </fieldset><section className="fw-inspector-section fw-source-details"><h3>Source</h3><p>{item.adapter === "map" ? "OpenStreetMap" : "Original image"}</p>{sourceHref && <a href={sourceHref} target="_blank" rel="noreferrer">Open source <ArrowRight size={12} /></a>}<p className="fw-field-help">{item.adapter === "map" ? "Map marks are stored as geographic coordinates." : "Image marks are stored against the original image dimensions."}</p></section></>}
             <AgentReviews item={item} annotationId={selectedId || undefined} />
           </div>
@@ -497,6 +555,7 @@ export default function AnnotationWorkspace({ mapHref }: { mapHref?: string } = 
         </> : <div className="fw-inspector-empty"><Shapes size={28} strokeWidth={1.3} /><p>Select an item to inspect its annotations and review notes.</p></div>}
       </aside>
     </div>
+    {teamDialog}
     {modal === "project" && <ProjectDialog onClose={() => setModal(null)} onCreate={async (name, description) => { const response = await api.saveProject({ name, description }); setProjects((current) => [...current, response.project]); setModal(null); await openProject(response.project.id); }} />}
     {modal === "item" && <ItemDialog projectId={projectId} adapters={adapters} onClose={() => setModal(null)} onCreate={async (document) => { const response = await api.saveItem(document, 0); setItems((current) => [...current, response.item]); setModal(null); await openItem(response.item.id); }} />}
     {modal === "labels" && <LabelsDialog labels={labels} projectId={projectId} onClose={() => setModal(null)} onSaved={(label) => setLabels((current) => current.some((entry) => entry.id === label.id) ? current.map((entry) => entry.id === label.id ? label : entry) : [...current, label])} onDeleted={(id) => { setLabels((current) => current.filter((entry) => entry.id !== id)); if (activeLabelId === id) setActiveLabelId(""); }} />}

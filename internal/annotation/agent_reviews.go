@@ -53,6 +53,9 @@ func reviewSubject(item Item, annotationID string) (Object, error) {
 		return nil, invalid("annotationId must name an existing annotation in this item")
 	}
 	subject := Object{"adapter": item.Adapter, "source": item.Source, "title": item.Title, "annotations": marks, "crop": item.Crop}
+	if isFact(item.Adapter) {
+		subject["reading"] = item.Metadata
+	}
 	if annotationID == "" {
 		subject["notes"] = item.Notes
 	}

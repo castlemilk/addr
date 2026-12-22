@@ -17,6 +17,7 @@
     "@connectrpc/connect-web": "^1.6.1",
     "@tanstack/react-table": "^8.21.3",
     "firebase": "^13.0.0",
+    "geos-wasm": "3.1.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.43.0",
     "maplibre-gl": "^6.9.0",
@@ -27,6 +28,8 @@
     "three": "^0.186.0"
   },
   "devDependencies": {
+    "@bufbuild/protoc-gen-es": "1.10.0",
+    "@connectrpc/protoc-gen-connect-es": "1.6.1",
     "@modelcontextprotocol/ext-apps": "^1.7.5",
     "@modelcontextprotocol/sdk": "^1.31.0",
     "@openai/mcp-extensions": "^0.1.0",
@@ -37,9 +40,11 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.186.0",
+    "cheerio": "^1.2.0",
     "esbuild": "^0.25.12",
     "eslint": "^9",
     "eslint-config-next": "16.3.4",
+    "fflate": "0.8.3",
     "puppeteer-core": "^25.10.0",
     "tailwindcss": "^4",
     "typescript": "^5",

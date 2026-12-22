@@ -1,0 +1,91 @@
+.mode, .dates {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  background: #eef3f1;
+  border-radius: 9px;
+}
+.mode button, .dates button {
+  flex: 1;
+  justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #3d5a59;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.mode button[aria-pressed=true], .dates button[aria-pressed=true] {
+  background: white;
+  color: #005f53;
+  box-shadow: 0 1px 4px #254e4827;
+}
+.study { font-size: 14px; font-variant-numeric: tabular-nums; container-type: inline-size; }
+.study .controls { display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: space-between; align-items: center; margin: 12px 0 2px; }
+.study .controls label { margin-top: 0; font-size: 13px; cursor: pointer; min-height: 32px; }
+.study .controls button { font-size: 13px; min-height: 32px; padding: 5px 11px; }
+.study svg[role=img] { height: clamp(105px,34cqi,160px); }
+.threshold { display: flex; gap: 5px; margin: -2px 0 14px; text-align: center; }
+.threshold span { flex: 1; padding: 7px 3px; border-bottom: 2px solid var(--line); font-size: 12px; color: var(--muted); }
+.threshold b { display: block; font-size: 13px; color: var(--ink); }
+.threshold [aria-current] { border-color: var(--accent); background: #edf6f2; color: var(--accent); }
+.study .focus { padding: 13px 14px; background: #f1f6f3; border-radius: 9px; }
+.study .focus h3 { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; margin: 0; align-items: baseline; }
+.study .focus h3 span { font-size: 13px; font-weight: 530; letter-spacing: 0; }
+.study .focus p { margin: 3px 0 7px; }
+.study .focus small { margin-top: 7px; line-height: 1.4; }
+.bar { display: grid; align-items: center; grid-template-columns: 45px 1fr 40px; gap: 9px; font-size: 13px; line-height: 1.8; }
+.bar span { position: relative; height: 7px; border-radius: 3px; overflow: hidden; background: #dce6e2; }
+.bar i { position: absolute; inset: 0; background: #a1c7c0; }
+.bar i:last-child { background: #117a70; }
+.bar b { font-weight: 575; text-align: right; }
+.table { width: 100%; border-collapse: collapse; margin: 16px 0 10px; font-size: 13px; text-align: right; }
+.table caption { text-align: left; font-size: 14px; font-weight: 595; padding-bottom: 4px; }
+.table tbody tr { border-top: 1px solid var(--line); cursor: pointer; }
+.table tbody tr:hover { background: #f5f8f6; }
+.table tr[aria-current=true] { background: #e1f2ec; box-shadow: inset 3px 0 var(--accent); }
+.table :is(th, td) { padding: 0 4px; text-align: right; }
+.table th:first-child { text-align: left; padding-left: 7px; }
+.table th { font-weight: 560; }
+.table td:last-child { font-weight: 600; }
+.study .table button { padding: 0; font-size: inherit; gap: 3px; min-height: 36px; }
+.table tbody i { width: 10px; height: 10px; display: block; border-radius: 3px; margin-right: 3px; }
+.compareTop { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 6px 0; gap: 6px; }
+.compareTop button { min-height: 40px; }
+.rows a {
+  display: flex; gap: 10px; align-items: center; border-top: 1px solid var(--line);
+  padding: 10px 0; font-size: 14px; font-weight: 560;
+}
+.rows a:hover { background: #f5f9f6; }
+.rows a > svg { flex-shrink: 0; }
+.rows a > span { flex: 1; }
+.rows a > strong { text-align: right; white-space: nowrap; }
+.rows small { margin-top: 3px; }
+.rows b { color: #8a551f; }
+@container (max-width: 375px) {
+  .rows a { font-size: 13px; gap: 7px; }
+  .rows a svg:first-child { width: 46px; }
+}
+@container (min-width: 704px) {
+  .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px,5cqi,65px); align-items: start; }
+  .study svg[role=img] { height: 174px; }
+  .study .focus { padding: 19px 20px; }
+  .study .focus p { margin: 6px 0 12px; }
+  .study .focus small { margin-top: 12px; }
+  .study .bar { line-height: 2.2; }
+  .study .controls { margin-top: 18px; }
+}
+@container (max-width: 312px) {
+  .study .controls { gap: 4px; }
+  .study .controls label { font-size: 12px; gap: 5px; }
+  .study .controls button { padding-inline: 6px; font-size: 12px; }
+  .study .dates { gap: 0; }
+  .table { font-size: 12px; }
+  .table :is(th, td) { padding-inline: 1px; }
+  .table tbody i { margin-right: 1px; }
+  .study .table button { gap: 1px; }
+}

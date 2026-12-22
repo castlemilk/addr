@@ -36,6 +36,15 @@ const (
 	// AnnotationServiceGetInfoProcedure is the fully-qualified name of the AnnotationService's GetInfo
 	// RPC.
 	AnnotationServiceGetInfoProcedure = "/annotation.v1.AnnotationService/GetInfo"
+	// AnnotationServiceListTeamsProcedure is the fully-qualified name of the AnnotationService's
+	// ListTeams RPC.
+	AnnotationServiceListTeamsProcedure = "/annotation.v1.AnnotationService/ListTeams"
+	// AnnotationServiceCreateTeamProcedure is the fully-qualified name of the AnnotationService's
+	// CreateTeam RPC.
+	AnnotationServiceCreateTeamProcedure = "/annotation.v1.AnnotationService/CreateTeam"
+	// AnnotationServiceSetTeamMemberProcedure is the fully-qualified name of the AnnotationService's
+	// SetTeamMember RPC.
+	AnnotationServiceSetTeamMemberProcedure = "/annotation.v1.AnnotationService/SetTeamMember"
 	// AnnotationServiceListProjectsProcedure is the fully-qualified name of the AnnotationService's
 	// ListProjects RPC.
 	AnnotationServiceListProjectsProcedure = "/annotation.v1.AnnotationService/ListProjects"
@@ -84,6 +93,21 @@ type AnnotationServiceClient interface {
 	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	GetInfo(context.Context, *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error)
+	// Authenticated Fieldwork team management. Excluded from MCP grants.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	ListTeams(context.Context, *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error)
+	// Authenticated Fieldwork team management. Excluded from MCP grants.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	CreateTeam(context.Context, *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error)
+	// Authenticated Fieldwork team management. Excluded from MCP grants.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	SetTeamMember(context.Context, *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error)
 	// The shared JSON adapter envelope is intentional across this service.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
@@ -166,6 +190,24 @@ func NewAnnotationServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			httpClient,
 			baseURL+AnnotationServiceGetInfoProcedure,
 			connect.WithSchema(annotationServiceMethods.ByName("GetInfo")),
+			connect.WithClientOptions(opts...),
+		),
+		listTeams: connect.NewClient[v1.APIRequest, v1.APIResponse](
+			httpClient,
+			baseURL+AnnotationServiceListTeamsProcedure,
+			connect.WithSchema(annotationServiceMethods.ByName("ListTeams")),
+			connect.WithClientOptions(opts...),
+		),
+		createTeam: connect.NewClient[v1.APIRequest, v1.APIResponse](
+			httpClient,
+			baseURL+AnnotationServiceCreateTeamProcedure,
+			connect.WithSchema(annotationServiceMethods.ByName("CreateTeam")),
+			connect.WithClientOptions(opts...),
+		),
+		setTeamMember: connect.NewClient[v1.APIRequest, v1.APIResponse](
+			httpClient,
+			baseURL+AnnotationServiceSetTeamMemberProcedure,
+			connect.WithSchema(annotationServiceMethods.ByName("SetTeamMember")),
 			connect.WithClientOptions(opts...),
 		),
 		listProjects: connect.NewClient[v1.APIRequest, v1.APIResponse](
@@ -252,6 +294,9 @@ func NewAnnotationServiceClient(httpClient connect.HTTPClient, baseURL string, o
 // annotationServiceClient implements AnnotationServiceClient.
 type annotationServiceClient struct {
 	getInfo          *connect.Client[v1.APIRequest, v1.APIResponse]
+	listTeams        *connect.Client[v1.APIRequest, v1.APIResponse]
+	createTeam       *connect.Client[v1.APIRequest, v1.APIResponse]
+	setTeamMember    *connect.Client[v1.APIRequest, v1.APIResponse]
 	listProjects     *connect.Client[v1.APIRequest, v1.APIResponse]
 	saveProject      *connect.Client[v1.APIRequest, v1.APIResponse]
 	listItems        *connect.Client[v1.APIRequest, v1.APIResponse]
@@ -270,6 +315,21 @@ type annotationServiceClient struct {
 // GetInfo calls annotation.v1.AnnotationService.GetInfo.
 func (c *annotationServiceClient) GetInfo(ctx context.Context, req *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error) {
 	return c.getInfo.CallUnary(ctx, req)
+}
+
+// ListTeams calls annotation.v1.AnnotationService.ListTeams.
+func (c *annotationServiceClient) ListTeams(ctx context.Context, req *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error) {
+	return c.listTeams.CallUnary(ctx, req)
+}
+
+// CreateTeam calls annotation.v1.AnnotationService.CreateTeam.
+func (c *annotationServiceClient) CreateTeam(ctx context.Context, req *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error) {
+	return c.createTeam.CallUnary(ctx, req)
+}
+
+// SetTeamMember calls annotation.v1.AnnotationService.SetTeamMember.
+func (c *annotationServiceClient) SetTeamMember(ctx context.Context, req *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error) {
+	return c.setTeamMember.CallUnary(ctx, req)
 }
 
 // ListProjects calls annotation.v1.AnnotationService.ListProjects.
@@ -344,6 +404,21 @@ type AnnotationServiceHandler interface {
 	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	GetInfo(context.Context, *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error)
+	// Authenticated Fieldwork team management. Excluded from MCP grants.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	ListTeams(context.Context, *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error)
+	// Authenticated Fieldwork team management. Excluded from MCP grants.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	CreateTeam(context.Context, *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error)
+	// Authenticated Fieldwork team management. Excluded from MCP grants.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	SetTeamMember(context.Context, *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error)
 	// The shared JSON adapter envelope is intentional across this service.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
@@ -422,6 +497,24 @@ func NewAnnotationServiceHandler(svc AnnotationServiceHandler, opts ...connect.H
 		AnnotationServiceGetInfoProcedure,
 		svc.GetInfo,
 		connect.WithSchema(annotationServiceMethods.ByName("GetInfo")),
+		connect.WithHandlerOptions(opts...),
+	)
+	annotationServiceListTeamsHandler := connect.NewUnaryHandler(
+		AnnotationServiceListTeamsProcedure,
+		svc.ListTeams,
+		connect.WithSchema(annotationServiceMethods.ByName("ListTeams")),
+		connect.WithHandlerOptions(opts...),
+	)
+	annotationServiceCreateTeamHandler := connect.NewUnaryHandler(
+		AnnotationServiceCreateTeamProcedure,
+		svc.CreateTeam,
+		connect.WithSchema(annotationServiceMethods.ByName("CreateTeam")),
+		connect.WithHandlerOptions(opts...),
+	)
+	annotationServiceSetTeamMemberHandler := connect.NewUnaryHandler(
+		AnnotationServiceSetTeamMemberProcedure,
+		svc.SetTeamMember,
+		connect.WithSchema(annotationServiceMethods.ByName("SetTeamMember")),
 		connect.WithHandlerOptions(opts...),
 	)
 	annotationServiceListProjectsHandler := connect.NewUnaryHandler(
@@ -506,6 +599,12 @@ func NewAnnotationServiceHandler(svc AnnotationServiceHandler, opts ...connect.H
 		switch r.URL.Path {
 		case AnnotationServiceGetInfoProcedure:
 			annotationServiceGetInfoHandler.ServeHTTP(w, r)
+		case AnnotationServiceListTeamsProcedure:
+			annotationServiceListTeamsHandler.ServeHTTP(w, r)
+		case AnnotationServiceCreateTeamProcedure:
+			annotationServiceCreateTeamHandler.ServeHTTP(w, r)
+		case AnnotationServiceSetTeamMemberProcedure:
+			annotationServiceSetTeamMemberHandler.ServeHTTP(w, r)
 		case AnnotationServiceListProjectsProcedure:
 			annotationServiceListProjectsHandler.ServeHTTP(w, r)
 		case AnnotationServiceSaveProjectProcedure:
@@ -543,6 +642,18 @@ type UnimplementedAnnotationServiceHandler struct{}
 
 func (UnimplementedAnnotationServiceHandler) GetInfo(context.Context, *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("annotation.v1.AnnotationService.GetInfo is not implemented"))
+}
+
+func (UnimplementedAnnotationServiceHandler) ListTeams(context.Context, *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("annotation.v1.AnnotationService.ListTeams is not implemented"))
+}
+
+func (UnimplementedAnnotationServiceHandler) CreateTeam(context.Context, *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("annotation.v1.AnnotationService.CreateTeam is not implemented"))
+}
+
+func (UnimplementedAnnotationServiceHandler) SetTeamMember(context.Context, *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("annotation.v1.AnnotationService.SetTeamMember is not implemented"))
 }
 
 func (UnimplementedAnnotationServiceHandler) ListProjects(context.Context, *connect.Request[v1.APIRequest]) (*connect.Response[v1.APIResponse], error) {

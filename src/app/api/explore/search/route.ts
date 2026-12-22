@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { addressSuggestions } from "@/lib/address-catalogue";
+import { globalSuggestions } from "@/lib/suburbs/lookup";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,6 @@ export function GET(request: NextRequest) {
   const point = params.has("lat") || params.has("lon")
     ? { lat:Number(params.get("lat")?.trim() || NaN),lon:Number(params.get("lon")?.trim() || NaN) } : undefined;
   if (point && !(Math.abs(point.lat)<=85 && Math.abs(point.lon)<=180)) return send([],400);
-  try { return send(addressSuggestions(query,point)); }
+  try { return send(globalSuggestions(query,point)); }
   catch { return send([],503); }
 }

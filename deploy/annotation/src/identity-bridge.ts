@@ -26,6 +26,9 @@ export async function signBackendRequest(
     encoder = new TextEncoder();
   const claims = {
     ...identity,
+    // This is a selection only. The backend resolves current membership and
+    // refuses any change to the signed selection before opening a namespace.
+    team: request.headers.get("X-Fieldwork-Team") || "",
     method: request.method,
     uri: url.pathname + url.search,
     bodySha256: hex(await crypto.subtle.digest("SHA-256", body)),

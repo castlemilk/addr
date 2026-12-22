@@ -41,6 +41,10 @@ export interface AnnotationEditorProps {
   onViewStateChange?: (state: Record<string, unknown>) => void;
   readOnly?: boolean;
   showAnnotationLabels?: boolean;
+  /** A read-only reference on the normalised image. Never added to the item. */
+  imageGuide?: { target: Position; from?: Position; color: string };
+  /** The host may provide coordinate fields in a different projection. */
+  showPointEditor?: boolean;
   /** A scene can suspend review actions during a clean-image comparison. */
   markVisibility?: [boolean, (visible: boolean) => void];
   /** The last server copy of the item; adapters compare it with `item` to know what is unsaved. */
@@ -56,7 +60,7 @@ const VERTEX_DRAG_PX = 3;
 /** Edges shorter than this on screen get no "add point" handle (it would sit on top of the two point handles). */
 const EDGE_HANDLE_MIN_PX = 28;
 
-export default function AnnotationCanvas({ item, labels, selectedId, activeLabelId, tool, disabled, onToolChange, onSelect, onAdd, onUpdate, onCrop, onMapView, onPendingChange, allowedTools, readOnly, markVisibility, showAnnotationLabels = true }: AnnotationEditorProps) {
+export default function AnnotationCanvas({ item, labels, selectedId, activeLabelId, tool, disabled, onToolChange, onSelect, onAdd, onUpdate, onCrop, onMapView, onPendingChange, allowedTools, readOnly, markVisibility, showAnnotationLabels = true, imageGuide, showPointEditor = true }: AnnotationEditorProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -417,6 +421,8 @@ export default function AnnotationCanvas({ item, labels, selectedId, activeLabel
   const canFinish = tool === "line" ? points.length >= 2 : tool === "polygon" ? points.length >= 3 : false;
   const hint = !showMarks ? "Outlines hidden. Show annotations to edit." : readOnly ? "Read-only source. Select a mark or inspect the image."
     : tool === "pan" ? "Drag to explore. Pinch or scroll to zoom."
+    : tool === "select" && (selected?.geometry.type === "Point" || allowedTools?.every(t => t === "point" || t === "pan" || t === "select"))
+      ? "Select a point and drag it to move it."
     : tool === "select" ? "Drag a point to edit. Drag + to add a point. Shift-drag + to move an edge."
       : tool === "point" ? "Tap the canvas to place a point."
         : tool === "rectangle" || tool === "crop" ? "Drag a box, or tap two opposite corners."
@@ -425,7 +431,9 @@ export default function AnnotationCanvas({ item, labels, selectedId, activeLabel
   const availableTools = TOOLS.filter(entry => (!isMap || entry.id !== "crop") && (!allowedTools || allowedTools.includes(entry.id)));
   const zoomLabel = isMap ? `z${map?.getZoom() ?? item.source.zoom ?? 3}` : `${Math.round(100 * baseView.width / imageView.width)}%`;
   const changing = Boolean(boxStart || panStart || vertexDrag);
-  const activePoint = selected && showMarks && vertex?.id === selected.id && !readOnly && !disabled
+  const target = !isMap && imageGuide && imageState === "ready" ? project(imageGuide.target) : undefined;
+  const from = target && imageGuide?.from && showMarks && !vertexDrag ? project(imageGuide.from) : undefined;
+  const activePoint = showPointEditor && selected && showMarks && vertex?.id === selected.id && !readOnly && !disabled
     && tool === "select" && vertices(selected.geometry)[vertex.index] ? vertex.index : null;
 
   return <div className="fw-canvas-wrap" onKeyDown={event => {
@@ -519,6 +527,13 @@ export default function AnnotationCanvas({ item, labels, selectedId, activeLabel
           {!isMap && <defs><clipPath id={`fw-image-clip-${item.id}`}><rect x={imageCrop ? baseView.x : 0} y={imageCrop ? baseView.y : 0} width={imageCrop ? baseView.width : imageSize.width} height={imageCrop ? baseView.height : imageSize.height} /></clipPath></defs>}
           <g clipPath={imageCrop && !isMap ? `url(#fw-image-clip-${item.id})` : undefined}>
           {!isMap && imageState === "ready" && <image href={image.url} width={imageSize.width} height={imageSize.height} preserveAspectRatio="none" />}
+          {target && imageGuide && <g pointerEvents="none" aria-hidden="true" stroke="white">
+            {from && <g transform={`translate(${target[0]} ${target[1]})`}>
+              <line x2={from[0]-target[0]} y2={from[1]-target[1]} strokeWidth={4*scale} />
+              <line x2={from[0]-target[0]} y2={from[1]-target[1]} stroke="#233e4a" strokeWidth={2*scale} strokeDasharray={`${5*scale} ${4*scale}`} />
+            </g>}
+            <circle cx={target[0]} cy={target[1]} r={5.5*scale} fill={imageGuide.color} strokeWidth={2*scale} />
+          </g>}
           {(isMap ? !!map : imageState === "ready") && showMarks && visibleMarks.map(annotation => {
             const geometry = vertexDrag?.id === annotation.id ? vertexDrag.geometry : annotation.geometry;
             const label = labels.find((entry) => entry.id === annotation.labelId);

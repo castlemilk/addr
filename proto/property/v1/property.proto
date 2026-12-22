@@ -1,0 +1,804 @@
+syntax = "proto3";
+
+package property.v1;
+
+import "buf/validate/validate.proto";
+import "gnostic/openapi/v3/annotations.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/struct.proto";
+import "property/v1/design.proto";
+import "property/v1/evidence.proto";
+import "property/v1/ground_section.proto";
+import "property/v1/metadata.proto";
+import "property/v1/rainfall.proto";
+import "property/v1/record.proto";
+import "property/v1/scenarios.proto";
+import "property/v1/sites.proto";
+import "property/v1/station_wind.proto";
+import "property/v1/suburbs.proto";
+
+option go_package = "github.com/benebsworth/addr/gen/go/property/v1;propertyv1";
+option (gnostic.openapi.v3.document) = {
+  info: {
+    title: "addr property intelligence"
+    version: "1.8.0"
+    description: "Search ABS localities and installed address registers. Carry the returned UUID into property, GeoJSON, 3D, terrain and scenario requests. Missing evidence is unknown. Scenarios estimate geometric effects only. Errors use google.rpc.Status with HTTP 400 for invalid queries, 404 for unknown records, 422 for insufficient evidence and 503 for an unavailable reader."
+  }
+};
+
+// Read the same property evidence used by addr Explorer and 3D Studio.
+service PropertyService {
+  option (mcp) = {
+    server: "addr-properties"
+    transport: "stdio"
+    guide: "https://github.com/castlemilk/addr/blob/main/docs/design/property-api.md"
+  };
+  option (conventions) = {
+    coordinates: "WGS84 longitude, latitude. Local grids use metres east and north of origin."
+    height: "Ground in metres above Australian Height Datum (AHD). Object heights in metres above their base."
+    grid: "North-up, row-major from the north-west corner. Cell centres are offset by half a step. Null is masked."
+    missing: "Missing data is unknown. Empty feature lists alone cannot establish absence."
+    scenarios: "Exploratory geometry only. No flood, temperature or wind forecasts."
+  };
+
+  rpc GetCatalog(GetCatalogRequest) returns (GetCatalogResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "catalog"
+      summary: "Browse property operations, layers, metrics and examples"
+      tags: "Discovery"
+    };
+  }
+
+  rpc GetOpenApi(GetOpenApiRequest) returns (GetOpenApiResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http) = {
+      get: "/api/v1/openapi.json"
+      response_body: "document"
+    };
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "openapi"
+      summary: "Read the generated OpenAPI document"
+      tags: "Discovery"
+    };
+  }
+
+  rpc SearchSuburbs(SearchSuburbsRequest) returns (SearchSuburbsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/suburbs";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "suburbs"
+      summary: "Find localities by name, state, postcode, map extent and evidence"
+      tags: "Suburbs"
+    };
+  }
+
+  rpc GetSuburbProfile(GetSuburbProfileRequest) returns (GetSuburbProfileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/suburbs/{sal}";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "suburbProfile"
+      summary: "Read demographics, planning, amenities, hazards and official market history"
+      tags: "Suburbs"
+    };
+  }
+
+  rpc GetSuburbBoundary(GetSuburbBoundaryRequest) returns (GetSuburbBoundaryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/suburbs/{sal}/boundary";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "suburbBoundary"
+      summary: "Read a preview or detailed ABS locality boundary"
+      tags: "Suburbs"
+    };
+  }
+
+  rpc ListSuburbProperties(ListSuburbPropertiesRequest) returns (ListSuburbPropertiesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/suburbs/{sal}/properties";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "suburbProperties"
+      summary: "Browse installed streets, parcels and exact units in a locality"
+      tags: "Suburbs"
+    };
+  }
+
+  rpc CompareSuburbs(CompareSuburbsRequest) returns (CompareSuburbsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/compare/suburbs";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "compareSuburbs"
+      summary: "Compare two to six localities from the same snapshot"
+      tags: "Suburbs"
+    };
+  }
+
+  rpc GetPropertyComparables(GetPropertyComparablesRequest) returns (GetPropertyComparablesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}/comparables";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "comparables"
+      summary: "Read permitted dated sales and matching criteria"
+      tags: "Valuation"
+    };
+  }
+
+  rpc GetPropertyValuation(GetPropertyValuationRequest) returns (GetPropertyValuationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}/valuation";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "valuation"
+      summary: "Check indicative value evidence and independent validation"
+      tags: "Valuation"
+    };
+  }
+
+  rpc SearchProperties(SearchPropertiesRequest) returns (SearchPropertiesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/search";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "search"
+      summary: "Search the address registers"
+      description: "Select a UUID from the results. Supply both lat and lon to rank by proximity. When several records share a label, inspect preview.pinCheck where available before choosing one. Proximity alone cannot resolve an address."
+      tags: "Properties"
+    };
+  }
+  rpc CompareProperties(ComparePropertiesRequest) returns (ComparePropertiesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/compare";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "compare"
+      summary: "Rank addresses or sites by a measured property value"
+      tags: "Properties"
+    };
+  }
+
+  rpc QuerySites(QuerySitesRequest) returns (QuerySitesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/sites";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "sites"
+      summary: "Select sites by area, heat, drainage, planning, terrain, building, street or photo coverage"
+      description: "Select by positive area. Return whole-site measurements, linked addresses and dissolved totals over the selection. Set heatScope=all for the 2018 urban heat layer. minHeatC and blockTreesBelow use the displayed pin's mesh block. canopyBelow uses the lot estimate. heatScope=multiple or partial tests whole lots. Pin heatIndex.version as heatVersion when paging. Use overview=map to draw heatBlocks. Choose a mapped code from planning.options. Each planningMatch measures the whole site. Study filters require the optional private local release. With minPhotoPercent require two verified photo dates. Use 0 for any shared pixels or 100 for full overlap. Check litM2 for the area suitable for comparison. Use photoReview=flagged for visible differences or filter by current roof, canopy, paving or other outlines. These are appearance checks only. Verify the representative address with GetProperty and includeHistory. Pin photoArchive.version as photoVersion on later pages. With the optional local utility snapshot, use sewerReview to find sites by sewer level check. Inspect the first matching record in GetSiteDesign. Pin sewerArchive.version as sewerVersion on later pages. Flags cannot establish asset condition or depth. Use utilityLayer from utilityIndex.options for a mapped line crossing and utilityInset for the optional 2 m inset test. Pin utilityIndex.sha256 as utilityDigest when paging. Choose catchmentCode from drainageIndex.catchments on the map. Use catchmentSplit for sites spanning several catchments or waterLayer with maxWaterDistanceM for nearby features. Pin drainageIndex.version as drainageVersion. For the separate public Vicmap Hydro map, use hydroLayer with maxHydroDistanceM. Pin hydroIndex.version as hydroVersion. Set hydroLayer=waterbodies to include the area of mapped water inside each site. Zero distance includes edge contact. Distances use the whole site and cannot establish a connection or flood risk. Check the title and provider before relying on a record."
+      tags: "Sites"
+    };
+  }
+
+  rpc GetSiteAssessment(GetSiteAssessmentRequest) returns (GetSiteAssessmentResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}/assessment";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "assessment"
+      summary: "Compare mapped controls, available study extents, supported footprints and street evidence"
+      description: "Uses the exact district outline. When installed, heatIndex and site.heat report a historical surface difference at the selected address’s block and suburb. Check pinStatus and lot coverage separately. These figures cannot give a temperature at the house. Intersections are independent of hypothetical water levels. A missing match cannot establish flood safety."
+      tags: "Sites"
+    };
+  }
+
+  rpc GetRainfall(GetRainfallRequest) returns (GetRainfallResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}/rainfall";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "rainfall"
+      summary: "Compare rain, creek levels and flow at local gauges"
+      description: "Compare nearby stations on a date ending at 09:00 AEST. Hourly rain, sampled levels and optional mean discharge in m³/s describe the gauge. Check flow.status and hours[].flow before using a mean. Flow is versioned separately and never drives site runoff. Use hours[].rainRecord to apply a checked cumulative depth to a site design. Set includePeaks for station highs and annual coverage. Review status, time bounds and source qualifiers before use."
+      tags: "Sites"
+    };
+  }
+
+  rpc GetStationWind(GetStationWindRequest) returns (GetStationWindResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}/station-wind";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "stationWind"
+      summary: "Compare observed wind directions and air temperatures at nearby stations"
+      description: "Filter the 2020–24 sample by Melbourne clock hour, season, year or minimum air temperature at each station. Alternatively pass rainDate within rainPeriods for the observations bracketing each hour of a gauge day. GetRainfall with includeMonth shows the overlapping weatherPeriods. Count calm winds in the denominator. Check simultaneous directional reports before comparing stations. Use a sector bearing with ExploreWind to test sightlines. Station measurements cannot establish weather or wind speed at an address."
+      tags: "Sites"
+    };
+  }
+
+  rpc GetSiteDesign(GetSiteDesignRequest) returns (GetSiteDesignResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}/design";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "design"
+      summary: "Compare a sketch with planning controls, setbacks, rainfall and shade"
+      description: "Inspect planning controls, dated parcel evidence, flood studies and available utility records. Set waterContext to summary or map for whole-site drainage catchments and nearby mapped features on the local extract. Set waterContext=hydro for public Vicmap Hydro records within 150 m of the lot. Pin hydroVersion from QuerySites. Read water.hydroArea and water.hydroOutline for the combined footprint of mapped water on site. Overlapping areas count once. No water depth or flood risk is inferred. Compare personal setbacks and optional exclusions with a proposed footprint. No planning rules or legal boundaries are inferred. Compare covered area, shade and a rainfall balance. Use rainMm for a manual total or rainRecord from GetRainfall for a checked gauge observation. Choose where new roof overflow reaches the ground with outletPercent. Supply surfacePolygon, surfaceType and surfaceRetentionMm together to compare direct rain retention on permeable paving or a rain garden. Existing buildings and the proposed roof are excluded. Set includeCells to request the flow and proposal shade maps with their area mask and geographic frame. Optional local records are incomplete. Sewer level checks flag inconsistent fields and differences from historical ground under an unverified datum assumption. Depths, connections and pipe capacity are unknown. This is an exploratory surface model."
+      tags: "Sites"
+    };
+  }
+
+  rpc GetProperty(GetPropertyRequest) returns (GetPropertyResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "property"
+      summary: "Read a property, its evidence, profiles and links"
+      description: "Where installed, surroundings.nearestTransport reports the closest road casement, trail, named road and unnamed road at this pin. serviceAreas reports approximate electricity and water jurisdictions at and around the address pin. Retain gaps and overlapping roles. Set includeHistory for an optional comparison of two registered aerial acquisitions, with their overlap, lighting exclusions and review locations. These are differences in appearance only. Existing outlines, dates of construction and review decisions stay unchanged."
+      tags: "Properties"
+    };
+  }
+
+  rpc QueryPropertyQuality(QueryPropertyQualityRequest) returns (QueryPropertyQualityResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/quality";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "propertyQuality"
+      summary: "Inspect address coverage, source disagreements and unusual values"
+      description: "Use an installed suburb and one metric ID from the catalogue. The local and district registers are grouped only for exact, active matches on the same lot. Counts cover the entire suburb before filtering. Pin version between pages. These are source checks. Private assignments, approvals and draft evidence stay in Fieldwork."
+      tags: "Properties"
+    };
+  }
+
+  rpc ListMeasurementAreas(ListMeasurementAreasRequest) returns (ListMeasurementAreasResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/measurement-areas";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "measurementAreas"
+      summary: "List suburbs and available field measurements"
+      description: "Count distinct mapped outlines with a numeric source reading in each suburb. Repeated units and register aliases count once. Use QueryMeasurementSites to check identity and sampling criteria before choosing visits."
+      tags: "Properties"
+    };
+  }
+
+  rpc QueryMeasurementSites(QueryMeasurementSitesRequest) returns (QueryMeasurementSitesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/measurement-sites";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "measurementSites"
+      summary: "Choose distinct lots for independent field measurements"
+      description: "Select candidates for a site-level measurement without returning estimates. Each physical outline appears once. Pages interleave shared lots, incomplete roof mapping and two slope bands. Keep the version when paging and exclude previous work locally using members. This request reads source registers only. It creates no assignments and cannot establish site access or independence from training."
+      tags: "Properties"
+    };
+  }
+
+  rpc GetPropertyRecord(GetPropertyRecordRequest) returns (GetPropertyRecordResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}/record";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "propertyRecord"
+      summary: "Read property measurements and explicitly shared Fieldwork observations"
+      description: "Select a dimension, inspect the original reading and compare any human-reviewed value tied to exactly the same source. The original remains available. An applied correction is a separate, reversible value. A matching roof height can update the model. Use identity.peer to compare the other source. Use version and page.nextOffset together when paging."
+      tags: "Properties"
+    };
+  }
+
+  rpc GetPropertyLayer(GetPropertyLayerRequest) returns (GetPropertyLayerResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}/layers/{layer}";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "layer"
+      summary: "Read a GeoJSON layer"
+      tags: "Properties"
+      description: "WGS84 longitude and latitude. Whole features may extend beyond the selected lot. The providers layer shows the service areas near the address and where the pin falls. Map edges are clipping limits. The areas cannot establish asset positions or connections. The stormwater layer returns whole City of Melbourne pit and drain features within 60 m of a registered address pin. Distances and source references cannot establish flow or connections. The surroundings layer returns whole approved ground parcel polygons, road casements and transport lines within 120 m of a covered pin in inner Melbourne or the Mooroolbark district. A spatial match does not assign a parcel to an address. For consistent exports, send layerVersion from the first page with each page.nextOffset. If the layer changes, discard earlier pages and restart."
+      responses: {
+        response_or_reference: {
+          name: "200"
+          value: {
+            response: {
+              description: "Paged GeoJSON FeatureCollection"
+              content: {
+                additional_properties: {
+                  name: "application/geo+json"
+                  value: {
+                    schema: {
+                      reference: {_ref: "#/components/schemas/property.v1.GetPropertyLayerResponse"}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    };
+  }
+
+  rpc GetPropertyModel(GetPropertyModelRequest) returns (GetPropertyModelResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}/model";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "model"
+      summary: "Read the selected 3D building with optional roof rainfall and sunlight by facet"
+      description: "Use rainMm for a manual event or rainRecord from GetRainfall for a checked observation. Gross roof litres use the horizontal projection of the reconstructed mesh. The site design balance uses mapped building footprints separately. Use GetRainfall.roofUuid as the key to match Site Design. A shared roof can cover multiple addresses. Use original=true to exclude applied corrections. Use trialHeightM to preview a peak on the original roof. A trial changes no saved values and fails if the result cannot form a closed building."
+      tags: "Properties"
+    };
+  }
+
+  rpc GetPropertyTerrain(GetPropertyTerrainRequest) returns (GetPropertyTerrainResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}/terrain";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "terrain"
+      summary: "Read interpolated ground elevations for the lot"
+      tags: "Properties"
+    };
+  }
+
+  rpc GetGroundSection(GetGroundSectionRequest) returns (GetGroundSectionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}/ground-section";
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "groundSection"
+      summary: "Inspect a street-to-lot section and trace potential runoff from surrounding ground"
+      description: "Move along the selected frontage. Check section.start before interpreting distances. Missing heights and unsupported building levels are unknown. For runoff, excessMm is a hypothetical uniform depth after losses outside the lot. Each exterior cell follows the steepest downhill neighbour to first entry, exit or a stop. The section line does not determine the runoff paths. Choose marginM 40 or 80 to test a different window. The comparison uses the same grid alignment. Never sum the two windows. Set includeMap for features, traces and a reproducible grid. Set includeUpstream to follow additional contributing ground. Check upstream limits and terrain gaps. Its totals already include the selected window. Pin version on subsequent calls. Historical terrain omits drains, kerbs and recent changes. This is not a flood, depth or flow-rate prediction."
+      tags: "Properties"
+    };
+  }
+
+  rpc ExploreFlood(ExploreFloodRequest) returns (ExploreFloodResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}/scenarios/flood";
+    option (example_site) = {
+      id: 29676
+      uuid: "c4fd2bc1-740a-41cd-98a9-71cb846e561c"
+      label: "7 Hyde Park Walk"
+      title: "Where would water reach?"
+      detail: "Compare the low ground with a mapped flood overlay."
+      place: "Mooroolbark, Victoria"
+    };
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "flood"
+      summary: "Compare connected water levels with mapped planning controls"
+      tags: "Scenarios"
+    };
+  }
+
+  rpc ExploreHeat(ExploreHeatRequest) returns (ExploreHeatResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}/scenarios/heat";
+    option (example_site) = {
+      id: 30288
+      uuid: "976f665f-0322-468d-b136-e29b4643b951"
+      label: "16 Cambridge Road"
+      title: "How much shade do trees add?"
+      detail: "Follow the sun through a garden with dense canopy."
+      place: "Mooroolbark, Victoria"
+    };
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "heat"
+      summary: "Explore direct sunlight and shade from buildings and trees"
+      tags: "Scenarios"
+    };
+  }
+
+  rpc ExploreWind(ExploreWindRequest) returns (ExploreWindResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http).get = "/api/v1/properties/{key}/scenarios/wind";
+    option (example_site) = {
+      id: 28756
+      uuid: "2d0850bc-1aa4-47b9-b7cf-c748f395bbc7"
+      label: "28 Central Avenue"
+      title: "Which side is sheltered?"
+      detail: "Change the wind direction on a steep block."
+      place: "Mooroolbark, Victoria"
+    };
+    option (gnostic.openapi.v3.operation) = {
+      operation_id: "wind"
+      summary: "Estimate directional exposure to unobstructed wind paths"
+      tags: "Scenarios"
+    };
+  }
+}
+
+message GetCatalogRequest {}
+message GetCatalogResponse {
+  string version = 1 [(google.api.field_behavior) = REQUIRED];
+  string openapi = 2 [(google.api.field_behavior) = REQUIRED];
+  repeated Operation operations = 3 [(google.api.field_behavior) = REQUIRED];
+  string search = 4 [(google.api.field_behavior) = REQUIRED];
+  string compare = 5 [(google.api.field_behavior) = REQUIRED];
+  map<string, string> layers = 6 [(google.api.field_behavior) = REQUIRED];
+  repeated Metric metrics = 7 [(google.api.field_behavior) = REQUIRED];
+  repeated Example examples = 8 [(google.api.field_behavior) = REQUIRED];
+  Mcp mcp = 9 [(google.api.field_behavior) = REQUIRED];
+  Conventions conventions = 10 [(google.api.field_behavior) = REQUIRED];
+}
+message Operation {
+  string operation_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string path = 2 [(google.api.field_behavior) = REQUIRED];
+  string procedure = 3 [(google.api.field_behavior) = REQUIRED];
+  string summary = 4 [(google.api.field_behavior) = REQUIRED];
+  // OpenAPI parameter objects, including documented bounds and defaults.
+  repeated google.protobuf.Struct parameters = 5 [(google.api.field_behavior) = REQUIRED];
+  // Media type of a successful GET response.
+  string response_media_type = 6 [(google.api.field_behavior) = REQUIRED];
+}
+
+message Metric {
+  string metric = 1 [(google.api.field_behavior) = REQUIRED];
+  string label = 2 [(google.api.field_behavior) = REQUIRED];
+  string unit = 3 [(google.api.field_behavior) = REQUIRED];
+  string meaning = 4 [(google.api.field_behavior) = REQUIRED];
+  bool site_grouping = 5 [(google.api.field_behavior) = REQUIRED];
+}
+
+message Example {
+  string scenario = 1 [(google.api.field_behavior) = REQUIRED];
+  uint32 id = 2 [(google.api.field_behavior) = REQUIRED];
+  string uuid = 3 [(google.api.field_behavior) = REQUIRED];
+  string label = 4 [(google.api.field_behavior) = REQUIRED];
+  string title = 5 [(google.api.field_behavior) = REQUIRED];
+  string detail = 6 [(google.api.field_behavior) = REQUIRED];
+  string place = 7 [(google.api.field_behavior) = REQUIRED];
+  ScenarioSettings settings = 8 [(google.api.field_behavior) = REQUIRED];
+  string property = 9 [(google.api.field_behavior) = REQUIRED];
+  string api = 10 [(google.api.field_behavior) = REQUIRED];
+  string explore = 11 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetOpenApiRequest {}
+message GetOpenApiResponse {
+  google.protobuf.Struct document = 1;
+}
+
+message SearchPropertiesRequest {
+  option (buf.validate.message).cel = {
+    id: "search.coordinates"
+    message: "Supply both lat and lon."
+    expression: "has(this.lat) == has(this.lon)"
+  };
+
+  // Street, unit or locality.
+  string q = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 128
+      pattern: "\\S"
+    },
+    (gnostic.openapi.v3.property).example.yaml = "27 Cambridge Road"
+  ];
+  // Maximum number of address candidates to return.
+  optional uint32 limit = 2 [
+    (buf.validate.field).uint32 = {
+      gte: 1
+      lte: 12
+    },
+    (gnostic.openapi.v3.property).default.number = 8
+  ];
+  // Latitude of the ranking origin. Supply longitude too.
+  optional double lat = 3 [(buf.validate.field).double = {
+    gte: -90
+    lte: 90
+    finite: true
+  }];
+  // Longitude of the ranking origin. Supply latitude too.
+  optional double lon = 4 [(buf.validate.field).double = {
+    gte: -180
+    lte: 180
+    finite: true
+  }];
+}
+
+message SearchPropertiesResponse {
+  repeated SearchResult results = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message SearchResult {
+  uint32 id = 1 [(google.api.field_behavior) = REQUIRED];
+  string uuid = 2 [(google.api.field_behavior) = REQUIRED];
+  string name = 3 [(google.api.field_behavior) = REQUIRED];
+  double lat = 4 [(google.api.field_behavior) = REQUIRED];
+  double lon = 5 [(google.api.field_behavior) = REQUIRED];
+  optional double distance_metres = 6;
+  bool ambiguous = 7 [(google.api.field_behavior) = REQUIRED];
+  bool suggestion = 8 [(google.api.field_behavior) = REQUIRED];
+  bool shared_boundary = 9 [(google.api.field_behavior) = REQUIRED];
+  string property = 10 [(google.api.field_behavior) = REQUIRED];
+  string explore = 11 [(google.api.field_behavior) = REQUIRED];
+  optional Preview preview = 12;
+}
+
+message Preview {
+  optional double area_m2 = 1;
+  optional double grade_percent = 2;
+  optional double strip_width_m = 3;
+  optional uint32 crowns = 4;
+  optional PinCheck pin_check = 5 [
+    (gnostic.openapi.v3.property).description = "Position against the registered preview outline. A short search preview omits the second address record. Read GetProperty for any matching Vicmap alternative."
+  ];
+}
+
+message ComparePropertiesRequest {
+  option (buf.validate.message).cel = {
+    id: "comparison.range"
+    message: "min cannot exceed max."
+    expression: "!has(this.min) || !has(this.max) || this.min <= this.max"
+  };
+  option (buf.validate.message).cel = {
+    id: "comparison.overlap"
+    message: "Use overlap with planningOverlap only."
+    expression: "!has(this.overlap) || this.metric == 'planningOverlap'"
+  };
+  option (buf.validate.message).cel = {
+    id: "comparison.group"
+    message: "This metric is address-specific."
+    expression: "this.group != 'site' || !(this.metric in ['savedRoof', 'aerialRoof', 'solar', 'pool'])"
+  };
+
+  // Metric key from the catalogue.
+  string metric = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string = {
+      in: "strip"
+      in: "frontage"
+      in: "width"
+      in: "remaining"
+      in: "green"
+      in: "dark"
+      in: "streetTrees"
+      in: "paths"
+      in: "crossings"
+      in: "planningOverlap"
+      in: "grade"
+      in: "relief"
+      in: "elevation"
+      in: "lot"
+      in: "buildings"
+      in: "built"
+      in: "aerialRoof"
+      in: "savedRoof"
+      in: "crowns"
+      in: "canopy"
+      in: "survey"
+      in: "solar"
+      in: "pool"
+    },
+    (gnostic.openapi.v3.property).example.yaml = "grade"
+  ];
+  // Exact locality, ALL for the local index or MOOROOLBARK-VICMAP for the separate district register.
+  optional string suburb = 2 [
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 80
+      pattern: "\\S"
+    },
+    (gnostic.openapi.v3.property).default.string = "MOOROOLBARK"
+  ];
+  // Inclusive lower bound in the metric's unit.
+  optional double min = 3 [(buf.validate.field).double.finite = true];
+  // Inclusive upper bound in the metric's unit.
+  optional double max = 4 [(buf.validate.field).double.finite = true];
+  // Use site to collapse addresses sharing a measured site.
+  optional string group = 5 [
+    (buf.validate.field).string = {
+      in: "address"
+      in: "site"
+    },
+    (gnostic.openapi.v3.property).default.string = "address"
+  ];
+  // For planningOverlap only. Any means strictly positive overlap.
+  optional string overlap = 6 [(buf.validate.field).string = {
+    in: "any"
+    in: "none"
+    in: "partial"
+    in: "full"
+  }];
+  // Sort by the selected metric. Ties use ascending address ID.
+  optional string order = 7 [
+    (buf.validate.field).string = {
+      in: "asc"
+      in: "desc"
+    },
+    (gnostic.openapi.v3.property).default.string = "desc"
+  ];
+  // Maximum number of records on this page.
+  optional uint32 limit = 8 [
+    (buf.validate.field).uint32 = {
+      gte: 1
+      lte: 100
+    },
+    (gnostic.openapi.v3.property).default.number = 25
+  ];
+  // Start at zero or use page.nextOffset from the previous response.
+  optional uint32 offset = 9 [
+    (buf.validate.field).uint32 = {
+      gte: 0
+      lte: 1000000
+    },
+    (gnostic.openapi.v3.property).default.number = 0
+  ];
+}
+
+message GetPropertyRequest {
+  // Exact UUID from search, vicmap-addr-PFI or a positive local row ID.
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+    (gnostic.openapi.v3.property).example.yaml = "32db808e-1bd3-454c-a020-8512ee05b6e5"
+  ];
+  // Compare local dated imagery only where both acquisitions have registration support.
+  optional bool include_history = 2 [(gnostic.openapi.v3.property).default.boolean = false];
+}
+
+message GetPropertyLayerRequest {
+  // Exact UUID from search, vicmap-addr-PFI or a positive local row ID.
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+    (gnostic.openapi.v3.property).example.yaml = "32db808e-1bd3-454c-a020-8512ee05b6e5"
+  ];
+  // Layer key from the catalogue or a property summary.
+  string layer = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string = {
+      in: "lot"
+      in: "street"
+      in: "elevation"
+      in: "roofs"
+      in: "trees"
+      in: "ground"
+      in: "objects"
+      in: "survey"
+      in: "planning"
+      in: "providers"
+      in: "stormwater"
+      in: "surroundings"
+    },
+    (gnostic.openapi.v3.property).example.yaml = "roofs"
+  ];
+  // Maximum number of features on this page.
+  optional uint32 limit = 3 [
+    (buf.validate.field).uint32 = {
+      gte: 1
+      lte: 100
+    },
+    (gnostic.openapi.v3.property).default.number = 25
+  ];
+  // Start at zero or use page.nextOffset from the previous response.
+  optional uint32 offset = 4 [
+    (buf.validate.field).uint32 = {
+      gte: 0
+      lte: 1000000
+    },
+    (gnostic.openapi.v3.property).default.number = 0
+  ];
+  // Use the first response's layerVersion to reject changes while paging. Omit to read the latest version.
+  optional string layer_version = 5 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+}
+
+message GetPropertyTerrainRequest {
+  // Exact UUID from search, vicmap-addr-PFI or a positive local row ID.
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+    (gnostic.openapi.v3.property).example.yaml = "32db808e-1bd3-454c-a020-8512ee05b6e5"
+  ];
+  // Lot uses strict in-lot centres. Buffered retains the original scenario neighbourhood requirement.
+  optional string scope = 2 [
+    (buf.validate.field).string = {
+      in: "buffered"
+      in: "lot"
+    },
+    (gnostic.openapi.v3.property).default.string = "buffered"
+  ];
+}
+
+message GetPropertyModelRequest {
+  // Request the original model before explicitly applied Fieldwork corrections.
+  optional bool original = 5;
+  // Preview a new peak in metres above the building base on the original model.
+  // Keeps the outline and pitch. No observation or model is saved.
+  optional double trial_height_m = 6 [(buf.validate.field).double = {
+    finite: true
+    gt: 0
+    lte: 150
+  }];
+
+  option (buf.validate.message).cel = {
+    id: "model.choose_one_rain_input"
+    message: "Use rainRecord or rainMm, never both."
+    expression: "!has(this.rain_record) || !has(this.rain_mm)"
+  };
+
+  // Exact UUID from search, vicmap-addr-PFI or a positive local row ID.
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+    (gnostic.openapi.v3.property).example.yaml = "32db808e-1bd3-454c-a020-8512ee05b6e5"
+  ];
+  // Optional event rainfall in mm. Returns gross projected roof catchment before losses.
+  optional double rain_mm = 2 [(buf.validate.field).double = {
+    finite: true
+    gte: 0
+    lte: 1000
+  }];
+  // Compare January and July direct sun by roof facet with and without modelled tree crowns.
+  // Results are geometric estimates within a 40 m neighbourhood. No electrical output is inferred.
+  optional bool include_sun = 3 [(gnostic.openapi.v3.property).default.boolean = false];
+  // Checked station, date, hour and archive version from GetRainfall. Supply instead of rainMm.
+  optional string rain_record = 4 [(buf.validate.field).string.pattern = "^[0-9]{6}[A-Z]?:[0-9]{4}-[0-9]{2}-[0-9]{2}:(?:[1-9]|1[0-9]|2[0-4]):[0-9a-f]{24}$"];
+}
+
+message ExploreFloodRequest {
+  // Exact UUID from search, vicmap-addr-PFI or a positive local row ID.
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+    (gnostic.openapi.v3.property).example.yaml = "32db808e-1bd3-454c-a020-8512ee05b6e5"
+  ];
+  // Metres above the estimated low ground on the lot.
+  optional double rise = 2 [
+    (buf.validate.field).double = {
+      gte: 0
+      lte: 5
+      finite: true
+    },
+    (gnostic.openapi.v3.property).default.number = 0.5
+  ];
+  // Include nine water levels.
+  optional bool series = 3 [(gnostic.openapi.v3.property).default.boolean = false];
+}
+
+message ExploreHeatRequest {
+  // Exact UUID from search, vicmap-addr-PFI or a positive local row ID.
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+    (gnostic.openapi.v3.property).example.yaml = "32db808e-1bd3-454c-a020-8512ee05b6e5"
+  ];
+  // Use the January or July sun position for Melbourne.
+  optional string season = 2 [
+    (buf.validate.field).string = {
+      in: "summer"
+      in: "winter"
+    },
+    (gnostic.openapi.v3.property).default.string = "summer"
+  ];
+  // Melbourne local time, decimal hours on 15 January or 15 July.
+  optional double hour = 3 [
+    (buf.validate.field).double = {
+      gte: 8
+      lte: 17
+      finite: true
+    },
+    (gnostic.openapi.v3.property).default.number = 15
+  ];
+  // Include estimated crowns as opaque screens.
+  optional bool trees = 4 [(gnostic.openapi.v3.property).default.boolean = true];
+  // Include paired hourly shade estimates, added tree shade and direct sun hours.
+  optional bool series = 5 [(gnostic.openapi.v3.property).default.boolean = false];
+  // Optional sensitivity test. Substitute 2017–18 Vicmap heights for unambiguously matched default crowns only.
+  optional bool historical_heights = 6;
+  // Retain existing trees and test up to eight more. Supply a JSON list of objects with
+  // lon, lat (WGS84), heightM (1.5–45), diameterM (2–30) and baseM (0 to below heightM).
+  // Pins snap to distinct open lot cell centres. Set trees=true to see the change.
+  optional string planting = 7 [(buf.validate.field).string = {
+    min_len: 4
+    max_len: 1800
+  }];
+}
+
+message ExploreWindRequest {
+  // Exact UUID from search, vicmap-addr-PFI or a positive local row ID.
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+    (gnostic.openapi.v3.property).example.yaml = "32db808e-1bd3-454c-a020-8512ee05b6e5"
+  ];
+  // Upwind direction, degrees clockwise from true north.
+  optional double bearing = 2 [
+    (buf.validate.field).double = {
+      gte: 0
+      lte: 359.99
+      finite: true
+    },
+    (gnostic.openapi.v3.property).default.number = 315
+  ];
+  // Include estimated crowns as opaque screens.
+  optional bool trees = 3 [(gnostic.openapi.v3.property).default.boolean = true];
+  // Include eight upwind directions.
+  optional bool series = 4 [(gnostic.openapi.v3.property).default.boolean = false];
+  // Optional sensitivity test. Substitute 2017–18 Vicmap heights for unambiguously matched default crowns only.
+  optional bool historical_heights = 5;
+  // Retain existing trees and test up to eight more. Supply a JSON list of objects with
+  // lon, lat (WGS84), heightM (1.5–45), diameterM (2–30) and baseM (0 to below heightM).
+  // Pins snap to distinct open lot cell centres. Set trees=true to see the change.
+  optional string planting = 6 [(buf.validate.field).string = {
+    min_len: 4
+    max_len: 1800
+  }];
+}

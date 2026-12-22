@@ -10,7 +10,7 @@ import { sceneVisibility } from "../scene-visibility";
 import { registration } from "../studio-site";
 import { mapCatalogue, nearbyCaptures, type Binding, type Frame, type Link } from "./catalogue";
 import { extent, Footprints } from "./coverage";
-import { matchHeights, treePoints } from "./vicmap";
+import { canopyPatch, treeEvidence } from "./vicmap";
 import { DETAIL_RADIUS, type Footprint, type MapCapture, type MapObject, type MapRoof, type Neighbourhood, type Origin } from "./types";
 
 type Scan = { model: SceneModelSnapshot; review: SceneReview | null; frame: Frame; photo: MapCapture };
@@ -148,7 +148,10 @@ export async function combineScans(origin: Origin, scans: Scan[], links: Link[],
       id, scene, reviewed, kind, model, ring, holes, footprintOnly, parent: object.parent_id,
       possibleFixture: !reviewed && possibleFixture(object) || undefined,
     };
-    if (item) { items.push({ item, distance }); mask.add(c); }
+    if (!item) continue;
+    const patch = item.kind !== "building" && canopyPatch(item);
+    items.push({ item: patch ? { ...item, footprintOnly: true, canopyPatch: true } : item, distance });
+    mask.add(c);
   }
   // Keep the centre useful on dense streets. Cap the GPU and transfer cost
   // independently so road segments cannot push all the roofs out of view.
@@ -184,8 +187,5 @@ export async function readNeighbourhood(origin: Origin, preferred: string[], sig
   signal?.throwIfAborted();
   const data = await combineScans(origin, scans, links, preferred, scope);
   signal?.throwIfAborted();
-  if (data.objects.some(o => o.kind === "tree")) {
-    data.objects = matchHeights(data.objects, treePoints(origin));
-  }
-  return { ...data, unavailable };
+  return { ...data, unavailable, ...treeEvidence(origin,data.objects) };
 }

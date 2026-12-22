@@ -61,17 +61,108 @@ const matches = load('src/lib/address-matches.ts', { './address-terms': load('sr
 const lookup = load('src/lib/location-lookup.ts', { './connect-client': {}, './address-matches': matches });
 assert.equal(lookup.addressLabel('Unit UNIT 1 29 CAMBRIDGE ROAD'), 'Unit 1 29 CAMBRIDGE ROAD');
 assert.equal(lookup.addressLabel('Unit 2 37 CAMBRIDGE ROAD'), 'Unit 2 37 CAMBRIDGE ROAD');
+const hydro = load('src/components/property/HydroLayers.tsx', {
+  '@/lib/design/hydro-view': {}, '@/lib/explorer/display': {}, '@/lib/property-links': {},
+  '@/lib/sites/client': { selectedAddress: () => ({ chosen: { id: 29790 } }) }, '@/lib/sites/types': {},
+});
+const waterPanel = control => renderToStaticMarkup(React.createElement(hydro.default, { control: { toggle() {}, ...control }, assessment: {} }));
+assert.match(waterPanel({ open: false }), /Water features within 150 m/);
+assert.match(waterPanel({ open: true, pending: true }), /Reading water features/);
+assert.match(waterPanel({ open: true, error: 'Unavailable' }), /Unavailable.*Retry/);
+assert.match(waterPanel({ open: true, pinned: true }), /Use installed map/);
+const elevation = load('src/lib/elevation.ts');
+const controlMarks = load('src/components/property/SurveyMarks.tsx', {
+  '@/lib/explorer/display': {}, '@/lib/elevation': elevation,
+  '@/lib/explorer/street': load('src/lib/explorer/street.ts'),
+});
+const renderMarks = control => renderToStaticMarkup(React.createElement(controlMarks.MapSurveyMarks, {
+  address: { id: 18, uuid: "property" }, control: { request: {}, ...control },
+}));
+assert.match(renderMarks({}), /unavailable for this address/);
+assert.match(renderMarks({ data: { radiusM: 250, marks: [] } }), /No qualifying marks within 250 m/);
+const installed = { radiusM: 250, fetched: "2026-12-14", marks: [
+  { name: "Distinct mark", ufi: 5, distanceM: 1, heightAhdM: 102, heightTechnique: "UNKNOWN" },
+]};
+const markup = renderMarks({data:installed});
+assert.match(markup, /Offset unknown/);
+assert.match(markup, /href="\/explore\?address=18&amp;addressUuid=property&amp;layer=elevation&amp;markUfi=5"/);
+assert.equal(controlMarks.markUfi("52351907"),52351907);
+for (const invalid of [null,"0","1.9","01","23oops","+123","12345678901"]) assert.equal(controlMarks.markUfi(invalid),undefined);
+assert.match(markup, /Method unknown/);
+assert.match(markup, /Estimated ground<\/dt><dd>Unavailable/);
+assert.match(renderMarks({data:installed,request:{ufi:6}}), /linked mark is unavailable/);
+const providerModule = load('src/components/property/ServiceAreas.tsx', {
+  '@/lib/explorer/display': {}, '@/lib/service-area-view': load('src/lib/service-area-view.ts'),
+});
+const areaPanel = control => renderToStaticMarkup(React.createElement(providerModule.MapServiceAreas, {
+  control: { id: 1, mode: 'electricity', ...control },
+}));
+assert.match(areaPanel({}), /No verified service areas/);
+const areas = {sources:[],areas:[{role:'Electricity distributor',id:7,name:'Sample',relation:'nearby'}]};
+assert.match(areaPanel({data:areas}), /No match at pin/);
+assert.match(areaPanel({data:areas, error:'Read error'}), /Area map unavailable.*Retry/);
+assert.match(areaPanel({data:areas, pending:true}), /Loading area map/);
+assert.match(areaPanel({data:areas, stale:true}), /area map has changed.*Reload property/);
+const drainView = load('src/lib/stormwater-view.ts', { './geodesy':load('src/lib/geodesy.ts') });
+const drainageModule = load('src/components/property/Stormwater.tsx', {
+  '@/lib/explorer/display': {}, '@/lib/stormwater-view': drainView,
+});
+const drainPanel = control => renderToStaticMarkup(React.createElement(drainageModule.MapStormwater, {
+  control: { mode:'both',...control },id:1,
+}));
+assert.match(drainPanel({}), /No checked City of Melbourne/);
+assert.match(drainPanel({pending:true}), /Loading stormwater records/);
+assert.match(drainPanel({stale:true}), /Stormwater data changed/);
+const surroundingsView = load('src/lib/surroundings-view.ts', { './address-matches': matches });
+const recordClient = load('src/lib/records/client.ts', {
+  '../property-links': {}, '../annotations/model': load('src/lib/annotations/model.ts'),
+});
+const checkControls = load('src/components/records/CheckControls.tsx', {
+  '../../lib/explorer/street': load('src/lib/explorer/street.ts'),
+  '../../lib/fieldwork-url': load('src/lib/fieldwork-url.ts'),
+  '../../lib/records/client': recordClient,
+  '../../lib/records/types': load('src/lib/records/types.ts'),
+});
 const sidebar = load('src/components/Sidebar.tsx', {
+  './community/Discuss': load('src/components/community/Discuss.tsx', {
+    '@/lib/community/model': load('src/lib/community/model.ts'),
+    './client': { useRead: url => url === '/api/community?count=a1' ? { data: { count: 2 } } : {} },
+  }),
+  './records/CheckControls': checkControls,
+  '@/lib/records/client': recordClient,
+  './property/PinCheck':load('src/components/property/PinCheck.tsx', {
+    '@/lib/address-matches':matches, '@/lib/surroundings-view':surroundingsView,
+    '@/lib/explorer/display': {mapLink:({address})=>'/map?addressUuid='+address.uuid}, '@/lib/explorer/street':load('src/lib/explorer/street.ts'),
+  }),
+  './property/Stormwater':drainageModule,
+  './property/Surroundings':{},
+  '@/lib/surroundings-view':surroundingsView,
+  '@/lib/stormwater-view': drainView,
+  './property/ServiceAreas':providerModule,
+  './property/SurveyMarks': controlMarks,
+  '@/lib/design/hydro-view': {},
+  './ground/GroundView': { GroundMapControls: () => null },
+  './ground/useGround': { foldedGround: () => "" },
+  './property/HydroLayers': hydro,
+  '@/lib/design/gauge-display': load('src/lib/design/gauge-display.ts', {
+    '../explorer/display': {}, '../property-links': {}, './rainfall': {},
+  }),
+  '@/lib/sites/heat': load('src/lib/sites/heat.ts', {
+    '../explorer/display': {}, '../explorer/street': load('src/lib/explorer/street.ts'),
+  }),
   './property/GroundProfile': load('src/components/property/GroundProfile.tsx', {
-    '@/lib/elevation':load('src/lib/elevation.ts'),'./GroundProfile.module.css':{},
+    '@/lib/elevation': elevation, './GroundProfile.module.css': {},
   }),
   '@/lib/address-matches': matches,
-  '@/lib/scenarios/types': load('src/lib/scenarios/types.ts'),
+  '@/lib/scenarios/types': load('src/lib/scenarios/types.ts', {
+    '../../gen/property/v1/catalog.json': require('../src/gen/property/v1/catalog.json'),
+  }),
   '@/lib/explorer/street': load('src/lib/explorer/street.ts'),
   '@/lib/location-lookup': lookup,
   '@/lib/property-layers': load('src/lib/property-layers.ts'),
   '@/lib/fieldwork-url': load('src/lib/fieldwork-url.ts'),
   '@/components/property/AddressSearch': load('src/components/property/AddressSearch.tsx', {
+    '@/lib/suburbs/types': load('src/lib/suburbs/types.ts'),
     '@/lib/explorer/street': load('src/lib/explorer/street.ts'),
     '@/lib/connect-client': {}, '@/lib/location-lookup': lookup, '@/lib/address-matches': matches,
   }),
@@ -106,6 +197,16 @@ assert.match(text(guide), /top-down area in square metres \(m²\)/);
 assert.match(text(guide), /sloped surface area.*projected area and pitch of each roof face/);
 
 let html = render();
+assert.match(html, /href="\/community\?place=a1"[^>]*>.*Discuss property.*\(2\)/);
+assert(!render({verifiedAddress:false}).includes('Discuss property'), 'unverified matches have no community link');
+assert.match(html,/properties=1&amp;addressUuid=a1/);
+const checkPanel = checks => render({checks:{active:true,...checks}});
+assert.match(checkPanel({pending:true}),/Looking up shared checks/);
+assert.match(checkPanel({error:"Check service unavailable"}),/Check service unavailable/);
+assert.match(checkPanel({data:{fieldwork:"connected",readings:[]}}),/No checks shared/);
+const check = {label:"Height",subject:"Tree",kind:"number",unit:"m",key:"tree.height",
+  reviewed:{value:"4",method:"survey",observedOn:"2026-01-02",revision:2}};
+assert.match(checkPanel({data:{fieldwork:"connected",readings:[check]},selected:check}),/4 m[\s\S]+no position recorded/);
 let plain = text(html);
 assert(html.includes('<nav aria-label="Workspaces" class="workbench-nav workbench-nav-light">'), 'light-tone workspace nav in the sidebar header');
 const currentLinks = [...html.matchAll(/<a ([^>]*aria-current="page"[^>]*)>([^<]*)<\/a>/g)].map(m => m[2]);
@@ -128,6 +229,23 @@ assert(plain.includes('Copy'), 'coordinates keep the Copy action');
 assert(html.includes('href="/explore?address=30286&amp;addressUuid=a1"'), 'default explorer link keeps the exact address and source');
 assert(!html.includes('Nature strip'), 'a missing frontage adds no disabled layer');
 assert(!html.includes('view=scenarios'), 'the map offers scenarios only with ground evidence');
+const offSite = render({ propertyMapping: {
+  status:'address_point_outside', pinCheck:{relation:'outside',edgeDistanceM:14.12},
+  propertyIds:['VIC:1'],pinCount:1,buildingCount:0,outlines:{type:'FeatureCollection',features:[]},sources:[],
+} });
+assert.match(offSite,/14.1 m outside the registered site/);
+assert.doesNotMatch(offSite,/its pin falls outside|View Vicmap pin/);
+assert.doesNotMatch(html,/data-pin-check/);
+const pinPair = nearby => render({ propertyMapping: {
+  status:'address_point_outside', pinCheck:{relation:'outside',edgeDistanceM:14.12,
+    vicmapAlternative:{address:{id:5,uuid:'vicmap-addr-5'},separationM:25,edgeDistanceM:9.4,nearby}},
+  propertyIds:['VIC:1'],pinCount:1,buildingCount:0,outlines:{type:'FeatureCollection',features:[]},sources:[],
+} });
+assert.match(pinPair(),/9.40 m inside the site/);
+assert.doesNotMatch(pinPair(),/data-pin-search/);
+const pair = pinPair({radiusM:120,version:'test',localOnly:['tr_road.20'],shared:[],vicmapOnly:['parcel_view.20']});
+assert.match(pair,/0 records in both searches/);
+assert.match(pair,/Local pin 1 · Vicmap pin 1/);
 const withGround = render({ propertyMapping: {
   status: 'one_building_candidate', propertyIds: ['VIC:1'], pinCount: 1, buildingCount: 1,
   outlines: { type: 'FeatureCollection', features: [] }, sources: [], elevation: { grade: 9.7 },
@@ -178,6 +296,7 @@ assert(html.includes('1–6 of 7') && !html.includes('Unit 14 1 ROAD'));
 assert(html.indexOf('Unit 2 1 ROAD') < html.indexOf('Unit 10 1 ROAD') && !html.includes('Unit UNIT'));
 assert(!html.includes('data-house-review-link'), 'a shared pin has no implied property analysis');
 assert(!html.includes('Explore property data'), 'choose a unit before opening property data');
+assert(!html.includes('Discuss property'), 'choose a unit before opening its discussion');
 for (const match_type of ['none', 'approximate']) {
   html = render({ reverseResult: { ...empty, match_type } });
   plain = text(html);

@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { buildSync } from 'esbuild';
 import puppeteer from 'puppeteer-core';
+import { graphicsArgs, mapReady } from './browser-graphics.mjs';
 
 const compiled = buildSync({
   stdin: {
@@ -77,7 +78,7 @@ for (const [value, status] of [['invalid', 400], ['9999999999999', 404], ['29790
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   headless: true,
-  args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  args: ['--no-sandbox', ...graphicsArgs()],
 });
 try {
   const page = await browser.newPage();
@@ -128,12 +129,13 @@ try {
   await heading(`${count} addresses share this point`);
   if (process.env.SHOT_DIR) {
     mkdirSync(process.env.SHOT_DIR, { recursive: true });
-    await page.waitForFunction(() => window.__addrMap.isStyleLoaded() && !window.__addrMap.isMoving());
+    await page.waitForFunction(mapReady, {}, { property: false });
     await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'units.png') });
   }
   console.log('Nearby results are ranked before limiting. The unit picker also works with both nearby services offline.');
   await page.type('input[role="combobox"]', '2702 231 Harbour Esplanade');
-  const choice = await page.waitForSelector('li[role="option"]::-p-text(2702 231 HARBOUR ESPLANADE)');
+  const choice = await page.waitForSelector('[role="listbox"][aria-busy="false"] [role="option"]', { visible: true });
+  assert.equal(await choice.evaluate(el => el.innerText.split('\n')[0]), 'Unit 2702 231 HARBOUR ESPLANADE');
   await choice.click();
   await heading(target.full_address);
   await page.waitForFunction(

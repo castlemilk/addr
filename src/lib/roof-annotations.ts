@@ -73,9 +73,9 @@ export function pointOnBoundary(p: number[], ring: number[][], tolerance = .01) 
     return t>=-1e-6 && t<=1+1e-6 && Math.abs(dx*(p[1]-a[1])-dy*(p[0]-a[0]))/Math.sqrt(d)<tolerance;
   });
 }
-export function pointInRoof(p: number[], ring: number[][], holes:number[][][]=[]) {
-  if(holes.some(h=>!pointOnBoundary(p,h)&&pointInRoof(p,h)))return false;
-  if (pointOnBoundary(p,ring)) return true;
+export function pointInRoof(p: number[], ring: number[][], holes:number[][][]=[], tolerance=.01) {
+  if(holes.some(h=>!pointOnBoundary(p,h,tolerance)&&pointInRoof(p,h,[],tolerance)))return false;
+  if (pointOnBoundary(p,ring,tolerance)) return true;
   let inside=false;
   for(let i=0,j=ring.length-1;i<ring.length;j=i++) {
     const a=ring[i],b=ring[j];

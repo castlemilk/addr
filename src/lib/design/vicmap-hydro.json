@@ -1,0 +1,106 @@
+{
+  "files": {
+    "hy_watercourse": {
+      "slug": "watercourse-line",
+      "type": "LineString"
+    },
+    "hy_water_point": {
+      "slug": "water-point",
+      "type": "Point"
+    },
+    "hy_water_area_polygon": {
+      "slug": "water-polygon",
+      "type": "Polygon"
+    },
+    "hy_water_struct_line": {
+      "slug": "water-structure-line",
+      "type": "LineString"
+    },
+    "hy_water_struct_point": {
+      "slug": "water-structure-point",
+      "type": "Point"
+    }
+  },
+  "groups": {
+    "streams": {
+      "label": "Streams",
+      "source": "hy_watercourse",
+      "colour": "#136dc0",
+      "codes": {
+        "watercourse_stream": "Stream"
+      }
+    },
+    "drains": {
+      "label": "Drains and channels",
+      "source": "hy_watercourse",
+      "colour": "#097669",
+      "codes": {
+        "watercourse_drain": "Drain",
+        "watercourse_channel_drain": "Drain channel"
+      }
+    },
+    "waterbodies": {
+      "label": "Water areas",
+      "source": "hy_water_area_polygon",
+      "colour": "#318dba",
+      "codes": {
+        "wb_lake": "Lake",
+        "wetland_swamp": "Wetland",
+        "reservoir": "Reservoir",
+        "watercourse_area_river": "River area"
+      }
+    },
+    "dams": {
+      "label": "Dam points",
+      "source": "hy_water_point",
+      "colour": "#23488c",
+      "codes": {
+        "wb_dam": "Dam"
+      }
+    },
+    "hydrants": {
+      "label": "Hydrants",
+      "source": "hy_water_struct_point",
+      "colour": "#a34028",
+      "codes": {
+        "water hydrant": "Hydrant"
+      }
+    },
+    "tanks": {
+      "label": "Water tanks",
+      "source": "hy_water_struct_point",
+      "colour": "#79369c",
+      "codes": {
+        "tank_water": "Water tank"
+      }
+    },
+    "pipelines": {
+      "label": "Water pipelines",
+      "source": "hy_water_struct_line",
+      "colour": "#9d3581",
+      "codes": {
+        "pipe_water_uground": "Underground water pipeline"
+      }
+    },
+    "structures": {
+      "label": "Dam walls and wharves",
+      "source": "hy_water_struct_line",
+      "colour": "#895a1f",
+      "codes": {
+        "dam_wall": "Dam wall",
+        "wharf": "Wharf"
+      }
+    },
+    "connectors": {
+      "label": "Map connectors",
+      "source": "hy_watercourse",
+      "colour": "#6d7480",
+      "codes": {
+        "connector_channel_drain": "Channel link",
+        "connector_drain": "Drain link",
+        "connector_stream": "Stream link",
+        "connector_structure": "Structure link"
+      }
+    }
+  }
+}

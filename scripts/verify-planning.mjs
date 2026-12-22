@@ -1,0 +1,207 @@
+// Run with the existing verify-design browser, download directory and same-origin API.
+import assert from "node:assert/strict";
+
+export async function verifyPlanning({checkReport,page,origin,download,frame,read,contains,click,setValue,shot,api,design,waitForRoof,captureView}) {
+  const open = async id=>{
+    await page.goto(origin+"/explore?view=design&tool=planning&address="+id,{waitUntil:"domcontentloaded"});
+    await contains("Remaining sketch area");
+    await page.waitForSelector('input[aria-label="All edges"]:enabled');
+  };
+  const toggle = async label=>{
+    const selector = 'main [aria-label="'+label+'"]';
+    await page.$eval(selector,el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+    await page.click(selector);
+    await frame();
+  };
+  const goTop = async()=>{await page.evaluate(()=>scrollTo({top:0,behavior:"instant"}));await frame();};
+  const clear = async()=>{
+    if ((await api()).proposal) {
+      await click("Proposal");
+      await click("Clear");
+      await click("Planning");
+    }
+  };
+  const exportPlan = async id=>{
+    const file = JSON.parse(await download("addr-"+id+"-planning.geojson",()=>click("Export planning")));
+    assert.match(file.credit,/Vicmap/);
+    assert.match(file.note,/WGS84 ellipsoid/);
+    assert(file.features.every(({properties:p})=>p.sitePfi===id && p.credit===file.credit && p.planningVersion));
+    assert(!file.features.some(({properties:p})=>p.kind==="study" || p.provider || p.paths));
+    return file;
+  };
+  const defaults = await design(29790);
+  await open(29790);
+  assert.match(defaults.planning.note,/WGS84 ellipsoid/);
+  await click("Sources and model assumptions","main summary");
+  await contains("WGS84 ellipsoid");
+  await click("Sources and model assumptions","main summary");
+  if (!defaults.planning.available) {
+    await contains("Planning coverage unavailable");
+    await setValue("All edges",2);
+    assert.ok((await api()).envelope.remainingM2<defaults.lotM2);
+    await shot("planning-unavailable");
+    return;
+  }
+  await clear();
+  const plan = defaults.planning;
+  assert.equal(plan.cadastreStatus,"matched");
+  assert.equal(plan.fieldnotePoints,1);
+  assert.equal(plan.parcels[0].spi,"2\\PS332475");
+  assert.deepEqual(plan.controls.map(c=>c.code),["GRZ1","TRZ3","DDO8","SLO23"]);
+  const small = plan.controls[1];
+  assert.ok(small.small && small.areaM2>0 && small.areaM2<1);
+  assert.ok(plan.controls.every(c=>c.ordinanceUrl.startsWith("https://api.app.planning.vic.gov.au/")));
+  await toggle("Show TRZ3 on map");
+  await contains("Under 1% of the site");
+  await setValue("All edges",2);
+  await setValue("Street edges",6);
+  await contains("945.9 m²");
+  await page.reload({waitUntil:"domcontentloaded"});
+  await contains("945.9 m²");
+  await click("Try 6 × 4 m");
+  await contains("6 m² of sketch outside");
+  await checkReport("setbacks",3,/945\.9 m² remains/);
+  const before = await api();
+  assert.ok(Math.abs(before.envelope.proposalOutsideM2-6)<.001);
+  assert.equal(before.planning.version,plan.version);
+  await click("Try moving inside");
+  await contains("Sketch fits your settings");
+  const moved = await api();
+  assert.ok(Math.abs(moved.proposal.areaM2-before.proposal.areaM2)<.0001);
+  assert.ok(moved.envelope.nearestStreetM>=6 && moved.envelope.proposalOutsideM2===0);
+  await click("Undo");
+  await contains("6 m² of sketch outside");
+  assert.equal((await api()).envelope.nearestStreetM,before.envelope.nearestStreetM);
+  await click("3D");
+  await goTop();
+  await shot("planning-3d");
+  await click("Parcel and boundary records","main summary");
+  await page.select("main aside details select",plan.boundaries.find(b=>b.from).pfi);
+  await contains("GDA94 fieldnote");
+  await toggle("Exclude SLO23");
+  await toggle("Exclude DDO8");
+  await contains("These settings leave no area");
+  const empty = await api();
+  assert.equal(empty.envelope.remainingM2,0);
+  assert.ok(Math.abs(empty.envelope.setbackAreaM2+empty.envelope.avoidedAreaM2-empty.lotM2)<1e-5);
+  await shot("planning-empty");
+  await click("Reset");
+  assert.ok(Math.abs((await api()).envelope.remainingM2-defaults.lotM2)<1e-6);
+
+  await open(28374);
+  await clear();
+  await setValue("All edges",2);
+  await setValue("Street edges",6);
+  await toggle("Show SBO on map");
+  await contains("Source geometry repaired before clipping · 20829905");
+  await contains("The repair may be outside this site.");
+  await toggle("Exclude SBO");
+  await contains("233.6 m²");
+  const checked = await api();
+  assert.deepEqual(checked.envelope.avoidCodes,["SBO"]);
+  assert.equal(checked.planning.streetEdges.length,2);
+  const file = await exportPlan(50998367);
+  assert.equal(file.type,"FeatureCollection");
+  const overlay = file.features.find(f=>f.properties.kind==="control" && f.properties.code==="SBO");
+  assert.deepEqual(overlay.properties.repairedSourceIds,["20829905"]);
+  const exportArea = file.features.find(f=>f.properties.kind==="personal_sketch_area");
+  assert.equal(exportArea.properties.remainingM2,checked.envelope.remainingM2);
+  assert.ok(exportArea.geometry.coordinates.length && file.sources.length>=7);
+  assert.equal(file.features.filter(f=>f.properties.kind==="control").length,checked.planning.controls.length);
+  await page.reload({waitUntil:"domcontentloaded"});
+  await contains("233.6 m²");
+  assert.deepEqual((await api()).envelope.avoidCodes,["SBO"]);
+  await click("Try 6 × 4 m");
+  await contains("of sketch outside");
+  // The example favours mapped crossings when the private utility snapshot
+  // is enabled. Without line records the same tool chooses another placement.
+  const proposal = await api();
+  const expectedOutside = checked.utilities.available ? 24 : 22.92662;
+  assert.ok(Math.abs(proposal.envelope.proposalOutsideM2-expectedOutside)<.001);
+  await contains((checked.utilities.available ? "24" : "22.9")+" m² of sketch outside");
+  await goTop();
+  await shot("planning-corner");
+  for (const width of [390,320]) {
+    await page.setViewport({width,height:width===320?690:844,isMobile:true,hasTouch:true,deviceScaleFactor:1});
+    await contains("233.6 m²");
+    await toggle("Show SBO on map");
+    assert.ok(await page.$eval("main canvas",el=>el.getBoundingClientRect().top>=-1));
+    await toggle("Exclude SBO");
+    await contains("533 m²");
+    await toggle("Exclude SBO");
+    await contains("233.6 m²");
+    await goTop();
+    await shot("planning-"+width);
+  }
+  await page.setViewport({width:1440,height:960});
+  await open("vicmap-addr-423893630");
+  await contains("Coverage and exclusions combine all parts once.");
+  assert.equal(await page.$$eval('input[aria-label="Exclude NRZ1"]',els=>els.length),1);
+  const combined = await api();
+  const zone = combined.planning.controls.find(c=>c.code==="NRZ1");
+  assert.equal(zone.parts.length,3);
+  assert.ok(zone.parts.every(part=>!part.geometry && part.sourceIds.length));
+  const full = await design("vicmap-addr-423893630");
+  assert.ok(full.planning.controls.find(c=>c.code==="NRZ1").parts.every(part=>part.geometry));
+  await toggle("Exclude NRZ1");
+  const excluded = await api();
+  assert.ok(Math.abs(excluded.envelope.avoidedAreaM2-zone.areaM2)<.01);
+  await click("Reset");
+  await open("vicmap-addr-50998850");
+  await contains("The site edge follows a mapped road reserve.");
+  await setValue("All edges",2);
+  await setValue("Street edges",6);
+  await contains("657 m²");
+  await page.reload({waitUntil:"domcontentloaded"});
+  await contains("657 m²");
+  await goTop();
+  await waitForRoof();
+  await shot("planning-curve");
+  await click("3D");
+  await goTop();
+  await shot("planning-curve-3d");
+  const changes = await captureView();
+  for (const label of ["Street edges","Sketch area"]) {
+    await click(label);
+    assert.ok(await changes()>100,label+" did not change the 3D view");
+    await click(label);
+    assert.equal(await changes(),0,label+" did not restore the 3D view");
+  }
+  await click("Plan");
+  await click("Parcel and boundary records","main summary");
+  await contains("Milton Court · 21.51 m of site edge");
+  await contains("Reserve PFI 218438800");
+  await contains("Boundary PFI 407610571");
+  await contains("Source geometry repaired before comparison");
+  const repaired = await exportPlan(50998850);
+  const parcel = repaired.features.find(f=>f.properties.kind==="linked_parcel" && f.properties.sourceRepaired);
+  assert.ok(parcel.geometry && parcel.properties.pfi==="1347598");
+  const edge = repaired.features.find(f=>f.properties.kind==="street_edge");
+  assert.equal(edge.properties.method,"roadReserve");
+  assert.equal(edge.geometry.coordinates.length,12);
+  assert.deepEqual(edge.properties.boundaryPfis,["407610571"]);
+  assert.deepEqual(edge.properties.reservePfis,["218438800"]);
+  await shot("planning-repair");
+  await open("vicmap-addr-53335131");
+  await contains("No verified street edge");
+  assert.equal(await page.$('input[aria-label="Street edges"]'),null);
+  await open("vicmap-addr-51341830");
+  await contains("Boundary lines are withheld");
+  const mismatch = await exportPlan(51341830);
+  const withheld = mismatch.features.filter(f=>f.properties.kind==="linked_parcel");
+  assert.ok(withheld.some(f=>f.properties.sourceRepaired));
+  assert.ok(withheld.every(f=>f.geometry===null));
+  await open("vicmap-addr-50998216");
+  await contains("2 linked parcels");
+  await open("vicmap-addr-50998285");
+  await contains("Boundary lines are withheld");
+  assert.equal((await design("vicmap-addr-50998285")).planning.boundaries.length,0);
+  await shot("planning-mismatch");
+  await open(29492);
+  assert.match(await read("main aside"),/outline covers \d+ addresses/);
+  await setValue("All edges",1.5);
+  await page.reload({waitUntil:"domcontentloaded"});
+  await contains("Remaining sketch area");
+  await page.waitForFunction(()=>document.querySelector('main input[aria-label="All edges"]')?.value==="1.5");
+  console.log("Verified public controls, source links, parcel mismatches, fit, reload and planning GeoJSON");
+}

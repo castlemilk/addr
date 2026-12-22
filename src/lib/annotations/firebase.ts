@@ -38,7 +38,14 @@ export function firebaseConnection(server = ""): Promise<FirebaseConnection | nu
     // recovered drafts. Reload also aborts in-flight requests from the old UI.
     sdk.onAuthStateChanged(auth,user=>{
       const next=user?.uid??"";
-      if(previousUID && next!==previousUID){window.location.reload();}
+      if (previousUID && next !== previousUID) {
+        try {
+          sessionStorage.removeItem("fieldwork.session.team");
+          sessionStorage.removeItem("fieldwork.draft.workspace");
+        } finally {
+          window.location.reload();
+        }
+      }
       previousUID=next;
     });
     return { auth, sdk, origin, googleClientId: googleClientId(config.googleClientId),sharedWorkspaces:config.sharedWorkspaces===true };

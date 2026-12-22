@@ -1,0 +1,59 @@
+{
+  "source": {
+    "id": "yarra-ranges-notices",
+    "name": "Yarra Ranges Council",
+    "category": "works",
+    "url": "https://www.yarraranges.vic.gov.au/Our-services/Planning-building-and-development/Council-projects-works",
+    "places": ["LGA:27450"],
+    "credit": "Selected project and planning links, reviewed by addr. Check the council page for current dates and affected sections."
+  },
+  "items": [
+    {
+      "title": "Cambridge Road pavement repairs between Durham Road and Swansea Road",
+      "reviewedOn": "2026-12-22",
+      "summary": "Patching from Durham Road to Montrose Road finished in September 2026. For the stretch from Montrose Road to Swansea Road, council is targeting December 2026 to February 2027. Check the project page for a confirmed start and access arrangements.",
+      "places": ["21755:CAMBRIDGE ROAD", "21736"],
+      "url": "https://www.yarraranges.vic.gov.au/Our-services/Planning-building-and-development/Council-projects-works/Cambridge-Road-Mooroolbark-Pavement-Reconstruction-Works"
+    },
+    {
+      "title": "Mooroolbark Place Plan moves towards a public draft",
+      "reviewedOn": "2026-12-22",
+      "summary": "The council held workshops in October 2026. Its timeline lists early 2027 for feedback on the draft plan. The plan will guide decisions about future improvements across Mooroolbark.",
+      "category": "planning",
+      "places": ["21755"],
+      "url": "https://shaping.yarraranges.vic.gov.au/mooroolbark-place-plan"
+    },
+    {
+      "title": "Funding for McDermott Avenue Reserve and a Kilsyth bike space",
+      "reviewedOn": "2026-12-22",
+      "summary": "The first works at the former Mooroolbark netball courts will prepare the reserve for public use. A separate project at 150 Cambridge Road, Kilsyth, will add a place to ride. Council plans to begin both projects in the 2027–28 financial year.",
+      "category": "works",
+      "publishedOn": "2026-11-02",
+      "places": ["21755:MCDERMOTT AVENUE", "21354:CAMBRIDGE ROAD"],
+      "url": "https://shaping.yarraranges.vic.gov.au/pick-my-park/local-park-projects-win-pick-my-park-funding"
+    },
+    {
+      "title": "Planning permit process for up to four dwellings on a residential lot",
+      "reference": "VC319",
+      "category": "planning",
+      "publishedOn": "2026-10-22",
+      "url": "https://www.yarraranges.vic.gov.au/Our-services/Planning-building-and-development/Planning/State-government-changes-to-planning/Changes-to-planning-permit-application-process-2026"
+    },
+    {
+      "title": "Street improvements at Collins Place",
+      "places": ["21354"],
+      "url": "https://www.yarraranges.vic.gov.au/Our-services/Planning-building-and-development/Council-projects-works/Collins-Place-Streetscape-Improvements-Kilsyth"
+    },
+    {
+      "title": "Drainage works in Chapel Street",
+      "places": ["21504"],
+      "url": "https://www.yarraranges.vic.gov.au/Our-services/Planning-building-and-development/Council-projects-works/Chapel-Street-Lilydale-Drainage-Upgrades"
+    },
+    {
+      "title": "New wetland at Beryl Phillips Reserve",
+      "category": "environment",
+      "places": ["21795"],
+      "url": "https://www.yarraranges.vic.gov.au/Our-services/Planning-building-and-development/Council-projects-works/Beryl-Phillips-Reserve-Wetland-Mount-Evelyn"
+    }
+  ]
+}

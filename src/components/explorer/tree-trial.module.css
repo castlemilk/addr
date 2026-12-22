@@ -1,0 +1,36 @@
+.start,.tools,.pins,.history,.prompt,.impact,.editor button { display:flex; align-items:center; gap:8px; }
+.start,.tools,.pins,.prompt,.impact { flex-wrap:wrap; }
+.start,.editor button,.prompt button,.impact :global(.ex-switch) button { min-height:38px; }
+.start { color:var(--accent); font-weight:600; margin-top:8px; padding:9px 12px; font-size:14px; background:#e5f4ed; border-radius:9px; }
+.start:hover { background:#d3eee2; }
+.start small { margin-left:auto; }
+.editor { display:grid; gap:6px; font-size:14px; }
+.editor small,.example p,.editor p { color:var(--muted); line-height:1.5; }
+.editor small { font-size:12px; }
+.editor button,.prompt button { color:var(--accent); font-size:14px; font-weight:560; gap:5px; }
+.editor button:hover,.prompt button:hover { text-decoration:underline; text-underline-offset:3px; }
+.editor button:global(.ex-primary) { color:white; }
+.tools { justify-content:space-between; }
+.pins { gap:5px; }
+.pins button { width:38px; justify-content:center; background:#edf5f1; border-radius:50%; }
+.pins button[aria-pressed=true] { background:var(--accent); color:white; }
+.dimension { display:grid; align-items:center; grid-template-columns:88px minmax(0,1fr) 52px; gap:8px; font-size:13px; cursor:pointer; }
+.dimension input { width:100%; min-width:0; height:32px; margin:0; accent-color:var(--accent); cursor:pointer; }
+.dimension b { text-align:right; font-variant-numeric:tabular-nums; }
+.history { margin-top:6px; padding-block:9px; border-top:1px solid var(--line); cursor:pointer; }
+.history input { flex-shrink:0; accent-color:var(--accent); }
+.example { padding-block:16px; }
+.example p { margin:6px 0 12px; }
+.prompt,.impact { padding:9px 17px; background:#edf7f2; border-top:1px solid var(--line); justify-content:space-between; font-size:14px; }
+.editor [role=alert],.prompt p { color:#9f3117; width:100%; }
+.impact strong,.impact small { display:block; font-variant-numeric:tabular-nums; }
+.impact strong { font-size:17px; letter-spacing:-.02em; color:#00594e; }
+.impact small { color:var(--muted); font-size:13px; }
+.impact :global(.ex-switch) button { font-size:13px; padding:0 12px; }
+@media(max-width:660px) {
+  .impact,.prompt { padding:8px 12px; gap:5px; font-size:13px; }
+  .impact :global(.ex-switch) { flex:1 1 255px; }
+  .impact :global(.ex-switch) button { flex:1; padding:0 5px; font-size:12px; }
+  .editor button { font-size:13px; }
+  .tools { gap:4px; }
+}

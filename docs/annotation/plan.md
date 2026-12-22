@@ -5,6 +5,13 @@ items select an editor adapter and retain annotations, labels, review status,
 notes and revision history. Global maps and images are the first adapters.
 The existing address and roof workspaces remain available in this repository.
 
+## Property data · local build, 14 December 2026
+
+The [property queue](property-data.md) groups work by address, owner, due date and dimension.
+A property check uses the `addr-fact` adapter, separate from scene corrections. The property service
+returns explicitly shared and approved observations that still match their source. Private plans,
+evidence and review history remain in Fieldwork.
+
 ## Design direction
 
 The editor is the main surface. A compact project and item queue sits beside

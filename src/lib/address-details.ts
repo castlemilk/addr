@@ -1,20 +1,55 @@
-import { addressesAtPin, getAddressById, type Address } from "./geo-engine";
+import { addressesAtPin, getAddressById, getDb, type Address } from "./geo-engine";
 import type { AddressDetails } from "./location-lookup";
-import { propertyMapping } from "./property-register";
-import { districtFile, districtPin, mooroolbarkForLocal, officialAddress } from "./mooroolbark";
+import { propertyMapping, type PropertyMapping } from "./property-register";
+import { serviceAreasAt } from "./service-areas";
+import { stormwaterAt } from "./stormwater";
+import { surroundingsAt, type PinContext } from "./surroundings";
+import { surveyMarksAt } from "./survey-marks";
+import { compareDistrictPin, districtFile, districtPin, localConflict, mooroolbarkForLocal, officialAddress } from "./mooroolbark";
 import { isDistrictAddress } from "./explorer/street";
 import { readAddressSceneRoof } from "./address-scene-roof";
+
+async function compareLocalPin(address:Address,mapping:PropertyMapping,context:PinContext) {
+  const {pinCheck,surfaceKey,propertyIds}=mapping;
+  if(pinCheck?.relation!=="inside" || !surfaceKey || propertyIds.length!==1)return pinCheck;
+  try {
+    const local=localConflict(address,getDb());
+    if(!local)return pinCheck;
+    const record=propertyMapping(local);
+    if(record?.surfaceKey!==surfaceKey || record.propertyIds.length!==1 || record.propertyIds[0]!==propertyIds[0] ||
+      record.pinCheck?.relation!=="outside")return pinCheck;
+    const check=await compareDistrictPin(local,record,context && await surroundingsAt(local),context);
+    const forward=check?.vicmapAlternative;
+    const peer=forward?.address;
+    if(!forward || !peer || peer.uuid!==address.uuid || peer.id!==address.id || peer.name!==address.full_address ||
+      peer.lat!==address.lat || peer.lon!==address.lon || forward.edgeDistanceM!==pinCheck.edgeDistanceM)return pinCheck;
+    const {id,uuid,full_address:name,suburb,state,postcode,lat,lon}=local;
+    if(!suburb || !state || !postcode)return pinCheck;
+    return {...pinCheck,localAlternative:{
+      address:{id,uuid,name,suburb,state,postcode,lat,lon},separationM:forward.separationM,
+      edgeDistanceM:record.pinCheck.edgeDistanceM,nearby:forward.nearby,
+    }};
+  } catch {
+    // A Vicmap-only installation still has a complete independent site check.
+    return pinCheck;
+  }
+}
 
 /** The address panel, 3D map and explorer share exactly the same capture selection. */
 export async function addressDetails(address: Address, allUnits = false, official = false): Promise<AddressDetails> {
   const pin = official ? districtPin(address, allUnits) : addressesAtPin(address, allUnits);
+  const [areas,drains,context]=await Promise.all([serviceAreasAt(address),stormwaterAt(address),surroundingsAt(address)]);
+  const common={address,pin,serviceAreas:areas?.summary,stormwater:drains?.summary,surroundings:context?.summary};
   let mapping;
   try {
     mapping = propertyMapping(address,official ? districtFile : undefined);
   } catch {
-    return { address, pin, mapping: null, mappingIssue: "The property outlines are temporarily unavailable." };
+    return { ...common, mapping: null, mappingIssue: "The property outlines are temporarily unavailable." };
   }
-  if (!mapping) return { address, pin, mapping };
+  if (!mapping) return { ...common, mapping };
+  mapping.pinCheck=official ? await compareLocalPin(address,mapping,context) : await compareDistrictPin(address,mapping,context);
+  const marks = await surveyMarksAt(address, mapping.elevation?.version);
+  if (marks) mapping.surveyMarks = marks;
   try {
     const district = mooroolbarkForLocal(address,official);
     if (district) {
@@ -37,9 +72,9 @@ export async function addressDetails(address: Address, allUnits = false, officia
         },
       });
     }
-    return { address, pin, mapping };
+    return { ...common, mapping };
   } catch {
-    return { address, pin, mapping, mappingIssue: "The aerial comparison is temporarily unavailable." };
+    return { ...common, mapping, mappingIssue: "The aerial comparison is temporarily unavailable." };
   }
 }
 

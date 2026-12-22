@@ -1,0 +1,247 @@
+syntax = "proto3";
+
+package property.v1;
+
+import "gnostic/openapi/v3/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/wrappers.proto";
+import "property/v1/evidence.proto";
+
+option go_package = "github.com/benebsworth/addr/gen/go/property/v1;propertyv1";
+
+message ScenarioSettings {
+  string scenario = 1 [(google.api.field_behavior) = REQUIRED];
+  optional double rise = 2;
+  optional string season = 3;
+  optional double hour = 4;
+  optional double bearing = 5;
+  optional bool trees = 6;
+  optional bool historical_heights = 7;
+  optional string planting = 8;
+}
+
+message ScenarioEvidence {
+  google.protobuf.StringValue terrain = 1 [(google.api.field_behavior) = REQUIRED];
+  string terrain_note = 2 [(google.api.field_behavior) = REQUIRED];
+  string terrain_source = 3 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.UInt32Value roofs = 4 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.UInt32Value crowns = 5 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.UInt32Value missing_crowns = 6 [(google.api.field_behavior) = REQUIRED];
+  double radius = 7 [(google.api.field_behavior) = REQUIRED];
+  repeated string warnings = 8 [(google.api.field_behavior) = REQUIRED];
+}
+
+message PlanningControl {
+  string layer = 1 [(google.api.field_behavior) = REQUIRED];
+  uint32 ufi = 2 [(google.api.field_behavior) = REQUIRED];
+  string code = 3 [(google.api.field_behavior) = REQUIRED];
+  string name = 4 [(google.api.field_behavior) = REQUIRED];
+  string council = 5 [(google.api.field_behavior) = REQUIRED];
+  Geometry geometry = 6 [(google.api.field_behavior) = REQUIRED];
+  double area_m2 = 7 [(google.api.field_behavior) = REQUIRED];
+}
+
+// Vicmap controls clipped to the lot. Independent of the simulated water level.
+message MappedPlanning {
+  string version = 1 [(google.api.field_behavior) = REQUIRED];
+  string credit = 2 [(google.api.field_behavior) = REQUIRED];
+  double area_m2 = 3 [(google.api.field_behavior) = REQUIRED];
+  double percent = 4 [(google.api.field_behavior) = REQUIRED];
+  repeated PlanningControl controls = 5 [(google.api.field_behavior) = REQUIRED];
+  repeated PlanningSource sources = 6 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ScenarioSeries {
+  string axis = 1 [(google.api.field_behavior) = REQUIRED];
+  string measure = 2 [(google.api.field_behavior) = REQUIRED];
+  repeated ScenarioSample points = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ScenarioSample {
+  double at = 1 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.DoubleValue percent = 2 [(google.api.field_behavior) = REQUIRED];
+  optional double with_trees = 3;
+  optional double without_trees = 4;
+  // Retained crowns alone. With_trees includes proposed planting where present.
+  optional double retained = 5;
+}
+
+message SurveyHeight {
+  // Historical correspondence only. Never supersedes a verified height.
+  string ufi = 1;
+  double estimated_m = 2;
+  double historical_m = 3;
+}
+
+message ProposedTree {
+  // Centre of the open ground cell used by the calculation, WGS84.
+  double lon = 1;
+  double lat = 2;
+  // Top of crown and lower clearance in metres above local ground.
+  double height_m = 3;
+  double diameter_m = 4;
+  double base_m = 5;
+  // Row-major index within the result grid, starting at zero.
+  uint32 cell = 6;
+}
+
+message PlantingImpact {
+  // Percent of sampled ground in shade (heat) or open sightlines (wind).
+  double retained_percent = 1;
+  double planted_percent = 2;
+  // Heat only. Previously shaded ground never contributes to added shade.
+  optional double new_shade_m2 = 3;
+  // Wind only. Loss of open sightlines in percentage points.
+  optional double screened_points = 4;
+  // Same cells and units as result.grid, with retained trees alone.
+  Grid retained_grid = 5;
+}
+
+message ScenarioCanopy {
+  // Eligible historical heights. Input historicalHeights selects whether to use them.
+  repeated SurveyHeight matches = 1;
+  string source = 2;
+  string note = 3;
+  repeated ProposedTree planted = 4;
+  // Present when the proposed crowns are visible.
+  optional PlantingImpact impact = 5;
+}
+
+message Sun {
+  double azimuth = 1 [(google.api.field_behavior) = REQUIRED];
+  double altitude = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ExploreFloodResponse {
+  string uuid = 1 [(google.api.field_behavior) = REQUIRED];
+  ScenarioSettings input = 2 [(google.api.field_behavior) = REQUIRED];
+  FloodResult result = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/property.v1.FloodResult"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  ScenarioEvidence evidence = 4 [(google.api.field_behavior) = REQUIRED];
+  MappedPlanning planning = 5 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/property.v1.MappedPlanning"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  optional string unavailable = 6;
+  optional ScenarioSeries series = 7;
+}
+
+// Connected water over bare ground, without drainage or a rainfall model.
+message FloodResult {
+  string scenario = 1 [(google.api.field_behavior) = REQUIRED];
+  Grid grid = 2 [(google.api.field_behavior) = REQUIRED];
+  double sample_area_m2 = 3 [(google.api.field_behavior) = REQUIRED];
+  repeated string assumptions = 4 [(google.api.field_behavior) = REQUIRED];
+  double level_ahd = 5 [(google.api.field_behavior) = REQUIRED];
+  double wet_m2 = 6 [(google.api.field_behavior) = REQUIRED];
+  double wet_percent = 7 [(google.api.field_behavior) = REQUIRED];
+  double max_depth = 8 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ExploreHeatResponse {
+  string uuid = 1 [(google.api.field_behavior) = REQUIRED];
+  ScenarioSettings input = 2 [(google.api.field_behavior) = REQUIRED];
+  HeatResult result = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/property.v1.HeatResult"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  ScenarioEvidence evidence = 4 [(google.api.field_behavior) = REQUIRED];
+  MappedPlanning planning = 5 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/property.v1.MappedPlanning"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  optional string unavailable = 6;
+  optional ScenarioSeries series = 7;
+  optional ShadeDuration duration = 8;
+  optional ScenarioCanopy canopy = 9;
+}
+
+// Daylight model sampled on the hour from 08:00–17:00 Melbourne time.
+message ShadeDuration {
+  Grid added_shade = 1;
+  Grid direct_sun = 2;
+  double mean_added_hours = 3;
+  double mean_sun_hours = 4;
+  double three_hour_m2 = 5;
+  string note = 6;
+  // Present with a proposal. Isolates the additional shade from new trees
+  // relative to the same existing canopy, terrain and buildings.
+  optional Grid new_shade = 7;
+  optional double mean_new_hours = 8;
+  // Open ground gaining at least one sampled hour from the proposal.
+  optional double one_hour_new_m2 = 9;
+}
+
+// Direct illumination of open ground. Temperatures are not estimated.
+message HeatResult {
+  string scenario = 1 [(google.api.field_behavior) = REQUIRED];
+  Grid grid = 2 [(google.api.field_behavior) = REQUIRED];
+  double sample_area_m2 = 3 [(google.api.field_behavior) = REQUIRED];
+  repeated string assumptions = 4 [(google.api.field_behavior) = REQUIRED];
+  Sun sun = 5 [(google.api.field_behavior) = REQUIRED];
+  double mean_direct_percent = 6 [(google.api.field_behavior) = REQUIRED];
+  double shade_m2 = 7 [(google.api.field_behavior) = REQUIRED];
+  double shade_percent = 8 [(google.api.field_behavior) = REQUIRED];
+  double tree_shade_m2 = 9 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ExploreWindResponse {
+  string uuid = 1 [(google.api.field_behavior) = REQUIRED];
+  ScenarioSettings input = 2 [(google.api.field_behavior) = REQUIRED];
+  WindResult result = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/property.v1.WindResult"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  ScenarioEvidence evidence = 4 [(google.api.field_behavior) = REQUIRED];
+  MappedPlanning planning = 5 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/property.v1.MappedPlanning"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  optional string unavailable = 6;
+  optional ScenarioSeries series = 7;
+  optional ScenarioCanopy canopy = 8;
+}
+
+// Upwind sightlines at pedestrian height. Excludes wind speed and turbulence.
+message WindResult {
+  string scenario = 1 [(google.api.field_behavior) = REQUIRED];
+  Grid grid = 2 [(google.api.field_behavior) = REQUIRED];
+  double sample_area_m2 = 3 [(google.api.field_behavior) = REQUIRED];
+  repeated string assumptions = 4 [(google.api.field_behavior) = REQUIRED];
+  double open_percent = 5 [(google.api.field_behavior) = REQUIRED];
+  double clear_m2 = 6 [(google.api.field_behavior) = REQUIRED];
+  double tree_screen_points = 7 [(google.api.field_behavior) = REQUIRED];
+  double bearing = 8 [(google.api.field_behavior) = REQUIRED];
+}

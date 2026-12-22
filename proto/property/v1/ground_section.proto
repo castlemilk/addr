@@ -1,0 +1,231 @@
+syntax = "proto3";
+
+package property.v1;
+
+import "buf/validate/validate.proto";
+import "gnostic/openapi/v3/annotations.proto";
+import "google/api/field_behavior.proto";
+import "property/v1/evidence.proto";
+
+option go_package = "github.com/benebsworth/addr/gen/go/property/v1;propertyv1";
+
+message GetGroundSectionRequest {
+  // Exact UUID, Vicmap address key or positive local ID.
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+    (gnostic.openapi.v3.property).example.yaml = "29790"
+  ];
+  // One-based number from frontages. Omit for the longest supported edge.
+  optional uint32 frontage = 2 [(buf.validate.field).uint32.gte = 1];
+  // Position on that edge from its first to its last vertex.
+  optional double along_percent = 3 [
+    (buf.validate.field).double = {
+      finite: true
+      gte: 0
+      lte: 100
+    },
+    (gnostic.openapi.v3.property).default.number = 50
+  ];
+  // Uniform mobile water after losses, applied only to exterior cells. Zero keeps the paths dry.
+  optional double excess_mm = 4 [
+    (buf.validate.field).double = {
+      finite: true
+      gte: 0
+      lte: 1000
+    },
+    (gnostic.openapi.v3.property).default.number = 10
+  ];
+  // Include WGS84 features, representative traces and the full terrain routing grid.
+  optional bool include_map = 5 [(gnostic.openapi.v3.property).default.boolean = false];
+  // Reuse the returned version when moving a section or changing the water input.
+  optional string version = 6 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+  // Metres beyond the lot's bounding box, snapped out to the 2 m grid.
+  optional uint32 margin_m = 7 [
+    (buf.validate.field).uint32 = {
+      in: [
+        40,
+        80
+      ]
+    },
+    (gnostic.openapi.v3.property).default.number = 40
+  ];
+  // Follow contiguous uphill contributors past the margin. Keep the original window totals.
+  optional bool include_upstream = 8 [(gnostic.openapi.v3.property).default.boolean = false];
+}
+
+message GetGroundSectionResponse {
+  string uuid = 1 [(google.api.field_behavior) = REQUIRED];
+  string version = 2 [(google.api.field_behavior) = REQUIRED];
+  string surface_key = 3;
+  string elevation_version = 4;
+  optional string vicmap_version = 5;
+  repeated SectionFrontage frontages = 6;
+  optional uint32 frontage = 7;
+  double along_percent = 8;
+  // A section may be available even when the surrounding grid has gaps, and vice versa.
+  optional StreetSection section = 9;
+  optional string section_unavailable = 10;
+  optional SurroundingRunoff runoff = 11;
+  optional string runoff_unavailable = 12;
+  // True only when supported registered building geometry is available for intersection.
+  bool has_footprint = 13;
+  repeated SectionFeature features = 14;
+  repeated string notes = 15;
+  string attribution = 16;
+  repeated string sources = 17;
+}
+
+message SectionFrontage {
+  uint32 number = 1;
+  string name = 2;
+  string road_pfi = 3;
+  double length_m = 4;
+  optional double strip_width_m = 5;
+  Origin start = 6;
+  Origin end = 7;
+}
+
+message StreetSection {
+  // Distances start at the matched road line, estimated strip edge or lot boundary.
+  string start = 1;
+  optional string road_ufi = 2;
+  optional string road_unavailable = 3;
+  repeated SectionSample samples = 4;
+  repeated SectionMark marks = 5;
+  // Positive values mean downhill towards the lot interior. Omitted across gaps.
+  optional double fall_to_front_m = 6;
+  optional double fall_to_building_m = 7;
+  optional double fall_on_lot_m = 8;
+}
+
+message SectionSample {
+  double distance_m = 1;
+  double lon = 2;
+  double lat = 3;
+  // Absent with incomplete terrain. Estimated ground beneath a roof is not a floor level.
+  optional double ground_ahd = 4;
+}
+
+message SectionMark {
+  // road, strip, path, crossing, trail, front, building or opposite.
+  string kind = 1;
+  // Zero-based sample indices. Areas span sample through end_sample.
+  uint32 sample = 2;
+  optional uint32 end_sample = 3;
+  optional string ufi = 4;
+}
+
+message SectionFeature {
+  string kind = 1;
+  Geometry geometry = 2;
+  optional string ufi = 3;
+}
+
+// First entries across the lot outline from a finite rectangular window.
+// No interior rain or water arriving from outside the window is added.
+message SurroundingRunoff {
+  double excess_mm = 1;
+  double margin_m = 2;
+  double step_m = 3;
+  uint32 outside_cells = 4;
+  // Each exterior cell counts at most once, even for concave lots.
+  uint32 contributing_cells = 5;
+  double contributing_m2 = 6;
+  double incoming_l = 7;
+  // Paths to a mapped footprint stop at first contact. Absence means unknown.
+  optional double to_building_l = 8;
+  // Exterior cells draining out of the window or stopping before entry.
+  uint32 leaving_cells = 9;
+  uint32 stopped_cells = 10;
+  // Largest contributing area first. Ties use the exterior cell's row-major index.
+  repeated RunoffEntry entries = 11;
+  optional RunoffGrid grid = 12;
+  // Sensitivity check. Three half-cell offsets of the same finite window.
+  // Omitted as a group when a shifted grid lacks complete ground.
+  repeated RunoffShift shifts = 13;
+  // The other 40 or 80 metre window on the same grid alignment, if complete.
+  // These are overlapping scenarios and must never be added together.
+  optional RunoffWindow comparison = 14;
+  // Extended totals for the unshifted grid only. Check the limits and terrain gaps before comparing.
+  optional UpstreamRunoff upstream = 15;
+}
+
+// Search against the same elevation release and cell phase as the selected window.
+// These totals include the base. They describe modelled surface routes only.
+message UpstreamRunoff {
+  uint32 additional_cells = 1;
+  // Subset originating inside the window that drains out and then back in before first lot entry.
+  uint32 returned_cells = 2;
+  double contributing_m2 = 3;
+  double incoming_l = 4;
+  optional double to_building_l = 5;
+  // Radial search limit in metres from the grid origin.
+  double distance_limit_m = 6;
+  uint32 cell_limit = 7;
+  // Distinct possible upstream cells with insufficient terrain to decide a direction.
+  uint32 terrain_gaps = 8;
+  bool reached_distance_limit = 9;
+  bool reached_cell_limit = 10;
+  // With includeMap, additional cells only, including returned cells.
+  repeated UpstreamRun runs = 11;
+}
+
+// One contiguous run of cells going east. Signed indices use RunoffGrid's
+// north-west corner, so cells may lie outside its row and column range.
+message UpstreamRun {
+  sint32 row = 1;
+  sint32 first_col = 2;
+  uint32 cells = 3;
+  uint32 entry_id = 4;
+}
+
+message RunoffWindow {
+  double margin_m = 1;
+  double contributing_m2 = 2;
+  double incoming_l = 3;
+  optional double to_building_l = 4;
+  bool at_edge = 5;
+}
+
+message RunoffShift {
+  double east_m = 1;
+  double north_m = 2;
+  double contributing_m2 = 3;
+  optional double to_building_m2 = 4;
+  bool at_edge = 5;
+}
+
+message RunoffEntry {
+  uint32 id = 1;
+  uint32 cells = 2;
+  double area_m2 = 3;
+  double litres = 4;
+  Origin entry = 5;
+  // Terminal position after the first entry. Flow cannot re-enter after an exit.
+  Origin end = 6;
+  // building, exit, low or tie. Low includes flats without a lower neighbour.
+  string stop = 7;
+  // One longest upstream branch through this entry to the stop, with includeMap.
+  optional Geometry trace = 8;
+  // The contributing cells reach the window boundary. Further contributions are unknown.
+  bool at_edge = 9;
+  // With includeUpstream, cells beyond the base count routed to this first entry.
+  optional uint32 additional_cells = 10;
+}
+
+// North-up row-major cells in local Web Mercator metres at origin latitude.
+// Centres are half a step east and south of each cell's north-west corner.
+// The outer one-cell collar supplies neighbours but contributes no water.
+message RunoffGrid {
+  Origin origin = 1;
+  double west = 2;
+  double north = 3;
+  uint32 cols = 4;
+  uint32 rows = 5;
+  repeated double heights_ahd = 6;
+  // Zero-based index of the steepest lower neighbour, -1 for no descent, -2 for a tie, -3 on the collar.
+  repeated int32 downstream = 7;
+  // Positive entry ID, 0 for non-contributing ground, -1 inside the lot, -2 on the collar.
+  repeated int32 entry_ids = 8;
+}

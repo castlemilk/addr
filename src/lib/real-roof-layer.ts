@@ -312,7 +312,7 @@ export class RealRoofLayer implements CustomLayerInterface {
   pick(x: number, y: number) {
     if (!this.map || !this.isVisible) return;
     const canvas = this.map.getCanvas();
-    const hit = this.models.pick(this.camera.projectionMatrix, 2 * x / canvas.clientWidth - 1, 1 - 2 * y / canvas.clientHeight);
+    const hit = this.models.pick(this.camera.projectionMatrix, 2 * x / canvas.clientWidth - 1, 1 - 2 * y / canvas.clientHeight, canvas);
     if (!hit) return;
     const version = this.installed;
     // Ray hits are in scene metres. A roof hides the terrain, so the map's

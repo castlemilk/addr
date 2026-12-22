@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, CarFront, Droplets, EyeOff, House, Leaf, LoaderCircle, RotateCcw, Sun, Trees, Waves } from "lucide-react";
+import { Box, CarFront, Droplets, EyeOff, House, Leaf, LoaderCircle, RotateCcw, Sun, Trees, Waves, MapPin } from "lucide-react";
 import { CLASS_NAMES } from "@/lib/scene-types";
 import { DEFAULT_DISPLAY, DEFAULT_KINDS, DETAIL_RADIUS, type MapKind } from "@/lib/map-estimates/types";
 import { TreeHeights } from "./TreeHeights";
@@ -9,15 +9,19 @@ import type { SelectedRoof } from "@/lib/property-roof";
 import type { useMapDisplay, useNeighbourhood } from "./useNeighbourhood";
 
 type Controls = ReturnType<typeof useMapDisplay>;
-const secondary = (k: MapKind) => k !== "tree" && k !== "building";
-const order: MapKind[] = ["building", "tree", "solar_panel", "car", "pool", "water", "vegetation",
+const secondary = (k: MapKind) => k !== "tree" && k !== "building" && k !== "tree_survey";
+const order: MapKind[] = ["building", "tree", "tree_survey", "solar_panel", "car", "pool", "water", "vegetation",
   "driveway", "footpath", "road", "roof_fixture", "skylight", "chimney", "other"];
-const names = { ...CLASS_NAMES, building: "Roofs & buildings", tree: "Tree crowns", vegetation: "Low vegetation", roof_fixture: "Roof fixtures" };
+const names = { ...CLASS_NAMES, building: "Roofs & buildings", tree: "Tree crowns", tree_survey: "Historical tree heights", vegetation: "Low vegetation", roof_fixture: "Roof fixtures" };
 
-export function QuickModels({ display, toggle, update, busy, counts }: Controls & { busy: boolean; counts?: MeshStatus["counts"] }) {
+export function QuickModels({ display, toggle, update, busy, counts, overview }: Controls & {
+  busy: boolean; counts?: MeshStatus["counts"]; overview: boolean;
+}) {
   const other = display.kinds.filter(secondary);
   const available = (kind: MapKind) => !counts || !!counts[kind];
   const activeObjects = other.some(available);
+  const survey = display.kinds.includes("tree_survey");
+  const message = overview ? "Zoom in for LiDAR" : !busy && !counts?.tree_survey ? "LiDAR heights unavailable" : undefined;
   function toggleObjects() {
     const previous = display.paused ?? DEFAULT_KINDS.filter(secondary);
     const restore = previous.some(available) ? previous : order.filter(k => secondary(k) && available(k));
@@ -35,6 +39,13 @@ export function QuickModels({ display, toggle, update, busy, counts }: Controls 
         <Icon size={16} aria-hidden/>{kind === "building" ? "Roofs" : kind === "tree" ? "Trees" : "Objects"}
       </button>;
     })}
+    {(!!counts?.tree_survey || survey) && <button type="button" data-kind="tree_survey"
+      aria-pressed={survey} aria-label="Historical tree height markers"
+      title={message ?? "2017–18 LiDAR heights at 2019 tree positions"}
+      onClick={() => toggle("tree_survey")}>
+      <MapPin size={16} aria-hidden/>LiDAR<span>2017–18</span>
+    </button>}
+    {survey && message && <p className="survey-status" role="status">{message}</p>}
   </div>;
 }
 
@@ -48,12 +59,14 @@ export function ModelLayers({ display, toggle, update, area, status, busy, selec
   terrain: boolean;
 }) {
   const unavailable = area.phase === "error" || status?.failed;
-  const empty = area.phase === "ready" && !area.data?.captures.length;
-  const detailed = !!area.data?.captures.length && !status?.failed;
+  const detailed = (!!area.data?.captures.length || !!area.data?.survey?.length) && !status?.failed;
+  const empty = area.phase === "ready" && !detailed;
   const counts = detailed && status?.data === area.data ? status.counts : undefined;
-  const icons = { building: House, tree: Trees, car: CarFront, solar_panel: Sun, vegetation: Leaf, water: Droplets, pool: Waves };
+  const icons = { building: House, tree: Trees, tree_survey: MapPin, car: CarFront, solar_panel: Sun, vegetation: Leaf, water: Droplets, pool: Waves };
   const haveTrees = display.kinds.includes("tree");
   const matched = area.data?.objects.filter(o => o.vicmap).length ?? 0;
+  const patches = area.data?.objects.filter(o => o.canopyPatch).length ?? 0;
+  const showSurvey = display.kinds.includes("tree_survey");
   const haveRoofs = display.kinds.includes("building");
   const { sun } = display;
   const shadows = satellite ? display.satelliteShadows : sun.shadows;
@@ -77,6 +90,7 @@ export function ModelLayers({ display, toggle, update, area, status, busy, selec
         if (!busy && !detailed && secondary(kind)) return null;
         const Icon = icons[kind as keyof typeof icons];
         const count = counts ? counts[kind] ?? 0 : undefined;
+        if (!count && kind === "tree_survey" && !showSurvey) return null;
         if (!count && ["other", "skylight", "chimney", "roof_fixture"].includes(kind)) return null;
         return <label key={kind} data-kind={kind}>
           {Icon ? <Icon size={15} aria-hidden/> : <span aria-hidden className="model-swatch"/>}
@@ -101,7 +115,11 @@ export function ModelLayers({ display, toggle, update, area, status, busy, selec
     </label>}
     {haveTrees && detailed && haveRoofs && selected && <label className="model-option"><input type="checkbox" checked={display.fadeForeground}
       onChange={e => update({ fadeForeground: e.target.checked })}/>Fade trees in front of selected roof</label>}
-    {haveTrees && detailed && <TreeHeights matched={matched} checked={display.historicalHeights}
+    {haveTrees && !!patches && <p className="model-summary">
+      {patches === 1 ? "One large canopy patch has" : patches+" large canopy patches have"} no single supported height. Only the outlines are shown.
+    </p>}
+    {showSurvey && !busy && !counts?.tree_survey && <p className="model-summary">No historical heights to display here.</p>}
+    {detailed && <TreeHeights matched={haveTrees ? matched : 0} markers={showSurvey && !!counts?.tree_survey} checked={display.historicalHeights}
       onChange={historicalHeights => update({ historicalHeights })}/>}
     {haveRoofs && <label className="model-option"><input type="checkbox" checked={display.edges}
       onChange={e => update({ edges: e.target.checked })}/>Roof edges</label>}

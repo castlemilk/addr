@@ -144,7 +144,7 @@ function preview(address:Address):{plan:PropertyPreview; geometry:string}|undefi
     .slice(0,12).flatMap(f=>rings(f.geometry));
   const strip=mapping.street?.find(edge=>edge.strip)?.strip;
   return { geometry: JSON.stringify(parcel.geometry), plan: {
-    parcel:path(site),buildings:path(buildings),plotArea:outlineArea(parcel.geometry) ?? undefined,
+    pinCheck:mapping.pinCheck,parcel:path(site),buildings:path(buildings),plotArea:outlineArea(parcel.geometry) ?? undefined,
     grade:mapping.elevation?.bearing!=null ? mapping.elevation.grade : undefined,
     trees:mapping.canopy?.coverage===1 ? mapping.canopy.centres : undefined,
     stripWidth:mapping.street?.length===1 ? strip?.width : undefined } };

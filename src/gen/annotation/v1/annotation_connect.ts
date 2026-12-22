@@ -32,6 +32,48 @@ export const AnnotationService = {
       kind: MethodKind.Unary,
     },
     /**
+     * Authenticated Fieldwork team management. Excluded from MCP grants.
+     * buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+     * buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+     * buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+     *
+     * @generated from rpc annotation.v1.AnnotationService.ListTeams
+     */
+    listTeams: {
+      name: "ListTeams",
+      I: APIRequest,
+      O: APIResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Authenticated Fieldwork team management. Excluded from MCP grants.
+     * buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+     * buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+     * buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+     *
+     * @generated from rpc annotation.v1.AnnotationService.CreateTeam
+     */
+    createTeam: {
+      name: "CreateTeam",
+      I: APIRequest,
+      O: APIResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Authenticated Fieldwork team management. Excluded from MCP grants.
+     * buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+     * buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+     * buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+     *
+     * @generated from rpc annotation.v1.AnnotationService.SetTeamMember
+     */
+    setTeamMember: {
+      name: "SetTeamMember",
+      I: APIRequest,
+      O: APIResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
      * The shared JSON adapter envelope is intentional across this service.
      * buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
      * buf:lint:ignore RPC_REQUEST_STANDARD_NAME
@@ -215,3 +257,4 @@ export const AnnotationService = {
     },
   }
 } as const;
+

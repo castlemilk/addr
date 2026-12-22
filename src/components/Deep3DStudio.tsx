@@ -5,7 +5,7 @@ import { Box, Check, ChevronDown, Download, Focus, Map, Minus, Mountain, Pause, 
 import { isDistrictAddress } from "@/lib/explorer/street";
 import { loadAddressRoofs } from "@/lib/address-roofs";
 import { addressLabel, readAddress } from "@/lib/location-lookup";
-import { siteMeshes, siteObjects } from "@/lib/map-estimates/site";
+import { siteMeshes, siteObjects, siteSurvey } from "@/lib/map-estimates/site";
 import { DEFAULT_DISPLAY, type LayerDisplay, type MapKind, type Neighbourhood } from "@/lib/map-estimates/types";
 import { CLASS_NAMES } from "@/lib/scene-types";
 import { TreeHeights } from "./property/TreeHeights";
@@ -113,7 +113,7 @@ function SiteView({ site: selected, initialVintage, onViewport, neighbourhood, m
   const [contours, setContours] = useState(true);
   const [showCrowns, setShowCrowns] = useState(site.showCrowns ?? false);
   const [layers, setLayers] = useState<LayerDisplay>(() => ({
-    ...mapDisplay, kinds: selected.showCrowns && mapDisplay.kinds.includes("tree") ? ["tree"] : [],
+    ...mapDisplay, kinds: mapDisplay.kinds.filter(kind => kind === "tree_survey" || (kind === "tree" && selected.showCrowns)),
     texture: false, fadeForeground: false,
   }));
   const [sun, setSun] = useState(DEFAULT_SUN);
@@ -140,7 +140,8 @@ function SiteView({ site: selected, initialVintage, onViewport, neighbourhood, m
   const drop = 1 + (relief?.metrics.groundReliefMeters ?? 0);
   const sections = useMemo(() => bld ? buildingSurface(bld, drop) : null, [bld, drop]);
   const objects = useMemo(() => siteObjects(frame, site.outlines, neighbourhood), [frame, site.outlines, neighbourhood]);
-  const models = useMemo(() => siteMeshes(frame, objects, bld, sections,ground), [frame, objects, bld, sections,ground]);
+  const survey = useMemo(() => siteSurvey(frame,neighbourhood), [frame,neighbourhood]);
+  const models = useMemo(() => siteMeshes(frame, objects, bld, sections,ground,survey), [frame, objects, bld, sections,ground,survey]);
   const kinds = (Object.keys(models?.counts ?? {}) as MapKind[]).sort((a,b) =>
     Number(b === "tree") - Number(a === "tree") || a.localeCompare(b));
   const showing = !depth && !vegetation && kinds.some(kind => layers.kinds.includes(kind));
@@ -192,7 +193,7 @@ function SiteView({ site: selected, initialVintage, onViewport, neighbourhood, m
   const sitePanel = !plan && !!kinds.length && <section className="studio-site-layers" aria-label="Site estimates">
     <h3>3D site layers</h3>
     {kinds.map(kind => {
-      const name = kind === "roof_fixture" ? "Possible roof fixtures" : kind === "vegetation" ? "Low vegetation" : CLASS_NAMES[kind];
+      const name = kind === "tree_survey" ? "Historical tree heights" : kind === "roof_fixture" ? "Possible roof fixtures" : kind === "vegetation" ? "Low vegetation" : CLASS_NAMES[kind];
       const checked = layers.kinds.includes(kind);
       return <label key={kind}>
         <input type="checkbox" aria-label={name} disabled={depth || vegetation} checked={checked}
@@ -208,13 +209,14 @@ function SiteView({ site: selected, initialVintage, onViewport, neighbourhood, m
           onChange={event => setLayers({ ...layers, treePhotos: event.target.checked })}/>Project photo onto crowns</label>
         <Slider title="Crown opacity" value={layers.canopyOpacity} min={15} max={100} step={1} unit="%"
           set={canopyOpacity => setLayers({ ...layers, canopyOpacity })}/>
-        <TreeHeights matched={objects.filter(o => o.vicmap).length} checked={layers.historicalHeights}
-          onChange={historicalHeights => setLayers({ ...layers, historicalHeights })}/>
       </>}
+      <TreeHeights matched={layers.kinds.includes("tree") ? objects.filter(o => o.vicmap).length : 0}
+        markers={layers.kinds.includes("tree_survey") && !!models?.counts.tree_survey}
+        checked={layers.historicalHeights} onChange={historicalHeights => setLayers({ ...layers, historicalHeights })}/>
     </>}
   </section>;
   const summary = sections ? `${format(sections.measurements.plan)} m² footprint · ${massing ? "Outline only" : format(sections.measurements.peak) + " m high"}` : "Imagery and site details";
-  const attribution = vintage === "source" ? frame.photo?.provider : vintage.startsWith("esri") ? "esri" : "google";
+  const attribution = vintage === "source" ? frame.photo?.provider : vintage.startsWith("esri") ? "esri" : vintage.startsWith("apple") ? "apple" : "google";
   return <div className="studio-layout" data-expanded={expanded}>
     <div className="studio-view" data-compare={plan} data-ground={ground ? "mapped" : depth ? "depth" : "level"} aria-busy={!failed && (loading || waitingForDepth || waitingForGround)}>
       <canvas ref={attach} aria-label={plan ? "Roof outline on the overhead photograph. Drag to pan or scroll to zoom."
@@ -268,7 +270,7 @@ function SiteView({ site: selected, initialVintage, onViewport, neighbourhood, m
           <div className="studio-attribution">
             {!plan && ground && <a href={ELEVATION_SOURCE} target="_blank" rel="noreferrer">Vicmap Elevation · 1970s–80s</a>}
             {aerial && (plan || mode === "textured" || mode === "hybrid") &&
-              <>{vintage === "source" && "Source photo · "}{attribution === "esri" ? "© Esri, Maxar, Earthstar" : attribution === "google" ? "© Google" : "Saved aerial"}</>}
+              <>{vintage === "source" && "Source photo · "}{attribution === "esri" ? "© Esri, Maxar, Earthstar" : attribution === "google" ? "© Google" : attribution === "apple" ? "© Apple" : "Saved aerial"}</>}
           </div>
         </>}
     </div>

@@ -1,9 +1,27 @@
 # Shared Fieldwork service
 
 The shared mode gives each ordinary Firebase Google or email/password account
-one private workspace. Existing owner data stays in the original tables; this
-change does not move records, rewrite IDs, reset revisions or reset change feeds.
-There is no team sharing or user-selected workspace impersonation in this release.
+one personal workspace. Existing owner data stays in the original tables with
+the same IDs, revisions and change feeds. A signed-in user can also create an
+empty team or join one through its owner. Team changes in this checkout were
+tested locally. Check the deployed workspace receipt before using them on a hosted service.
+
+## Work together
+
+1. Sign in and open **Workspaces**. Each member signs in once to create their own account and can copy their Fieldwork account ID. The owner chooses **Create a team**, enters a team name and an assignment name, then chooses **Create and open**.
+2. In the new team open **Add a member**. Enter the account ID, a unique assignment name and a role. Check them before granting access. Every member can read the team's projects, images, evidence, histories and exports. Adding a member sends no email.
+3. Other members choose **Refresh access** and open the team. Check the workspace and role in the header. **My workspace** returns to the original private records. The selection belongs to one tab. A change of signed-in identity clears it.
+4. For property work, open **Property data** and import a complete addr record. Assign a check to a current editor, reviewer or owner. Refresh the member list if the roster changes. Removing a member preserves previous assignments and reserves their name. Reassign unfinished checks as needed.
+5. An owner can save a changed role or confirm removal. **Access history** records the actor, member, old and new roles, timestamp and team revision. A concurrent change requires a refresh.
+
+| Role | Permitted work |
+| --- | --- |
+| Viewer | Read the team workspace, including its images and exports |
+| Editor | Also create ordinary projects, upload evidence, plan and record observations, and edit unfinished image and map items |
+| Reviewer | Also review protected work and approve, reject, reopen and manage applications of approved property corrections |
+| Owner | Also manage access, project settings and labels, and delete documents |
+
+Standalone team imports stay in that team. The optional loopback addr property reader is a separate connection. Approving a team check does not publish it to a local or public addr service. Externally distributed exports cannot be recalled by revoking access.
 
 ## Boundaries
 
@@ -14,11 +32,21 @@ key, resolves the UID through a persisted workspace registry, and uses separate
 PostgreSQL schemas. The bridge key is distinct from the legacy owner credential.
 It never appears in an OAuth grant, client tool input or result.
 
-Request headers, document IDs and metadata cannot choose a workspace. Missing
-authenticated store context fails closed. Lists, counts, nested references,
-updates, tombstones, change feeds and exports all use the same private store.
-R2 keys use a private workspace prefix resolved from the authenticated backend;
-knowing another user's image digest gives no access or existence information.
+The Connect methods `ListTeams`, `CreateTeam` and `SetTeamMember` use the same
+Struct envelopes as other annotation operations. A client can send a selected
+`X-Fieldwork-Team` ID with its Firebase credential. The edge signs the exact
+team in the assertion. Go verifies the match, requires current membership and
+selects the workspace. A missing or mismatched identity fails closed.
+The legacy token and MCP cannot select a team. Document IDs and metadata cannot
+select a workspace.
+
+Each team has a separate namespace. Lists, counts, references, uploads,
+tombstones, change feeds and exports use that same store. Membership changes
+require the current team revision. Document writes recheck membership and role
+inside the transaction that commits the document. PostgreSQL holds a shared lock
+on the membership and team until commit. The asset handler requests an
+authenticated workspace receipt for each operation, requires the matching team
+and restricts viewers to reads. R2 keys use a private workspace prefix.
 
 The legacy workspace token keeps access only to the original workspace. The
 configured, verified Google owner can claim that workspace once. A password
@@ -60,8 +88,9 @@ draft keys remain available only in the original workspace mode.
    the owner still sees the original workspace, then test a fresh native read
    grant, renewal and revocation before recording the public review demo.
 
-Core document schema version remains 1. The additive registry is created at
-shared-mode startup; new workspace tables are created transactionally. Do not
+Core document schema version remains 1. Shared mode adds the team, member and
+access event tables to the workspace registry at startup. Workspace document
+tables are created transactionally. Do not
 disable shared mode after users are onboarded without a maintenance plan: users
 would lose access to their private workspaces. Never remap their identities onto
 the old workspace as a fallback. Workspace data and private blobs need explicit
@@ -69,6 +98,12 @@ retention/deletion handling when servicing account-deletion requests; deleting a
 Firebase login alone does not remove these records.
 
 ## Verification
+
+Run `task verify:fieldwork-teams` from the repository root for a local browser
+journey. The test uses an in-memory Vite build, a synthetic sign-in SDK, real
+signed requests, the Go membership checks and a disposable SQLite database.
+It exercises assignment, review, revocation during an edit, draft isolation and
+recovery. It also checks the member list on a phone-sized screen. No hosted account or credential is needed.
 
 The MCP gateway stores each new OAuth grant in the SQLite-backed
 `OAUTH_GRANTS` Durable Object. Grant, access token and encrypted refresh-retry

@@ -61,13 +61,21 @@ function beam(field:Field,azimuth:number,altitude:number) {
     if (ty<=next+1e-10) { ty+=dy; offset+=Math.sign(y)*field.stride; }
     distance=next;
   }
-  return steps;
+  // In units of the three crown radii a proposed ellipsoid is a unit
+  // sphere. Precompute the unit ray once per direction and tree.
+  const crowns=field.proposed?.map(({col,row,mid,radius,halfHeight})=>{
+    const u=x/radius,v=y/radius,w=slope/halfHeight;
+    const length=Math.hypot(u,v,w);
+    return {col,row,mid,scale:field.frame.step/radius,halfHeight,
+      dx:u/length,dy:v/length,dz:w/length,end:reach*length};
+  });
+  return {steps,crowns};
 }
 
 /** 0 blocked without trees, 1 blocked by crown only, 2 clear either way. */
 function visibility(field:Field,i:number,eye:number,ray:ReturnType<typeof beam>) {
   let result=2;
-  for (const {offset,lo,hi} of ray) {
+  for (const {offset,lo,hi} of ray.steps) {
     const j=i+offset;
     if (field.roofs[j]>=eye+lo || field.ground[j]>=eye+lo) return 0;
     const intervals=result===2 && field.foliage.get(j);
@@ -75,11 +83,34 @@ function visibility(field:Field,i:number,eye:number,ray:ReturnType<typeof beam>)
       if (eye+lo<=intervals[k+1] && eye+hi>=intervals[k]) { result=1; break; }
     }
   }
+  if (result===2 && ray.crowns) {
+    const col=i%field.stride,row=Math.floor(i/field.stride);
+    for (const c of ray.crowns) {
+      const x=(col-c.col)*c.scale,y=(row-c.row)*c.scale,z=(eye-c.mid)/c.halfHeight;
+      const d=Math.max(0,Math.min(c.end,-(x*c.dx+y*c.dy+z*c.dz)));
+      if ((x+c.dx*d)**2+(y+c.dy*d)**2+(z+c.dz*d)**2<=1+1e-12) return 1;
+    }
+  }
   return result;
 }
 
+/** One sky test shared by Sun and shade and the site design comparison.
+ * A crown counts only when the slope, ground and roofs leave the ray clear. */
+export function sunlight(field:Field,sun:{azimuth:number;altitude:number}) {
+  const {frame,ground,stride} = field;
+  const ray=beam(field,sun.azimuth,sun.altitude);
+  const up=Math.sin(sun.altitude*rad), east=Math.cos(sun.altitude*rad)*Math.sin(sun.azimuth*rad);
+  const north=Math.cos(sun.altitude*rad)*Math.cos(sun.azimuth*rad);
+  return (i:number)=>{
+    const dx=(ground[i+1]-ground[i-1])/(2*frame.step);
+    const dy=(ground[i-stride]-ground[i+stride])/(2*frame.step);
+    const incidence=Math.max(0,(up-dx*east-dy*north)/Math.hypot(1,dx,dy));
+    return {incidence,view:incidence ? visibility(field,i,ground[i]+.05,ray) : 0};
+  };
+}
+
 export function simulate(field:Field,input:Settings,lowAhd:number):StudyResult|null {
-  const {frame,indices,ground,roofs,stride}=field;
+  const {frame,indices,ground,roofs}=field;
   const area=frame.step**2;
   const assumptions=["Areas count cell centres on the lot. Terrain is interpolated from historical mapping."];
   if (input.scenario==="flood") {
@@ -108,18 +139,13 @@ export function simulate(field:Field,input:Settings,lowAhd:number):StudyResult|n
   if (input.scenario==="heat") {
     const sun=sunPosition(frame.origin,input.season,input.hour);
     if (sun.altitude<=0) return null;
-    const ray=beam(field,sun.azimuth,sun.altitude);
-    const up=Math.sin(sun.altitude*rad), east=Math.cos(sun.altitude*rad)*Math.sin(sun.azimuth*rad);
-    const north=Math.cos(sun.altitude*rad)*Math.cos(sun.azimuth*rad);
+    const sample=sunlight(field,sun);
     let total=0,shaded=0,added=0;
     const values=cells.map(i=>{
       if (i<0) return null;
-      const dx=(ground[i+1]-ground[i-1])/(2*frame.step);
-      const dy=(ground[i-stride]-ground[i+stride])/(2*frame.step);
-      const incidence=Math.max(0,(up-dx*east-dy*north)/Math.hypot(1,dx,dy));
-      const view=visibility(field,i,ground[i]+.05,ray);
-      if (view===1 && incidence>0) added++;
-      if (!incidence || !view || (view===1 && input.trees)) { shaded++; return 0; }
+      const {incidence,view}=sample(i);
+      if (view===1) added++;
+      if (!view || (view===1 && input.trees)) { shaded++; return 0; }
       total+=incidence;
       return positiveCell(incidence*100);
     });

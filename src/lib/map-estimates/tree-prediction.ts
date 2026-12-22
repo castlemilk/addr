@@ -1,6 +1,6 @@
 import { planArea } from "../roof-surface";
 import type { MapObject, Origin } from "./types";
-import { crownCentre, type CrownPoint, matchCrownPoints, unmeasuredTree } from "./vicmap";
+import { MAX_CROWN_RADIUS, crownCentre, type CrownPoint, matchCrownPoints, unmeasuredTree } from "./vicmap";
 
 type Curve = { context: number; radii: number[]; percentiles: number[][] };
 export type CrownModel = {
@@ -20,7 +20,7 @@ function distinctSizes(points: CrownPoint[]) {
   for (const point of points) {
     const key = point.xy.join("/");
     const r = point.radius;
-    sizes.set(key, sizes.has(key) || r == null || !(r > 0 && r <= 25) ? null : point);
+    sizes.set(key, sizes.has(key) || r == null || !(r > 0 && r <= MAX_CROWN_RADIUS) ? null : point);
   }
   return [...sizes.values()].filter((p): p is CrownPoint => p != null);
 }
@@ -92,7 +92,7 @@ export function estimateFrame(model: CrownModel, origin: Origin, objects: MapObj
     if (!row) continue;
     inputs.set(tree, row);
     const r = matches.get(tree)?.radius;
-    if (r && r <= 25) anchors.set(tree, r / row.inputs.radius);
+    if (r && r <= MAX_CROWN_RADIUS) anchors.set(tree, r / row.inputs.radius);
   }
   const ordered = [...anchors].sort((a, b) => a[1] - b[1]);
   const estimates = new Map<MapObject, {

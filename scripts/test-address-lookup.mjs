@@ -50,7 +50,7 @@ try {
   db.close();
 
   const { addressCatalogue, addressSuggestions: search, resolveAddress, closestAddresses, districtNearby,
-    coordinateQuery, includeDistrict, combineMatches, addressPartsForLookup, addressMapLabel, canopyView } = load();
+    coordinateQuery, includeDistrict, combineMatches, sameAddressLabel, addressPartsForLookup, addressMapLabel, canopyView } = load();
   const all = addressCatalogue();
   assert.equal(all.rows.length,6);
   assert.equal(search("27 Cambridge Rd")[0].uuid,"local-one");
@@ -62,6 +62,12 @@ try {
   assert.equal(addressMapLabel({unit:"UNIT 4",number:"29"}),"4/29");
   assert.equal(addressMapLabel({unit:"UNIT 1",number:"21-25"}),"1/21-25");
   assert.equal(addressMapLabel({unit:"A facility",number:"5"}),undefined);
+  const unit={unit:"UNIT 18",number:"66-74",street:"BRICE AVENUE",full_address:"Unit UNIT 18 66-74 BRICE AVENUE, Mooroolbark VIC 3138",
+    suburb:"Mooroolbark",state:"VIC",postcode:"3138"};
+  const slash={...unit,full_address:"18/66-74 BRICE AVENUE MOOROOLBARK 3138",suburb:"MOOROOLBARK"};
+  assert(sameAddressLabel(unit,slash));
+  for(const change of [{unit:"UNIT 1"},{unit:null},{number:"66"},{suburb:"Croydon"},{street:"BRICE ROAD"}])
+    assert(!sameAddressLabel(unit,{...slash,...change}));
   assert.equal(search("42 Sheldon").length,0);
   assert(search("32 Sheldno Ave")[0].suggestion);
   assert(search("27 Cambrdge Rd")[0].suggestion);
@@ -113,6 +119,13 @@ if (process.argv.includes("--register")) {
   assert.equal(search("27 Cambridge Road")[0].uuid,"32db808e-1bd3-454c-a020-8512ee05b6e5");
   assert.match(search("188–190 Hull Rd")[0].title,/^188-190 HULL ROAD/);
   assert.match(search("1309/241 Harbour")[0].title,/1309 241 HARBOUR ESPLANADE/);
+  for(const q of ["Unit 18 66-74 Brice Ave","18/66-74 Brice Avenue"]){
+    const options=search(q);
+    assert.equal(options.length,2);
+    assert(options.every(r=>r.ambiguous && r.sharedBoundary));
+    assert.equal(options.find(r=>r.id===26296).preview.pinCheck.relation,"outside");
+    assert.equal(options.find(r=>r.id===172867007).preview.pinCheck.relation,"inside");
+  }
   const [hit]=search("32 Sheldon Ave");
   assert.equal(hit.uuid,"vicmap-addr-50998190");
   assert(hit.preview.parcel && hit.preview.buildings);

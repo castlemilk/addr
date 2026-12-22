@@ -9,7 +9,7 @@ const STORAGE = "addr.map.3d.v1";
 // When the whole Objects group is hidden, remember its individual choices
 // through a 2D detour or reload in the same tab.
 type Preferences = LayerDisplay & { paused?: MapKind[] };
-const kinds: MapKind[] = [...SCENE_CLASSES, "roof_fixture"];
+const kinds: MapKind[] = [...SCENE_CLASSES, "roof_fixture", "tree_survey"];
 function loadDisplay(): Preferences {
   try {
     const value = JSON.parse(sessionStorage.getItem(STORAGE) ?? "null");
@@ -18,7 +18,7 @@ function loadDisplay(): Preferences {
       Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
     return {
       kinds: kinds.filter(k => value.kinds.includes(k)),
-      paused: Array.isArray(value.paused) ? kinds.filter(k => k !== "tree" && k !== "building" && value.paused.includes(k)) : undefined,
+      paused: Array.isArray(value.paused) ? kinds.filter(k => k !== "tree" && k !== "building" && k !== "tree_survey" && value.paused.includes(k)) : undefined,
       edges: value.edges !== false,
       texture: value.texture !== false,
       treePhotos: value.treePhotos !== false,
@@ -37,21 +37,42 @@ function loadDisplay(): Preferences {
   }
 }
 
+function surveyFromLink(display: Preferences): Preferences {
+  const flag = new URLSearchParams(window.location.search).get("treeSurvey");
+  if (flag !== "1" && flag !== "0") return display;
+  const active = display.kinds.filter(k => k !== "tree_survey");
+  return { ...display, kinds: flag === "1" ? [...active, "tree_survey"] : active };
+}
+
 export function useMapDisplay() {
-  const [display, setDisplay] = useState(loadDisplay);
+  const [display, setDisplay] = useState(() => surveyFromLink(loadDisplay()));
   const update = (changes: Partial<Preferences>) => setDisplay(current => ({
     ...current, ...(changes.kinds && { paused: undefined }), ...changes,
   }));
   const toggle = (kind: MapKind) => update({ kinds: display.kinds.includes(kind)
     ? display.kinds.filter(k => k !== kind) : [...display.kinds, kind],
-    paused: kind === "tree" || kind === "building" ? display.paused : undefined });
+    paused: kind === "tree" || kind === "building" || kind === "tree_survey" ? display.paused : undefined });
   useEffect(() => {
     try { sessionStorage.setItem(STORAGE, JSON.stringify(display)); } catch { /* Private browsing. */ }
   }, [display]);
+  const enabled = display.kinds.includes("tree_survey");
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (enabled) url.searchParams.set("treeSurvey","1");
+    else url.searchParams.delete("treeSurvey");
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+    const restore = () => setDisplay(surveyFromLink);
+    window.addEventListener("popstate",restore);
+    return () => window.removeEventListener("popstate",restore);
+  }, [enabled]);
   return { display, update, toggle };
 }
 
 type State = { data: Neighbourhood | null; phase: "pending" | "ready" | "overview" | "error"; scope: string };
+
+export function propertyZoom(container: HTMLElement) {
+  return container.clientWidth < 550 ? 18.3 : 19.1;
+}
 
 /** Fetch a buffered circle. Rotate and tilt in place without changing the
  * underlying survey. Both request and response are scoped to the current pin. */

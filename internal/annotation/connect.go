@@ -62,3 +62,15 @@ func (s *Service) ListChanges(ctx context.Context, req *connect.Request[annotati
 func (s *Service) ExportProject(ctx context.Context, req *connect.Request[annotationv1.APIRequest]) (*connect.Response[annotationv1.APIResponse], error) {
 	return s.rpc(ctx, "ExportProject", req)
 }
+
+func (s *Service) ListTeams(ctx context.Context, req *connect.Request[annotationv1.APIRequest]) (*connect.Response[annotationv1.APIResponse], error) {
+	return s.rpc(ctx, "ListTeams", req)
+}
+
+func (s *Service) CreateTeam(ctx context.Context, req *connect.Request[annotationv1.APIRequest]) (*connect.Response[annotationv1.APIResponse], error) {
+	return s.rpc(ctx, "CreateTeam", req)
+}
+
+func (s *Service) SetTeamMember(ctx context.Context, req *connect.Request[annotationv1.APIRequest]) (*connect.Response[annotationv1.APIResponse], error) {
+	return s.rpc(ctx, "SetTeamMember", req)
+}

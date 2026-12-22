@@ -1,0 +1,647 @@
+syntax = "proto3";
+
+package property.v1;
+
+import "buf/validate/validate.proto";
+import "gnostic/openapi/v3/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/wrappers.proto";
+import "property/v1/evidence.proto";
+import "property/v1/rainfall.proto";
+import "property/v1/scenarios.proto";
+import "property/v1/sites.proto";
+
+option go_package = "github.com/benebsworth/addr/gen/go/property/v1;propertyv1";
+
+message GetSiteDesignRequest {
+  option (buf.validate.message).cel = {
+    id: "design.hydro_version"
+    message: "Use hydroVersion with waterContext=hydro."
+    expression: "!has(this.hydro_version) || this.water_context == 'hydro'"
+  };
+
+  option (buf.validate.message).cel = {
+    id: "design.outlet_requires_polygon"
+    message: "A roof outlet requires a proposed footprint."
+    expression: "!has(this.outlet_percent) || has(this.polygon)"
+  };
+
+  option (buf.validate.message).cel = {
+    id: "design.complete_surface"
+    message: "Supply surfacePolygon, surfaceType and surfaceRetentionMm together."
+    expression: "has(this.surface_polygon) == has(this.surface_type) && has(this.surface_polygon) == has(this.surface_retention_mm)"
+  };
+
+  option (buf.validate.message).cel = {
+    id: "design.choose_one_rain_input"
+    message: "Use rainRecord or rainMm, never both."
+    expression: "!has(this.rain_record) || !has(this.rain_mm)"
+  };
+
+  // An exact address key with a single matching district site outline.
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+    (gnostic.openapi.v3.property).example.yaml = "vicmap-addr-50998367"
+  ];
+  optional string snapshot = 2 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+  // Proposed roof plan in WGS84. JSON array of 3–64 longitude,latitude pairs wholly inside the site.
+  optional string polygon = 3 [(buf.validate.field).string = {
+    min_len: 13
+    max_len: 3200
+  }];
+  // Uniform event total in millimetres. The default only applies without rainRecord.
+  optional double rain_mm = 4 [
+    (buf.validate.field).double = {
+      finite: true
+      gte: 0
+      lte: 1000
+    },
+    (gnostic.openapi.v3.property).default.number = 30
+  ];
+  // Event retention on uncovered ground in millimetres, capped by rainfall.
+  optional double loss_mm = 5 [
+    (buf.validate.field).double = {
+      finite: true
+      gte: 0
+      lte: 1000
+    },
+    (gnostic.openapi.v3.property).default.number = 10
+  ];
+  // Available empty storage in litres receiving only newly covered roof area.
+  optional double storage_l = 6 [
+    (buf.validate.field).double = {
+      finite: true
+      gte: 0
+      lte: 1000000
+    },
+    (gnostic.openapi.v3.property).default.number = 0
+  ];
+  // Include the site, terrain, shade samples, mapped lines, control clips and remaining sketch area.
+  optional bool detail = 7 [(gnostic.openapi.v3.property).default.boolean = false];
+  // Top of the flat proposal above its highest sampled ground in metres.
+  optional double height_m = 8 [
+    (buf.validate.field).double = {
+      finite: true
+      gte: 1
+      lte: 12
+    },
+    (gnostic.openapi.v3.property).default.number = 3
+  ];
+  // Representative Melbourne summer or winter day.
+  optional string season = 9 [
+    (buf.validate.field).string = {
+      in: "summer"
+      in: "winter"
+    },
+    (gnostic.openapi.v3.property).default.string = "winter"
+  ];
+  // Civil hour on 15 January or 15 July.
+  optional uint32 hour = 10 [
+    (buf.validate.field).uint32 = {
+      gte: 9
+      lte: 16
+    },
+    (gnostic.openapi.v3.property).default.number = 15
+  ];
+  // Position along the proposed perimeter in drawing order, from 0 to 100.
+  // Both endpoints mean the first vertex. Omit to spread roof runoff under new cover.
+  optional double outlet_percent = 11 [(buf.validate.field).double = {
+    finite: true
+    gte: 0
+    lte: 100
+  }];
+  // Personal minimum distance from every site edge in metres, including holes. Zero leaves the outline unchanged.
+  optional double setback_m = 12 [
+    (buf.validate.field).double = {
+      finite: true
+      gte: 0
+      lte: 100
+    },
+    (gnostic.openapi.v3.property).default.number = 0
+  ];
+  // Additional minimum on identified street edges. The larger of the two distances applies there.
+  optional double street_setback_m = 13 [
+    (buf.validate.field).double = {
+      finite: true
+      gte: 0
+      lte: 100
+    },
+    (gnostic.openapi.v3.property).default.number = 0
+  ];
+  // Comma-separated mapped codes to leave out of this sketch, e.g. SBO,BPA. No automatic exclusions.
+  optional string avoid_codes = 14 [(buf.validate.field).string = {
+    pattern: "^[A-Z][A-Z0-9]{0,15}(,[A-Z][A-Z0-9]{0,15}){0,19}$"
+    max_len: 339
+  }];
+  // Pin the optional public planning and parcel release separately from the district snapshot.
+  optional string planning_version = 15 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+  // Optional second outline for paving or a rain garden. Same coordinate rules as polygon.
+  // Existing buildings and the proposed roof are excluded from the effective area.
+  optional string surface_polygon = 16 [(buf.validate.field).string = {
+    min_len: 13
+    max_len: 3200
+  }];
+  // The material describes the scenario. It does not imply a storage capacity.
+  optional string surface_type = 17 [(buf.validate.field).string = {
+    in: "paving"
+    in: "garden"
+  }];
+  // Total available storage depth for direct rain on this surface in this event.
+  // Replaces lossMm on the effective area. No incoming run-on or outlet connection.
+  optional double surface_retention_mm = 18 [(buf.validate.field).double = {
+    finite: true
+    gte: 0
+    lte: 1000
+  }];
+  // Include the parcel grid behind the flow and proposal shadow maps. Independent of detail.
+  optional bool include_cells = 19 [(gnostic.openapi.v3.property).default.boolean = false];
+  // Use summary or map for local drainage catchments and nearby assets.
+  // Use hydro for the separate public Vicmap Hydro layers within 150 m.
+  // Map and hydro include WGS84 geometry. Independent of detail and includeCells.
+  optional string water_context = 20 [(buf.validate.field).string = {
+    in: "summary"
+    in: "map"
+    in: "hydro"
+  }];
+  // A checked station, end date, hour count and local archive version returned by GetRainfall.
+  optional string rain_record = 21 [(buf.validate.field).string.pattern = "^[0-9]{6}[A-Z]?:[0-9]{4}-[0-9]{2}-[0-9]{2}:(?:[1-9]|1[0-9]|2[0-4]):[0-9a-f]{24}$"];
+  // Pin hydroIndex.version from QuerySites when inspecting a Vicmap match.
+  optional string hydro_version = 22 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+}
+
+message GetSiteDesignResponse {
+  string uuid = 1 [(google.api.field_behavior) = REQUIRED];
+  string snapshot = 2 [(google.api.field_behavior) = REQUIRED];
+  uint32 site_pfi = 3;
+  double lot_m2 = 4;
+  UtilityEvidence utilities = 5 [(google.api.field_behavior) = REQUIRED];
+  optional DesignProposal proposal = 6;
+  DesignRain rain = 7 [(google.api.field_behavior) = REQUIRED];
+  optional GetSiteAssessmentResponse assessment = 8;
+  // Metres AHD, in the district metre frame. Includes adjacent outside centres to resolve edge flow.
+  optional Grid terrain = 9;
+  repeated string notes = 10;
+  DesignSun sun = 11 [(google.api.field_behavior) = REQUIRED];
+  // Existing shade from the local Sun and shade model, when a proposal or detail was requested.
+  optional DesignShade shade = 12;
+  DesignPlanning planning = 13 [(google.api.field_behavior) = REQUIRED];
+  DesignEnvelope envelope = 14 [(google.api.field_behavior) = REQUIRED];
+  // Present only on request when the terrain and building cover support a parcel grid.
+  optional DesignCells cells = 15;
+  // Only when waterContext was requested. No drainage capacity, flood
+  // hazard or connection is inferred from a mapped catchment or asset.
+  optional DesignWater water = 16;
+  // Available when the public Vicmap Hydro snapshot covers this site.
+  optional string hydro_version = 17;
+}
+
+message DesignWater {
+  // True when the requested water dataset is available. Vicmap Hydro
+  // contains no catchment shares and requires no private utility files.
+  bool available = 1;
+  // The search window reaches the edge of the local extract.
+  bool partial = 2;
+  // The requested address PFI. The rest of the response covers the
+  // entire site, including any pieces remote from this address.
+  uint32 address_id = 3;
+  double radius_m = 4;
+  repeated UtilitySource sources = 5;
+  repeated WaterCatchment catchments = 6;
+  repeated WaterFeature nearby = 7;
+  string note = 8;
+  // Combined water area within the site, including a measured zero.
+  // Only in the public Vicmap Hydro view. Independent of flood mapping.
+  optional HydroOverlap hydro_area = 9;
+  // Dissolved WGS84 outline when there is a positive mapped overlap.
+  optional Geometry hydro_outline = 10;
+}
+
+// Positive area inside the site, including any small edge overlaps.
+message WaterCatchment {
+  string source_id = 1;
+  string code = 2;
+  string name = 3;
+  string major = 4;
+  string basin = 5;
+  // At the requested address pin, independent of area rank.
+  bool at_pin = 6;
+  double area_m2 = 7;
+  double percent = 8;
+  // Clipped to the registered site. Present only for waterContext=map.
+  optional Geometry geometry = 9;
+}
+
+message WaterFeature {
+  string layer = 1;
+  string source_id = 2;
+  string name = 3;
+  string kind = 4;
+  // Minimum horizontal distance to the whole site. Zero includes touches.
+  double distance_m = 5;
+  // Clipped to the site bounds plus radius_m. Disconnected paths remain
+  // separate. Empty in summary mode.
+  repeated Geometry paths = 6;
+  // Present only for public Vicmap Hydro features.
+  optional VicmapHydroRecord vicmap = 7;
+  // The share of the lot covered by this individual Vicmap polygon.
+  // Use DesignWater.hydro_area for the combined area.
+  optional HydroOverlap site_part = 8;
+  // Only map and hydro responses include the segment. Overlaps and
+  // boundary contacts have no positive gap to draw.
+  optional Geometry distance_line = 9 [
+    (gnostic.openapi.v3.property).description = "For a positive distance, a two-point WGS84 GeoJSON LineString from the nearest point of the site to the mapped feature. Only present in map and hydro views. This measures horizontal separation and does not represent an asset or a connection."
+  ];
+}
+
+// North-up arrays have rows * cols elements in row-major order, starting at the northwest.
+// Use the enclosing response's snapshot to pin the district release.
+message DesignCells {
+  Origin origin = 1 [(google.api.field_behavior) = REQUIRED];
+  // East and north offsets of the northwest corner from the WGS84 origin, in metres.
+  double west = 2;
+  double north = 3;
+  uint32 cols = 4;
+  uint32 rows = 5;
+  // Side length in metres. The centre of each cell is half a step from its edges.
+  double step = 6;
+  // Local metres per degree of longitude and latitude for this release.
+  double metres_lon = 7;
+  double metres_lat = 8;
+  // Validity mask and area weight. Zero is outside. Positive values give the part
+  // of the cell inside the lot, even if the cell centre lies beyond the boundary.
+  repeated double area_m2 = 9;
+  optional DesignFlowCells existing = 10;
+  optional DesignFlowCells proposed = 11;
+  optional DesignShadowCells shadow = 12;
+  string credit = 13;
+  // Version of the elevation grid sampled for this calculation.
+  string elevation = 14;
+}
+
+// Ignore all components where areaM2 is zero. A missing map means unavailable.
+message DesignFlowCells {
+  // Signed sums of outgoing transfer litres times neighbour column and northward
+  // row increments. Use atan2(east, north) for direction clockwise from north.
+  // A zero vector has no direction. These are neither velocity nor independent volumes.
+  repeated double east = 1;
+  repeated double north = 2;
+  // Litres that crossed the lot edge from each cell. Sums to rain balance edgeL.
+  repeated double leaving_l = 3;
+  // Litres left on the grid after redistribution. Sums to remainingL. No time scale.
+  repeated double remaining_l = 4;
+}
+
+message DesignShadowCells {
+  // Open square metres shaded by the proposal in each cell. Sums to sun.shadowM2.
+  repeated double shaded_m2 = 1;
+  // One character per cell. N newly shaded, T already shaded only by crowns,
+  // B already blocked by terrain or roof, ? proposal shade with unknown baseline,
+  // - no proposal shade. Use areaM2 to exclude cells outside the lot.
+  string classes = 2;
+}
+
+// Dated, horizontal map evidence. The registered site outline remains the basis of all sketch calculations.
+message DesignPlanning {
+  // An unavailable layer is unknown. An empty list is meaningful only with matching coverage.
+  bool available = 1;
+  string version = 2;
+  string credit = 3;
+  // For paged layers the hash identifies the manifest of source pages, including individual hashes.
+  repeated PlanningSource sources = 4;
+  // One dissolved intersection per mapped code. Original parts are retained under each code.
+  repeated DesignControl controls = 5;
+  // Union of zone coverage. Any gap is unclassified.
+  google.protobuf.DoubleValue zone_m2 = 6;
+  repeated string property_pfis = 7;
+  repeated DesignParcel parcels = 8;
+  // matched, partial, incomplete, mismatch, vertical or unavailable. Only a mapped comparison.
+  string cadastre_status = 9;
+  // Intersection divided by the larger of the site and linked parcel union, in percent.
+  google.protobuf.DoubleValue parcel_fit_percent = 10;
+  uint32 fieldnote_points = 11;
+  // Detail only. No lines are returned for inconsistent parcel shapes.
+  repeated DesignBoundary boundaries = 12;
+  google.protobuf.DoubleValue unmapped_boundary_m = 13;
+  repeated DesignStreetEdge street_edges = 14;
+  string note = 15;
+}
+
+message DesignControl {
+  string layer = 1;
+  string code = 2;
+  string council = 3;
+  string name = 4;
+  repeated string source_ids = 5;
+  // Supplied gazettal date only. Retrieval dates belong to the layer.
+  string gazetted = 6;
+  double area_m2 = 7;
+  double percent = 8;
+  // Less than 1 percent of this outline. Check the boundary alignment.
+  bool small = 9;
+  // Portion of this proposal inside this control. Null without a proposal.
+  google.protobuf.DoubleValue proposal_m2 = 10;
+  // Clipped to the site. Detail only.
+  optional Geometry geometry = 11;
+  // Link to a verified scheme document where available.
+  string ordinance_url = 12;
+  // Populated when the code spans councils, names or gazette dates. The
+  // combined row uses only common metadata. Part areas may overlap.
+  repeated DesignControlPart parts = 13;
+  // IDs of source polygons repaired before clipping. A repair can be outside this site.
+  repeated string repaired_source_ids = 14;
+}
+
+message DesignControlPart {
+  string council = 1;
+  string name = 2;
+  string gazetted = 3;
+  string ordinance_url = 4;
+  repeated string source_ids = 5;
+  double area_m2 = 6;
+  // Clipped to the site. Detail only.
+  optional Geometry geometry = 7;
+  repeated string repaired_source_ids = 8;
+}
+
+message DesignParcel {
+  string pfi = 1;
+  uint32 ufi = 2;
+  string spi = 3;
+  string level = 4;
+  double area_m2 = 5;
+  google.protobuf.DoubleValue uncertainty_m = 6;
+  repeated string property_pfis = 7;
+  // Relationship identifiers in the same order as property_pfis.
+  repeated uint32 link_ufis = 8;
+  optional Geometry geometry = 9;
+  // The downloaded outline needed a geometry repair before comparison.
+  bool source_repaired = 10;
+}
+
+message DesignBoundary {
+  string pfi = 1;
+  uint32 ufi = 2;
+  double length_m = 3;
+  google.protobuf.DoubleValue uncertainty_m = 4;
+  bool disparity = 5;
+  bool road_alignment = 6;
+  Geometry geometry = 7 [(google.api.field_behavior) = REQUIRED];
+  optional DesignFieldnote from = 8;
+  optional DesignFieldnote to = 9;
+}
+
+// Original survey fieldnote coordinates in GDA94. Never plot them directly as WGS84.
+message DesignFieldnote {
+  string pfi = 1;
+  double lon_gda94 = 2;
+  double lat_gda94 = 3;
+}
+
+// Distances follow the original site vertices. A street edge does not locate a kerb or confirm access.
+message DesignStreetEdge {
+  string road = 1;
+  // PFI of the matched Vicmap Transport road line.
+  uint32 road_id = 2;
+  double length_m = 3;
+  optional Geometry geometry = 4;
+  // profile for a matched frontage, roadReserve for a corroborated parcel alignment.
+  string method = 5;
+  repeated string reserve_pfis = 6;
+  // Boundary lines used for roadReserve only.
+  repeated string boundary_pfis = 7;
+}
+
+// A user-defined area for exploring a sketch, with no assertion of development or permit rights.
+message DesignEnvelope {
+  double setback_m = 1;
+  double street_setback_m = 2;
+  repeated string avoid_codes = 3;
+  // Area removed by both distance settings together.
+  double setback_area_m2 = 4;
+  // Additional area removed by the union of selected codes, after the setbacks.
+  double avoided_area_m2 = 5;
+  double remaining_m2 = 6;
+  // Areas and distances for the current proposal only. Street distance needs identified street edges.
+  google.protobuf.DoubleValue proposal_outside_m2 = 7;
+  google.protobuf.DoubleValue nearest_edge_m = 8;
+  google.protobuf.DoubleValue nearest_street_m = 9;
+  // Detail only. Absent when no area remains.
+  optional Geometry remaining = 10;
+}
+
+message DesignShade {
+  // UUID used to read the roof and tree models. Verified aliases use the same address.
+  string uuid = 1;
+  optional ScenarioEvidence evidence = 2;
+  string unavailable = 3;
+  // Detail only. Ground already shaded at each Melbourne civil hour, before adding the proposal.
+  repeated DesignShadeSample samples = 4;
+}
+
+message DesignShadeSample {
+  string season = 1;
+  uint32 hour = 2;
+  // One character per design terrain cell, in row-major order. S sunlit, T shaded only by a
+  // tree crown, B blocked by terrain or roof, - outside the assessed cells.
+  string cells = 3;
+}
+
+message DesignShadeImpact {
+  // Newly shaded open ground within the lot, in square metres.
+  double added_m2 = 1;
+  // Area of the proposal shadow that was already shaded. Added plus overlap equals shadow_m2.
+  double overlap_m2 = 2;
+  // Portion of overlap shaded by crowns alone. A tree behind a roof is counted only once.
+  double tree_m2 = 3;
+}
+
+message DesignSun {
+  double height_m = 1;
+  string season = 2;
+  uint32 hour = 3;
+  double azimuth = 4;
+  double altitude = 5;
+  // Area of open ground inside the site in the shadow of the proposed
+  // mass alone. Existing shade may overlap. Null without supporting evidence.
+  google.protobuf.DoubleValue shadow_m2 = 6;
+  google.protobuf.DoubleValue top_ahd = 7;
+  // Absent if existing shade cannot be assessed. Zero added shade is a valid result.
+  optional DesignShadeImpact impact = 8;
+}
+
+message UtilityEvidence {
+  // Local snapshot only. If false, an empty list carries no information about crossings.
+  bool available = 1;
+  string retrieved = 2;
+  string catchment = 3;
+  string sewer_basin = 4;
+  string electricity_area = 5;
+  repeated UtilityRecord records = 6;
+  string note = 7;
+  // True if part of the surrounding search extends outside the installed district.
+  bool partial = 8;
+  // Local inventory, including layers with no nearby records. Join by layer.
+  repeated UtilitySource sources = 9;
+  // Optional community mapping. Excluded from utility records, proposal contacts and ground sections.
+  repeated UtilityRecord observations = 10;
+  // Only when local sewer records can be screened. These checks never affect water routing.
+  optional UtilityLevelMethod level_method = 11;
+}
+
+// Diagnostic thresholds for the installed Yarra Valley Water records.
+// Matching coordinates cannot establish a physical connection.
+message UtilityLevelMethod {
+  // Source-coordinate tolerance for finding a unique access point at a pipe end.
+  double match_m = 1;
+  // Rounding allowance for internal arithmetic, in the recorded units.
+  double source_tolerance = 2;
+  // Review threshold only, assuming the readings were in metres AHD.
+  double terrain_limit_m = 3;
+  // Version of the historical reference surface, empty if unavailable.
+  string elevation_version = 4;
+  string terrain_url = 5;
+  string note = 6;
+}
+
+// A consistency screen only. No asset level, depth, flow direction or
+// engineering clearance can be inferred, even when every check agrees.
+message UtilityLevelCheck {
+  // single, agrees, disagrees, missing, nonpositive, clipped, unmatched or ambiguous.
+  string source_status = 1;
+  // within_limit, outside_limit, mixed, unavailable or not_checked.
+  string terrain_status = 2;
+  // Prioritises anomalous values. False also covers incomplete checks.
+  bool review = 3;
+}
+
+// One dataset in the installed local release. An empty list of features is
+// meaningful only alongside the search radius, coverage and source limitations.
+message UtilitySource {
+  string layer = 1;
+  string label = 2;
+  string provider = 3;
+  string group = 4;
+  // False if an optional file was missing or failed verification.
+  bool available = 5;
+  bool community = 6;
+  // Calendar date of the download, independent of the age of the asset.
+  string retrieved = 7;
+  // Last source edit or map snapshot where known. Empty if unavailable.
+  string source_date = 8;
+  string url = 9;
+  string credit = 10;
+  string reuse = 11;
+  string limitations = 12;
+  // Original reference system. Display paths use WGS84 longitude and latitude.
+  string source_crs = 13;
+  // SHA-256 of the reviewed local file containing the layer.
+  string sha256 = 14;
+  // Maximum horizontal distance from the site, in metres.
+  double radius_m = 15;
+}
+
+// Selected source fields. Values retain provider spelling, units and codes.
+// Do not infer a diameter, service connection or reliability from a code.
+message UtilityAttribute {
+  string field = 1;
+  string label = 2;
+  string value = 3;
+}
+
+message UtilityRecord {
+  string layer = 1;
+  string source_id = 2;
+  string provider = 3;
+  string label = 4;
+  string group = 5;
+  // inside, boundary or nearby. These describe mapped centre lines or points only.
+  string relation = 6;
+  // Length inside the outline in the district metre frame. Null for points.
+  google.protobuf.DoubleValue inside_m = 7;
+  // At least 1 m of line survives a 2 m inward buffer. Null without an
+  // interior line match or when no inset fits the mapped site.
+  google.protobuf.BoolValue inset = 8;
+  double distance_m = 9;
+  // Optional WGS84 paths for local inspection. Heights and depths are unknown.
+  repeated Geometry paths = 10;
+  string flag = 11;
+  // Omitted measurements, placeholders and unknown values are not zero.
+  repeated UtilityAttribute attributes = 12;
+  // Present on screened sewer pipes, access points and branches only.
+  optional UtilityLevelCheck level_check = 13;
+}
+
+message DesignProposal {
+  double area_m2 = 1;
+  google.protobuf.DoubleValue building_m2 = 2;
+  google.protobuf.DoubleValue new_cover_m2 = 3;
+  google.protobuf.DoubleValue planning_m2 = 4;
+  google.protobuf.DoubleValue study_m2 = 5;
+  repeated DesignContact contacts = 6;
+}
+
+message DesignContact {
+  string layer = 1;
+  string source_id = 2;
+  // inside or boundary. A point or a boundary touch contributes no interior length.
+  string relation = 3;
+  google.protobuf.DoubleValue inside_m = 4;
+}
+
+message DesignRain {
+  double rain_mm = 1;
+  double loss_mm = 2;
+  double storage_l = 3;
+  double gross_l = 4;
+  optional DesignBalance existing = 5;
+  optional DesignBalance proposed = 6;
+  google.protobuf.DoubleValue change_l = 7;
+  string unavailable = 8;
+  // Present for a user-specified outlet and supported building coverage.
+  optional DesignOutlet outlet = 9;
+  // Present for a user-supplied surface, with or without a proposed roof.
+  optional DesignSurface surface = 10;
+  optional RecordedRain recorded = 11;
+}
+
+message DesignSurface {
+  string type = 1;
+  double retention_mm = 2;
+  double drawn_m2 = 3;
+  // Unknown without supported building coverage. Zero means entirely covered.
+  google.protobuf.DoubleValue applied_m2 = 4;
+  google.protobuf.DoubleValue excluded_m2 = 5;
+  google.protobuf.DoubleValue capacity_l = 6;
+  // Already included in proposed.groundLossL. Do not subtract it a second time.
+  google.protobuf.DoubleValue retained_l = 7;
+  // Direct rain left after filling available surface storage.
+  google.protobuf.DoubleValue excess_l = 8;
+  // Surface contribution alone to runoff change, with the same roof and tank.
+  google.protobuf.DoubleValue change_l = 9;
+  // Optional WGS84 geometry of the exposed part, present in detail mode.
+  optional Geometry applied = 10;
+}
+
+message DesignOutlet {
+  double percent = 1;
+  // Horizontal WGS84 location on the drawn eave. The outlet is hypothetical.
+  double lon = 2;
+  double lat = 3;
+  // Uncaptured rain on the additional cover, already included in proposed runoff.
+  double released_l = 4;
+  // False without suitable terrain. No connection to a drainage network is assumed.
+  bool routed = 5;
+}
+
+message DesignBalance {
+  double covered_m2 = 1;
+  // Includes retention on the proposed surface when supplied.
+  double ground_loss_l = 2;
+  double captured_l = 3;
+  // Surface excess before routing. Equals edgeL plus remainingL.
+  double runoff_l = 4;
+  // Modelled outflow and residual water on the grid at the end of routing.
+  google.protobuf.DoubleValue edge_l = 5;
+  google.protobuf.DoubleValue remaining_l = 6;
+}

@@ -1,0 +1,225 @@
+syntax = "proto3";
+
+package property.v1;
+
+import "buf/validate/validate.proto";
+import "gnostic/openapi/v3/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/benebsworth/addr/gen/go/property/v1;propertyv1";
+
+message GetRainfallRequest {
+  // Exact address key. The registered pin is only used to calculate distance.
+  string key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.pattern = "^(?:[1-9][0-9]{0,14}|vicmap-addr-[1-9][0-9]{0,14}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$",
+    (gnostic.openapi.v3.property).example.yaml = "28374"
+  ];
+  // Date ending the 24 hours at 09:00 AEST (UTC+10, including summer).
+  optional string date = 2 [
+    (buf.validate.field).string.pattern = "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$",
+    (gnostic.openapi.v3.property).default.string = "2022-10-26"
+  ];
+  // Station ID from gauges. Defaults to the nearest installed gauge.
+  optional string gauge = 3 [(buf.validate.field).string.pattern = "^[0-9]{6}[A-Z]?$"];
+  // Pin rain and levels independently of the site snapshot. Optional streamflow has its own response version.
+  optional string version = 4 [(buf.validate.field).string.pattern = "^[0-9a-f]{24}$"];
+  // Return the selected station's available dates for this calendar month.
+  optional bool include_month = 5 [(gnostic.openapi.v3.property).default.boolean = false];
+  // Include the five highest readings per measure and annual coverage for this gauge across all installed periods.
+  optional bool include_peaks = 6 [(gnostic.openapi.v3.property).default.boolean = false];
+}
+
+message GetRainfallResponse {
+  string uuid = 1;
+  string snapshot = 2;
+  uint32 address_pfi = 3;
+  double lon = 4;
+  double lat = 5;
+  double lot_m2 = 6;
+  string version = 7;
+  string date = 8;
+  string gauge = 9;
+  // Fixed +10:00. Rain and level samples use (start, end]. Published discharge means use [start, end).
+  string start = 10;
+  string end = 11;
+  repeated RainPeriod periods = 12;
+  repeated RainGauge gauges = 13;
+  repeated RainHour hours = 14;
+  repeated RainDay month = 15;
+  repeated GaugeSource sources = 16;
+  string credit = 17;
+  string licence = 18;
+  string source = 19;
+  repeated string notes = 20;
+  // Use this exact GetPropertyModel key for the site's preferred roof.
+  // A verified local address can carry a saved correction to the district outline.
+  string roof_uuid = 21 [(google.api.field_behavior) = REQUIRED];
+  optional RainPeaks peaks = 22;
+  // Optional verified creek flow at this gauge. Independent of rainRecord, site runoff and creek height.
+  optional GaugeFlow flow = 23;
+  // With includeMonth, gauge dates also covered by the optional GetStationWind archive.
+  // Independent of rainfall quality and the number of observations in each hour.
+  repeated RainPeriod weather_periods = 24;
+}
+
+// At most one result per reporting day in each list. Ties prefer the earlier reading.
+// These are observations in a partial archive, not flood frequencies or return periods.
+message RainPeaks {
+  repeated GaugeCoverage coverage = 1;
+  // Positive daily totals on checked days.
+  repeated GaugePeak days = 2;
+  // Highest positive clock hour on each checked day.
+  repeated GaugePeak hours = 3;
+  // Highest quality A sample on each day, including days without usable rain.
+  repeated GaugePeak levels = 4;
+}
+
+message GaugeCoverage {
+  // Calendar year of the 09:00 AEST reporting date.
+  uint32 year = 1;
+  // Reporting days in the installed periods, including missing observations.
+  uint32 days = 2;
+  uint32 checked = 3;
+  // Days with at least one accepted level sample.
+  uint32 sampled = 4;
+}
+
+message GaugePeak {
+  // Reopen this date with the same gauge and version.
+  string date = 1;
+  // One-based hour within the reporting day. Totals use 24.
+  uint32 hour = 2;
+  // End of interval for rain or mean discharge, exact sample time for levels. Fixed +10:00.
+  string at = 3;
+  double value = 4;
+  // mm of rain, m relative to this gauge, or m³/s at the station.
+  string unit = 5;
+  // RainDay status. Only checked dates support rainRecord.
+  string status = 6;
+}
+
+message RainPeriod {
+  string first = 1;
+  string last = 2;
+}
+
+message RainGauge {
+  string id = 1;
+  string name = 2;
+  string source_name = 3;
+  double lat = 4;
+  double lon = 5;
+  double distance_m = 6;
+  RainDay day = 7 [(google.api.field_behavior) = REQUIRED];
+  // Checked cumulative rain at hours 1 to 24, aligned with hours[]. Empty on held or missing days.
+  repeated double cumulative_mm = 8;
+}
+
+message RainDay {
+  string date = 1;
+  // Published total, including values held for review. Never replace a missing observation with zero.
+  google.protobuf.DoubleValue total_mm = 2;
+  // Original WaterML qualifier. Only code 10 (A) is eligible.
+  google.protobuf.Int32Value quality = 3;
+  // checked, missing, quality, incomplete, mismatch or review. Only checked has a rainRecord.
+  string status = 4;
+  // Sum of the supplied interval depths when every one passed the quality check.
+  google.protobuf.DoubleValue sum_mm = 5;
+  uint32 reading_count = 6;
+  uint32 rejected = 7;
+  // Highest accepted sample and its time at this gauge. Not site depth or AHD.
+  google.protobuf.DoubleValue high_m = 8;
+  optional string high_at = 9;
+  uint32 level_samples = 10;
+  uint32 omitted = 11;
+}
+
+message RainHour {
+  uint32 hour = 1;
+  string end = 2;
+  // Depth during this clock hour and total since the start of the gauge day.
+  google.protobuf.DoubleValue rain_mm = 3;
+  google.protobuf.DoubleValue through_mm = 4;
+  // Rain volume if the cumulative station depth were applied uniformly across this site.
+  google.protobuf.DoubleValue gross_l = 5;
+  // Highest accepted sample during this hour. Missing hours are never interpolated.
+  google.protobuf.DoubleValue high_m = 6;
+  optional string high_at = 7;
+  uint32 level_samples = 8;
+  // Pass this reference to GetSiteDesign or GetPropertyModel instead of rainMm to test the accumulated amount.
+  optional string rain_record = 9;
+  // Published mean discharge for the same clock hour. Absent without a matching flow archive.
+  optional FlowHour flow = 10;
+}
+
+message FlowHour {
+  // WaterML labels flow by this starting time. The enclosing RainHour.end is exclusive for flow only.
+  string start = 1;
+  // Checked mean discharge in cubic metres per second. Missing or held values have no numeric value.
+  google.protobuf.DoubleValue mean_m3s = 2;
+  // Original WaterML qualifier of the hourly mean.
+  google.protobuf.Int32Value quality = 3;
+  // checked, missing, quality, incomplete or mismatch against the continuous series.
+  string status = 4;
+}
+
+message GaugeFlow {
+  // Independent snapshot of the provider's discharge series. Does not change an applied rainRecord.
+  string version = 1;
+  uint32 checked_hours = 2;
+  // Published 09:00 daily mean discharge in cubic metres per second when all 24 hours agree.
+  google.protobuf.DoubleValue mean_m3s = 3;
+  google.protobuf.Int32Value quality = 4;
+  // checked, missing, quality, incomplete or mismatch against the 24 hourly means.
+  string status = 5;
+  repeated GaugeSource sources = 6;
+  // With includePeaks, the five highest hourly means from separate fully checked days.
+  // The status on each GaugePeak describes the rain on that day.
+  repeated GaugePeak highs = 7;
+  // With includePeaks, the number of fully checked days eligible for ranking.
+  optional uint32 checked_days = 8;
+}
+
+message GaugeSource {
+  string series = 1;
+  string url = 2;
+  string sha256 = 3;
+  string generated = 4;
+}
+
+message RecordedRain {
+  string rain_record = 1;
+  string gauge = 2;
+  string name = 3;
+  double distance_m = 4;
+  string start = 5;
+  string end = 6;
+  string credit = 7;
+  string licence = 8;
+  string source = 9;
+  // GetSiteDesign only. Cumulative balances at each hour, with no terrain routing or storage reset.
+  repeated RainStep steps = 10;
+  // GetSiteDesign only. Same end time and site assumptions at each checked station.
+  // These are separate scenarios, never a range of measured rain on the property.
+  repeated GaugeComparison comparisons = 11;
+}
+
+message GaugeComparison {
+  string gauge = 1;
+  string name = 2;
+  double distance_m = 3;
+  RainStep balance = 4 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RainStep {
+  uint32 hour = 1;
+  string end = 2;
+  double through_mm = 3;
+  double gross_l = 4;
+  google.protobuf.DoubleValue existing_runoff_l = 5;
+  google.protobuf.DoubleValue proposed_runoff_l = 6;
+  google.protobuf.DoubleValue captured_l = 7;
+  google.protobuf.DoubleValue overflow_l = 8;
+}

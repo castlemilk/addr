@@ -1,0 +1,1117 @@
+syntax = "proto3";
+
+package property.v1;
+
+import "gnostic/openapi/v3/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/wrappers.proto";
+import "property/v1/metadata.proto";
+import "property/v1/rainfall.proto";
+
+option go_package = "github.com/benebsworth/addr/gen/go/property/v1;propertyv1";
+
+// The next offset is null on the last page, including an empty result.
+message Page {
+  uint32 limit = 1 [(google.api.field_behavior) = REQUIRED];
+  uint32 offset = 2 [(google.api.field_behavior) = REQUIRED];
+  uint32 total = 3 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.UInt32Value next_offset = 4 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ComparePropertiesResponse {
+  string metric = 1 [(google.api.field_behavior) = REQUIRED];
+  string label = 2 [(google.api.field_behavior) = REQUIRED];
+  string unit = 3 [(google.api.field_behavior) = REQUIRED];
+  string meaning = 4 [(google.api.field_behavior) = REQUIRED];
+  bool site_grouping = 5 [(google.api.field_behavior) = REQUIRED];
+  string suburb = 6 [(google.api.field_behavior) = REQUIRED];
+  string order = 7 [(google.api.field_behavior) = REQUIRED];
+  string group = 8 [(google.api.field_behavior) = REQUIRED];
+  Page page = 9 [(google.api.field_behavior) = REQUIRED];
+  // Address counts before applying filters or grouping shared sites.
+  uint32 measured = 10 [(google.api.field_behavior) = REQUIRED];
+  uint32 missing = 11 [(google.api.field_behavior) = REQUIRED];
+  string attribution = 12 [(google.api.field_behavior) = REQUIRED];
+  repeated RankedProperty results = 13 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RankedProperty {
+  uint32 id = 1 [(google.api.field_behavior) = REQUIRED];
+  string uuid = 2 [(google.api.field_behavior) = REQUIRED];
+  string name = 3 [(google.api.field_behavior) = REQUIRED];
+  double lat = 4 [(google.api.field_behavior) = REQUIRED];
+  double lon = 5 [(google.api.field_behavior) = REQUIRED];
+  double value = 6 [(google.api.field_behavior) = REQUIRED];
+  string property = 7 [(google.api.field_behavior) = REQUIRED];
+}
+
+message Address {
+  uint32 id = 1 [(google.api.field_behavior) = REQUIRED];
+  string uuid = 2 [(google.api.field_behavior) = REQUIRED];
+  string name = 3 [(google.api.field_behavior) = REQUIRED];
+  string suburb = 4 [(google.api.field_behavior) = REQUIRED];
+  string state = 5 [(google.api.field_behavior) = REQUIRED];
+  string postcode = 6 [(google.api.field_behavior) = REQUIRED];
+  double lat = 7 [(google.api.field_behavior) = REQUIRED];
+  double lon = 8 [(google.api.field_behavior) = REQUIRED];
+}
+
+message AddressChoice {
+  uint32 id = 1 [(google.api.field_behavior) = REQUIRED];
+  string uuid = 2 [(google.api.field_behavior) = REQUIRED];
+  string name = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+// Geographic coordinates in WGS84.
+message Origin {
+  double lon = 1 [(google.api.field_behavior) = REQUIRED];
+  double lat = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message District {
+  uint32 pfi = 1 [(google.api.field_behavior) = REQUIRED];
+  string result = 2 [(google.api.field_behavior) = REQUIRED];
+  bool has_aerial_outline = 3 [(google.api.field_behavior) = REQUIRED];
+  repeated string zone_codes = 4 [(google.api.field_behavior) = REQUIRED];
+}
+
+// A null value indicates missing evidence. Units and definitions are in the catalogue.
+message PropertyMetrics {
+  google.protobuf.DoubleValue strip = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Nature strip area"
+      description: "From the lot to the visible road edge, including any path and crossings. Only sides with image support contribute."
+    },
+    (unit) = "m²"
+  ];
+  google.protobuf.DoubleValue frontage = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Street frontage"
+      description: "Total length of supported straight edges along named roads, including edges without a width."
+    },
+    (unit) = "m"
+  ];
+  google.protobuf.DoubleValue width = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Strip width"
+      description: "Estimated distance to the road edge. A corner uses a length-weighted mean of its measured sides."
+    },
+    (unit) = "m"
+  ];
+  google.protobuf.DoubleValue remaining = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Strip after paving"
+      description: "Area after subtracting detected paths and crossings. Other paving and obstructions may remain."
+    },
+    (unit) = "m²"
+  ];
+  google.protobuf.DoubleValue green = 5 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Visible green on strip"
+      description: "Green pixels on the remainder, including overhanging plants. This does not measure lawn area."
+    },
+    (unit) = "m²"
+  ];
+  google.protobuf.DoubleValue dark = 6 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Dark or obscured strip"
+      description: "Dark image cells over the strip after subtracting detected paving. They can reflect shade, the surface itself or poor visibility."
+    },
+    (unit) = "m²"
+  ];
+  google.protobuf.DoubleValue street_trees = 7 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Street tree points"
+      description: "Historical Vicmap tree positions inside the estimated strip, regardless of ownership."
+    }
+  ];
+  google.protobuf.DoubleValue paths = 8 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Possible path area"
+      description: "Area of visible parallel paving bands. Missing evidence does not rule out a path."
+    },
+    (unit) = "m²"
+  ];
+  google.protobuf.DoubleValue crossings = 9 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Possible crossings"
+      description: "Continuous paved bands between the lot and the street. Only positive detections are listed."
+    }
+  ];
+  google.protobuf.DoubleValue planning_overlap = 10 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Flood planning overlap"
+      description: "Share of the mapped lot intersecting a checked Vicmap flood planning control. Overlap alone cannot establish flood risk."
+    },
+    (unit) = "%"
+  ];
+  google.protobuf.DoubleValue grade = 11 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Land slope"
+      description: "Grade of a plane fitted to the mapped ground across a single lot. A 10% grade means a 1 m fall over 10 m horizontally."
+    },
+    (unit) = "%"
+  ];
+  google.protobuf.DoubleValue relief = 12 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Elevation range"
+      description: "Difference between the highest and lowest estimated ground on the lot. Excludes buildings and trees."
+    },
+    (unit) = "m"
+  ];
+  google.protobuf.DoubleValue elevation = 13 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Mean elevation"
+      description: "Average estimated ground level above Australian Height Datum (AHD), from historical Vicmap contours and spot heights."
+    },
+    (unit) = "m"
+  ];
+  google.protobuf.DoubleValue lot = 14 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Site area"
+      description: "Plan area within a single mapped property boundary, excluding holes and the street."
+    },
+    (unit) = "m²"
+  ];
+  google.protobuf.DoubleValue buildings = 15 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Building candidates"
+      description: "Footprint candidates for a site with mapped building coverage. A footprint may serve several addresses."
+    }
+  ];
+  google.protobuf.DoubleValue built = 16 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Building coverage"
+      description: "Share of the site under supported building footprints. Overlaps count once."
+    },
+    (unit) = "%"
+  ];
+  google.protobuf.DoubleValue aerial_roof = 17 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Registered aerial roof"
+      description: "Original complete roof outline where the aerial and building records agree. A later correction can change the selected model."
+    },
+    (unit) = "m²",
+    (address_specific) = true
+  ];
+  google.protobuf.DoubleValue saved_roof = 18 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Saved roof footprint"
+      description: "Plan area in the saved roof file. The selected model can use a newer outline."
+    },
+    (unit) = "m²",
+    (address_specific) = true
+  ];
+  google.protobuf.DoubleValue crowns = 19 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Crown centres"
+      description: "Crown centres on the lot in a scan covering the full lot. They can differ from trunk positions."
+    }
+  ];
+  google.protobuf.DoubleValue canopy = 20 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Canopy cover"
+      description: "Combined crown area over the lot, including overhangs. Overlapping outlines count once. Full scans only."
+    },
+    (unit) = "%"
+  ];
+  google.protobuf.DoubleValue survey = 21 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Survey points on lot"
+      description: "Tree positions from the historical Vicmap survey. Some points have no height."
+    }
+  ];
+  google.protobuf.DoubleValue solar = 22 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Saved solar detections"
+      description: "Positive solar detections from matched address analyses. An array may span multiple panels."
+    },
+    (address_specific) = true
+  ];
+  google.protobuf.DoubleValue pool = 23 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property) = {
+      title: "Possible pool"
+      description: "Addresses with a positive detection in a matched analysis. Check the photograph."
+    },
+    (address_specific) = true
+  ];
+}
+
+message Fact {
+  string name = 1 [(google.api.field_behavior) = REQUIRED];
+  // Either measured quantity or descriptive text.
+  google.protobuf.Value value = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "number"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "string"}
+    }
+  ];
+  optional string unit = 3;
+  // Opaque reading key in this address's property record. Repeated structures
+  // can have the same description and area. Use the key to open the exact one.
+  optional string record_key = 4;
+}
+
+message Roof {
+  string source = 1 [(google.api.field_behavior) = REQUIRED];
+  double area_m2 = 2 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.DoubleValue height_m = 3 [(google.api.field_behavior) = REQUIRED];
+  repeated Fact facts = 4 [(google.api.field_behavior) = REQUIRED];
+  string notes = 5 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ElevationProfile {
+  // Endpoints in local east and north metres.
+  repeated google.protobuf.ListValue ends = 1 [(google.api.field_behavior) = REQUIRED];
+  double length = 2 [(google.api.field_behavior) = REQUIRED];
+  repeated double samples = 3 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.StringValue street = 4 [(google.api.field_behavior) = REQUIRED];
+}
+
+message Elevation {
+  string version = 1 [(google.api.field_behavior) = REQUIRED];
+  double low_ahd = 2 [(google.api.field_behavior) = REQUIRED];
+  double high_ahd = 3 [(google.api.field_behavior) = REQUIRED];
+  double mean_ahd = 4 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.DoubleValue downhill_bearing = 5 [(google.api.field_behavior) = REQUIRED];
+  double grade_percent = 6 [(google.api.field_behavior) = REQUIRED];
+  repeated ElevationProfile profiles = 7 [(google.api.field_behavior) = REQUIRED];
+  string source = 8 [(google.api.field_behavior) = REQUIRED];
+  string credit = 9 [(google.api.field_behavior) = REQUIRED];
+  string note = 10 [(google.api.field_behavior) = REQUIRED];
+}
+
+message Canopy {
+  uint32 centres = 1 [(google.api.field_behavior) = REQUIRED];
+  uint32 crowns = 2 [(google.api.field_behavior) = REQUIRED];
+  double coverage = 3 [(google.api.field_behavior) = REQUIRED];
+  uint32 full_scans = 4 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.UInt32Value min_crowns = 5 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.UInt32Value max_crowns = 6 [(google.api.field_behavior) = REQUIRED];
+}
+
+message Frontage {
+  string name = 1 [(google.api.field_behavior) = REQUIRED];
+  uint32 road_id = 2 [(google.api.field_behavior) = REQUIRED];
+  double length_m = 3 [(google.api.field_behavior) = REQUIRED];
+  string reading = 4 [(google.api.field_behavior) = REQUIRED];
+  NatureStrip strip = 5 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/property.v1.NatureStrip"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+}
+
+message NatureStrip {
+  double area_m2 = 1 [(google.api.field_behavior) = REQUIRED];
+  double width_m = 2 [(google.api.field_behavior) = REQUIRED];
+  double remaining_m2 = 3 [(google.api.field_behavior) = REQUIRED];
+  double path_m2 = 4 [(google.api.field_behavior) = REQUIRED];
+  double crossing_m2 = 5 [(google.api.field_behavior) = REQUIRED];
+  double visible_green_m2 = 6 [(google.api.field_behavior) = REQUIRED];
+  double dark_m2 = 7 [(google.api.field_behavior) = REQUIRED];
+  double support = 8 [(google.api.field_behavior) = REQUIRED];
+}
+
+message Source {
+  string provider = 1 [(google.api.field_behavior) = REQUIRED];
+  string date = 2 [(google.api.field_behavior) = REQUIRED];
+  string url = 3 [(google.api.field_behavior) = REQUIRED];
+  string sha256 = 4 [(google.api.field_behavior) = REQUIRED];
+}
+
+message LayerLink {
+  google.protobuf.UInt32Value count = 1 [(google.api.field_behavior) = REQUIRED];
+  string href = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message LayerLinks {
+  LayerLink lot = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).title = "Lot boundary"
+  ];
+  LayerLink street = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).title = "Nature strip"
+  ];
+  LayerLink elevation = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).title = "Elevation"
+  ];
+  LayerLink roofs = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).title = "Buildings"
+  ];
+  LayerLink trees = 5 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).title = "Trees"
+  ];
+  LayerLink ground = 6 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).title = "Ground"
+  ];
+  LayerLink objects = 7 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).title = "Objects"
+  ];
+  LayerLink survey = 8 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).title = "Tree survey"
+  ];
+  LayerLink planning = 9 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).title = "Flood planning controls"
+  ];
+  LayerLink providers = 10 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).title = "Utility service areas"
+  ];
+  LayerLink stormwater = 11 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).title = "Stormwater pits and drains"
+  ];
+  LayerLink surroundings = 12 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).title = "Nearby parcels and roads"
+  ];
+}
+
+message PropertyLinks {
+  string self = 1 [(google.api.field_behavior) = REQUIRED];
+  string explore = 2 [(google.api.field_behavior) = REQUIRED];
+  string map = 3 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.StringValue model = 4 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.StringValue terrain = 5 [(google.api.field_behavior) = REQUIRED];
+  map<string, string> scenarios = 6 [(google.api.field_behavior) = REQUIRED];
+  optional string assessment = 7;
+  optional string lot_terrain = 8;
+  optional string design = 9;
+  // Nearby gauges and observations, when the local archive is installed.
+  optional string rainfall = 10;
+  // Nearby weather station observations when installed.
+  optional string station_wind = 11;
+  // Street section and incoming downhill paths where registered ground exists.
+  optional string ground_section = 12;
+  // Source readings and independently maintained Fieldwork data.
+  string record = 13;
+}
+
+// A comparison link is strictly between two current records for one address.
+// A shared site key alone never establishes a match between units.
+message PropertyIdentity {
+  string group_id = 1;
+  // linked, review, single or unavailable.
+  string state = 2;
+  string reason = 3;
+  optional Address peer = 4;
+  // Opaque group for separating evaluation data by physical site.
+  optional string site_group = 5;
+}
+
+// Provenance of a deliberately applied, current correction. No personal information.
+message AppliedValue {
+  string key = 1;
+  string value = 2;
+  string unit = 3;
+  string source_uuid = 4;
+  string source_version = 5;
+  uint32 revision = 6;
+  string observed_on = 7;
+  string method = 8;
+  // record, metric, feature or roof.
+  string effect = 9;
+}
+
+message GetPropertyResponse {
+  Address address = 1 [(google.api.field_behavior) = REQUIRED];
+  uint32 pin_count = 2 [(google.api.field_behavior) = REQUIRED];
+  repeated AddressChoice other_at_pin = 3 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.StringValue status = 4 [(google.api.field_behavior) = REQUIRED];
+  repeated string titles = 5 [(google.api.field_behavior) = REQUIRED];
+  optional District district = 6;
+  PropertyMetrics metrics = 7 [(google.api.field_behavior) = REQUIRED];
+  Roof roof = 8 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/property.v1.Roof"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  Elevation elevation = 9 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/property.v1.Elevation"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  PlanningSummary planning = 10 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/property.v1.PlanningSummary"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  Canopy canopy = 11 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).one_of = {
+      reference: {_ref: "#/components/schemas/property.v1.Canopy"}
+    },
+    (gnostic.openapi.v3.property).one_of = {
+      schema: {type: "null"}
+    }
+  ];
+  repeated Frontage frontages = 12 [(google.api.field_behavior) = REQUIRED];
+  repeated Fact saved = 13 [(google.api.field_behavior) = REQUIRED];
+  string attribution = 14 [(google.api.field_behavior) = REQUIRED];
+  repeated Source sources = 15 [(google.api.field_behavior) = REQUIRED];
+  repeated string warnings = 16 [(google.api.field_behavior) = REQUIRED];
+  LayerLinks layers = 17 [(google.api.field_behavior) = REQUIRED];
+  PropertyLinks links = 18 [(google.api.field_behavior) = REQUIRED];
+  optional PropertyHistory history = 19;
+  optional NearbySurveyMarks survey_marks = 20 [
+    (gnostic.openapi.v3.property).description = "Optional local Vicmap Position snapshot. Distances are from the address pin. A mark can be above or below the ground, and does not set the lot elevation."
+  ];
+  optional ServiceAreas service_areas = 21 [
+    (gnostic.openapi.v3.property).description = "Approximate jurisdictions at and around the address pin, independent of local utility assets. Omitted outside the installed window or if the layer cannot be verified."
+  ];
+  optional StormwaterSummary stormwater = 22 [
+    (gnostic.openapi.v3.property).description = "Historical City of Melbourne drainage records near the registered address pin. Omitted when coverage cannot be verified. Includes counts of zero for a checked empty search."
+  ];
+  optional Surroundings surroundings = 23 [
+    (gnostic.openapi.v3.property).description = "Local Vicmap context where all three sources cover the entire search. Pin intersections do not establish a parcel, street frontage or access right for this address."
+  ];
+  optional PropertyIdentity identity = 25;
+  repeated AppliedValue applied = 26;
+  optional PinCheck pin_check = 24 [
+    (gnostic.openapi.v3.property).description = "Position of the selected address pin relative to one distinct registered site outline. Absent when the register cannot supply one such shape. Nearby searches stay centred on the original pin."
+  ];
+}
+
+message PinCheck {
+  string relation = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).enum = {yaml: "inside"},
+    (gnostic.openapi.v3.property).enum = {yaml: "boundary"},
+    (gnostic.openapi.v3.property).enum = {yaml: "outside"}
+  ];
+  // Approximate horizontal distance to the nearest ring of the registered outline, even for inside pins.
+  double edge_distance_m = 2 [(google.api.field_behavior) = REQUIRED];
+  // Closest point on a mapped edge, in WGS84. It can be on a hole or separate part.
+  Origin nearest_edge = 3 [(google.api.field_behavior) = REQUIRED];
+  // A separately registered point inside the same named property. Never an automatic address correction.
+  optional AlternativePin vicmap_alternative = 4;
+  // Reverse link on a Vicmap record after checking the same local conflict in both directions.
+  optional AlternativePin local_alternative = 5;
+}
+
+message AlternativePin {
+  Address address = 1 [(google.api.field_behavior) = REQUIRED];
+  // Metres from the originally selected address pin.
+  double separation_m = 2 [(google.api.field_behavior) = REQUIRED];
+  // Distance to the same site edge from the other pin. The Vicmap pin is inside and the local pin outside.
+  double edge_distance_m = 3 [(google.api.field_behavior) = REQUIRED];
+  // Present only when both searches have the same checked release and radius.
+  optional PinSearchComparison nearby = 4 [
+    (gnostic.openapi.v3.property).description = "Vicmap parcel and road records around each address. Each key combines the source layer, a dot and the UFI. Read each address's surroundings layer separately for distances and geometry."
+  ];
+}
+
+message PinSearchComparison {
+  // Matches both surroundings.version values. Each address has its own layerVersion pagination token.
+  string version = 1 [(google.api.field_behavior) = REQUIRED];
+  uint32 radius_m = 2 [(google.api.field_behavior) = REQUIRED];
+  // Keys such as parcel_view.819797187, in distance order at the local pin.
+  repeated string local_only = 3 [(google.api.field_behavior) = REQUIRED];
+  // Keys present in both searches, ordered from the local pin.
+  repeated string shared = 4 [(google.api.field_behavior) = REQUIRED];
+  // Keys present only at the Vicmap pin, ordered from that pin.
+  repeated string vicmap_only = 5 [(google.api.field_behavior) = REQUIRED];
+}
+
+message VicmapSourcePage {
+  string layer = 1 [(google.api.field_behavior) = REQUIRED];
+  string url = 2 [(google.api.field_behavior) = REQUIRED];
+  string download = 3 [(google.api.field_behavior) = REQUIRED];
+  string retrieved = 4 [(google.api.field_behavior) = REQUIRED];
+  string sha256 = 5 [(google.api.field_behavior) = REQUIRED];
+  uint32 records = 6 [(google.api.field_behavior) = REQUIRED];
+}
+
+message SurroundingFeature {
+  string layer = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).enum = {yaml: "parcel_view"},
+    (gnostic.openapi.v3.property).enum = {yaml: "road_casement_polygon"},
+    (gnostic.openapi.v3.property).enum = {yaml: "tr_road"}
+  ];
+  string ufi = 2 [(google.api.field_behavior) = REQUIRED];
+  string pfi = 3 [(google.api.field_behavior) = REQUIRED];
+  optional string feature_type = 4;
+  optional string name = 5;
+  // Relationship to the exact address pin. Lines can be on the pin or nearby.
+  string relation = 6 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).enum = {yaml: "inside"},
+    (gnostic.openapi.v3.property).enum = {yaml: "boundary"},
+    (gnostic.openapi.v3.property).enum = {yaml: "nearby"}
+  ];
+  double distance_m = 7 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).description = "Shortest horizontal distance from the pin to the whole feature, including the polygon interior. Check relation for membership before rounding."
+  ];
+  // Approximate WGS84 endpoint for a horizontal distance line, checked against distance_m.
+  optional Origin nearest_point = 8 [
+    (gnostic.openapi.v3.property).description = "Closest mapped point for a nearby feature. Absent for a pin on or inside the feature, or when the geometry cannot reproduce the recorded distance. This line measures proximity only."
+  ];
+}
+
+// Minimum horizontal gap for each class over the whole search at this pin.
+// A tie is broken by layer then UFI as text. No field implies access.
+message NearestTransport {
+  optional SurroundingFeature road_casement = 1 [(gnostic.openapi.v3.property).description = "Closest ground road casement polygon, including one containing the pin."];
+  optional SurroundingFeature trail = 2 [(gnostic.openapi.v3.property).description = "Closest trail line, whether named or unnamed."];
+  optional SurroundingFeature named_road = 3 [(gnostic.openapi.v3.property).description = "Closest road line with a recorded name."];
+  optional SurroundingFeature unnamed_road = 4 [(gnostic.openapi.v3.property).description = "Closest road line with a missing, blank or Unnamed label."];
+}
+
+message Surroundings {
+  string version = 1 [(google.api.field_behavior) = REQUIRED];
+  uint32 radius_m = 2 [(google.api.field_behavior) = REQUIRED];
+  uint32 parcels = 3 [(google.api.field_behavior) = REQUIRED];
+  uint32 casements = 4 [(google.api.field_behavior) = REQUIRED];
+  uint32 lines = 5 [(google.api.field_behavior) = REQUIRED];
+  // All inside and boundary matches. Never use this list to assign title.
+  repeated SurroundingFeature at_pin = 6 [(google.api.field_behavior) = REQUIRED];
+  repeated VicmapSourcePage sources = 7 [(google.api.field_behavior) = REQUIRED];
+  string attribution = 8 [(google.api.field_behavior) = REQUIRED];
+  string licence = 9 [(google.api.field_behavior) = REQUIRED];
+  string note = 10 [(google.api.field_behavior) = REQUIRED];
+  NearestTransport nearest_transport = 11 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).description = "Closest road casement, trail, named road and unnamed road across the entire pin search, independent of paging. An omitted class has no match within radiusM. Ties use layer and UFI text order. Proximity cannot confirm access, frontage or a kerb."
+  ];
+}
+
+// Near a registered City of Melbourne address. A checked window with no
+// records has zero counts. An absent message means coverage is unknown.
+message StormwaterSummary {
+  string version = 1 [(google.api.field_behavior) = REQUIRED];
+  uint32 radius_m = 2 [(google.api.field_behavior) = REQUIRED];
+  uint32 pits = 3 [(google.api.field_behavior) = REQUIRED];
+  uint32 pipes = 4 [(google.api.field_behavior) = REQUIRED];
+  optional double nearest_pit_m = 5;
+  optional double nearest_pipe_m = 6;
+  repeated StormwaterSource sources = 7 [(google.api.field_behavior) = REQUIRED];
+  string attribution = 8 [(google.api.field_behavior) = REQUIRED];
+  string note = 9 [(google.api.field_behavior) = REQUIRED];
+}
+
+message StormwaterSource {
+  string layer = 1 [(google.api.field_behavior) = REQUIRED];
+  string title = 2 [(google.api.field_behavior) = REQUIRED];
+  string url = 3 [(google.api.field_behavior) = REQUIRED];
+  string download = 4 [(google.api.field_behavior) = REQUIRED];
+  string retrieved = 5 [(google.api.field_behavior) = REQUIRED];
+  // Time the council portal processed this dataset. This is not a survey date.
+  string processed = 6 [(google.api.field_behavior) = REQUIRED];
+  uint32 records = 7 [(google.api.field_behavior) = REQUIRED];
+  string licence = 8 [(google.api.field_behavior) = REQUIRED];
+  string sha256 = 9 [(google.api.field_behavior) = REQUIRED];
+  string metadata_sha256 = 10 [(google.api.field_behavior) = REQUIRED];
+}
+
+// A reference as printed on the line record. Neither the ID nor a small
+// separation proves physical connectivity or direction.
+message StormwaterPitReference {
+  uint32 number = 1 [(google.api.field_behavior) = REQUIRED];
+  optional double endpoint_gap_m = 2 [
+    (gnostic.openapi.v3.property).description = "Distance to the closer of the two line endpoints. Absent if the number has no matching pit in the full source."
+  ];
+}
+
+message StormwaterAsset {
+  // Unique within the version. A pipe without a valid source number has a local key.
+  string key = 1 [(google.api.field_behavior) = REQUIRED];
+  string layer = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).enum = {yaml: "stormwater-pits"},
+    (gnostic.openapi.v3.property).enum = {yaml: "drainpipes"}
+  ];
+  // One-based position in the source GeoJSON export.
+  uint32 source_row = 3 [(google.api.field_behavior) = REQUIRED];
+  optional uint32 reference = 4;
+  string name = 5 [(google.api.field_behavior) = REQUIRED];
+  optional string material = 6;
+  // Nearest point of the original feature and its horizontal distance from the registered pin.
+  double distance_m = 7 [(google.api.field_behavior) = REQUIRED];
+  double nearest_lon = 8 [(google.api.field_behavior) = REQUIRED];
+  double nearest_lat = 9 [(google.api.field_behavior) = REQUIRED];
+  optional StormwaterPitReference upstream = 10;
+  optional StormwaterPitReference downstream = 11;
+  map<string, string> attributes = 12 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).description = "Non-null source attributes as text. Preserve codes and zeroes. Units and vertical references may be unknown. Do not infer a depth or capacity."
+  ];
+}
+
+// IDs belong to the named source layer. A corporation can appear under several roles.
+message ServiceArea {
+  string layer = 1 [(google.api.field_behavior) = REQUIRED];
+  uint32 id = 2 [(google.api.field_behavior) = REQUIRED];
+  string name = 3 [(google.api.field_behavior) = REQUIRED];
+  string role = 4 [(google.api.field_behavior) = REQUIRED];
+  string relation = 5 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).description = "Location of the pin relative to the polygon. Retain every inside and boundary record for a role. Nearby areas do not contain the pin.",
+    (gnostic.openapi.v3.property).enum = {yaml: "inside"},
+    (gnostic.openapi.v3.property).enum = {yaml: "boundary"},
+    (gnostic.openapi.v3.property).enum = {yaml: "nearby"}
+  ];
+}
+
+message ServiceAreaSource {
+  string layer = 1 [(google.api.field_behavior) = REQUIRED];
+  string url = 2 [(google.api.field_behavior) = REQUIRED];
+  string download = 3 [(google.api.field_behavior) = REQUIRED];
+  string retrieved = 4 [(google.api.field_behavior) = REQUIRED];
+  string sha256 = 5 [(google.api.field_behavior) = REQUIRED];
+  optional string licence = 6 [
+    (gnostic.openapi.v3.property).description = "Confirmed licence URL when available. Missing terms do not imply redistribution rights."
+  ];
+}
+
+message ServiceAreas {
+  string version = 1 [(google.api.field_behavior) = REQUIRED];
+  // Map clip in longitude and latitude degrees, west, south, east, north.
+  repeated double bounds = 2 [(google.api.field_behavior) = REQUIRED];
+  repeated ServiceArea areas = 3 [(google.api.field_behavior) = REQUIRED];
+  repeated ServiceAreaSource sources = 4 [(google.api.field_behavior) = REQUIRED];
+  string attribution = 5 [(google.api.field_behavior) = REQUIRED];
+  string note = 6 [(google.api.field_behavior) = REQUIRED];
+}
+
+// One public survey control record. Preserve the source height, its method
+// and uncertainty separately from the historical ground sampled at that point.
+message SurveyMark {
+  uint32 ufi = 1 [(google.api.field_behavior) = REQUIRED];
+  uint32 mark_id = 2 [(google.api.field_behavior) = REQUIRED];
+  string number = 3 [(google.api.field_behavior) = REQUIRED];
+  string name = 4 [(google.api.field_behavior) = REQUIRED];
+  double distance_m = 5 [(google.api.field_behavior) = REQUIRED];
+  // GDA2020 longitude and latitude derived from MGA2020 zone 55.
+  double lon = 6 [(google.api.field_behavior) = REQUIRED];
+  double lat = 7 [(google.api.field_behavior) = REQUIRED];
+  double easting_m = 8 [(google.api.field_behavior) = REQUIRED];
+  double northing_m = 9 [(google.api.field_behavior) = REQUIRED];
+  string position_date = 10 [(google.api.field_behavior) = REQUIRED];
+  double horizontal_uncertainty_m = 11 [(google.api.field_behavior) = REQUIRED];
+  double height_ahd_m = 12 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).description = "Published survey mark height in metres AHD. The height can be estimated even when the horizontal position has been adjusted. See heightClass and groundToMarkM."
+  ];
+  string height_technique = 13 [(google.api.field_behavior) = REQUIRED];
+  optional string height_order = 14;
+  optional string height_source = 15;
+  optional string height_date = 16;
+  optional double vertical_uncertainty_m = 17;
+  optional double ground_to_mark_m = 18 [
+    (gnostic.openapi.v3.property).description = "Signed ground_to_mark_offset_m as published. Never assumed zero or applied to a height."
+  ];
+  optional double terrain_ahd_m = 19 [
+    (gnostic.openapi.v3.property).description = "Estimated historical ground at this coordinate, present only with matching terrain coverage."
+  ];
+  optional string smes_symbol = 20 [
+    (gnostic.openapi.v3.property).description = "Original Victorian Survey Marks Enquiry Service symbol (ASCT, SCT or SST) for these adjusted horizontal positions. Absent from older snapshots."
+  ];
+  optional string height_class = 21 [
+    (gnostic.openapi.v3.property).description = "AHD height class from the survey symbol. ASCT is level-adjusted, SCT is levelled and SST is estimated. Missing means unclassified. The horizontal uncertainty does not describe height accuracy."
+  ];
+}
+
+message NearbySurveyMarks {
+  string version = 1 [(google.api.field_behavior) = REQUIRED];
+  string fetched = 2 [(google.api.field_behavior) = REQUIRED];
+  string source = 3 [(google.api.field_behavior) = REQUIRED];
+  string credit = 4 [(google.api.field_behavior) = REQUIRED];
+  string licence = 5 [(google.api.field_behavior) = REQUIRED];
+  double radius_m = 6 [(google.api.field_behavior) = REQUIRED];
+  string note = 7 [(google.api.field_behavior) = REQUIRED];
+  repeated SurveyMark marks = 8 [(google.api.field_behavior) = REQUIRED];
+  optional string terrain_version = 9;
+}
+
+// A dated capture aligned to the saved scene. The saved photo itself has no assumed date.
+message HistoryCapture {
+  string acquired = 1;
+  string credit = 2;
+  double residual_px = 3;
+  // Nominal source resolution, distinct from the resampled grid spacing.
+  optional double resolution_m = 4;
+  // Provider-reported positional accuracy. Distinct from relative image alignment.
+  optional double reported_accuracy_m = 5;
+}
+
+// Areas count registered pixel centres within the mapped parcel. Shared, lit
+// and flagged are successively smaller subsets. Zero lit area means no comparison.
+message HistoryArea {
+  // lot, roof, canopy, paving or other. Context comes from existing mapped
+  // outlines. It does not identify the type of change.
+  string kind = 1;
+  double sampled_m2 = 2;
+  double shared_m2 = 3;
+  double lit_m2 = 4;
+  optional double flagged_m2 = 5;
+}
+
+message HistorySpot {
+  // One WGS84 sample near the centre of a connected colour difference.
+  double lon = 1;
+  double lat = 2;
+  string kind = 3;
+  double area_m2 = 4;
+}
+
+message PropertyHistory {
+  // In acquisition order. No aligned images are included.
+  repeated HistoryCapture captures = 1;
+  optional string unavailable = 2;
+  // Digest of dated sources, masks, site geometry and comparison method.
+  optional string version = 3;
+  optional double step_m = 4;
+  optional double coverage_percent = 5;
+  repeated HistoryArea areas = 6;
+  // Largest connected areas first. Review a location on both dates before drawing conclusions.
+  repeated HistorySpot spots = 7;
+  repeated string warnings = 8;
+  string method = 9;
+  string note = 10;
+}
+
+message PlanningSource {
+  string layer = 1 [(google.api.field_behavior) = REQUIRED];
+  string url = 2 [(google.api.field_behavior) = REQUIRED];
+  string retrieved = 3 [(google.api.field_behavior) = REQUIRED];
+  string sha256 = 4 [(google.api.field_behavior) = REQUIRED];
+}
+
+message PlanningSummary {
+  string version = 1 [(google.api.field_behavior) = REQUIRED];
+  string credit = 2 [(google.api.field_behavior) = REQUIRED];
+  repeated PlanningSource sources = 3 [(google.api.field_behavior) = REQUIRED];
+  double area_m2 = 4 [(google.api.field_behavior) = REQUIRED];
+  double percent = 5 [(google.api.field_behavior) = REQUIRED];
+  repeated string codes = 6 [(google.api.field_behavior) = REQUIRED];
+  string note = 7 [(google.api.field_behavior) = REQUIRED];
+}
+
+// GeoJSON Point, LineString, Polygon or MultiPolygon. Longitude comes before latitude.
+message Geometry {
+  string type = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).enum = {yaml: "Point"},
+    (gnostic.openapi.v3.property).enum = {yaml: "LineString"},
+    (gnostic.openapi.v3.property).enum = {yaml: "Polygon"},
+    (gnostic.openapi.v3.property).enum = {yaml: "MultiPolygon"}
+  ];
+  google.protobuf.ListValue coordinates = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message TreeReference {
+  string ufi = 1 [(google.api.field_behavior) = REQUIRED];
+  // Height of the matched survey tree in metres.
+  double height = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// A layer only includes the attributes available for that feature. Lengths
+// and heights use metres. Areas use square metres. Shares range from 0 to 1.
+message FeatureProperties {
+  string address_uuid = 1 [(google.api.field_behavior) = REQUIRED];
+  // Join the street surface samples on this key within the selected property.
+  optional string key = 2;
+  optional string group = 3;
+  optional string kind = 4;
+  optional string label = 5;
+  optional string source = 6;
+  optional double area = 7;
+  optional double height = 8;
+  optional double length = 9;
+  optional double width = 10;
+  optional double radius = 11;
+  optional double lot_share = 12;
+  optional double strip_share = 13;
+  optional bool centred = 14;
+  optional TreeReference reference = 15;
+  optional string notes = 16;
+  // Keep absent arrays distinct from an explicitly empty list.
+  optional google.protobuf.ListValue facts = 17 [
+    (gnostic.openapi.v3.property).type = "array",
+    (gnostic.openapi.v3.property).items.schema_or_reference = {
+      reference: {_ref: "#/components/schemas/property.v1.Fact"}
+    }
+  ];
+  // Elevation profiles include both endpoints in line order.
+  optional google.protobuf.ListValue ground_metres_ahd = 18 [
+    (gnostic.openapi.v3.property).type = "array",
+    (gnostic.openapi.v3.property).items.schema_or_reference = {
+      schema: {type: "number"}
+    }
+  ];
+  optional double sample_interval_metres = 19;
+  optional string elevation_source = 20;
+  optional string elevation_release = 21;
+  // Clipped planning control and its area inside the lot.
+  optional string layer = 22;
+  optional uint32 ufi = 23;
+  optional string code = 24;
+  optional string name = 25;
+  optional string council = 26;
+  optional double area_m2 = 27;
+  optional ServiceArea service_area = 28;
+  optional StormwaterAsset stormwater = 29;
+  optional SurroundingFeature surrounding = 30;
+}
+
+message Feature {
+  string type = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).enum = {yaml: "Feature"}
+  ];
+  Geometry geometry = 2 [(google.api.field_behavior) = REQUIRED];
+  FeatureProperties properties = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message StreetSurface {
+  string key = 1 [(google.api.field_behavior) = REQUIRED];
+  string name = 2 [(google.api.field_behavior) = REQUIRED];
+  uint32 road_id = 3 [(google.api.field_behavior) = REQUIRED];
+  repeated string reserve_ids = 4 [(google.api.field_behavior) = REQUIRED];
+  repeated google.protobuf.ListValue front = 5 [(google.api.field_behavior) = REQUIRED];
+  repeated google.protobuf.ListValue road_edge = 6 [(google.api.field_behavior) = REQUIRED];
+  uint32 rows = 7 [(google.api.field_behavior) = REQUIRED];
+  uint32 columns = 8 [(google.api.field_behavior) = REQUIRED];
+  // One digit per cell, row-major from frontage to street.
+  string green = 9 [(google.api.field_behavior) = REQUIRED];
+  string dark = 10 [(google.api.field_behavior) = REQUIRED];
+}
+
+message Street {
+  string road_source = 1 [(google.api.field_behavior) = REQUIRED];
+  string reserve_source = 2 [(google.api.field_behavior) = REQUIRED];
+  string surface_note = 3 [(google.api.field_behavior) = REQUIRED];
+  repeated StreetSurface surfaces = 4 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetPropertyLayerResponse {
+  string uuid = 1 [(google.api.field_behavior) = REQUIRED];
+  string layer = 2 [(google.api.field_behavior) = REQUIRED];
+  Page page = 3 [(google.api.field_behavior) = REQUIRED];
+  string type = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).enum = {yaml: "FeatureCollection"}
+  ];
+  repeated Feature features = 5 [(google.api.field_behavior) = REQUIRED];
+  string attribution = 6 [(google.api.field_behavior) = REQUIRED];
+  repeated Source sources = 7 [(google.api.field_behavior) = REQUIRED];
+  repeated string warnings = 8 [(google.api.field_behavior) = REQUIRED];
+  optional Street street = 9;
+  optional PlanningSummary planning = 10;
+  optional string survey_source = 11;
+  optional string note = 12;
+  optional ServiceAreas service_areas = 13;
+  optional StormwaterSummary stormwater = 14;
+  optional Surroundings surroundings = 15;
+  // Identifies this address, layer, metadata and ordered features across all page sizes.
+  string layer_version = 16 [(google.api.field_behavior) = REQUIRED];
+}
+
+message MeshGroups {
+  repeated uint32 roof = 1 [(google.api.field_behavior) = REQUIRED];
+  repeated uint32 walls = 2 [(google.api.field_behavior) = REQUIRED];
+  repeated uint32 base = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message Measurements {
+  double plan_m2 = 1 [(google.api.field_behavior) = REQUIRED];
+  double surface_m2 = 2 [(google.api.field_behavior) = REQUIRED];
+  double volume_m3 = 3 [(google.api.field_behavior) = REQUIRED];
+  double pitch_degrees = 4 [(google.api.field_behavior) = REQUIRED];
+  double peak_m = 5 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetPropertyModelResponse {
+  string uuid = 1 [(google.api.field_behavior) = REQUIRED];
+  Origin origin = 2 [(google.api.field_behavior) = REQUIRED];
+  string source = 3 [(google.api.field_behavior) = REQUIRED];
+  string notes = 4 [(google.api.field_behavior) = REQUIRED];
+  repeated string axes = 5 [(google.api.field_behavior) = REQUIRED];
+  string unit = 6 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.DoubleValue base_ahd = 7 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.StringValue terrain = 8 [(google.api.field_behavior) = REQUIRED];
+  // East, north and up triples in metres relative to the building origin and base.
+  repeated google.protobuf.ListValue points = 9 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).items.schema_or_reference = {
+      schema: {
+        type: "array"
+        min_items: 3
+        max_items: 3
+        items: {
+          schema_or_reference: {
+            schema: {type: "number"}
+          }
+        }
+      }
+    }
+  ];
+  MeshGroups groups = 10 [(google.api.field_behavior) = REQUIRED];
+  string indices = 11 [(google.api.field_behavior) = REQUIRED];
+  bool registered = 12 [(google.api.field_behavior) = REQUIRED];
+  string profile = 13 [(google.api.field_behavior) = REQUIRED];
+  Measurements measurements = 14 [(google.api.field_behavior) = REQUIRED];
+  optional RoofCatchment catchment = 15;
+  optional RoofSunlight sunlight = 16;
+  // The selected source explicitly links this roof to other addresses.
+  // Absence of a recorded link cannot establish exclusive use or ownership.
+  bool shared_roof = 17;
+  optional AppliedValue applied = 18;
+  // Present only for a preview on the original model.
+  optional double trial_height_m = 19;
+  double eave_height_m = 20;
+  // Exact roof.height reading of the source, before any adjustment.
+  optional string source_version = 21;
+}
+
+// Direct sun from 08:00 to 17:00 Melbourne time on 15 January and 15 July.
+// Missing neighbourhood evidence leaves the mesh available and the facets empty.
+message RoofSunlight {
+  string unavailable = 1;
+  string note = 2;
+  double radius_m = 3;
+  repeated string warnings = 4;
+  repeated SunlitFacet facets = 5;
+  // Includes the selected building. Trees are opaque. Incomplete crowns are excluded.
+  google.protobuf.UInt32Value roofs = 6;
+  google.protobuf.UInt32Value crowns = 7;
+  google.protobuf.UInt32Value missing_crowns = 8;
+  // Local minutes between samples. The first and last carry half weight.
+  uint32 sample_minutes = 9;
+}
+
+// Same order and triangle IDs as the rainfall facets. The sloped surface area
+// includes fixtures and makes no allowance for edge clearance or panel fit.
+message SunlitFacet {
+  repeated uint32 triangles = 1;
+  double surface_m2 = 2;
+  double pitch_degrees = 3;
+  google.protobuf.DoubleValue bearing = 4;
+  uint32 samples = 5;
+  SunOnRoof summer = 6;
+  SunOnRoof winter = 7;
+}
+
+message SunOnRoof {
+  // Area-weighted mean hours before grouping into half-hour bands.
+  double hours = 1;
+  double without_trees_hours = 2;
+  // Sloped square metres in 19 bands. Band i covers [i/2, (i+1)/2) hours.
+  // Band 18 is exactly nine hours. Sum bands 8 to 18 for at least four hours.
+  repeated double area_m2 = 3;
+  repeated double without_trees_m2 = 4;
+}
+
+message RoofCatchment {
+  double rain_mm = 1;
+  double gross_litres = 2;
+  string note = 3;
+  repeated RoofFacet facets = 4;
+  // Observation and attribution for the cumulative depth used above.
+  optional RecordedRain recorded = 5;
+}
+
+// Coplanar roof triangles. Bearings are clockwise from north and absent for flat faces.
+message RoofFacet {
+  repeated uint32 triangles = 1;
+  double plan_m2 = 2;
+  double surface_m2 = 3;
+  double pitch_degrees = 4;
+  google.protobuf.DoubleValue bearing = 5;
+  double gross_litres = 6;
+}
+
+// North-up grid in local metres, sampled at cell centres from the north-west.
+message Grid {
+  Origin origin = 1 [(google.api.field_behavior) = REQUIRED];
+  double west = 2 [(google.api.field_behavior) = REQUIRED];
+  double north = 3 [(google.api.field_behavior) = REQUIRED];
+  uint32 cols = 4 [(google.api.field_behavior) = REQUIRED];
+  uint32 rows = 5 [(google.api.field_behavior) = REQUIRED];
+  double step = 6 [(google.api.field_behavior) = REQUIRED];
+  string unit = 7 [(google.api.field_behavior) = REQUIRED];
+  // Row-major numeric values. Null cells are masked. Terrain and scenario reads mask centres outside the lot.
+  // The design operation also samples adjacent ground to resolve outflow.
+  google.protobuf.ListValue values = 8 [
+    (google.api.field_behavior) = REQUIRED,
+    (gnostic.openapi.v3.property).type = "array",
+    (gnostic.openapi.v3.property).items.schema_or_reference = {
+      schema: {
+        one_of: [
+          {
+            schema: {type: "number"}
+          },
+          {
+            schema: {type: "null"}
+          }
+        ]
+      }
+    }
+  ];
+}
+
+message GetPropertyTerrainResponse {
+  string uuid = 1 [(google.api.field_behavior) = REQUIRED];
+  string version = 2 [(google.api.field_behavior) = REQUIRED];
+  string source = 3 [(google.api.field_behavior) = REQUIRED];
+  string credit = 4 [(google.api.field_behavior) = REQUIRED];
+  string notes = 5 [(google.api.field_behavior) = REQUIRED];
+  Grid grid = 6 [(google.api.field_behavior) = REQUIRED];
+  string scope = 7 [(google.api.field_behavior) = REQUIRED];
+  // Complete surrounding ground is available for terrain scenarios.
+  bool buffered = 8 [(google.api.field_behavior) = REQUIRED];
+}

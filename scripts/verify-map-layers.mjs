@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
+import { graphicsArgs, mapReady } from "./browser-graphics.mjs";
 
 const base = process.env.APP_URL || "http://127.0.0.1:3008";
 const timeout = Number(process.env.ADDR_VERIFY_TIMEOUT_MS) || 120000;
@@ -13,7 +14,7 @@ mkdirSync(output, { recursive: true });
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   headless: true, protocolTimeout: Math.max(timeout, 180000),
-  args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  args: ["--no-sandbox", ...graphicsArgs()],
 });
 const page = await browser.newPage();
 page.setDefaultTimeout(timeout);
@@ -37,11 +38,12 @@ const close = async () => {
 async function ready(photo = false) {
   await page.waitForFunction(photo => {
     const m = window.__addrMap, s = m?.getLayer("real-roof-3d")?.implementation;
-    return m?.isStyleLoaded() && !m.isMoving() && s?.isVisible && s.selected && s.data?.captures.length &&
+    return s?.isVisible && !m.isMoving() && s.selected && s.data?.captures.length &&
       !s.computing && !s.failed && s.output?.counts.tree && s.installed === s.output &&
       document.querySelector(".model-dock")?.getAttribute("aria-busy") === "false" &&
       (!photo || s.models.layers.some(l => l.batch.role === "selection" && l.mesh.material.map));
   }, {}, photo);
+  await page.waitForFunction(mapReady, {}, {satellite:photo});
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
@@ -131,11 +133,12 @@ async function inspect(target, title, districtOnly = false) {
       if (document.elementFromPoint(x+rect.left,y+rect.top) !== canvas) continue;
       if ([[0,0],[2,2],[-2,-2]].every(([a,b])=>{
         const hit = s.pick(x+a,y+b);
-        return hit?.kind === info.kind && hit.id === info.id && hit.address === info.address;
+        return hit?.kind === info.kind && hit.id === info.id && hit.address === info.address &&
+          hit.survey?.ufi === info.survey?.ufi;
       })) {
         const hit = s.pick(x,y);
         const crown = crowns.find(p=>p.scene===hit.scene && p.id===hit.id);
-        return { x:x+rect.left, y:y+rect.top, position:hit.point.toArray(), crown, pin:hit.pin };
+        return { x:x+rect.left, y:y+rect.top, position:hit.point.toArray(), crown, pin:hit.pin, survey:hit.survey };
       }
     }
   }, target, districtOnly);
@@ -144,6 +147,12 @@ async function inspect(target, title, districtOnly = false) {
   await page.waitForSelector(".map-feature-info", {visible:true});
   const copy = await page.$eval(".map-feature-info", el => el.innerText);
   assert(copy.startsWith(title),copy);
+  if (target === "tree_survey") {
+    assert(copy.includes(point.survey.height.toFixed(2)+" m above ground"),copy);
+    assert(copy.includes(point.survey.ufi) && copy.includes("2019 position"),copy);
+    assert(!copy.includes("m² in plan") && !copy.includes("Ground at trunk"),copy);
+    await shot("historical-height");
+  }
   if (target === "selected") assert.match(copy,/Inspect in 3D Studio/);
   if (target === "neighbour") assert.match(copy,/Select this address/);
   if (target === "tree") {
@@ -174,6 +183,14 @@ async function inspect(target, title, districtOnly = false) {
     const panel = site + ' input[aria-label="Solar arrays"]';
     assert(await page.$eval(tree, el=>el.checked));
     assert(!await page.$eval(panel, el=>el.checked));
+    const survey = site + ' input[aria-label="Historical tree heights"]';
+    if (await page.$(survey)) {
+      assert(!await page.$eval(survey,el=>el.checked));
+      await page.click(survey);
+      await page.waitForFunction(s=>document.querySelector(s)?.innerText.includes("2019 tree positions"),{},site);
+      await shot("site-survey");
+      await page.click(survey);
+    }
     await page.click(panel);
     await page.click(tree);
     assert(await page.$eval(panel, el=>el.checked));
@@ -278,6 +295,16 @@ try {
   });
   await ready();
   await alignment();
+  if (initial.counts.tree_survey) {
+    assert(!defaults.includes("tree_survey"));
+    await page.click(dock("tree_survey"));
+    await visible([...defaults,"tree_survey"]);
+    await page.waitForFunction(()=>new URL(location.href).searchParams.get("treeSurvey")==="1");
+    await inspect("tree_survey","Historical tree height");
+    await page.click(dock("tree_survey"));
+    await visible(defaults);
+    await page.waitForFunction(()=>!new URL(location.href).searchParams.has("treeSurvey"));
+  }
   for (const [kind,title] of [["tree","Tree crown"],["neighbour","Roof"],["selected","Roof"],["solar_panel","Solar array"],["car","Vehicle"]])
     await inspect(kind,title);
   await layers();
@@ -315,6 +342,14 @@ try {
   await page.setViewport({width:390,height:844,hasTouch:true});
   await ready(true);
   await alignment();
+  if (initial.counts.tree_survey) {
+    await page.tap(dock("tree_survey"));
+    await visible([...custom,"tree_survey"]);
+    await shot("phone-survey");
+    assert(await page.$eval(".model-dock",el=>el.getBoundingClientRect().right<=innerWidth));
+    await page.tap(dock("tree_survey"));
+    await visible(custom);
+  }
   await page.tap(dock("tree"));
   await visible(custom.filter(k=>k!=="tree"));
   await page.tap(button("Layers"));
@@ -365,6 +400,7 @@ try {
     const m=window.__addrMap,s=m?.getLayer("real-roof-3d")?.implementation;
     return {busy:document.querySelector(".model-dock")?.getAttribute("aria-busy"),visible:s?.display.kinds,
       version:s?.version, failed:s?.failed, zoom:m?.getZoom(),source:s?.selected?.source,
+      pending:Object.keys(m?.getStyle()?.sources ?? {}).filter(id=>!m.isSourceLoaded(id)),
       shown:[...new Set(s?.models.layers.filter(l=>l.mesh.visible).map(l=>l.batch.kind))]};
   }).catch(()=>null));
   await shot("failure").catch(()=>{});

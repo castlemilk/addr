@@ -1,4 +1,5 @@
 import { similarTerm } from "./address-terms";
+import type { SitePinCheck } from "./pin-check";
 import type { Address, ReverseGeocodeResult, SearchResultItem } from "./geo-engine";
 
 export type Location = { lat: number; lon: number };
@@ -6,11 +7,14 @@ export type PropertyPreview = {
   parcel: string;
   buildings: string;
   plotArea?: number;
+  pinCheck?: SitePinCheck;
   grade?: number;
   stripWidth?: number;
   trees?: number;
 };
 export type Match = SearchResultItem & {
+  stateArea?: string;
+  locality?: {sal:string; state:string; slug:string; street?:string};
   uuid?: string;
   preview?: PropertyPreview;
   /** The same street label belongs to more than one official record. */
@@ -24,9 +28,22 @@ export type Match = SearchResultItem & {
 /** A district entry and a local row can spell the same address differently.
  * Source IDs are never interchangeable, even if the display label agrees. */
 export function sameAddressLabel(a: Address, b: Address) {
-  const label = (r: Address) => [addressPartsForLookup(r.full_address).street, r.suburb, r.state, r.postcode]
-    .join(" ").toLowerCase().replace(/\s+/g," ").trim();
+  const label = (r: Address) => {
+    // "Unit UNIT 18 66-74" and "18/66-74" can denote distinct pins for
+    // the same unit. Compare the full unit, house range and street.
+    const number=addressMapLabel(r);
+    const street=number && r.street ? number+" "+r.street : addressPartsForLookup(r.full_address).street;
+    return [street,r.suburb,r.state,r.postcode].join(" ").toLowerCase().replace(/\s+/g," ").trim();
+  };
   return label(a) === label(b);
+}
+
+export function pinDistance(metres:number) {
+  return metres<.1 ? "under 0.1 m" : metres.toFixed(metres<10 ? 2 : 1)+" m";
+}
+
+export function pinPosition(check:SitePinCheck) {
+  return check.relation==="boundary" ? "Pin on boundary" : "Pin "+pinDistance(check.edgeDistanceM)+" "+check.relation;
 }
 
 /** Only decimal latitude followed by longitude. Don't feed invalid coordinates to fuzzy text search. */
@@ -56,11 +73,15 @@ export function addressPartsForLookup(title: string) {
   return { street, locality:rest.join(", ") };
 }
 
+export function numberedAddress(query:string) {
+  return /^(?:(?:unit|suite|lot|apt)\s*)?\d/i.test(query.trim());
+}
+
 export function combineMatches(query: string, register: Match[], other: Match[]): Match[] {
   const exact = new Set(register.map(row=>row.id+"\n"+row.title));
   const tokens: string[] = query.toLowerCase().match(/[a-z0-9]+/g) ?? [];
   if (!tokens.length) return register;
-  const numbered = /^(?:(?:unit|suite|lot|apt)\s*)?\d/i.test(query.trim());
+  const numbered = numberedAddress(query);
   const places: Match[] = [], alternatives: Match[] = [];
   for (const item of other) {
     if (item.type==="address" && exact.has(item.id+"\n"+item.title)) continue;
@@ -76,7 +97,7 @@ export function combineMatches(query: string, register: Match[], other: Match[])
     if (tokens.some(t=>!words.some(w=>similarTerm(t,w)))) continue;
     alternatives.push({ ...item,suggestion:true });
   }
-  const direct = !numbered && places.some(p=>p.title.toLowerCase()===query.trim().toLowerCase())
+  const direct = !register[0]?.locality && !register[0]?.stateArea && !numbered && places.some(p=>p.title.toLowerCase()===query.trim().toLowerCase())
     ? [...places,...register] : [...register,...places];
   return (direct.length ? direct : alternatives).slice(0,15);
 }

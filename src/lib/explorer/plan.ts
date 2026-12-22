@@ -1,3 +1,4 @@
+import { localMercator } from "../local-mercator";
 import { insidePhoto } from "../map-estimates/photo";
 import type { MapCapture } from "../map-estimates/types";
 import type { ScenePoint } from "../scene-types";
@@ -46,6 +47,29 @@ export function bounds(points: ScenePoint[]) {
   }
   return points.length ? { x:(left+right)/2,y:(bottom+top)/2,width:right-left,height:top-bottom }
     : { x:0,y:0,width:52,height:52 };
+}
+
+/** Fit both labelled endpoints, leaving the controls and north arrow clear. */
+export function surveyFrame({w,h}:{w:number;h:number}, [x,y]:ScenePoint) {
+  const left=70,right=106,vertical=108;
+  const span=Math.max(1,Math.hypot(x,y));
+  const scale=Math.min(Math.max(64,w-left-right)/Math.max(1,Math.abs(x)),
+    Math.max(64,h-2*vertical)/Math.max(1,Math.abs(y)), 340/span);
+  return {scale,shift:(left-right)/2};
+}
+
+/** Keep the street request fixed while panning or selecting another nearby mark. */
+export function streetBounds(origin:{lon:number;lat:number},radius:number,site?:ReturnType<typeof bounds>) {
+  const {unproject}=localMercator(origin);
+  const {x,y,width,height}=site ?? {x:0,y:0,width:0,height:0};
+  const padding=Math.max(180,Math.max(width,height)*.3);
+  const sw=unproject(Math.min(-radius,x-width/2)-padding,Math.min(-radius,y-height/2)-padding);
+  const ne=unproject(Math.max(radius,x+width/2)+padding,Math.max(radius,y+height/2)+padding);
+  return [...sw,...ne].join(",");
+}
+
+export function coversPlan(photo:MapCapture,points:ScenePoint[]) {
+  return points.every(([x,y])=>insidePhoto(x,y,photo,0));
 }
 
 export function mainOutlines(items: Item[], layer: Layer) {

@@ -188,7 +188,7 @@ export interface SceneModelSnapshot {
   address_id: number | null;
   cohort: string | null;
   region?: {
-    provider: "google" | "esri";
+    provider: "google" | "esri" | "apple";
     requested_bounds: [number, number, number, number];
     bounds: [number, number, number, number];
     imagery_zoom: number;
