@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Mooroolbark · Eave review</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 1340px;
+      padding: 20px;
+      background: #f2f4ee;
+      color: #153631;
+      font:
+        15px/1.45 system-ui,
+        sans-serif;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 26px;
+      letter-spacing: -0.8px;
+    }
+    h2 {
+      font-size: 22px;
+      letter-spacing: -0.6px;
+    }
+    header,
+    .bar,
+    figure div,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    header {
+      margin: 0 0 16px;
+    }
+    nav {
+      justify-content: start;
+      margin: 12px 0;
+    }
+    button,
+    select,
+    a {
+      background: white;
+      border: 1px solid #b1c5bf;
+      border-radius: 7px;
+      padding: 8px 12px;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      max-width: 100%;
+    }
+    button:hover,
+    a:hover {
+      background: #e7f3ec;
+    }
+    button[aria-pressed="true"] {
+      background: #10594c;
+      color: white;
+    }
+    #pick {
+      flex: 1;
+      min-width: 195px;
+    }
+    small,
+    #caption,
+    figcaption,
+    footer {
+      font-size: 14px;
+      color: #385852;
+    }
+    #sheet {
+      padding: 16px;
+      background: #fff;
+      border-radius: 13px;
+      border: 1px solid #cbd9d3;
+    }
+    #tag {
+      font-weight: 600;
+      color: #8b4808;
+      background: #fff2da;
+      padding: 5px 12px;
+      border-radius: 18px;
+      font-size: 13px;
+    }
+    #cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 12px 0;
+    }
+    figure {
+      margin: 0;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #ced8cf;
+      background: #f7f8f4;
+    }
+    figure div,
+    figcaption {
+      padding: 9px 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    figure div {
+      font-size: 15px;
+      font-weight: 640;
+    }
+    svg {
+      width: 100%;
+      display: block;
+      background: #ecf1ef;
+    }
+    #legend {
+      font-size: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px 20px;
+    }
+    i {
+      display: inline-block;
+      width: 25px;
+      height: 4px;
+      border-radius: 4px;
+      vertical-align: middle;
+      margin-right: 6px;
+      box-shadow: 0 0 0 0.5px #2345;
+    }
+    #note {
+      margin: 10px 0 0;
+      max-width: 100ch;
+    }
+    footer {
+      padding-bottom: 18px;
+    }
+    #state {
+      padding: 40px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 800px) {
+      body {
+        padding: 10px;
+      }
+      #cards {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      #sheet {
+        padding: 9px;
+      }
+      button,
+      select,
+      a {
+        font-size: 14px;
+      }
+      #pick {
+        flex-basis: 100%;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      h2 {
+        font-size: 19px;
+      }
+    }
+  </style>
+  <header>
+    <h1>Mooroolbark <span style="font-weight: 400">/ Straight eaves</span></h1>
+    <small
+      >56 edits · 43 still beyond 35 cm &nbsp; / &nbsp; 134 controls
+      unchanged</small
+    >
+  </header>
+  <nav aria-label="Case selection">
+    <select id="filter" aria-label="Case group">
+      <option value="all">All 623 records</option>
+      <option value="focus">27 priority roofs</option>
+      <option value="edited">56 human edits</option>
+      <option value="accepted">134 controls</option>
+      <option value="other">46 earlier checks</option>
+      <option value="pair">69 paired shifts</option>
+      <option value="stress">387 stress checks</option>
+      <option value="changed">57 changed outputs</option>
+    </select>
+    <select id="pick" aria-label="Roof"></select
+    ><button id="prev">Previous</button><button id="next">Next</button>
+  </nav>
+  <nav aria-label="Examples">
+    <button data-id="235">235 · Lower eave</button
+    ><button data-id="208">208 · Recovered</button
+    ><button data-id="247">247 · Missed return</button
+    ><button data-id="test0043">Extra area</button
+    ><button data-id="test0069">False cut</button
+    ><button data-id="test0014">Corner restored</button>
+  </nav>
+  <section id="sheet">
+    <div class="bar">
+      <h2 id="title"></h2>
+      <span id="tag"></span>
+    </div>
+    <p id="caption"></p>
+    <div id="state" role="status"></div>
+    <div id="cards"></div>
+    <div id="legend"></div>
+    <p id="note"></p>
+  </section>
+  <nav aria-label="Review tools">
+    <select id="mode" aria-label="Comparison">
+      <option value="auto">Recommended view</option>
+      <option value="map">Map comparison</option>
+      <option value="ref">Reference alongside</option>
+      <option value="registration">Check photo alignment</option>
+      <option value="trial">First selection</option>
+      <option value="learned">First choice</option>
+      <option value="simple">Colour edge alone</option>
+      <option value="tilt">Tilt trial</option>
+      <option value="diagnostic">Closest after scoring</option>
+    </select>
+    <button id="reference" aria-pressed="false">Dashed reference</button
+    ><button id="wide" aria-pressed="false">Wider aerial</button
+    ><button id="hide" aria-pressed="false">Hide outlines</button
+    ><a href="items.csv">Scores CSV</a>
+  </nav>
+  <footer>
+    Each comparison uses the same native Vicmap frame. Overlap is intersection
+    over union. A miss means the largest boundary gap exceeds 35 cm. Controls
+    measure preservation of the original outline. The closest options were found
+    after scoring and never receive automatic credit. Nothing shown here changes
+    the live map.
+  </footer>
+  <script type="application/json" id="data">
+    __CASES__
+  </script>
+  <script>
+    const data = JSON.parse(document.getElementById("data").textContent),
+      $ = (s) => document.getElementById(s),
+      pick = $("pick"),
+      filter = $("filter"),
+      mode = $("mode"),
+      pressed = (s) => $(s).getAttribute("aria-pressed") === "true";
+    const colors = {
+      before: "#ff925e",
+      final: "#30f4cf",
+      truth: "#ffe966",
+      other: "#ff98bd",
+      upper: "#5de6ff",
+      lower: "#ffc45d",
+    };
+    const special = [
+      "235",
+      "208",
+      "247",
+      "226",
+      "229",
+      "test0043",
+      "test0069",
+      "test0014",
+      "test0055",
+      "test0183",
+      "test0213",
+      "test0005",
+      "104",
+      "219",
+      "231",
+      "H25a",
+    ];
+    const notes = {
+      235: "The lower eave still misses by 0.90 m. The closest proposal reduced the gap to 0.58 m, but 0.83 m² of its 0.92 m² addition fell outside the edit. It stayed out. Choose “Check photo alignment” to inspect the two captures.",
+      208: "Two straight sides meet beside the driveway. Extending them across the small indentation recovered 0.65 m² within the human outline. The largest gap fell from 84 cm to 25 cm. The vehicle and neighbouring roof stay separate. The lower edge still appears to include shadow, so the photo needs a check.",
+      247: "The upper-left corner is obscured. The right side also appears to extend beyond the white fascia. A proposal found after scoring fits within 17 cm. The selector preferred a smaller change and held it back.",
+      226: "A passing pivot existed. The selector ranked another shape first. The saved outline stays unchanged.",
+      229: "A passing pivot existed. The selector ranked another shape first. The saved outline stays unchanged.",
+      test0043:
+        "The first choice introduced a step along a straight edge. It improved overlap while putting 1.49 m² outside the reference. Protecting the existing right angle kept the outline unchanged.",
+      test0055:
+        "The first fit passed the distance check but extended past the reference. The corner check kept the earlier geometry.",
+      test0069:
+        "The tilt trial reduced the largest gap but cut into a real roof. It was excluded from the retained result.",
+      test0183:
+        "The tilt trial cut away real area. This was the worst overlap loss in that trial. The retained model leaves this case for review.",
+      test0213:
+        "The tilt trial gained area and passed the distance test. Too much of the added area lay beyond the roof. It was withheld.",
+      test0014:
+        "This corner was removed from the input for testing. The model used the adjacent straight edges to restore it. The underlying photo is unchanged.",
+      H25a: "This separate AI reading gained a little roof area. It also added 0.10 m² outside the reference and still missed the distance check.",
+      104: "Control outline. Its position is unchanged. Preserving the outline here tests stability.",
+      231: "The light roof sits above the darker wing. The tree hides the right return. There is no reliable common shift for this building. The map stays unchanged.",
+    };
+    const title = (k, z) =>
+      z.title.includes("mooroolbark-") || k === "208"
+        ? "Roof " + k + " · Mooroolbark"
+        : z.title;
+    const order = [...new Set([...special, ...Object.keys(data)])].filter(
+      (k) => k in data,
+    );
+    function fill(key) {
+      let g = filter.value;
+      pick.replaceChildren();
+      for (let k of order) {
+        let z = data[k];
+        if (!(
+          g === "all" ||
+          g === z.group ||
+          (g === "focus" && z.focus) ||
+          (g === "other" &&
+            !z.mode &&
+            !["edited", "accepted"].includes(z.group)) ||
+          (g === "stress" && z.mode) ||
+          (g === "pair" && z.mode === "pair") ||
+          (g === "changed" && z.values.final.changed)
+        ))
+          continue;
+        pick.add(
+          new Option(
+            (k.startsWith("probe") || k.startsWith("test")
+              ? k.slice(5) + " · "
+              : "") + title(k, z),
+            k,
+          ),
+        );
+      }
+      if ([...pick.options].some((o) => o.value === key)) pick.value = key;
+      show();
+    }
+    let ticket = 0;
+    function show() {
+      const k = pick.value,
+        z = data[k],
+        n = ++ticket,
+        auto = mode.value === "auto";
+      if (!z) return;
+      location.hash = k;
+      let view = auto
+        ? {
+            235: "diagnostic",
+            247: "diagnostic",
+            226: "diagnostic",
+            229: "diagnostic",
+            test0043: "trial",
+            test0055: "trial",
+            test0069: "tilt",
+            test0183: "tilt",
+            test0213: "tilt",
+          }[k] || "map"
+        : mode.value;
+      $("mode").querySelector('[value="registration"]').disabled =
+        !z.registered;
+      if (view === "registration" && !z.registered) view = "map";
+      const isPhoto = view === "registration",
+        truth = z.truth,
+        V = z.values;
+      let ref = z.mode
+        ? "Original trace"
+        : z.group === "edited"
+          ? "Human edit"
+          : z.group === "accepted"
+            ? "Control"
+            : "Archived trace";
+      const stages = isPhoto
+        ? ["raw", "truth", "registered"]
+        : view === "map"
+          ? ["raw", "before", "final"]
+          : view === "ref"
+            ? ["before", "final", "truth"]
+            : view === "diagnostic"
+              ? ["raw", "final", "diagnostic"]
+              : ["before", view, "final"];
+      const labels = {
+        raw: "Original aerial",
+        truth: ref,
+        registered: "Edit after alignment",
+        before: "Earlier outline",
+        final: "Retained outline",
+        diagnostic: "Closest after scoring",
+        trial: "First selection",
+        learned: "First choice",
+        simple: "Colour only",
+        tilt: "Tilt trial",
+      };
+      const metric = (s) => (V[s] ? (100 * V[s].iou).toFixed(2) + "%" : "");
+      const S = V.final;
+      $("title").textContent = title(k, z);
+      $("tag").textContent = isPhoto
+        ? "Photo only"
+        : view === "diagnostic"
+          ? "Held for review"
+          : S.changed
+            ? S.maxM > 0.35
+              ? "Partial recovery"
+              : "Within 35 cm"
+            : "Map unchanged";
+      $("caption").textContent =
+        (z.mode
+          ? "Simulated " +
+            ({
+              missing: "missing corner",
+              extra: "extra bend",
+              step: "false step",
+              cut: "clipped corner",
+              one: "single edge shift",
+              pair: "paired shifts",
+              mixed: "mixed shift",
+              tilt: "tilt",
+              shift: "photo shift",
+              intact: "intact control",
+            }[z.mode] || z.mode) +
+            " · "
+          : "") +
+        (isPhoto
+          ? "Display only · " +
+            Math.hypot(...z.offset).toFixed(2) +
+            " m landmark adjustment"
+          : "Overlap with " +
+            ref.toLowerCase() +
+            " · " +
+            (isPhoto ? "Display only" : "Research run") +
+            " · 35 cm tolerance");
+      $("state").hidden = false;
+      $("state").textContent = "Loading native photo…";
+      $("cards").replaceChildren();
+      $("legend").replaceChildren();
+      $("note").textContent = "";
+      const img = new Image();
+      img.onerror = () => {
+        if (ticket === n)
+          $("state").textContent =
+            "Aerial unavailable. Check that the local image archive is mounted, then reload.";
+      };
+      img.onload = () => {
+        if (ticket !== n) return;
+        $("state").hidden = true;
+        const [w, h] = z.size,
+          points = [
+            truth,
+            ...stages.map((s) => z.drawings[s]).filter(Boolean),
+          ].flatMap((t) => t[0]);
+        let x = points.map((p) => p[0]),
+          y = points.map((p) => p[1]),
+          l = Math.min(...x),
+          r = Math.max(...x),
+          t = Math.min(...y),
+          b = Math.max(...y),
+          d = Math.max(r - l, b - t) * 1.26;
+        const box = pressed("wide")
+          ? [0, 0, w, h]
+          : [(l + r - d) / 2, (t + b - d) / 2, d, d];
+        const key = new Map();
+        function line(poly, col, name, dash = false) {
+          if (pressed("hide")) return "";
+          key.set(name, col);
+          const path = [poly[0], ...poly[1]]
+            .map((p) => "M" + p.map((c) => c.join(",")).join("L") + "Z")
+            .join(" ");
+          return ["#15202aca", col]
+            .map(
+              (color, i) =>
+                '<path d="' +
+                path +
+                '" stroke="' +
+                color +
+                '" stroke-width="' +
+                (i ? 2 : 3.5) +
+                '" vector-effect="non-scaling-stroke" fill="none" ' +
+                (dash ? 'stroke-dasharray="5 4"' : "") +
+                "/>",
+            )
+            .join("");
+        }
+        for (let s of stages) {
+          const fig = document.createElement("figure"),
+            a = V[s];
+          const desc = a
+            ? "Largest gap " +
+              a.maxM.toFixed(2) +
+              " m · Outside " +
+              a.extra.toFixed(2) +
+              " m²"
+            : s === "raw"
+              ? "Vicmap · Same crop across all views"
+              : s === "registered"
+                ? "Landmark error " +
+                  z.errors.map((a) => a.toFixed(2)).join(" → ") +
+                  " m"
+                : "Fixed reference for this comparison";
+          let overlay =
+            s === "raw"
+              ? ""
+              : line(
+                  s === "registered"
+                    ? z.registered
+                    : s === "truth"
+                      ? truth
+                      : z.drawings[s],
+                  colors[s] || colors.other,
+                  labels[s],
+                );
+          if (pressed("reference") && s !== "raw" && s !== "truth")
+            overlay += line(truth, colors.truth, ref, true);
+          if (isPhoto && z.marks && s !== "raw" && !pressed("hide")) {
+            key.set("My endpoint estimates", "#30f4cf");
+            overlay += z.marks
+              .map(
+                ([x, y]) =>
+                  '<circle cx="' +
+                  x +
+                  '" cy="' +
+                  y +
+                  '" r="2.4" stroke="#102520" fill="#30f4cf" stroke-width="1.4" vector-effect="non-scaling-stroke"/>',
+              )
+              .join("");
+          }
+          fig.innerHTML =
+            "<div><span>" +
+            labels[s] +
+            "</span><span>" +
+            metric(s) +
+            '</span></div><svg role="img" aria-label="' +
+            labels[s] +
+            '" viewBox="' +
+            box.join(" ") +
+            '"><image href="' +
+            encodeURI(z.src) +
+            '" width="' +
+            w +
+            '" height="' +
+            h +
+            '"/>' +
+            overlay +
+            "</svg><figcaption>" +
+            desc +
+            "</figcaption>";
+          $("cards").append(fig);
+        }
+        for (let [name, col] of key) {
+          let tag = document.createElement("span");
+          tag.innerHTML = '<i style="background:' + col + '"></i>' + name;
+          $("legend").append(tag);
+        }
+        $("note").textContent = isPhoto
+          ? z.marks
+            ? "Both estimated endpoints are closer after alignment. The upper-right corner still runs beyond the visible roof. These are my photo estimates after review. Neither the estimates nor the shift count toward the model score."
+            : "The same saved edit is shown twice. The landmark shift is estimated away from the roof. This overlay is excluded from training and scores."
+          : auto && notes[k]
+            ? notes[k]
+            : view === "diagnostic"
+              ? "The comparison used the reference after scoring to find the smallest gap. The model never sees this choice."
+              : view === "tilt"
+                ? "The separate tilt trial was withheld after it made new false additions and cuts."
+                : (S.changed
+                    ? "The checked outline changed. "
+                    : "The model left the outline in place. ") +
+                  (S.maxM > 0.35 ? "The remaining gap exceeds 35 cm. " : "") +
+                  "Area inside the reference still missing went from " +
+                  V.before.missing.toFixed(2) +
+                  " to " +
+                  S.missing.toFixed(2) +
+                  " m².";
+      };
+      img.src = z.src;
+    }
+    function refresh() {
+      mode.value = "auto";
+      show();
+    }
+    filter.onchange = () => {
+      mode.value = "auto";
+      fill(pick.value);
+    };
+    pick.onchange = refresh;
+    mode.onchange = show;
+    for (let s of ["reference", "hide", "wide"])
+      $(s).onclick = () => {
+        $(s).setAttribute("aria-pressed", String(!pressed(s)));
+        show();
+      };
+    for (let b of document.querySelectorAll("[data-id]"))
+      b.onclick = () => {
+        filter.value = "all";
+        mode.value = "auto";
+        fill(b.dataset.id);
+      };
+    for (let [s, inc] of [
+      ["prev", -1],
+      ["next", 1],
+    ])
+      $(s).onclick = () => {
+        pick.selectedIndex =
+          (pick.selectedIndex + pick.length + inc) % pick.length;
+        refresh();
+      };
+    window.onhashchange = () => {
+      if (
+        location.hash.slice(1) !== pick.value &&
+        data[location.hash.slice(1)]
+      ) {
+        filter.value = "all";
+        mode.value = "auto";
+        fill(location.hash.slice(1));
+      }
+    };
+    fill(location.hash.slice(1) || "235");
+  </script>
+</html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mooroolbark · Corner and eave review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142f30;background:#f5f6f2;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1390px;margin:auto;padding:20px}header,.bar,.labels,.controls,footer,.lead,.tools{display:flex;gap:9px;align-items:center;flex-wrap:wrap}header,.lead,.labels,footer{justify-content:space-between}header{padding:0 0 13px;border-bottom:1px solid #c9d5ce}strong,h1{letter-spacing:-.025em}h1{font-size:25px;line-height:1.12;margin:0}header strong{font-size:19px}.muted,footer,details{color:#46615b;font-size:13px}.lead{margin-bottom:14px}
+.tag{color:#8c410b;background:#ffecd4;font-size:12px;padding:4px 9px;border-radius:6px;font-weight:650}
+select,button{color:inherit;border:1px solid #b4c7c0;background:white;border-radius:6px;padding:8px;font-family:inherit;font-size:14px;font-weight:500;line-height:1.15;max-width:100%;min-height:34px}
+button:hover,select:hover{border-color:#138568;cursor:pointer}button[aria-pressed=true]{background:#e0efe9;border-color:#609586}.controls{margin-bottom:12px;justify-content:space-between}.bar{gap:6px}
+article{margin-top:16px}section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+figure{margin:0;border-radius:9px;overflow:hidden;background:white;border:1px solid #c5d0ca}
+.labels{padding:10px 12px;gap:3px}.labels strong{font-size:16px}svg{display:block;width:100%;background:#e0e4dd}
+figcaption{font-size:13px;min-height:38px;padding:9px 12px;color:#425954}
+p{margin:7px 0}.summary{margin:15px 0 4px;font-weight:620;font-size:16px;letter-spacing:-.015em}.detail{color:#375856}.detail:empty{display:none}
+.key{display:inline-block;width:15px;height:4px;vertical-align:middle;border-radius:2px;margin-right:6px}footer{padding-top:10px;margin-top:12px;border-top:1px solid #ccd8d0}details{margin-top:14px}summary{cursor:pointer;font-weight:600}a{color:#0c6456}#err{color:#a44a13}
+@media(max-width:760px){main{padding:12px}.tools{gap:4px}section{grid-template-columns:1fr}h1{font-size:21px}.lead{gap:6px}.labels{padding:8px 10px}article{margin-top:12px}button,select{font-size:14px}#pick{max-width:calc(100vw - 105px)}}
+</style></head><body><main>
+<header><strong>Mooroolbark &nbsp; / &nbsp; Roof outlines</strong><div class="bar"><button id="prev" aria-label="Previous roof">←</button><select id="pick" aria-label="Roof"></select><button id="next" aria-label="Next roof">→</button></div></header>
+<article id="sheet"><div class="lead"><h1 id="title"></h1><span class="tag" id="status">Review only</span></div>
+<div class="controls"><div class="bar"><label for="arm" class="muted">Compare</label><select id="arm"></select></div>
+<div class="tools"><button id="clear" aria-pressed="false">Photo only</button><button id="rings" aria-pressed="true">Mark target</button><button id="wide" aria-pressed="false">Wider aerial</button><button id="overlay" aria-pressed="false">Overlay reference</button></div></div>
+<div id="err" role="status"></div><section id="grid"></section>
+<p class="summary" id="summary"></p><p id="detail" class="detail"></p>
+<footer><span>Vicmap aerial · Same pixels in all three views · No reference shift</span><span>Miss if the largest gap exceeds 0.35 m</span></footer>
+</article>
+<details id="blind"><summary>Independent photo review without outlines</summary><p></p></details>
+<details><summary>How to read these results</summary><p>The automatic trial changed 248 and 89. It still missed 45 of 56 human edits and damaged one of 134 unchanged controls. The joint model missed the same 45 edits and cut into controls 145, 175 and 199. The separate corner drafts reuse earlier turns on seven difficult roofs. They were rejected. No live changes were made. A ring marks a reference corner that the unrestricted straight redraw lost. Switch to the photo to check the actual edge.</p><p>Overlap is the intersection area divided by the union area. Redraw checks flag additions under 65% inside the reference and cuts over 35% inside it, for changes larger than 0.01 m². These flags measure newly changed area. The controls test stability.</p>
+<a href="roofs.csv">Download automatic trial scores</a> · <a href="isolate.json">Read the separate corner checks</a></details>
+</main><script>
+const data=__PAYLOAD__,el=id=>document.getElementById(id),on=id=>el(id).getAttribute('aria-pressed')==='true'
+const titles={250:'21A Sweetland Road',224:'224 · Driveway and field side',248:'248 · Return beside the upper roof',89:'89 · False cut on a control',76:'76 · Courtyard',212:'212 · Rejected straight redraw'}
+const notes={
+250:['The two rear patio turns are 12 cm and 4 cm from the saved corners. The largest gap drops from 2.61 m to 0.69 m.','The rear bay stays open. The lower driveway step still disagrees with the edit. The roof overlaps better, but the new area fails the addition check.'],
+224:['The right corner survives the redraw. The worst gap falls from 1.93 m to 1.02 m.','The old corner is preserved exactly. Other corners move, and the driveway side still fails both the addition and cut checks.'],
+212:['The straight redraw cuts through the roof. Overlap drops by 22.19 percentage points.','Matching one corner does not resolve the identity of the rest of this roof.'],
+76:['The redraw crosses the open courtyard and loses 14 previously covered points.','This unchanged control is a reason to reject the automatic use of the corner drafts.'],
+248:['The roof nearly halves its worst gap, from 2.02 m to 1.01 m.','The short upper return is still wrong. Both detectors agreed on this one change.'],
+89:['The trial cuts 0.95 m from an accepted outline and loses two corners.','Several sides of the accepted outline appear offset from the photo. Moving just the bottom eave changes the shape and fails the control.']}
+const names={before:'Retained outline',after:'Automatic trial',tips:'Corner draft',free:'Straight redraw',anchored:'Line through corner',automatic:'Joint model',open:'Joint fit without checks',review:'Joint fit on corner draft',colour:'Colour only',fused:'Colour + SAM 3',edit:'Human edit'}
+let idx=0,revision=0
+function shape(p,c,w,dash=''){return '<path d="'+p.filter(a=>a?.length).map(r=>'M'+r.join('L')+'Z').join(' ')+'" stroke="'+c+'" stroke-width="'+w+'" stroke-dasharray="'+dash+'" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'}
+const percent=x=>(100*x).toFixed(2)+'%'
+function render(){
+ const r=data[idx],key=el('arm').value, v=r.values[key],tested=key==='after', show=key==='tips'||tested,context=r.group==='edited'?'Human edit':'Control'
+ const id=++revision
+ el('title').textContent=titles[r.id]||'Roof '+r.id
+ el('status').textContent=context+' · '+(tested?'Automatic trial':'Diagnostic')+' · Not applied'
+ el('err').textContent='Loading aerial…'
+ el('rings').disabled=!r.marks.length
+ const pic=new Image()
+ pic.onload=()=>{if(id===revision)el('err').textContent=''}
+ pic.onerror=()=>{if(id===revision)el('err').textContent='Aerial unavailable. Reconnect the local photo archive to see the original pixels.'}
+ pic.src=r.path
+ const pts=[...r.shapes.edit[0],...r.shapes.before[0],...r.shapes[key][0]], x=pts.map(z=>z[0]),y=pts.map(z=>z[1])
+ const l=Math.min(...x),t=Math.min(...y),w=Math.max(...x)-l,h=Math.max(...y)-t
+ const size=on('wide')?Math.max(r.w,r.h):1.20*Math.max(h,w),box=on('wide')?[-.5,-.5,size,size]:[l+w/2-size/2,t+h/2-size/2,size,size]
+ const images=['before',key,'edit'].map((k,i)=>{
+ const col=['#ff955a','#39fbd0','#ffe66d'][i],met=r.values[k],edit=i===2
+ let lines=shape(r.shapes[k],'#11201b93',3.3)+shape(r.shapes[k],col,1.9)
+ if(!edit&&on('overlay'))lines+=shape(r.shapes.edit,'#ffed8e',1.55,'4 4')
+ if(on('rings'))lines+=r.marks.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="'+size*.031+'" fill="none" stroke="#132425" stroke-width="'+size*.008+'"/><circle cx="'+x+'" cy="'+y+'" r="'+size*.031+'" fill="none" stroke="white" stroke-width="'+size*.004+'"/>').join('')
+ const title=edit?(r.group==='accepted'?'Accepted outline':'Human edit'):names[k]
+ return '<figure><div class="labels"><strong><i style="background:'+col+'" class="key"></i>'+title+'</strong><b>'+(met?percent(met.iou):'Reference')+'</b></div><svg role="img" aria-label="'+title+'" viewBox="'+box.join(' ')+'"><image x="-.5" y="-.5" href="'+r.path+'" width="'+r.w+'" height="'+r.h+'"/>'+(on('clear')?'':lines)+'</svg><figcaption>'+(met?met.edges+' sides &nbsp; · &nbsp; Largest gap '+met.maxM.toFixed(2)+' m':(r.marks.length&&on('rings')&&!on('clear')?'White rings mark the corners under review':'Original saved geometry'))+'</figcaption></figure>'})
+ el('grid').innerHTML=images.join('')
+ const custom=(key==='tips'&&['250','224','76','212'].includes(r.id))||(tested&&['248','89'].includes(r.id))
+ el('summary').textContent=custom?notes[r.id][0]:!v.changed?'No footprint change.':(v.maxM>.35?'Still outside tolerance.':'Within tolerance.')+' Overlap moved from '+percent(r.values.before.iou)+' to '+percent(v.iou)+'.'
+ el('detail').textContent=custom?notes[r.id][1]:'Missing area '+v.missing.toFixed(2)+' m². Outside the reference '+v.extra.toFixed(2)+' m².'+(v.falseAdd?' Flagged addition.':'')+(v.falseCut?' Flagged cut.':'')
+ el('blind').hidden=!r.read;el('blind').open=false;el('blind').querySelector('p').textContent=r.read?[r.read.note,r.read.uncertain].join(' '):''
+}
+function select(){
+ if(!data.length){el('sheet').textContent='No recorded roofs.';return}
+ let [n,view]=location.hash.slice(1).split('/')
+ idx=Math.max(0,data.findIndex(d=>d.id===n));let r=data[idx]
+ el('pick').value=r.id
+ let arms=['tips','after','automatic','open','review','free','anchored','colour','fused'].filter(k=>r.values[k])
+ el('arm').replaceChildren(...arms.map(k=>new Option(names[k],k)))
+ el('arm').value=arms.includes(view)?view:['145','175','199'].includes(r.id)?'automatic':arms[0]
+ render()
+}
+data.forEach((r,i)=>el('pick').add(new Option((i+1)+' / '+data.length+'   ·   '+(titles[r.id]||'Roof '+r.id),r.id)))
+el('pick').onchange=e=>location.hash=e.target.value
+el('prev').onclick=()=>location.hash=data[(idx+data.length-1)%data.length].id
+el('next').onclick=()=>location.hash=data[(idx+1)%data.length].id
+el('arm').onchange=e=>location.hash=data[idx].id+'/'+e.target.value
+for(let k of ['clear','rings','wide','overlay'])el(k).onclick=()=>{el(k).setAttribute('aria-pressed',!on(k));render()}
+window.onhashchange=select;select()
+</script></body></html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roof footprints and levels · Mooroolbark</title>
+<style>
+__STYLES__
+select{width: min(330px,100%)} nav{gap: 8px 14px} .row b{border-width:2px}
+label[hidden]{display:none} #note{max-width:110ch} footer{max-width:125ch} .grid{gap:10px}
+svg path{stroke-width:2;stroke-linecap:round}svg .shadow{stroke-width:3.6;opacity:.58}
+</style>
+<main>
+<header><h1>Roof footprints and levels</h1><strong class="warn">Offline comparison</strong></header>
+<p>__RESULTS__</p>
+<nav>
+<select id="pick" aria-label="Roof"></select><button id="prev">Previous</button><button id="next">Next</button>
+<label><input type="checkbox" id="wide"> Wider aerial</label>
+<label><input type="checkbox" id="plain"> Photo only</label>
+<label><input type="checkbox" id="ref"> Overlay reference</label>
+<label id="firstLabel" hidden><input type="checkbox" id="first"> First pass</label>
+<label id="blindLabel" hidden><input type="checkbox" id="blind"> Independent trace</label>
+</nav>
+<article aria-live="polite">Loading original photo…</article>
+<footer>Overlap is the shared area divided by the combined area. A miss means at least one boundary point is more than 35 cm from the other outline. Local scores use one saved outline per record. The Swiss examples score the upper roof separately and keep the outer footprint intact. Photos from Vicmap and swisstopo.</footer>
+</main>
+<script>
+const rows=__ROWS__,el=id=>document.getElementById(id),pick=el('pick'),card=document.querySelector('article')
+for(const row of rows) pick.add(new Option(row.title,row.uid))
+let version=0
+const colour={a:'#ffa26c',b:'#36ffdc',c:'#ffe95b',d:'#fbffff'}
+const fmt=v=>(100*v.iou).toFixed(2)+'%'
+const stats=v=>'Missing '+v.missing.toFixed(2)+' m² &nbsp; · &nbsp; Outside '+v.extra.toFixed(2)+' m²'
+function lines(rings,c,d='',close=true) {
+  return rings.map(points=>{
+    const path='M'+points.map(pt=>pt.join(',')).join('L')+(close?'Z':'')
+    return [0,1].map(i=>'<path class="'+(i?'':'shadow')+'" d="'+path+'" stroke="'+(i?c:'#102929')+'" stroke-dasharray="'+d+'"/>').join('')
+  }).join('')
+}
+function show(){
+ const v=++version,r=rows.find(a=>a.uid===pick.value)
+ el('blindLabel').hidden=!r?.blind
+ el('firstLabel').hidden=!r?.draft
+ if(!r){card.textContent="Select a roof to compare.";return}
+ card.textContent="Loading original photo…"
+ const im=new Image()
+ function fail(){if(v===version)card.innerHTML='<div id="fail">Original photo missing or its size has changed. Select another roof.</div>'}
+ im.onerror=fail
+ im.onload=()=>{
+  if(v!==version)return
+  if(im.naturalWidth!==r.w||im.naturalHeight!==r.h){fail();return}
+  const blind=el('blind').checked&&r.blind,draft=!blind&&el('first').checked&&r.draft
+  const plain=el('plain').checked,wide=el('wide').checked,overlay=el('ref').checked
+  const pts=wide?[[0,0],[r.w-1,r.h-1]]:[...r.old,...r.now,...r.ref,...(r.draft?.rings||[]),...(blind?[blind.primary]:[])].flat()
+  const x=pts.map(a=>a[0]),y=pts.map(a=>a[1]),max=Math.max,min=Math.min
+  const width=max(max(...x)-min(...x)+1,1.24*(max(...y)-min(...y)+1))*(wide?1:1.32)
+  const box=[(min(...x)+max(...x)-width)/2,(min(...y)+max(...y)-width/1.24)/2,width,width/1.24].join(' ')
+  function panel(label,percent,paths,details) {
+    return '<figure><figcaption>'+label+'<span>'+percent+'</span></figcaption><svg viewBox="'+box+'" role="img" aria-label="'+label+'"><image x="-.5" y="-.5" width="'+r.w+'" height="'+r.h+'" href="'+encodeURI(r.src)+'"/>'+(plain?'':paths)+'</svg><div class="meta">'+details+'</div></figure>'
+  }
+  const now=draft?draft.rings:r.now,score=draft?draft.score:r.after
+  const joins=r.joins&&!draft?lines(r.joins,colour.d,'4 4',false):''
+  const showGap=overlay&&!draft&&!plain&&!blind&&r.gap
+  const gap=showGap?lines([r.gap],'#ff5f9b','',false)+r.gap.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="'+(width*.011)+'" stroke="#371931" stroke-width="1.3" vector-effect="non-scaling-stroke" fill="#ff7baa"/>').join(''):''
+  const left=blind?panel('Original aerial','', '', 'Unaltered photo'):panel(r.level?'Full footprint':'Previous trial',fmt(r.before),lines(r.old,colour.a),stats(r.before))
+  const mid=blind?panel("Independent trace",blind.confidence+' confidence',lines(blind.covers,colour.d,'4 4')+lines([blind.primary],colour.b),'Dashes show other visible surfaces'):panel(draft?'First pass':r.level?'Upper estimate':r.changed?'Revised footprint':'Unchanged',fmt(score),joins+lines(now,colour.b)+(overlay?lines(r.ref,colour.c,'5 5'):'')+gap,stats(score))
+  const right=panel(r.refName,'Reference',lines(r.ref,colour.c),blind?'Saved outline on the same aerial':'Largest gap &nbsp; '+score.maxM.toFixed(2)+' m')
+  card.innerHTML='<header><h2></h2><strong></strong></header><div class="grid">'+left+mid+right+'</div><div class="row"></div><p id="note"></p>'
+  card.querySelector('h2').textContent=r.title
+  const tag=card.querySelector('strong')
+  tag.textContent=blind?'Photo review only':draft?'First pass':r.status
+  tag.className=(blind||draft||r.alert)?'warn':''
+  const key=card.querySelector('.row')
+  if(!plain&&!blind)key.innerHTML='<span><b style="color:#f5874a"></b>Before</span><span><b style="color:#00ae93"></b>'+(draft?'First pass':'After')+'</span><span><b style="color:#d8a415"></b>'+r.refName+'</span>'+(joins?'<span><b style="color:#688481;border-top-style:dashed"></b>Earlier edge at join</span>':'')
+  if(showGap)key.innerHTML+='<span><b style="color:#e74885"></b>Largest gap · '+score.maxM.toFixed(2)+' m</span>'
+  el('note').textContent=blind?blind.note+' '+blind.uncertain:draft?draft.note:r.note
+ }
+ im.src=r.src
+}
+function selectHash(){if(location.hash)pick.value=location.hash.slice(1);show()}
+function step(n){pick.selectedIndex=(pick.selectedIndex+n+rows.length)%rows.length;pick.onchange()}
+pick.onchange=()=>{location.hash=pick.value;show()}
+for(const control of document.querySelectorAll('input'))control.onchange=show
+el('prev').onclick=()=>step(-1);el('next').onclick=()=>step(1)
+onhashchange=()=>{if(location.hash.slice(1)!==pick.value)selectHash()}
+selectHash()
+</script></html>

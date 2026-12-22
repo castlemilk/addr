@@ -1,0 +1,110 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roof review · Mooroolbark</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ef;color:#192f2f;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1400px;padding:24px 20px;margin:auto}header,nav,.flex,aside,.options{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1,h2,h3,p{margin:0}h1{font-size:18px}h2{font-size:23px;letter-spacing:-.6px}h3{font-size:14px}header{padding-bottom:12px;border-bottom:1px solid #ccd7d0}nav{margin:15px 0 9px}select,button{font:inherit;color:inherit;padding:8px;border:1px solid #a9bcb2;border-radius:7px;background:white;max-width:100%}button{cursor:pointer;padding:7px 14px}a{color:#005943;text-underline-offset:3px}select{flex:1;min-width:120px}label{cursor:pointer}input{accent-color:#11614e;vertical-align:middle}.options{justify-content:flex-start;gap:8px 20px;font-size:14px;margin-bottom:14px}article{border-radius:15px;background:#fff;padding:18px;border:1px solid #d8dfd8}aside{font-size:14px;margin-top:9px;color:#41534f;line-height:1.5;justify-content:flex-start;gap:8px 21px}aside span::before{content:"";display:inline-block;width:22px;height:3px;vertical-align:middle;margin-right:7px;background:var(--c)}.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:15px}figure{margin:0;border-radius:8px;overflow:hidden;background:#f3f6f3;border:1px solid #d5dfd7}figure h3,figcaption{padding:9px 11px}figcaption{font-size:13px}svg{width:100%;display:block;background:#dae1da}path,circle{vector-effect:non-scaling-stroke;fill:none;stroke-width:1.9;stroke-linejoin:round}small{font-size:13px;color:#4b635d}.badge{border-radius:20px;background:#edf4ed;color:#195647;padding:6px 12px;font-size:13px;font-weight:600}.hold{background:#fff0d9;color:#874807}.report{margin-top:13px;display:grid;gap:7px;font-size:15px}.report small{font-size:14px}.muted{margin:12px 0;color:#4f615e;font-size:13px}details{margin-top:13px;padding:12px;background:#fff;border:1px solid #d8dfd8;border-radius:9px}summary{cursor:pointer;font-weight:600}#fail{padding:14px;background:#ffeacf;margin:10px 0}button:hover{background:#ebf2ee}a:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #40896b}
+@media(max-width:830px){main{padding:10px}article{padding:11px}.photos{grid-template-columns:1fr}h2{font-size:19px}nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px}nav a{display:none}nav select{width:100%;font-size:14px}aside{gap:4px 9px;font-size:12px}}
+</style><main>
+<header><h1>Roof outline review</h1><small>56 edited outlines · 134 controls · Swiss step tests</small></header>
+<nav><button id="back" aria-label="Previous roof">←</button><select id="pick" aria-label="Choose roof"></select><button id="forward" aria-label="Next roof">→</button><a href="#312">Cambridge</a><a href="#310">Hull</a><a href="#224">Adjacent roof</a><a href="#221">Photo edge</a></nav>
+<div class="options">
+<label><input type="checkbox" id="wide"> Wider aerial</label>
+<label><input type="checkbox" id="zoom"> Step detail</label>
+<label><input type="checkbox" id="plain"> Hide lines</label>
+<label><input type="checkbox" id="only"> Automatic output only</label>
+<label><input type="checkbox" id="ref"> Overlay reference</label>
+<label id="pointLabel"><input type="checkbox" id="points"> Check corners</label>
+<label><input type="checkbox" id="blind"> Independent read</label>
+</div>
+<div id="fail" hidden role="alert"></div><article aria-live="polite">Loading original photos…</article>
+<div id="read"></div><p class="muted">Read-only comparison. The trial leaves all local automatic outlines unchanged. Scores use fixed reference coordinates. Paired-photo views move the background for inspection only. The original scene imagery is for review only.</p>
+</main>
+<script>
+const records=__RECORDS__;
+const $=id=>document.getElementById(id),pick=$('pick'),view=document.querySelector('article');
+const pct=n=>(100*n).toFixed(2)+'%', metres=n=>n.toFixed(2)+' m', escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const notes={
+212:"The recorded right edge ends at the image boundary. Compare the wider view in 213. These records overlap and should stay in the same evaluation group.",
+213:"The photo in 212 covers only part of this structure. The left end under the tree remains uncertain.",
+217:"The centre falls on foliage beside a narrow white roof. Check the intended building before using this outline.",
+219:"The left edge follows the image boundary and cuts a larger white roof. Check the raised section separately.",
+220:"The tiles and ridge continue across the right edge of the original photo. This record covers part of the visible structure.",
+'4FDBDF4C-s':"The corrected side agrees with the supplied outline. A narrow spike on the right extends into vegetation on both drawings. Check the footprint before reuse.",
+'4713135B-s':"A bright strip crosses the full roof. A darker gap stops short at two corners. The trial lost a previously correct step here.",
+'31E0EF5D-s':"A near-identical building to the protected brown roof. The inward move here would repair the simulated error. The final model left it for review.",
+312:"The short fascia turns at the driveway. The dark parallel strip continues past the corner. I kept the return and left the outer trim unresolved. The right-hand unit needs its own outline.",
+310:"The bright lip turns in at the driveway, then continues to the car. The pale cover belongs to a different surface. The draft stops at the brown tiles.",
+224:"The long diagonal crosses the driveway. The reviewed trace follows the recess and the two shorter returns at the right. The far side still needs checking against the narrow light strip.",
+221:"The straight cut follows the original photo boundary. The wider aerial shows the pale roof continuing to the left. I traced the visible eaves and left the end under foliage open.",
+92984472:"The brown eave and a narrower dark strip run side by side. Cutting to the inner strip removes part of the intact survey outline.",
+E353C78E:"The poolside cover meets a shaded pitch. The outer turn gives weak support for the inward cut. The trial keeps the survey edge.",
+EE5DADD2:"This remains a false cut. The line falls inside the survey edge despite strong support from both ends.",
+'50A289F4':"The two estimates of photo position differed by 86 cm. The final check blocks the cut that the intermediate version allowed.",
+'0385DB38':"The first corner model still cut the step. The independently positioned version retains it."
+};
+for(const r of records)pick.add(new Option(r.uid+' · '+r.title+'   /   '+r.group,r.uid));
+const title=r=>r.uid+' · '+r.title;
+let revision=0;
+function render(){
+ const id=location.hash.slice(1)||'312',r=records.find(a=>a.uid===id),seq=++revision;
+ $('read').textContent='';$('fail').hidden=true;
+ if(!r){view.textContent='Choose a roof to view its comparison.';pick.selectedIndex=-1;return}
+ pick.value=id;
+ const local=!!r.source,checked=s=>$(s).checked,review=local&&!checked('only')&&(r.draft||r.visible);
+ const draft=review&&r.draft,mid=draft||r.auto,v=r.metrics,score=draft?v.draft:v.auto;
+ const rgb=r.dx||[0,0],shift=metres(Math.hypot(...rgb)*r.g),hasShift=local&&!!r.dx,manual=r.preview;
+ $('pointLabel').hidden=!manual;
+ $('blind').parentNode.hidden=!r.reader?.visible;
+ $('zoom').parentNode.hidden=!r.detail;
+ const lines=[...r.auto.flat(),...r.ref.flat(),...mid.flat(),...(r.visible||[])];
+ let l=Math.min(...lines.map(p=>p[0])),t=Math.min(...lines.map(p=>p[1])),h=Math.max(...lines.map(p=>p[1])),w=Math.max(...lines.map(p=>p[0]));
+ if(checked('zoom')&&r.detail){[l,t,w,h]=r.detail}
+ let cx=(l+w)/2,cy=(t+h)/2,width=Math.max(w-l+44,(h-t+36)*1.16,80);
+ if(checked('wide')){width=Math.max(r.w,r.h*1.16);cx=r.w/2;cy=r.h/2}
+ const ht=width/1.16,box=[cx-width/2,cy-ht/2,width,ht].join(' ');
+ const pen=(pts,color,close=true,dash='')=>{
+ const path='M'+pts.map(p=>p.join(',')).join('L')+(close?'Z':'');
+ return '<path d="'+path+'" stroke="#15292a" style="stroke-width:3.5;opacity:.62" stroke-dasharray="'+dash+'"/><path d="'+path+'" stroke="'+color+'" stroke-dasharray="'+dash+'"/>'};
+ const path=(a,c,dash='')=>a.map(p=>pen(p,c,true,dash)).join('');
+ const images=[];
+ function frame(slot,heading,footer,rings,color){
+ const source=slot===2&&local,photo=source?r.source:r;
+ const q=slot===1?rgb:[0,0],a=r.mat,tf=source?[a[0][0],a[1][0],a[0][1],a[1][1],a[0][2],a[1][2]]:[1,0,0,1,-q[0],-q[1]];
+ let body=slot===1&&review&&r.visible?pen(r.visible,color,false):path(rings,color);
+ if(slot===1&&review&&r.visible)body='<g transform="translate('+-q[0]+' '+-q[1]+')">'+body+'</g>';
+ if(checked('ref')&&slot!==2)body+=path(r.ref,'#ffe367','6 5');
+ if(checked('blind')&&r.reader&&r.reader.visible&&!source)body+='<g transform="translate('+-q[0]+' '+-q[1]+')">'+pen(r.reader.visible,'#fff',false,'4 4')+'</g>';
+ if(checked('points')&&manual)for(const [x,y,u,v] of manual.test){
+   const X=a[0][0]*x+a[0][1]*y+a[0][2],Y=a[1][0]*x+a[1][1]*y+a[1][2];
+   const dot=(x,y,c,rad)=>'<circle cx="'+x+'" cy="'+y+'" r="'+rad+'" stroke="'+c+'" />';
+   body+=dot(X,Y,'#12212a',2.4)+dot(X,Y,'white',2.1);
+   if(!source)body+=dot(u-q[0],v-q[1],'#18262a',1.4)+dot(u-q[0],v-q[1],'#ff7d44',1.1);
+ }
+ images.push(photo);
+ return '<figure><h3>'+heading+'</h3><svg viewBox="'+box+'" role="img" aria-label="'+heading+'"><image href="'+escapeText(photo.src)+'" width="'+photo.w+'" height="'+photo.h+'" x="-.5" y="-.5" transform="matrix('+tf.join(' ')+')"/>'+(checked('plain')?'':body)+'</svg><figcaption>'+footer+'</figcaption></figure>';
+ }
+const state=local?(r.visible?'Source clipped':r.state==='review'?'Automatic change held':draft?'Separate review draft':r.fit==='weak'?'Check photo fit':'Automatic outline unchanged'):(v.auto.falseCut?'False cut':v.prior.falseCut?'False cut stopped':v.auto.maxM>.35?'Miss':'Within 35 cm');
+ const tag=local?(review?(draft?'Review draft':'Visible eaves'):'Automatic outline'):'New automatic outline';
+ const cap=m=>pct(m.iou)+' overlap · '+metres(m.maxM)+' largest gap';
+ const left=frame(0,local?'Vicmap · Original position':'Earlier automatic outline',cap(v.prior),r.old,'#ff966a');
+ const middle=frame(1,hasShift?'Vicmap · '+(manual?'Landmark fit':'Photo fit')+' · '+shift:local?'Vicmap · Uncertain alignment':'Both ends and other eaves',review&&r.visible?'Top edge stays open':cap(score),mid,'#53ffe0');
+ const right=frame(2,local?'Original scene · '+r.group:'Survey reference',local?'Saved coordinates · '+(r.preview?'No shift applied':'Review only'):'Survey supplied for comparison only',r.ref,'#ffe463');
+ let note=notes[id]||'';
+ if(!local&&!note)note=r.metrics.auto.maxM>.35?'Check the missed step. The displayed result includes the fallback.':'The final outline is within the 35 cm tolerance.';
+ if(local&&!note)note=(r.flags.includes('possible crop edge')?'This outline follows the edge of the original photo. Inspect the wider aerial. ':'')+(r.fit==='weak'?'The two photos do not give a stable position. The middle view uses the original coordinates.':'The suggested shift applies only to the photograph in the middle view.');
+ let info=manual?manual.features+' set the preview position. At two other corners, the average discrepancy fell from '+metres((manual.before[0]+manual.before[1])/2)+' to '+metres((manual.after[0]+manual.after[1])/2)+'.':local?'The alignment preview does not affect the score.':'Both tests use the same aerial. Only the input geometry and guide were changed.';
+ if(!local&&v.prior.falseCut)info='Earlier false cut removed '+v.prior.removed.toFixed(2)+' m² of roof. The revised check keeps this edge.';
+ if(v.auto.falseCut)info='The trial loses '+v.auto.removed.toFixed(2)+' m² of intact roof.';
+ view.innerHTML='<div class="flex"><h2>'+escapeText(title(r))+'</h2><span class="badge '+(r.state==='review'||v.auto.falseCut||draft||r.visible?'hold':'')+'">'+state+'</span></div><div class="photos">'+left+middle+right+'</div><aside><span style="--c:#fa7850">Earlier outline</span><span style="--c:#13c4a2">'+tag+'</span><span style="--c:#e8b526">'+(local?r.group:'Survey')+'</span>'+(checked('blind')?' · White dashes show the independent read':'')+'</aside><div class="report"><p>'+(checked('points')&&manual&&!checked('plain')?'White rings mark the two original corners used to check the fit. Orange rings mark the corresponding corners on Vicmap. ':'')+note+'</p><small>'+info+'</small></div>';
+ if(r.reader)$('read').innerHTML='<details><summary>Independent photo read · '+escapeText(r.reader.confidence)+' confidence</summary><p>'+escapeText(r.reader.note)+' '+escapeText(r.reader.uncertain)+'</p></details>';
+ for(const photo of images){
+  const img=new Image();
+  const fail=()=>{if(seq!==revision)return;$('fail').hidden=false;$('fail').textContent='A photo is missing or its dimensions changed. The overlay is unavailable.';view.textContent='Check the original imagery archive.'};
+  img.onload=()=>{if(img.naturalWidth!==photo.w||img.naturalHeight!==photo.h)fail()};img.onerror=fail;img.src=photo.src;
+ }
+}
+function choose(){location.hash=pick.value;render()}
+pick.onchange=choose;window.onhashchange=render;
+for(const [key,d] of [['back',-1],['forward',1]])$(key).onclick=()=>{pick.selectedIndex=(pick.selectedIndex+d+records.length)%records.length;choose()};
+for(const box of document.querySelectorAll('input'))box.onchange=()=>{if(box.checked&&box.id==='wide')$('zoom').checked=false;if(box.checked&&box.id==='zoom')$('wide').checked=false;render()};
+render()
+</script></html>

@@ -31,6 +31,7 @@ FAMILIES = {'building': 'roof', 'tree': 'vegetation', 'vegetation': 'vegetation'
             'car': 'vehicle'}
 MACHINE_FIELDS = ('label', 'score', 'prompt', 'source', 'model', 'clipped_by_frame')
 HELDOUT_GLOBS = ('heldout/*', 'heldout', 'reference.json', 'decisions.json')
+FIELDWORK_OUTLINE_ORIGINS = {'right': 'agent-drawn, human-confirmed', 'edited': 'human-edited'}
 # Checkpoint reference scenes (roof_review_loop.PROTECTED): never a harness case or a review-queue item.
 PROTECTED_SCENES = frozenset({'house-30286', 'house-30296'})
 MAX_DETECTIONS = 40

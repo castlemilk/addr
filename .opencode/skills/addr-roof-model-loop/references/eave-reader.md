@@ -1,0 +1,9 @@
+# Independent photo read
+
+Use only the anonymous RGB input folder and this brief. Do not open other records, proposals, model code, saved answers or the comparison page. Never change a source image, scene or label. Keep the original resolution. Enlargement is for inspection only.
+
+1. Inspect every photo without overlays. Find the roof at the centre. If the centre falls in a garden, gap or ambiguous grouping, record that. Never assume there must be a roof.
+2. Start with the longest unbroken eave. Follow the opposite edge and trace both ends. Use the whole crop to distinguish a roof edge from a shadow, vegetation, paving, solar panel or adjoining building. Include visible fascia. Preserve distinct levels, steps, open spaces and shared walls. Avoid inventing missing corners.
+3. Work in original pixel centres with (0, 0) at top left. For one well-supported four-sided roof give four [x,y] corners in perimeter order. Do not repeat the first. If the roof has a real step, a level break, several plausible extents or no clear perimeter, leave points empty. Give a specific reason. Record which edge remains most uncertain, even on a good trace.
+4. Use high confidence for four convincing edges and returns, medium for a small amount of interpolation, and low with no points for unresolved cases. Mark what is visible. Roof use and title boundaries require independent evidence.
+5. Return one JSON array in the assigned local file. Include each image exactly once. Each object has code (filename stem), sha (SHA-256 of decoded uint8 RGB bytes, row-major), confidence (high, medium or low), points, note (specific visual evidence), and uncertain (edge and competing explanation, or none). Verify the size and hash against the decoded original. Confirm only completion to the coordinator. Keep the read separate from later recommendations.

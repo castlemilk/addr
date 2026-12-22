@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Eaves through trees · Mooroolbark</title>
+    <style>
+      :root {
+        --ink: #143331;
+        --muted: #49635e;
+        --line: #d1dcd6;
+        --paper: #fff;
+        --green: #00684f;
+        --pale: #e6f4ed;
+        --bg: #f4f6f1;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 1530px;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          15px/1.48 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      h1,
+      h2,
+      p,
+      figure {
+        margin: 0;
+      }
+      h1 {
+        font-size: 30px;
+        letter-spacing: -0.9px;
+        line-height: 1.23;
+      }
+      h2 {
+        font-size: 22px;
+        letter-spacing: -0.6px;
+      }
+      header,
+      .head,
+      .bar,
+      nav,
+      figcaption,
+      .operations {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      header {
+        margin-bottom: 18px;
+      }
+      nav {
+        justify-content: start;
+        gap: 7px;
+        margin: 10px 0;
+      }
+      label {
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      select,
+      button {
+        color: var(--ink);
+        font: inherit;
+        font-size: 14px;
+        background: white;
+        border: 1px solid #b8cbc1;
+        border-radius: 7px;
+        padding: 7px 10px;
+        max-width: 100%;
+        cursor: pointer;
+      }
+      select {
+        min-width: 0;
+      }
+      button:hover {
+        border-color: var(--green);
+      }
+      button[aria-pressed="true"] {
+        background: var(--pale);
+        border-color: #548875;
+        color: #075647;
+      }
+      #case {
+        max-width: 430px;
+      }
+      a {
+        color: var(--green);
+        text-underline-offset: 3px;
+      }
+      #sheet {
+        padding: 18px;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+      }
+      .head {
+        margin: 0 0 12px;
+      }
+      .head b {
+        color: #086047;
+        background: var(--pale);
+        border-radius: 20px;
+        font-size: 13px;
+        padding: 4px 11px;
+      }
+      .head b.wait {
+        background: #fff0d9;
+        color: #804107;
+      }
+      #panels {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 13px;
+      }
+      figure {
+        min-width: 0;
+        overflow: hidden;
+        border-radius: 9px;
+        border: 1px solid var(--line);
+        position: relative;
+        background: #f6f8f4;
+      }
+      figure:not(.loaded)::after {
+        position: absolute;
+        inset: 48px 0 42px;
+        display: grid;
+        place-items: center;
+        background: #edf2ed;
+        color: var(--muted);
+        content: "Loading aerial…";
+      }
+      figure.failed::after {
+        content: "Aerial unavailable. Check the local archive.";
+        padding: 14px;
+        text-align: center;
+        color: #793f14;
+      }
+      figcaption {
+        background: white;
+        padding: 10px 12px;
+        font-size: 15px;
+        font-weight: 640;
+        letter-spacing: -0.15px;
+        min-height: 46px;
+      }
+      figcaption span {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      figcaption strong {
+        font-weight: 650;
+      }
+      .mark {
+        display: inline-block;
+        width: 17px;
+        height: 4px;
+        border-radius: 8px;
+        outline: 1px solid #16383240;
+      }
+      svg {
+        width: 100%;
+        aspect-ratio: 1.22;
+        display: block;
+        background: #e3e9e5;
+      }
+      .sub {
+        padding: 9px 12px;
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 500;
+      }
+      #detail {
+        margin-top: 12px;
+        max-width: 98%;
+        font-size: 15px;
+        text-wrap: pretty;
+      }
+      #extra {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      #extra:empty {
+        display: none;
+      }
+      .operations {
+        margin: 14px 0 18px;
+        justify-content: flex-start;
+      }
+      .operations .space {
+        margin-left: auto;
+      }
+      small {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+      }
+      th,
+      td {
+        text-align: right;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--line);
+        white-space: nowrap;
+      }
+      th {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      .table {
+        overflow: auto;
+        margin: 5px 0;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        padding-top: 14px;
+      }
+      #block {
+        margin-bottom: 18px;
+      }
+      @media (max-width: 940px) {
+        body {
+          padding: 13px;
+        }
+        #case {
+          max-width: clamp(200px, 38vw, 400px);
+        }
+        #sheet {
+          padding: 12px;
+        }
+        figcaption,
+        .sub {
+          font-size: 13px;
+        }
+        #panels {
+          gap: 7px;
+        }
+      }
+      @media (max-width: 760px) {
+        h1 {
+          font-size: 24px;
+        }
+        h2 {
+          font-size: 19px;
+        }
+        #panels {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        nav {
+          align-items: stretch;
+        }
+        label {
+          max-width: 100%;
+          flex-grow: 1;
+        }
+        #case,
+        #scope {
+          max-width: 100%;
+          flex: 1;
+        }
+        #detail {
+          font-size: 14px;
+        }
+        .operations .space {
+          margin: 0;
+        }
+        .operations {
+          gap: 7px;
+        }
+        figcaption {
+          font-size: 15px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <small
+          >MOOROOLBARK &nbsp; / &nbsp; VICMAP &nbsp; / &nbsp; 22 DEC 2026</small
+        >
+        <h1>Straight eaves and hidden corners</h1>
+      </div>
+      <div>
+        <a href="items.csv">Measurements</a> &nbsp; · &nbsp;
+        <a href="reach.json">Extent check</a>
+      </div>
+    </header>
+    <nav aria-label="Choose a record">
+      <label
+        >Group
+        <select id="scope">
+          <option value="all">All 236 records</option>
+          <option value="target">27 target roofs</option>
+          <option value="both">12 too wide and too short</option>
+          <option value="inward">9 extending too far</option>
+          <option value="outward">5 falling short</option>
+          <option value="edited">56 human edits</option>
+          <option value="accepted">134 controls</option>
+          <option value="veto">Blocked false additions</option>
+          <option value="archive">46 other checks</option>
+        </select></label
+      >
+      <label
+        >Roof
+        <select id="case"></select
+      ></label>
+      <button id="back" aria-label="Previous record">←</button
+      ><button id="next" aria-label="Next record">→</button>
+      <small id="pos"></small>
+    </nav>
+    <div class="operations">
+      <label
+        >Compare
+        <select id="view">
+          <option value="plain">Aerial, before, after</option>
+          <option value="direct">Direct projection</option>
+          <option value="first">First pass</option>
+          <option value="cover">Canopy check</option>
+          <option value="reference">Reference in third panel</option>
+          <option value="audit">Withheld option after scoring</option>
+        </select></label
+      >
+      <label
+        >Frame
+        <select id="scale">
+          <option value="corner">Detail</option>
+          <option value="roof">Whole outline</option>
+          <option value="wide">Wider aerial</option>
+        </select></label
+      >
+      <button id="ref" class="space" aria-pressed="false">Reference</button>
+      <button id="peers" aria-pressed="false">Nearby roofs</button>
+      <button id="other" aria-pressed="false">Other reading</button>
+      <button id="hide" aria-pressed="false">Hide lines</button>
+    </div>
+    <main id="sheet" aria-live="polite">
+      <div class="head">
+        <h2 id="heading"></h2>
+        <b id="badge"></b>
+      </div>
+      <section id="panels"></section>
+      <p id="detail"></p>
+      <p id="extra"></p>
+    </main>
+    <section id="block">
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th>Same records before and after</th>
+              <th>Misses</th>
+              <th>New false additions</th>
+              <th>Mean overlap</th>
+              <th>Missing area</th>
+            </tr>
+          </thead>
+          <tbody id="summary"></tbody>
+        </table>
+      </div>
+      <small
+        >The 27 are part of the 56 edits. A miss exceeds 35 cm at the worst
+        point. The controls use their starting outlines as references and
+        measure stability. A false addition covers over 0.01 m² with less than
+        65% inside the reference.</small
+      >
+    </section>
+    <footer>
+      <small
+        >Archived comparison only. All three panels use the same unshifted
+        source pixels. An outline can describe one roof section. A matching
+        section does not establish the full building or unit boundary. The size
+        check uses the outermost points after scoring.</small
+      >
+    </footer>
+    <script type="application/json" id="cases">
+      __CASES__
+    </script>
+    <script>
+      const $ = (id) => document.getElementById(id),
+        rows = JSON.parse($("cases").textContent),
+        keys = Object.keys(rows),
+        list = $("case"),
+        group = $("scope"),
+        scale = $("scale"),
+        display = $("view");
+      const percent = (n) => (100 * n).toFixed(2) + "%",
+        m = (n) => n.toFixed(2) + " m",
+        sq = (n) => n.toFixed(2) + " m²";
+      const labels = {
+        before: "Earlier outline",
+        simple: "Direct projection",
+        after: "First pass",
+        verified: "Colour check",
+        final: "Checked outline",
+        reference: "Reference",
+        blank: "Original aerial",
+        audit: "Withheld option",
+      };
+      const colors = {
+        before: "#ff8957",
+        simple: "#ff985c",
+        after: "#fb8d42",
+        verified: "#ff8658",
+        final: "#39ffcb",
+        reference: "#ffe369",
+        alt: "#dcafff",
+        peer: "#87d7ff",
+        audit: "#b7b1ff",
+      };
+      const notes = {
+        219: "The earlier outline turned inward under the tree. Continuing the long lower eave to meet the right edge recovers 15.47 m². The roof continues to the left of this marked section.",
+        208: "Three alternatives met the tolerance after scoring. The best overlap came from a short edge beside the parked vehicles. There was too little visible eave to confirm that option.",
+        224: "The first pass would fill the space beside the eave. Only one vertex supported the change, so the earlier outline stays.",
+        227: "Trees hide the right end of the lower section. The edit squares off the upper right and changes the angle of the upper left eave. A single corner cannot resolve both.",
+        231: "The yellow edit sits higher and to the right of the current left eave. It also puts the step beside the pale roof higher. Check alignment and the two levels together before extending either side.",
+        236: "A strip included in the original outline is outside the human edit. Adding a corner cannot remove the strip. Check whether it belongs to a lower cover before cutting it.",
+        238: "The likely garage and the adjoining roof have different edges. The model kept both sections in their previous positions. The lower level still needs review.",
+        212: "The marked section stops partway across the tan roof. Compare record 213 before inferring an eave at the cut.",
+        213: "Record 212 shows another part of the same tan roof. Compare the western return under the tree across both views.",
+        H22b: "Green pixels covered 57% of the proposed addition. The tree mask found no canopy. Requiring evidence of a tree kept the porch setback and prevented 7.25 m² of extra area.",
+        H23b: "The canopy check restored part of a masked corner. The rest of this roof still exceeds the gap tolerance.",
+        290: "The model recovered a small patch under canopy. A much larger disagreement about the building extent remains.",
+        293: "A straight corner under the tree improves overlap. The largest remaining gap still exceeds 35 cm.",
+      };
+      const start = [
+        "219",
+        "208",
+        "227",
+        "236",
+        "212",
+        "213",
+        "238",
+        "224",
+        "H22b",
+        "H23b",
+        "290",
+        "293",
+      ];
+      const ordered = [
+        ...new Set(
+          start
+            .filter((id) => rows[id])
+            .concat(
+              keys.sort((a, b) => a.localeCompare(b, "en", { numeric: true })),
+            ),
+        ),
+      ];
+      const targets = (r) => !!r.target,
+        edits = (r) => r.group === "edited",
+        controls = (r) => r.group === "accepted";
+      function filter(r) {
+        const f = group.value;
+        if (f === "target") return targets(r);
+        if (["inward", "outward", "both"].includes(f))
+          return targets(r) && r.values.final.maxM > 0.35 && r.check.move === f;
+        if (f === "archive") return !edits(r) && !controls(r);
+        if (f === "veto")
+          return (
+            (edits(r) || controls(r)) &&
+            r.values.after.falseAdd &&
+            !r.values.final.falseAdd
+          );
+        return f === "all" || r.group === f;
+      }
+      function fill(id) {
+        const selected = ordered.filter((k) => filter(rows[k]));
+        list.replaceChildren(
+          ...selected.map((k) => new Option(rows[k].title, k)),
+        );
+        if (selected.includes(id)) list.value = id;
+        change();
+      }
+      function toggle(id) {
+        return $(id).getAttribute("aria-pressed") === "true";
+      }
+      function change() {
+        const k = list.value,
+          r = rows[k];
+        $("pos").textContent =
+          list.selectedIndex + 1 + " / " + list.options.length;
+        scale.value = k === "219" ? "corner" : "roof";
+        display.querySelector('[value="audit"]').disabled = !r.drawings.audit;
+        display.value =
+          k === "H22b" ? "cover" : k === "224" ? "first" : "plain";
+        $("other").disabled = !r.alt;
+        $("peers").disabled = !r.nearby.length;
+        $("peers").setAttribute("aria-pressed", "false");
+        $("other").setAttribute("aria-pressed", "false");
+        $("hide").setAttribute("aria-pressed", "false");
+        $("ref").setAttribute("aria-pressed", "false");
+        history.replaceState(null, "", "#" + encodeURIComponent(k));
+        draw();
+      }
+      const node = (kind, attrs) => {
+        const el = document.createElementNS("http://www.w3.org/2000/svg", kind);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+        return el;
+      };
+      function lines(svg, shape, key, secondary = false) {
+        if (!shape || toggle("hide")) return;
+        const [outer, holes] = shape;
+        const d = [outer, ...holes]
+          .map((r) => "M" + r.map((x) => x.join(",")).join("L") + "Z")
+          .join(" ");
+        for (const casing of [true, false]) {
+          const weight = secondary ? 1.85 : 2.5;
+          svg.append(
+            node("path", {
+              d,
+              fill: "none",
+              stroke: casing ? "#0b2330" : colors[key],
+              "stroke-width": casing ? weight + 1.55 : weight,
+              opacity: casing ? 0.74 : 1,
+              "vector-effect": "non-scaling-stroke",
+              "stroke-linejoin": "round",
+              "stroke-dasharray": secondary ? "6 4" : "none",
+            }),
+          );
+        }
+      }
+      function frame(r) {
+        const [w, h] = r.size;
+        const zoom = scale.value;
+        if (zoom === "wide") return [0, 0, w, h];
+        const [x1, y1, x2, y2] = zoom === "corner" ? r.detail : r.bounds;
+        const width =
+          Math.max(
+            x2 - x1,
+            (y2 - y1) * 1.22,
+            zoom === "corner" ? 7 / r.g : 11 / r.g,
+          ) +
+          (zoom === "corner" ? 6 : 5) / r.g;
+        const height = width / 1.22;
+        const fit = (center, size, max) =>
+          size >= max
+            ? (max - size) / 2
+            : Math.max(0, Math.min(center - size / 2, max - size));
+        return [
+          fit((x1 + x2) / 2, width, w),
+          fit((y1 + y2) / 2, height, h),
+          width,
+          height,
+        ];
+      }
+      function panel(r, stage) {
+        const f = document.createElement("figure"),
+          title = document.createElement("figcaption"),
+          name = document.createElement("span"),
+          score = document.createElement("strong"),
+          raw = stage === "blank";
+        const svg = node("svg", {
+          viewBox: frame(r).join(" "),
+          "aria-label": labels[stage],
+          role: "img",
+        });
+        const image = node("image", { width: r.size[0], height: r.size[1] });
+        image.onload = () => (f.className = "loaded");
+        image.onerror = () => (f.className = "failed");
+        image.setAttribute("href", r.path);
+        svg.append(image);
+        const ref = stage === "reference";
+        const value = r.values[stage];
+        if (!raw) {
+          const dot = document.createElement("i");
+          dot.className = "mark";
+          dot.style.background = colors[stage];
+          name.append(dot);
+          lines(
+            svg,
+            ref ? r.reference : r.drawings[stage] || r.drawings.before,
+            stage,
+          );
+          if (toggle("ref") && !ref) lines(svg, r.reference, "reference", true);
+          if (toggle("other")) lines(svg, r.alt, "alt", true);
+          if (toggle("peers"))
+            for (const q of r.nearby) lines(svg, q.shape, "peer", true);
+        }
+        const human = edits(r)
+          ? "Human edit"
+          : controls(r)
+            ? "Saved control"
+            : "AI reading";
+        name.append(ref ? human : labels[stage]);
+        score.textContent = raw
+          ? "Vicmap"
+          : ref
+            ? "Reference"
+            : percent(value.iou);
+        title.append(name, score);
+        const stats = document.createElement("div");
+        stats.className = "sub";
+        stats.textContent = raw
+          ? (r.g * 100).toFixed(1) +
+            " cm per pixel · " +
+            (scale.value === "corner"
+              ? "Detail"
+              : scale.value === "roof"
+                ? "Whole outline"
+                : "Wider aerial")
+          : ref
+            ? "Same aerial and coordinates"
+            : "Largest gap " +
+              m(value.maxM) +
+              "  ·  Missing " +
+              sq(value.missing);
+        f.append(title, svg, stats);
+        return f;
+      }
+      function draw() {
+        const id = list.value,
+          r = rows[id],
+          a = r.values.final,
+          v = display.value;
+        const order = {
+          plain: ["blank", "before", "final"],
+          direct: ["before", "simple", "final"],
+          first: ["before", "after", "final"],
+          cover: ["blank", "verified", "final"],
+          reference: ["before", "final", "reference"],
+          audit: ["before", "audit", "reference"],
+        };
+        $("panels").replaceChildren(...order[v].map((s) => panel(r, s)));
+        const title = {
+          219: "Lower right corner under the tree",
+          208: "Short eave beside the driveway",
+          231: "Opposite errors on two roof levels",
+          H22b: "Green ground beside a porch",
+          H23b: "Partly obscured corner",
+        }[id];
+        $("heading").textContent = title ? id + " · " + title : r.title;
+        $("badge").textContent = controls(r)
+          ? "Unchanged control"
+          : a.maxM <= 0.35
+            ? a.changed
+              ? "Recovered"
+              : "Within 35 cm"
+            : a.changed
+              ? "Partial recovery"
+              : "Unchanged · review";
+        $("badge").className = a.maxM <= 0.35 ? "" : "wait";
+        const why = {
+          span: "The proposed outlines have incompatible dimensions.",
+          shape: "The proposed corners could not match the whole outline.",
+          "no attempt":
+            "No pair of supporting eaves produced a usable proposal.",
+        };
+        const info = {
+          both: "There is a protrusion on one side and a missing extent on another.",
+          inward: "The current outline already extends past the reference.",
+          outward: "The current outline falls short of the reference.",
+          internal: "Check the return or an internal edge.",
+        };
+        $("detail").textContent =
+          notes[id] ||
+          (controls(r)
+            ? "The original control is the reference. Agreement here measures whether the model left it alone."
+            : a.maxM <= 0.35
+              ? "The original outline meets the 35 cm tolerance."
+              : [why[r.target], info[r.check.move]].filter(Boolean).join(" "));
+        $("extra").textContent = [
+          edits(r)
+            ? "Compared with the saved human edit."
+            : controls(r)
+              ? ""
+              : "Compared with an earlier AI reading.",
+          v === "audit"
+            ? "This alternative was identified using the answer after scoring. It earns no recovery credit."
+            : "",
+          toggle("hide")
+            ? "All lines hidden."
+            : [
+                toggle("peers")
+                  ? "Blue dashes show nearby mapped roofs in view." +
+                    (r.clearance != null
+                      ? " The new area stays at least " +
+                        m(r.clearance) +
+                        " clear."
+                      : "")
+                  : "",
+                toggle("ref") ? "Yellow dashes show the reference." : "",
+                toggle("other")
+                  ? "Purple dashes show an alternative AI reading."
+                  : "",
+              ].join(" "),
+        ]
+          .filter(Boolean)
+          .join(" ");
+      }
+      for (const [name, keep] of [
+        ["27 target roofs", targets],
+        ["56 human edits", edits],
+        ["134 controls", controls],
+      ]) {
+        const selected = Object.values(rows).filter(keep);
+        const stages = ["before", "final"].map((k) =>
+          selected.map((r) => r.values[k]),
+        );
+        const sum = (v, k) => v.reduce((s, z) => s + z[k], 0);
+        const pair = (fn) => stages.map(fn).join(" → ");
+        const tr = document.createElement("tr");
+        for (const label of [
+          name,
+          pair((a) => a.filter((z) => z.maxM > 0.35).length),
+          pair((a) => sum(a, "falseAdd")),
+          pair((a) => percent(sum(a, "iou") / a.length)),
+          pair((a) => sq(sum(a, "missing"))),
+        ]) {
+          const cell = document.createElement("td");
+          cell.textContent = label;
+          tr.append(cell);
+        }
+        $("summary").append(tr);
+      }
+      group.onchange = () => fill(list.value);
+      list.onchange = change;
+      for (const [id, step] of [
+        ["back", -1],
+        ["next", 1],
+      ])
+        $(id).onclick = () => {
+          list.selectedIndex =
+            (list.selectedIndex + list.options.length + step) %
+            list.options.length;
+          change();
+        };
+      for (const id of ["hide", "ref", "other", "peers"])
+        $(id).onclick = () => {
+          $(id).setAttribute("aria-pressed", String(!toggle(id)));
+          draw();
+        };
+      display.onchange = scale.onchange = draw;
+      fill(location.hash.slice(1) || "219");
+    </script>
+  </body>
+</html>

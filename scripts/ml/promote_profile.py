@@ -189,7 +189,8 @@ def non_roof_bytes(scene):
 # ----------------------------------------------------------------------------- profile identity
 
 def fit_kwargs(optical_guidance):
-    return {'optical_guidance': bool(optical_guidance)}
+    # This promotion owns the 3D fitter fields. Preserve independently versioned line drawings.
+    return {'optical_guidance': bool(optical_guidance), 'include_fold_drawings': False}
 
 
 def fitter_analysis(optical_guidance=False):

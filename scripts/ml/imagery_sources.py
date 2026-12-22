@@ -42,6 +42,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import quote
 
 import cv2
 import numpy as np
@@ -183,6 +184,33 @@ PROVIDERS: dict[str, Provider] = {p.name: p for p in (
              notes='Different capture and ortho from the saved Google grid: at 27 Cambridge the z19 image sits 6.7 saved px '
                    '(1.6 m) off and only 40 of 121 windows register (hold-out 0.80 px); measured edge 0.41 m (z19), '
                    '0.24 m (z20).'),
+    Provider('apple', 'Apple Maps satellite (sat-cdn.apple-mapkit.com, MapKit style 7)', 'key-required',
+             'https://sat-cdn.apple-mapkit.com/tile?style=7&size=1&scale=1&z={z}&x={x}&y={y}&v={release}&accessKey={secret}',
+             22,
+             '256 px tiles at size=1 (size=2 serves the same capture as 512 px resamples). Measured around '
+             '27 Cambridge Road (13 Dec 2026): z20 edge 10-90 % 0.24 m and smallest resolvable bar 0.13 m; '
+             'z21 edge 0.19 m, bar 0.097 m, top-octave ratio 0.11; z22 bar 0.09 m. About Google sharpness at '
+             'the same nominal zoom but with softer edges (Google z20 edge 0.17 m, z21 edge 0.12 m), so not a '
+             'resolution gain here; the value is a different capture. Tile version v=10491 when measured',
+             'not exposed by the tile service (no capture date, provider credit or epoch in the headers; '
+             'ETag and Cache-Control max-age=2592000 only). Almost certainly more recent than the Google '
+             'mosaic at 27 Cambridge Road: the solar array on the L-shaped terracotta roof there is present '
+             'in Apple and absent from both dated Google epochs at that point (z21 2023-10-18 and z20 '
+             '2025-12-12, epoch 367), so the Apple capture postdates 2025-12-12 unless panels were removed; '
+             'the new estate by the north-east quarry is likewise built out in Apple where Google shows bare lots)',
+             'Apple MapKit terms cover the web client; bulk tile extraction is outside them, so Apple tiles '
+             'here are an internal review archive only (scripts/ml/apple_tiles.py, like the Google mt1 archive). '
+             'Manifests store the accessKey redacted as ${APPLE_MAPS_ACCESS_KEY}',
+             'no charge as scraped (short-lived accessKey from the public Apple Maps web client via '
+             'scripts/apple-session.mjs); a licensed MapKit JS deployment needs your own Apple ID key',
+             key_env='APPLE_MAPS_ACCESS_KEY', recommended_zoom=21,
+             how_to_get='Run node scripts/apple-session.mjs (system Chrome + puppeteer-core) and export '
+                        'APPLE_MAPS_ACCESS_KEY=<accessKey> and APPLE_TILE_V=<v> from its JSON, or leave both '
+                        'unset and the cache scrapes a fresh session itself (scripts/ml/imagery.py).',
+             notes='The template fills {release} with the tile version v and {secret} with the (quoted) '
+                   'accessKey; the CDN answers 400 without v and 403 with an expired key (the cache then '
+                   'refreshes the session once). Archived with scripts/ml/apple_tiles.py '
+                   '(task imagery:apple-archive) into the same satellite/<z>/<x>/<y>.jpg XYZ layout as Google.'),
     Provider('esri-wayback', 'Esri World Imagery Wayback (archived releases)', 'free-endpoint',
              'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{release}/{z}/{y}/{x}',
              20, 'satellite only here: 0.30-0.50 m sources (WV02, WV03, GE01, Vantor LG05/LG06); z20 releases are '
@@ -311,9 +339,19 @@ class TileCache:
     def __init__(self, provider, root=Path('.'), *, offline=False, session=None, release=None, workers=6,
                  timeout=20., retries=2):
         self.provider = provider if isinstance(provider, Provider) else PROVIDERS[provider]
-        if self.provider.template and '{release}' in self.provider.template and not release:
+        if self.provider.template and '{release}' in self.provider.template and not release \
+                and self.provider.name != 'apple':
             raise ValueError(f'{self.provider.name} needs a release id')
-        if not offline:
+        # Apple sessions are scraped on demand (scripts/apple-session.mjs) and
+        # refreshed on a 403, so no env key is required up front; the env vars
+        # APPLE_MAPS_ACCESS_KEY / APPLE_TILE_V remain an override. The scraped
+        # accessKey lives only in this cache object's memory, never a manifest.
+        self._apple_sessions = None
+        self._apple_tile_v = None  # last tile version seen, for redacted manifest URLs
+        if self.provider.name == 'apple':
+            from .imagery import AppleSessionCache
+            self._apple_sessions = AppleSessionCache()
+        elif not offline:
             self.provider.require_access()
         self.root = Path(root)
         self.release = str(release) if release else None
@@ -381,8 +419,17 @@ class TileCache:
             else:
                 image = _decode(data)
                 if not record:
+                    url_release = self._apple_tile_v or self.release
+                    if self.provider.name == 'apple':
+                        if self._apple_tile_v is None and not self.offline:
+                            try:
+                                self._apple_tile_v = self._apple_sessions.get().tile_v
+                            except Exception:
+                                pass
+                        url_release = self._apple_tile_v or '${APPLE_TILE_V}'
                     record = {'sha256': digest, 'bytes': len(data), 'status': 'ok', 'http_status': None,
-                              'content_type': None, 'fetched_at': None, 'url': self.provider.url(z, x, y, self.release, redact=True)
+                              'content_type': None, 'fetched_at': None, 'url': self.provider.url(
+                                  z, x, y, url_release, redact=True)
                               if self.provider.template else None,
                               'source': 'adopted: already in the cache (imagery.ImageryFetcher layout), hashed on first use',
                               'adopted_at': _now()}
@@ -405,8 +452,18 @@ class TileCache:
 
     def _fetch(self, z, x, y):
         key, path = f'{x}_{y}', self.tile_path(z, x, y)
-        url = self.provider.url(z, x, y, self.release)
-        redacted = self.provider.url(z, x, y, self.release, redact=True)
+        apple_refreshed = False
+        if self._apple_sessions is not None:
+            # {release} is the tile version and {secret} the quoted accessKey;
+            # both come from the live session, refreshed on a 403 below.
+            session = self._apple_sessions.get()
+            self._apple_tile_v = session.tile_v
+            url = self.provider.template.format(z=z, x=x, y=y, release=quote(session.tile_v, safe=''),
+                                                secret=quote(session.access_key, safe=''))
+            redacted = self.provider.url(z, x, y, session.tile_v, redact=True)
+        else:
+            url = self.provider.url(z, x, y, self.release)
+            redacted = self.provider.url(z, x, y, self.release, redact=True)
         session = self.session or requests
         error = None
         for attempt in range(self.retries+1):
@@ -425,6 +482,15 @@ class TileCache:
                 self._count('missing')
                 return None
             if status != 200:
+                if status == 403 and self._apple_sessions is not None and not apple_refreshed:
+                    apple_refreshed = True
+                    self._apple_sessions.get(force=True)
+                    refreshed = self._apple_sessions.get()
+                    self._apple_tile_v = refreshed.tile_v
+                    redacted = self.provider.url(z, x, y, refreshed.tile_v, redact=True)
+                    url = self.provider.template.format(z=z, x=x, y=y, release=quote(refreshed.tile_v, safe=''),
+                                                        secret=quote(refreshed.access_key, safe=''))
+                    continue
                 error = f'HTTP {status}'
                 time.sleep(.5*(attempt+1))
                 continue

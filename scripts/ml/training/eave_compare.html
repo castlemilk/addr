@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roof edges · Paired photo review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ef;color:#15352e;font:15px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:1270px;padding:24px}header,nav,.bar,.meta,footer,aside{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1,h2,p,figure{margin:0}h1{font-size:30px;letter-spacing:-1px}h2{font-size:22px;letter-spacing:-.6px}
+header,.bar{justify-content:space-between}header{padding-bottom:12px}small,#page{color:#49665e;font-size:13px}
+nav{margin:14px 0 18px}button,select,label{font:inherit;color:inherit}button,select{border:1px solid #b6c9bf;background:#fff;padding:9px 12px;border-radius:7px;cursor:pointer;min-width:0}
+button:hover{background:#ebf4ec}select{max-width:100%;text-overflow:ellipsis}#case{flex:1;min-width:240px}#next{color:white;background:#125746}
+article{border:1px solid #d3ded5;border-radius:15px;padding:18px;background:#fff}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+figure{border:1px solid #d6dfd9;border-radius:9px;overflow:hidden;background:#fbfcf9}
+figcaption,.measure{padding:10px 12px;display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
+figcaption{font-weight:640}.measure{font-size:14px}.measure b{font-size:16px}
+svg{width:100%;aspect-ratio:1;display:block;background:#e7ebe3}
+.tag{padding:5px 11px;border-radius:30px;font-size:13px;background:#e7f3ea;color:#075642;font-weight:650}.warn{background:#fff0d7;color:#7d4100}
+aside{gap:24px;font-size:14px;margin:12px 0 0}input{accent-color:#12614f;vertical-align:middle}label{cursor:pointer}a{color:#125746}
+p+p{margin-top:8px}#scope{color:#8f4100;font-weight:650}.meta{gap:8px}
+footer{font-size:13px;color:#4e655f;margin:14px 0 0;justify-content:space-between}#bad{padding:50px 0;color:#802d12}
+#note{max-width:92ch}.key{display:inline-block;vertical-align:middle;width:20px;border-top:3px solid var(--ink);margin-right:6px}
+@media(max-width:790px){.grid{grid-template-columns:1fr}main,article{padding:12px}nav,aside{gap:7px}h1{font-size:24px}h2{font-size:19px}#case{flex-basis:100%}select{width:100%}#page{margin-left:auto}aside{justify-content:space-between}}
+</style>
+<main>
+<header><h1>Roof edge review</h1><span class="tag warn">Review only · No saved changes</span></header>
+<p>Compare each proposal with the same aerial. A held suggestion leaves the submitted outline in place.</p>
+<nav><select id="filter" aria-label="Filter by outcome"><option value="">All outcomes</option></select>
+<select id="case" aria-label="Roof"></select><button id="prev">← Previous</button><button id="next">Next →</button><span id="page"></span></nav>
+<article>
+<div class="bar"><h2 id="heading"></h2><span class="tag" id="tag"></span></div>
+<div id="bad" role="alert" hidden></div>
+<div class="grid" id="grid"></div>
+<p id="scope" hidden></p><p id="note"></p>
+<footer><span id="kind"></span><span>SWISSIMAGE © swisstopo · Largest gap measured in metres</span></footer>
+</article>
+<aside>
+<label><input type="checkbox" id="trace"> Show visual reference</label>
+<label><input type="checkbox" id="source"> Show submitted outline on first view</label>
+<label><input type="checkbox" id="wide"> Wider crop</label>
+</aside>
+<footer><span>Overlap is intersection over union against an AI trace. The visual reference is an estimate. Unresolved views have no score.</span><a href="confirm/audit.json">Paired audit</a></footer>
+</main>
+<script>
+const rows=/*CARDS*/;
+const el=id=>document.getElementById(id);
+const groups={confirm:'Second batch',first:'First batch',stress:'Earlier warnings',archive:'Archive',control:'Intact trace test',check:'Previously accepted',mapped:'Archive check'};
+const tags=[...new Set(rows.map(r=>r.tag))];
+for(const tag of tags)el('filter').add(new Option(tag+' ('+rows.filter(r=>r.tag===tag).length+')',tag));
+const choices=el('case');
+function list(key){
+  choices.replaceChildren();
+  for(const r of rows)if(!el('filter').value||r.tag===el('filter').value)
+    choices.add(new Option([groups[r.group],r.site,r.group==='mapped'?r.code+' / '+r.name:r.name,r.tag].join(' · '),r.key));
+  if([...choices.options].some(o=>o.value===key))choices.value=key;
+  show();
+}
+function show(){
+  const r=rows.find(r=>r.key===choices.value), grid=el('grid');
+  grid.replaceChildren();el('bad').hidden=true;
+  if(!r){el('bad').hidden=false;el('bad').textContent='No matching roofs.';return}
+  if(location.hash!=='#'+r.key)location.hash=r.key;
+  el('page').textContent=(choices.selectedIndex+1)+' of '+choices.length;
+  el('heading').textContent=[r.site,r.code,r.name===r.code?'':r.name].filter(Boolean).join(' · ');
+  el('tag').textContent=r.tag;el('tag').classList.toggle('warn',!['Trial closer','Correction retained','No change'].includes(r.tag));
+  const extent=r.rings.flat().concat(r.trace);
+  const bounds=[0,1].map(i=>[Math.min(...extent.map(p=>p[i])),Math.max(...extent.map(p=>p[i]))]);
+  const size=el('wide').checked?Math.max(r.w,r.h):Math.min(Math.max(r.w,r.h),Math.max(...bounds.map(a=>a[1]-a[0]))*1.32);
+  const view=bounds.map(([a,b],i)=>{const span=[r.w,r.h][i];return span<=size?(span-size-1)/2:Math.max(-.5,Math.min(span-size-.5,(a+b-size)/2))}).concat(size,size).join(' ');
+  const colours=['#ffdf6d','#ff9255','#22ffda'];
+  function line(p,stroke,dash=''){
+    return '<polygon points="'+p.join(' ')+'" stroke="#172f2c" stroke-opacity=".65" stroke-width="3.5" '+dash+' vector-effect="non-scaling-stroke" fill="none"/><polygon points="'+p.join(' ')+'" fill="none" vector-effect="non-scaling-stroke" stroke="'+stroke+'" stroke-width="2" '+dash+'/>';
+  }
+  const labels=['Original aerial','Earlier suggestion','Trial suggestion'];
+  if(el('source').checked)labels[0]='Submitted outline';
+  if(r.group==='control'&&el('source').checked)labels[0]='Intact trace';
+  const dispute=['existing overlap','new overlap'].includes(r.conflict.status);
+  const highlight=dispute?r.conflict.rings.map(rings=>'<path d="'+rings.map(p=>'M'+p.join(' L')+' Z').join(' ')+'" fill-rule="evenodd" fill="#ff8150" fill-opacity=".35" stroke="#ff7140" stroke-width="1" vector-effect="non-scaling-stroke"/>').join(''):'';
+  for(let i=0;i<3;i++){
+    const fig=document.createElement('figure'),m=r.metrics[i];
+    const status=i?({offset:'Shift',edge_fit:'One edge',supported:'Kept'}[r.modes[i-1]]||'Held'):'';
+    const draw=i||el('source').checked;
+    const ref=el('trace').checked&&r.trace.length?line(r.trace,'#ff96ec','stroke-dasharray="6 4"'):'';
+    const score=m?'<b>'+ (m.iou*100).toFixed(1)+'% overlap</b><span>'+m.maxM.toFixed(2)+' m gap</span>':'No reliable visual score';
+    fig.innerHTML='<figcaption><span>'+(draw?'<i class="key" style="--ink:'+colours[i]+'"></i>':'')+labels[i]+'</span><small>'+status+'</small></figcaption>'+
+      '<svg role="img" aria-label="'+labels[i]+'" viewBox="'+view+'"><image x="-0.5" y="-0.5" width="'+r.w+'" height="'+r.h+'"/>'+(i===2?highlight:'')+(draw?line(r.rings[i],colours[i]):'')+ref+'</svg>'+
+      '<div class="measure">'+(i||draw?score:'SWISSIMAGE · Unmodified photo')+'</div>';
+    grid.append(fig);
+    const pic=fig.querySelector('image');
+    const photo=new Image();
+    const fail=()=>{if(!fig.isConnected)return;grid.replaceChildren();el('bad').textContent='Original photo unavailable or wrong size. Open this review from the workspace with its local image archive.';el('bad').hidden=false};
+    pic.onerror=photo.onerror=fail;
+    fig.querySelector('svg').style.visibility='hidden';
+    photo.onload=()=>{
+      if(!fig.isConnected)return;
+      if(photo.naturalWidth!==r.w||photo.naturalHeight!==r.h)return fail();
+      pic.onload=()=>{fig.querySelector('svg').style.visibility='visible'};
+      pic.setAttribute('href',r.src);
+    };
+    photo.src=r.src;
+  }
+  const scope=r.scope.scopeReview;
+  el('scope').hidden=!scope&&!dispute;
+  el('scope').textContent=[
+    r.conflict.linked?.length?'Several outlines fall inside map record '+r.conflict.linked.map(u=>u.slice(3,11)).join(', ')+'. Review them together and preserve the unit boundaries.':'',
+    scope?'The visual trace spans '+r.scope.otherM2.toFixed(2)+' m² on adjoining records beyond the submitted outline. Check which roof is being measured.':'',
+    dispute?'Orange marks overlap with another mapped record. The submitted outline already overlapped by '+r.conflict.before.toFixed(2)+' m². The trial adds '+r.conflict.added.toFixed(2)+' m². Check roof levels before changing a boundary.':''
+  ].filter(Boolean).join(' ');
+  el('note').textContent=r.note||(r.group==='check'?'An earlier check accepted this outline. Inspect the proposed cut against the unmarked eave before using it.':'No independent trace. Check the visible corners against the submitted outline and inspect each roof level.');
+  el('kind').textContent=[groups[r.group],r.confidence?r.confidence+' confidence':'',r.reason,el('trace').checked&&r.trace.length?'Pink dashes show the visual reference':''].filter(Boolean).join(' · ');
+}
+el('filter').onchange=()=>list(choices.value);
+for(const key of ['case','wide','trace','source'])el(key).onchange=show;
+function move(i){choices.selectedIndex=(choices.selectedIndex+i+choices.length)%choices.length;show()}
+el('next').onclick=()=>move(1);el('prev').onclick=()=>move(-1);
+onhashchange=()=>{if(location.hash.slice(1)!==choices.value){el('filter').value='';list(location.hash.slice(1))}};
+list(location.hash.slice(1));
+</script>
+</html>

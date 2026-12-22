@@ -265,6 +265,7 @@ def review_references(root=Path('.'), pngs=None, skipped=None, cache=None):
             continue
         verified = scene.get('model_signature') == review.get('model_signature')
         model_by_id = {o.get('id'): o for o in model_objects if isinstance(o, dict)}
+        source_sha = hashlib.sha256(raw).hexdigest()
         for obj in objects:
             if not isinstance(obj, dict):
                 skipped['review_object_not_dict'] += 1
@@ -282,7 +283,7 @@ def review_references(root=Path('.'), pngs=None, skipped=None, cache=None):
             try:
                 rows.append(object_reference(
                     scene_id, scene, obj, tier=tier, provenance=provenance, pngs=pngs, independent=independent,
-                    source_sha256=hashlib.sha256(raw).hexdigest(), updated_at=review.get('updated_at'),
+                    source_sha256=source_sha, updated_at=review.get('updated_at'),
                     extra={'frame_signature_matches_review': verified}))
             except SKIPPABLE:
                 skipped['review_invalid_geometry'] += 1

@@ -182,13 +182,14 @@ def index_addresses(
         known = [pid] if active and pid in props.surface_of else []
         count = counts[xy] if active else 0
         hits = sorted(footprints[int(i)] for i in ftree.query(point, predicate="covered_by"))
+        in_tile = read_area.covers(point)
         status, _, size = reg.assess_properties(
             props,
             links,
             known,
             point,
             count,
-            read_area.covers(point),
+            in_tile,
             hits,
             read_area,
             covered=props.coverage["VIC"].covers(point),
@@ -214,7 +215,7 @@ def index_addresses(
                 reg.pack(known),
                 reg.pack(hits),
                 size,
-                int(read_area.covers(point)),
+                int(reg.footprint_coverage(props, known, in_tile, read_area)),
             ),
         )
         db.execute(

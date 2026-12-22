@@ -16,7 +16,13 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 from shapely.geometry import Polygon
 
-from ..scene_polygon_feedback import _inspection_layout, _outline, _render, _render_inspection
+from ..scene_polygon_feedback import (
+    _inspection_layout,
+    _outline,
+    _render,
+    _render_inspection,
+    boundary_inspection_layout,
+)
 
 SCOPE = 'Offline harness case: applying records this outline for the case only; no scene or CMS is changed.'
 DECISIONS = ('keep', 'reject', 'relabel')
@@ -115,7 +121,8 @@ class CaseTools:
         source = (preview['proposed_outline_pixels'] if preview else self.case['proposed_outline_pixels']
                   if outline_role == 'proposed' else binding['outline_pixels'])
         outline, _ = self._check(source)
-        render = _inspection_layout(outline, edge_index)
+        image = self.image() if binding['object_kind'] == 'building' else None
+        render, eaves = boundary_inspection_layout(outline, edge_index, image)
         render['outline_role'] = 'proposed' if preview or outline_role == 'proposed' else 'current'
         rings = [{'ring': 'outer' if i == 0 else 'hole', 'hole_index': None if i == 0 else i - 1,
                   'vertices': [{'index': j, 'source_pixels': p} for j, p in enumerate(ring)],
@@ -124,13 +131,13 @@ class CaseTools:
                  for i, ring in enumerate([outline['ring'], *outline['holes']])]
         content = {'binding': binding, 'outline_pixels': outline, 'outline_role': render['outline_role'],
                    'preview_id': preview_id, 'coordinate_space': 'source_image_pixels', 'axes': ['right', 'down'],
-                   'rings': rings, 'source_frame': self.frame, 'render': render, 'scope': SCOPE}
+                   'rings': rings, 'source_frame': self.frame, 'render': render, **eaves, 'scope': SCOPE}
         inspection_id = _hash(content)
         folder = self.run/'inspections'/inspection_id
         card = folder/'card.png'
         if not card.is_file():
             folder.mkdir(parents=True, exist_ok=True)
-            _render_inspection(self.image(), outline, render, card)
+            _render_inspection(image if image is not None else self.image(), outline, render, card)
             (folder/'manifest.json').write_bytes(_bytes({'inspection_id': inspection_id, 'content': content}))
         return {'inspection_id': inspection_id, **content, 'paths': {'card': str(card)}}
 

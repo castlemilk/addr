@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Garage and lower roof comparisons</title>
+<style>
+:root{color:#183434;background:#f6f6f0;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body{margin:0 auto;padding:22px 14px;max-width:1270px}h1,h2,p{margin:0}h1{font-size:34px;letter-spacing:-1px}h2{font-size:21px;letter-spacing:-.4px}p{max-width:89ch;margin-top:6px}
+nav,header,footer,.label,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px}nav{padding:16px 0}button,select,a{font:inherit;color:inherit}button,select{border:1px solid #bac9c6;border-radius:7px;background:white;padding:6px 12px;cursor:pointer}button[aria-pressed=true]{background:#0c5252;color:white}nav a{margin-left:auto}
+article{padding:16px;border:1px solid #ccd9d1;background:white;border-radius:13px;margin:0 0 20px;scroll-margin-top:10px}article[hidden]{display:none}header,footer,.label{justify-content:space-between}.tag{font-size:13px;color:#155644;background:#e4f1e8;border-radius:14px;padding:4px 10px;font-weight:650}.bad{color:#953420;background:#ffede6}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}section{overflow:hidden;border:1px solid #d4ddd5;border-radius:8px;background:#f6f8f4}.label{padding:8px 11px;font-size:14px;font-weight:650}.map{position:relative;aspect-ratio:1;overflow:hidden;background:#e5e8df}
+svg{width:100%;height:100%;display:block}polygon{fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke:var(--line);stroke-width:2}polygon.halo{stroke:#0d1428;stroke-width:3.6;opacity:.9}.ref polygon{stroke-dasharray:6 5}.ref,.bare .shape{display:none}.survey .ref{display:inline}.legend{gap:18px;font-size:13px}.legend span:before{content:"";display:inline-block;width:20px;height:3px;background:var(--line);box-shadow:0 0 0 1px #26343544;vertical-align:middle;margin-right:6px}.foot{font-size:13px;color:#405c59}.note{font-size:15px;max-width:none}.missing{position:absolute;inset:35% 12%}.missing[hidden]{display:none}.measures{font-size:14px;margin:7px 0;display:flex;gap:24px;flex-wrap:wrap}
+@media(max-width:780px){body{padding:10px}article{padding:10px}.grid{grid-template-columns:1fr}h1{font-size:28px}h2{font-size:19px}nav a{margin-left:0}.measures{gap:7px}.label{font-size:15px}.legend{gap:9px}}
+</style>
+<h1>Where the garage meets the house</h1>
+<p>On 36 withheld sections the new suggestions recover four, up from three. On 865 complete buildings they add five wrong attachments, up from three. Automatic outlines are unchanged.</p>
+<p class="foot">Compare all changed suggestions with the survey. Shadow checks and follow-ups are separate experiments and excluded from the scores. Percentages show whole-footprint overlap.</p>
+<nav><select aria-label="Filter examples"><option value="">All examples</option><option>Fresh roofs</option><option>Skipped sections</option><option>Earlier tests</option><option>False additions</option><option>Shadow check</option><option>Follow-up</option></select>
+<button id="survey" aria-pressed="false">Show survey</button><button id="bare" aria-pressed="false">Hide model lines</button>
+<span id="count"></span><a href="scores.csv">Scores by building</a></nav>
+<main></main>
+<script>
+const all=__CASES__;
+const notes={
+  "1C92E41D": [
+    "The rectangular garage",
+    "The proposal follows the garage but stops short of the curved cover. It recovers less than 65% of the missing section. The next comparison shows a separate fit made after inspection."
+  ],
+  "1C92E41D-detail": [
+    "Curved cover beside the garage",
+    "The aerial and heights support a further 14.78 m². The remaining gap is 8.15 m². This follow-up is excluded from the locked scores."
+  ],
+  "E6AAB4D5-C": [
+    "Driveway kept outside",
+    "Heights show a raised rectangle. The survey excludes it from this building. The new model withholds the combined footprint."
+  ],
+  "F9EBB018": [
+    "A step across the shadow",
+    "The suggestion recovers most of the section. The short projecting corner adds excess area. Compare the straight eave below."
+  ],
+  "F9EBB018-detail": [
+    "Straightening the eave",
+    "The alternative removes 6.78 m² outside the survey and preserves all the roof area recovered by the stepped proposal. This is a separate edge check."
+  ],
+  "54907270-C": [
+    "A false attachment",
+    "The survey stops at the existing footprint. The extra surface looks plausible in the aerial, but the evidence for a join is insufficient."
+  ],
+  "922CFEE4-C": [
+    "A false attachment",
+    "A broad area alongside the building passed both checks. The survey places it outside the footprint. This would be the larger of the two new false additions."
+  ],
+  "52DF57F0": [
+    "A lost lower section",
+    "The new check rejected the earlier proposal even though the leading shape is the same. This counts as a new miss."
+  ],
+  "52DF57F0-detail": [
+    "Reinstating the previous proposal",
+    "Retaining a near-identical prior fit helps here. The same rule brings back a false addition at 6C3A5744."
+  ],
+  "6C3A5744-C-detail": [
+    "When retaining the previous fit fails",
+    "The new check was right to reject this proposal. Agreement between two fits alone would restore a false attachment."
+  ],
+  "3ED03C48": [
+    "Short return recovered",
+    "The proposed lower roof stops short of the main corners. Switch on the survey to check both ends."
+  ]
+};
+const color=['#ff9569','#42ffe6','#fff077'],pct=x=>(100*x).toFixed(2)+'%',area=x=>Math.max(x,0).toFixed(2);
+function poly(q,c,cls){const pts=q.map(p=>p.join(',')).join(' ');return '<g class="'+cls+'" style="--line:'+c+'"><polygon class="halo" points="'+pts+'"/><polygon points="'+pts+'"/></g>'}
+function panel(r,i,title,metric){
+ const [w,h]=r.size, all=[...r.ref,...r.base,...r.outline],x=all.map(t=>t[0]),y=all.map(t=>t[1]),dx=Math.max(...x)-Math.min(...x),dy=Math.max(...y)-Math.min(...y);
+ const side=Math.min(Math.max(dx,dy)*1.35+24,w,h), left=Math.max(0,Math.min(w-side,Math.min(...x)+(dx-side)/2)),top=Math.max(0,Math.min(h-side,Math.min(...y)+(dy-side)/2));
+ return '<section><div class="label">'+title+'<span>'+(metric?pct(metric.iou):i?'':'SWISSIMAGE')+'</span></div><div class="map"><svg aria-label="'+title+'" viewBox="'+[left,top,side,side].join(' ')+'"><image width="'+w+'" height="'+h+'" href="'+r.path+'" onerror="this.closest(\'.map\').querySelector(\'.missing\').hidden=false"/>'+(i?poly(i===1?r.base:r.outline,color[i-1],'shape')+poly(r.ref,color[2],'ref'):'')+'</svg><div class="missing" hidden>Original image unavailable. Open this file from the project with the local photo archive.</div></div></section>'
+}
+const main=document.querySelector('main'),choose=document.querySelector('select');
+for(const r of all){
+ const article=document.createElement('article'),bad=r.after.false,id=r.id.replace('-detail',''),note=notes[r.id]||[bad?'Survey disagreement':r.after.recovered?'Lower roof section':r.kind==='intact'?'Attachment withheld':'Section still missed',''];
+ const first=r.label==='Shadow check'?'Stepped proposal':r.label==='Follow-up'?(r.source==='Retain prior'?'New shortlist':'Initial candidate'):'Earlier shortlist';
+ const second=r.label==='Follow-up'?(r.source==='Retain prior'?'Prior retained':'Extended candidate'):r.label==='Shadow check'?'Straight eave':'New shortlist';
+ const stats=r.before?'<div class="measures"><span>Missing <b>'+area(r.before.missingM2)+' → '+area(r.after.missingM2)+' m²</b></span><span>Outside survey <b>'+area(r.before.excessM2)+' → '+area(r.after.excessM2)+' m²</b></span></div>':'';
+ article.id=r.id;article.dataset.tag=r.label;article.dataset.bad=bad?'yes':'no';
+ article.innerHTML='<header><h2>'+id+' · '+note[0]+'</h2><span class="tag '+(bad||r.after.iou<r.before.iou?'bad':'')+'">'+r.label+(bad?' · False addition':r.kind==='intact'?' · Kept separate':r.after.recovered?' · Recovered':' · Missed')+'</span></header><div class="grid">'+panel(r,0,'Original aerial')+panel(r,1,first,r.before)+panel(r,2,second,r.after)+'</div><footer><div class="legend"><span style="--line:'+color[0]+'">Before</span><span style="--line:'+color[1]+'">After</span><span style="--line:'+color[2]+'">Survey</span></div><span class="foot">© swisstopo · '+(r.tile||'Calibration site')+' · '+r.source+'</span></footer>'+stats+(note[1]?'<p class="note">'+note[1]+'</p>':'');
+ main.append(article)
+}
+choose.onchange=()=>{let n=0;for(const e of main.children){e.hidden=choose.value==='False additions'?e.dataset.bad==='no':!!choose.value&&e.dataset.tag!==choose.value;if(!e.hidden)n++}document.querySelector('#count').textContent=n+' comparisons'};
+choose.onchange();
+if(!all.length)main.textContent='No changed outlines in this set.';
+for(const id of ['survey','bare'])document.getElementById(id).onclick=function(){const on=main.classList.toggle(id);this.setAttribute('aria-pressed',on);this.innerText=id==='survey'?(on?'Hide survey':'Show survey'):(on?'Show model lines':'Hide model lines')};
+</script></html>

@@ -15,6 +15,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 from shapely.geometry import Polygon
 
+from .roof_eave_junctions import eave_junctions
 from .scene_line_feedback import (
     load_object_feedback,
     load_roof_line_feedback,
@@ -155,12 +156,12 @@ def _protection(obj):
                              'automated_polygon_edit_allowed': obj.get('_automated_polygon_edit_allowed') is True}}
 
 
-def _inspection_layout(outline, edge_index):
+def _inspection_layout(outline, edge_index, *, include=()):
     ring = outline['ring']
     if edge_index is not None:
         if isinstance(edge_index, bool) or not isinstance(edge_index, int) or not 0 <= edge_index < len(ring):
             raise ValueError('Use an outer-ring edge_index from zero through vertex count minus one.')
-        points = [ring[index % len(ring)] for index in range(edge_index-1, edge_index+3)]
+        points = [ring[index % len(ring)] for index in range(edge_index-1, edge_index+3)] + list(include)
     else:
         points = ring
     left, top = min(p[0] for p in points), min(p[1] for p in points)
@@ -186,6 +187,17 @@ def _inspection_layout(outline, edge_index):
             'grid': {'coordinate_space': 'source_image_pixels', 'spacing_pixels': step, 'x': grid_x, 'y': grid_y},
             'selected_outer_edge_index': edge_index,
             'resolution_note': 'Original RGB only. Display magnification adds no source detail; black is outside the source image.'}
+
+
+def boundary_inspection_layout(outline, edge_index, roof_image=None):
+    if roof_image is None:
+        return _inspection_layout(outline, edge_index), {}
+    junctions = eave_junctions(roof_image, outline)
+    if edge_index is not None:
+        junctions = [j for j in junctions if j['edge_index'] == edge_index]
+    # A diagonal step can put the competing intersection outside the indexed vertices' box.
+    render = _inspection_layout(outline, edge_index, include=[j['junction_pixels'] for j in junctions])
+    return render, {'eave_junctions': junctions}
 
 
 def _render_inspection(image, outline, render, target):
@@ -241,7 +253,9 @@ def inspect_boundary(scene_id, object_id, edge_index=None, preview_id=None, *, r
     outline_role = 'proposed' if preview is not None else 'current'
     outline, _ = _outline(preview['proposed_outline_pixels'] if preview is not None else binding['outline_pixels'],
                           model['image_width'], model['image_height'])
-    render = _inspection_layout(outline, edge_index)
+    source_image = root/'data/scenes'/scene_id/f"{binding['image_sha256']}.png"
+    with Image.open(source_image) as image:
+        render, eaves = boundary_inspection_layout(outline, edge_index, image if obj['kind'] == 'building' else None)
     render['outline_role'] = outline_role
     protection = _protection(obj)
     if preview is not None and preview.get('can_apply') is not True:
@@ -256,7 +270,7 @@ def inspect_boundary(scene_id, object_id, edge_index=None, preview_id=None, *, r
                'outline_role': outline_role, 'preview_id': preview_id,
                'coordinate_space': 'source_image_pixels', 'axes': ['right', 'down'], 'rings': rings,
                'source_frame': {key: model[key] for key in ('image_width', 'image_height', 'pixel_to_meters', 'meters_to_pixel')},
-               **protection, 'render': render, 'scope': SCOPE, 'tier': 3,
+               **protection, **eaves, 'render': render, 'scope': SCOPE, 'tier': 3,
                'training_eligible': False, 'human_approval': False, 'renderer_sha256': _hash(Path(__file__).read_bytes())}
     if object_scope:
         content['object_kind'] = obj['kind']
@@ -273,7 +287,6 @@ def inspect_boundary(scene_id, object_id, edge_index=None, preview_id=None, *, r
         if saved.get('content') != content or saved.get('card_sha256') != _hash(card.read_bytes()):
             raise ValueError('Boundary inspection artifacts were altered. Request a fresh inspection.')
     else:
-        source_image = root/'data/scenes'/scene_id/f"{binding['image_sha256']}.png"
         with Image.open(source_image) as image:
             _render_inspection(image.convert('RGB'), outline, render, card)
         with manifest.open('xb') as handle:

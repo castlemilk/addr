@@ -139,6 +139,29 @@ def test_sidecar_summaries_absent_without_index(tmp_path):
     _assert_metrics(snap)
 
 
+def test_summary_keeps_repeated_detections_and_refreshes_each_scan(tmp_path):
+    root = make_root(tmp_path, sidecars=True)
+    with eyes_index.connection(root) as db:
+        detections = [
+            {'scene_id': 'tile-a', 'object_id': f'tree-{i}', 'model_signature': 'm', 'version': 'v',
+             'payload': {'kind': 'tree', 'support_tier': 'low', 'unparented': True,
+                         'plausibility_flags': ['partial', 'clipped'], 'extra': i}}
+            for i in range(640)
+        ]
+        eyes_index.replace_rows(db, 'object_quality', detections)
+        for expected in (640, 639):
+            full = eyes_index.rows(db, 'object_quality')
+            report = eyes_report.snapshot(root, persist=False)
+            assert report['object_quality'] == eyes_report.object_quality(full)
+            assert report['object_quality']['flags']['clipped']['value'] == expected
+            shadows = eyes_index.rows(db, 'shadow_bands')
+            projected = eyes_report.load_sidecars(root, ['shadow_bands'], summary_only=True)
+            roofs, _ = eyes_report.load_roofs(root)
+            assert eyes_report.shadow_v2(projected['shadow_bands'], roofs) == eyes_report.shadow_v2(shadows, roofs)
+            db.execute("DELETE FROM object_quality WHERE object_id = 'tree-0'")
+            db.commit()
+
+
 def test_sidecar_summaries_when_present(tmp_path):
     snap = eyes_report.snapshot(make_root(tmp_path, sidecars=True), persist=False)
     shadow = snap['shadow_v2']

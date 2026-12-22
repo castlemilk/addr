@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en-AU"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roof edges and shadows · Mooroolbark</title>
+<style>
+__CSS__
+main{max-width:1340px} header{gap:8px}nav{gap:8px 12px}select{width:min(348px,100%)}.row b{border-top-width:2px}
+.grid{gap:10px}#note{max-width:110ch}.desc{color:#415c59;font-size:14px;max-width:115ch}
+svg path{stroke-width:2;stroke-linejoin:round}svg .under{stroke-width:3.5;opacity:.55}
+nav label[hidden]{display:none}input{vertical-align:middle}::selection{background:#b6fadd}
+.mast{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:17px 0 14px}
+.mast div{border-left:3px solid #19826b;padding-left:12px;font-size:14px}
+.mast b{display:block;font-size:19px;letter-spacing:-.02em}
+@media(max-width:800px){.mast{grid-template-columns:1fr}.mast b{display:inline;font-size:16px;margin-right:6px}}
+</style>
+<main>
+<header><h1>Roof edges and shadows</h1><strong class="warn">Offline review · 16 December</strong></header>
+<div class="mast"><div><b>47 → 45 misses</b>Two steps improved across 56 local edits</div>
+<div><b>134 unchanged</b>No additions on edits or controls</div>
+<div><b>2 → 0 false splits</b>38 real lower roofs retained in 310 dark cases</div></div>
+<p>The stricter check held both step changes, leaving 47 misses. Compare the two drawings below.</p>
+<nav>
+<select id="pick" aria-label="Roof"></select><button id="prev">Previous</button><button id="next">Next</button>
+<label><input id="strict" type="checkbox"> Stricter check</label>
+<label><input id="overlay" type="checkbox"> Overlay reference</label>
+<label id="zoomLabel"><input id="zoom" type="checkbox"> Detail</label>
+<label id="shiftLabel"><input id="shift" type="checkbox"> Preview photo offset</label>
+<label><input id="wide" type="checkbox"> Wider aerial</label>
+<label><input id="plain" type="checkbox"> Photo only</label>
+</nav>
+<article aria-live="polite">Loading original photo…</article>
+<footer>Local scores compare complete footprints. Swiss survey scores compare upper surfaces. A miss means a boundary gap greater than 35 cm. Stress tests deliberately supply a wrong edge on the original aerial. They are separate from local controls. Imagery from Vicmap and swisstopo.</footer>
+</main>
+<script>
+const records=__DATA__;
+const el=id=>document.getElementById(id),pick=el("pick"),card=document.querySelector("article")
+for(const r of records)pick.add(new Option(r.title,r.uid))
+let current=0
+function line(rings,c,d='',shade=false){
+ return rings.map(a=>{
+   const path="M"+a.map(p=>p.join(",")).join("L")+"Z"
+   return (shade?"":'<path class="under" stroke="#0e1f28" d="'+path+'"/>')+'<path stroke="'+c+'" stroke-dasharray="'+d+'" '+(shade?'style="fill:#58ceff;fill-opacity:.22"':'')+' d="'+path+'"/>'
+ }).join("")
+}
+function show(){
+ const version=++current,r=records.find(x=>x.uid===pick.value)
+ if(!r){card.textContent="Choose a roof to view its comparison.";return}
+ el("zoomLabel").hidden=!r.zoom
+ el("shiftLabel").hidden=!r.offset
+ const shift=el("shift").checked&&r.offset, off=shift?shift.px:[0,0]
+ const im=new Image()
+ card.textContent="Loading original photo…"
+ im.onerror=()=>{if(version===current)card.innerHTML='<div id="fail">Original aerial missing or its size changed. Select another roof.</div>'}
+ im.onload=()=>{
+  if(version!==current)return
+  if(im.naturalWidth!==r.w||im.naturalHeight!==r.h){im.onerror();return}
+  const hold=el("strict").checked&&r.held, now=hold?r.old:r.now, after=hold?r.before:r.after
+  const wide=el("wide").checked, zoom=!wide&&r.zoom&&el("zoom").checked, plain=el("plain").checked
+  const include=wide?[[0,0],[r.w-1,r.h-1]]:zoom?[r.zoom.slice(0,2),r.zoom.slice(2)]:[...r.old,...r.now,...r.ref,...(r.low||[]).flat()].flat()
+  const x=include.map(p=>p[0]),y=include.map(p=>p[1]),min=Math.min,max=Math.max
+  const width=max(45,max(...x)-min(...x)+1,(max(...y)-min(...y)+1)*1.24)*(wide?1:zoom?1.84:1.28)
+  const box=[(min(...x)+max(...x)-width)/2,(min(...y)+max(...y)-width/1.24)/2,width,width/1.24].join(" ")
+  const fmt=x=>(100*x.iou).toFixed(2)+"%"
+  const dist=x=>x.maxM.toFixed(2)+" m"
+  const legend=x=>"Largest gap "+dist(x)+" &nbsp; · &nbsp; Outside "+x.extra.toFixed(2)+" m²"
+  const rgb=['#ffa475','#37ffdb','#ffe967']
+  function panel(index,name,ring,score,text){
+    const shade=r.low?line(r.low[index],"#99e5ff","5 3",true):""
+    const add=index===1&&el("overlay").checked?line(r.ref,rgb[2],"6 5"):""
+    return '<figure><figcaption>'+name+'<span>'+score+'</span></figcaption><svg role="img" aria-label="'+name+'" viewBox="'+box+'"><image x="'+(off[0]-.5)+'" y="'+(off[1]-.5)+'" width="'+r.w+'" height="'+r.h+'" href="'+encodeURI(r.src)+'"/>'+(plain?'':shade+line(ring,rgb[index])+add)+'</svg><div class="meta">'+text+'</div></figure>'
+  }
+  const left=panel(0,r.low?"Earlier upper roof":"Earlier outline",r.old,fmt(r.before),legend(r.before))
+  const mid=panel(1,hold?"Retained outline":r.low?"Revised upper roof":"Trial outline",now,fmt(after),legend(after))
+  const right=panel(2,r.reference,r.ref,"Reference","Missing area "+r.before.missing.toFixed(2)+" → "+after.missing.toFixed(2)+" m²")
+  card.innerHTML='<header><h2></h2><strong></strong></header><div class="grid">'+left+mid+right+'</div><div class="row"></div><p id="note"></p><p class="desc"></p>'
+  card.querySelector('h2').textContent=r.title
+  const tag=card.querySelector("strong")
+  tag.textContent=hold?"Held by second check":r.group==="Stress test"&&!el("strict").checked?"False cut":r.state
+  if(hold||r.held||r.group==="Stress test"||r.state.includes("Incorrect")||after.maxM>.35)tag.className="warn"
+  if(!plain)card.querySelector(".row").innerHTML='<span><b style="color:#ef8249"></b>Before</span><span><b style="color:#00a38a"></b>'+(hold?"Retained":"Trial")+'</span><span><b style="color:#dcac00"></b>'+r.reference+'</span>'+(r.low?'<span><b style="color:#3094b6;border-top-style:dashed"></b>Lower roof</span>':'')
+  el("note").textContent=(shift?"Preview only. The photo moved "+Math.hypot(...shift.m).toFixed(2)+" m by the original edge estimate. Outlines and scores stay fixed. ":"")+r.note
+  if(shift){tag.className="warn";tag.textContent="Photo offset preview"}
+  card.querySelector(".desc").textContent=[r.registration,r.blind?"Independent read · "+r.blind.confidence+" confidence. "+r.blind.note+" "+r.blind.uncertain:""].filter(Boolean).join(" ")
+ }
+ im.src=r.src
+}
+function move(n){pick.selectedIndex=(pick.selectedIndex+n+records.length)%records.length;pick.onchange()}
+el("prev").onclick=()=>move(-1)
+el("next").onclick=()=>move(1)
+function fromHash(){if(location.hash)pick.value=location.hash.slice(1);show()}
+window.onhashchange=()=>{if(pick.value!==location.hash.slice(1))fromHash()}
+pick.onchange=()=>{el("shift").checked=false;location.hash=pick.value;show()}
+for(const input of document.querySelectorAll("input"))input.onchange=()=>{if(input.checked&&input.id==="zoom")el("wide").checked=false;if(input.checked&&input.id==="wide")el("zoom").checked=false;show()}
+fromHash()
+</script>
+</html>

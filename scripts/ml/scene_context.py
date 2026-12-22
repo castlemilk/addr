@@ -27,7 +27,7 @@ PADDING = 256
 def context_image(scene, source, *, root=Path('.'), fetcher=None):
     region = scene.get('region') or {}
     provider, zoom = region.get('provider'), region.get('imagery_zoom')
-    if provider not in ('google', 'esri') or not isinstance(zoom, int) or not 0 <= zoom <= PROVIDER_MAX_ZOOM[provider]:
+    if provider not in ('google', 'esri', 'apple') or not isinstance(zoom, int) or not 0 <= zoom <= PROVIDER_MAX_ZOOM[provider]:
         raise ValueError('Surrounding imagery needs a registered map capture')
     if (scene.get('image_width'), scene.get('image_height')) != (512, 512):
         raise ValueError('Unsupported source image dimensions')

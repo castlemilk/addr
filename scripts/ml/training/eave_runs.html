@@ -1,0 +1,49 @@
+ .cover polygon{stroke-dasharray:5 4}.cover polygon:last-child{fill:#ffc64226}
+main .ref polygon{stroke-width:1.65} .foot{line-height:1.5}.measures{gap:14px}#summary strong{font-size:20px}button:focus-visible,select:focus-visible{outline:3px solid #fcaa42}nav a+a{margin-left:6px}
+</style>
+<h1>Following the lower eave</h1>
+<p>Compare the earlier footprint with the new review draft. Amber marks a cover that was kept separate. Only the solid outline counts towards overlap.</p>
+<div id="summary"><div>Langenthal and Locarno · 72 withheld<strong>77.87% → 77.96%</strong></div><div>Missed sections<strong>64 → 64</strong></div><div>False additions · 1,346 intact<strong>8 → 8</strong></div></div>
+<nav><select aria-label="Which roofs to compare"><option value="changed">6 improved drafts</option><option value="transfer">15 skipped in new towns</option><option value="earlier">2 skipped in earlier test</option><option value="all">All 23 comparisons</option></select>
+<button id="survey" aria-pressed="false">Show survey</button><button id="cover" aria-pressed="true">Earlier covers</button><button id="audit" aria-pressed="false" hidden>Show skipped outline</button>
+<a href="scores.csv">Scores</a><a href="README.md">Method</a></nav>
+<div id="status" aria-live="polite"></div><main></main>
+<footer class="foot">© swisstopo · Footprint overlap uses intersection over union. All drawings are review proposals.</footer>
+<script>
+const rows=__ROWS__,main=document.querySelector('main'),sel=document.querySelector('select'),get=id=>document.getElementById(id),on=id=>get(id).getAttribute('aria-pressed')==='true';
+const notes={
+ AE39111B:'The wall steps in, but the lower roof continues. Tracing from both walls produced the same outer edge. The new draft keeps the full run and still extends slightly past the survey.',
+ '713B01EE':'The left roof continues beyond the corner of the main building. The new end covers another 12.26 m² of surveyed roof and reduces the area outside it.',
+ E29E5D02:'The independently traced colour and height outlines overlap by 91%. Their proposed rectangle extends past the survey. Check both ends of the brown side roof.',
+ D89AE248:'The earlier cover followed only part of the rear eave. The new draft continues along the wall. The deep shadow makes the left end uncertain.',
+ '7A855159':'Two walls support the same lower roof. The draft misses part of the stepped edge under the trees. Check the far corners.',
+ '89F8B0B2':'The lower roof reaches beyond the end of the main wall. Both exposed ends have height support.'
+};
+const regions={eaveTransfer:'New towns',eaves:'First test',sidewalls:'First test',shelter:'Previous 52',covers:'Development set',veranda:'Earlier set'};
+function path(pts,c,cls=''){
+ const p=pts.map(v=>v.join(',')).join(' ');
+ return '<g class="shape '+cls+'" style="--line:'+c+'"><polygon class="halo" points="'+p+'"/><polygon points="'+p+'"/></g>';
+}
+const num=x=>x.toFixed(2),pct=a=>num(a.iou*100)+'%',after='#35f4d1',before='#ff875c',yellow='#fff572',amber='#ffba38',blue='#83c1ff';
+function card(r){
+ const audit=on('audit')&&!r.changed,a=r.before,b=audit?r.audit:r.final;
+ const [w,h]=r.size,all=[...r.ref,...a.ring,...b.ring,...r.separate.flat()],x=all.map(p=>p[0]),y=all.map(p=>p[1]);
+ const dx=Math.max(...x)-Math.min(...x),dy=Math.max(...y)-Math.min(...y),size=Math.min(Math.max(dx,dy)*1.32+24,w,h),left=Math.max(0,Math.min(w-size,Math.min(...x)+(dx-size)/2)),top=Math.max(0,Math.min(h-size,Math.min(...y)+(dy-size)/2));
+ function panel(title,score,lines){
+ return '<section><div class="label">'+title+'<span>'+score+'</span></div><div class="map"><svg role="img" aria-label="'+title+' '+r.id+'" viewBox="'+[left,top,size,size].join(' ')+'"><image width="'+w+'" height="'+h+'" href="'+r.path+'" onerror="this.closest(\'.map\').querySelector(\'.missing\').hidden=false"/>'+lines+path(r.ref,yellow,'ref')+'</svg><div hidden class="missing">Aerial unavailable. Open with the local photo archive.</div></div></section>';
+ }
+ const legend=(c,t)=>'<span style="--line:'+c+'">'+t+'</span>',extras=(on('cover')?r.separate:[]).map(q=>path(q,amber,'cover')).join('');
+ const note=r.changed?notes[r.id]:audit?'The survey was used to select this diagnostic outline. It received no credit in the test.':'The draft stayed unchanged. Use “Show skipped outline” to compare a candidate that matched the survey.';
+ return '<article id="'+r.id+'"><header><h2>'+r.id+' · '+regions[r.group]+'</h2><span class="tag '+(r.changed?'':'muted')+'">'+(r.changed?'Improved draft':audit?'Audit only':'Skipped')+'</span></header><div class="grid">'+panel('Original aerial',r.tile,'')+panel('Earlier footprint',pct(a),path(a.ring,before)+extras)+panel(audit?'Survey-selected candidate':'New draft',pct(b),path(b.ring,audit?blue:after))+'</div>'+
+ '<div class="legend">'+legend(before,'Earlier footprint')+legend(audit?blue:after,audit?'Unselected candidate':'New draft')+(extras?legend(amber,'Earlier cover'):'')+(on('survey')?legend(yellow,'Survey'):'')+'</div>'+
+ '<div class="measures"><span>Missing '+num(a.missingM2)+' → '+num(b.missingM2)+' m²</span><span>Outside survey '+num(a.excessM2)+' → '+num(b.excessM2)+' m²</span></div><p class="note">'+note+'</p></article>';
+}
+function render(){
+ const g=sel.value; get('audit').hidden=g==='changed';
+ const show=rows.filter(r=>g==='all'||(g==='changed'?r.changed:!r.changed&&((g==='transfer')===(r.group==='eaveTransfer'))));
+ main.classList.toggle('survey',on('survey'));
+ get('status').textContent=show.length?'':'No examples in this group.';
+ main.innerHTML=show.map(card).join('');
+}
+sel.onchange=render;document.querySelectorAll('button').forEach(b=>b.onclick=()=>{b.setAttribute('aria-pressed',String(!on(b.id)));render()});render();
+</script></html>

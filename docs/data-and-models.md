@@ -1,9 +1,92 @@
 # Data & model file management
 
 This repo keeps **code, docs and small manifests in git; bulk data, model
-weights and build outputs stay on disk only**. As of the 2026-10 cleanup the
-`data/` tree is ~78 GB of local pipeline state — it is produced by the
-pipeline, never by hand, and is safe to regenerate or delete.
+weights and build outputs stay on disk only**. The `data/` tree (~81 GB) is
+local pipeline state, produced by the pipeline and never by hand. It is safe to
+regenerate, but it is not cheap to regenerate, so do not delete it casually.
+
+## Public artwork and private research
+
+The [image catalogue](../deploy/images/README.md) covers the public illustrations,
+portrait sheet and scenario diagrams. A checkout includes 57 examples and fallback
+assets. Cloudflare serves all 15,359 images, including the 15,302 additional locality
+prints. The catalogue command uses an explicit list. It never walks the evidence
+directories or uploads address photos.
+
+Keep raw survey and training inputs, model weights, review bundles and generated
+per-property reports on the research volume. The [research guide](roof-model-loops/README.md)
+maps the local directories to the reproducible work and records how to resume
+from an evaluated model. Ignoring a file preserves the local copy, but does
+not provide a backup.
+
+## Where it lives (since 2026-11-20)
+
+The bulk data and model weights were moved off the internal disk onto the
+external drive **`gamma-systems-1`** (TerraMaster SSD enclosure over USB4,
+500 GB APFS volume, mounted at `/Volumes/gamma-systems-1`). Copies live at
+`/Volumes/gamma-systems-1/addr/`, and the original paths in this repo are
+**symlinks** into that copy, so scripts and tasks keep using the same relative
+paths.
+
+| Repo path | Now |
+| :--- | :--- |
+| Bulk datasets including `data/scenes`, `data/reviews`, `data/training`, `data/roof-network`, `data/roof-surface-images`, `data/vicmap`, `data/observations` and `data/infrastructure` | symlinks to the same paths under the SSD’s `addr/` directory |
+| Selected experiments including `.run/eave-choice`, `.run/eave-junctions`, `.run/terrace-routing` and `.run/weak-ridges-v20` | symlinks into `/Volumes/gamma-systems-1/addr/.run/` |
+| `.run/` itself, service logs, active jobs, `data/community`, `data/fieldwork-local` and `data/property-register` | internal disk |
+| `data/imagery/<source>/` | the `*` folders with no tracked files are symlinks; each `provenance.json` is tracked and stays on the internal disk |
+| `scripts/ml/models/sam3-hf/` | symlink → drive |
+| `scripts/ml/training/vendor/` | symlink → drive |
+| `scripts/ml/training/.venv/`, `.venv-sam3/`, `__pycache__/` | **internal disk only**; the venvs have hard-coded interpreter paths and would break on the drive, and `__pycache__` rebuilds |
+| Git-tracked files | unchanged, internal disk |
+
+### Roof inputs
+
+Run `python3 -B -m scripts.ml.roof_storage` to check resolved locations without writing files. Add `--require data/scenes --require data/training` for a run that uses both. On 16 December the active `.run/roof-model-loop` and `.run/roof-redraw` directories were still local. Check their hashes when resuming. A missing mount can look like an empty cache. Never initialise a replacement directory at a dangling link.
+
+`data/vicmap` on gamma-systems-1 and the optional raw aerial tile archive are separate. `python3 -B -m scripts.ml.roof_storage --tile-root` looks for a readable `vicmap/tiles.db` and returns its multi-provider root. An explicit `ADDR_VICMAP_TILE_ARCHIVE` points to the provider directory and takes precedence. Without it the resolver checks `gamma-systems-1/addr-tiles`, `gamma-systems-1/addr/addr-tiles` and then `gamma-systems-2/addr-tiles` under `/Volumes`. The last location still held the raw tiles on 16 December. For a replay verify the captured image hashes, even if a new archive is available. Keep Google imagery for visual review only.
+
+Keep using the repository paths. New files under a linked directory go to the
+SSD. New top-level runs still start locally. To list the links and spot missing
+targets, run this from the repository root.
+
+```sh
+find data .run scripts/ml/models scripts/ml/training -maxdepth 2 -type l -lname '/Volumes/gamma-systems-1/addr/*' -exec sh -c '
+  for link do
+    if test -d "$link" || test -f "$link"; then echo "mounted $link"; else echo "missing $link"; fi
+  done
+' sh {} +
+```
+
+What this means in practice:
+
+- **The drive must be mounted.** If it is unplugged or renamed, the symlinks
+  dangle and tasks accessing the linked paths can fail with
+  "no such file". Check with `ls /Volumes/gamma-systems-1/addr` before a run.
+- **The symlinks are local to this Mac.** A fresh clone has none of this data,
+  same as before the move.
+- Git ignores the linked runs and most datasets through `.gitignore`.
+  Additional imagery and model links are listed in this clone’s
+  `.git/info/exclude`. Use `git check-ignore <path>` to check a new link.
+- **To move a path back to the internal disk:** `rm <link>` then
+  `tar -C /Volumes/gamma-systems-1/addr -cf - <path> | tar -C <repo> -xpf -`.
+  Only do this with the drive mounted, and verify before removing the copy.
+
+### Drive configuration
+
+Set on `gamma-systems-1` on 2026-11-20 to keep it from indexing or logging
+during bulk writes:
+
+- Spotlight indexing off (`mdutil -i off`), `.metadata_never_index` marker, and the old `.Spotlight-V100` index removed.
+- fseventsd `.fseventsd/no_log` created. Its existing journal files remain, since removing them needs root.
+- Finder does not write `.DS_Store` to USB volumes (`DSDontWriteUSBStores`).
+- Trash on the drive was emptied (about 140 GB; not recoverable).
+
+Measured on the drive (cache bypassed with `F_NOCACHE`): sequential write
+~1.2 GB/s, sequential read ~1.6 GB/s, random 4K read ~5.6k IOPS (p50 ~120 µs),
+random 4K write ~3.2k IOPS (p50 ~190 µs). The link negotiates 40 Gb/s, so the
+enclosure, not the link, appears to be the limit. Many-small-file copies are
+much slower than large-file throughput: use `tar` pipes rather than `rsync`
+from macOS (openrsync) for large trees.
 
 ## The rule
 
@@ -48,6 +131,8 @@ Subdirectories:
 | `scene-self-reviews/` | Self-review run outputs | `scripts.ml.scene_self_review` |
 | `suburbs/` | Per-suburb run state: boundary, active.json, confidence.sqlite, capture imagery | suburb expansion tasks (`scripts/ml/after_house_expansion.sh` etc.) |
 | `imagery/` | Teacher/ortho imagery caches per source. **Only `provenance.json` is tracked** | imagery fetch tasks; `task eyes:teacher-*` |
+| `property-register/analysis.sqlite` | Derived site geometry, ground availability, street and planning evidence, release digests and area corrections | [`task property:analysis`](design/site-explorer.md#build-and-verify) after building the source registers |
+| `property-register/analysis-local.sqlite` | Optional private flood study and derived intersections, kept local with its source bundle | [Reviewed study import](design/site-explorer.md#optional-local-study) |
 | `elevation/` | Elevation sources; `linz-chc-1m/` is the LINZ 1 m DSM/DEM tile cache (CC BY 4.0, sha256-verified vs STAC) | `task eyes:teacher-elevation` (`raw/`, `derived/`, `depth/` hold other fetched rasters) |
 | `reviews/` | Review outputs: performance reports, contact sheets, eyes/ ledgers, edit diffs | `task perf`, `task eyes:*`, review-cycle tasks |
 | `references/` | Human/agent reference bundles: `eyes-checkpoints/CP*`, roof-checkpoint snapshots, probe images | checkpoint publish (`task eyes:checkpoint`) and eyes tasks |

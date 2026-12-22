@@ -74,7 +74,13 @@ def registered_frames(root):
 
 def registered_scans(root, frames=None):
     for scene, frame, resolution in registered_frames(root) if frames is None else frames:
-        if (scene.get("scans", {}).get("tree") or {}).get("status") != "complete":
+        # Some older captures use [] for an empty scan catalogue. Only a
+        # completed tree scan can establish a measured zero.
+        scans = scene.get("scans")
+        trees_scan = scans.get("tree") if isinstance(scans, dict) else None
+        if not isinstance(trees_scan, dict) or trees_scan.get("status") != "complete":
+            continue
+        if not isinstance(scene.get("objects"), list):
             continue
         trees = []
         for obj in scene["objects"]:

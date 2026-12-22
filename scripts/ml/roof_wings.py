@@ -162,8 +162,15 @@ def _upper_envelope(wings, eave):
     return _parts_from_faces(combined, eave, 'mixed')
 
 
-def wing_candidates(footprint, eave, rise):
-    rectangles = roof_rectangles(footprint)
+def wing_candidates(footprint, eave, rise, *, support=None):
+    """Use a matching orthogonal shape for wing axes while cutting every face to the supplied footprint."""
+    if support is not None:
+        if (not footprint.is_valid or footprint.is_empty or footprint.interiors
+                or not support.is_valid or support.is_empty
+                or footprint.intersection(support).area < .8 * footprint.union(support).area
+                or footprint.boundary.hausdorff_distance(support.boundary) > 2.):
+            return []
+    rectangles = roof_rectangles(footprint if support is None else support)
     if not rectangles:
         return []
     # A small eave step can create a second, mostly redundant rectangle beside

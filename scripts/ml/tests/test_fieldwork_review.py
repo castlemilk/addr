@@ -338,10 +338,219 @@ def _pull(repo, server):
     return fr.pull(root=repo, url='http://127.0.0.1:1', directory='mirror', out='out', context='context.json', client=server)
 
 
+def test_full_width_reference_waits_for_a_separate_checked_human_drawing(repo):
+    from scripts.ml.experiments.roof_benchmark.frontage_reference import score
+    from scripts.ml.experiments.roof_benchmark.review_learning import checked_receipt
+
+    origin, key = 'http://127.0.0.1:1', 'independent-frontage'
+    bundle = fr.SceneBundle(repo, fr.DEFAULT_PROJECT, set_id='frontages', full_frame=True)
+    scene = bundle.scenes.verify_image(SCENE)
+    image = scene['model']['image_sha256']
+    lot = {'type': 'Polygon', 'coordinates': [RING_T + [RING_T[0]]]}
+    case = {'reviewItem': key, 'origin': origin, 'project': fr.DEFAULT_PROJECT,
+            'frame': {'width': 512, 'height': 512, 'metresPerPixel': 0.1, 'scene': SCENE,
+                      'modelSignature': scene['model']['model_signature'], 'imageSha256': image},
+            'registeredLotPixels': lot, 'boundaryToleranceMetres': 0.5,
+            'traces': {'before': {'ring': RING_T_TRIM}, 'after': {'ring': RING_T}},
+            'comparisons': {'correction': ['before', 'after']}}
+    bundle._scene_item(key, 'Northern frontage', fr.FRONTAGE_REFERENCE_FAMILY,
+                       {'trainingEligible': False, 'benchmarkSha256': fr.sha256(fr.canonical(case))},
+                       scene, [], [], None, ['human-reference'], 'After inspecting both ends, add the confirmation line.')
+    stage = fr.write_bundle(bundle, {}, repo / 'stage', labels=[])
+    server = FakeFieldwork()
+    fr.push(root=repo, stage_dir=stage['stage'], url=origin, directory='mirror', client=server)
+    receipt = checked_receipt(repo / 'mirror/review/items', key, origin)
+
+    def evaluate():
+        pull = _pull(repo, server)
+        rows = json.loads(Path(pull['files']['frontages']).read_text())
+        inventory = json.loads(Path(pull['files']['commercial']).read_text())
+        assert not pull['decisions'] and not inventory['items'] and not inventory['physicalRoofItems']
+        return score(case, rows, receipt)
+
+    def saved(change, actor='workspace'):
+        server.edit(key, change, actor=actor)
+        server.changes[-1]['document'] = copy.deepcopy(server.docs[('item', key)])
+
+    assert evaluate()['scores'] is None
+    _agent_assessment(server, key, None)
+    assert evaluate()['scores'] is None
+    mark = {'id': 'fieldwork-test', 'labelId': '', 'geometry': {'type': 'Polygon',
+            'coordinates': fr.normalized_polygon([RING_T], 512, 512)}, 'properties': {'addr': {
+                'objectId': 'fieldwork-test', 'overrides': {'source': 'fieldwork-user-feedback',
+                'ring': RING_T, 'geometry_reviewed': True, 'status': 'confirmed'}}}}
+    saved(lambda doc: doc.update(status='approved', annotations=[mark]))
+    assert evaluate()['scores'] is None  # A partial or prematurely approved drawing has no score.
+    saved(lambda doc: doc.update(notes='Both ends checked.\nLevel junction unresolved.'), 'user:reviewer-fixture')
+    verified = evaluate()
+    assert verified['scores']['after']['iou'] == pytest.approx(1)
+    assert verified['scores']['after']['boundaryF'] == pytest.approx(1)
+    assert verified['deltaPoints']['correction']['iou'] > 0
+    assert verified['humanFrontageWithinLotM2'] == pytest.approx(42)
+    saved(lambda doc: doc['annotations'][0]['properties']['addr']['overrides'].update(geometry_reviewed=False))
+    assert evaluate()['scores'] is None
+    saved(lambda doc: doc['annotations'][0]['properties']['addr']['overrides'].update(geometry_reviewed=True), 'unidentified')
+    assert evaluate()['scores'] is None
+    saved(lambda doc: doc['source'].update(imageSha256='0' * 64))
+    with pytest.raises(ValueError, match='Source or reference scope changed'):
+        evaluate()
+
+
 def test_pull_untouched_writes_no_decisions(pushed):
     repo, server, _ = pushed
     result = _pull(repo, server)
     assert result['decisions'] == 0 and result['answers'] == [] and not result['unknownItems']
+
+
+def test_residential_pull_preserves_original_roof_and_unassigned_parcel(repo):
+    bundle = fr.SceneBundle(repo, fr.DEFAULT_PROJECT, set_id='residential-addresses')
+    scene = bundle.scenes.verify_image(SCENE)
+    for pfi, state in ((81, 'draft'), (82, 'shared')):
+        roof = fr._object_copy({}, 'dwelling', 'building', 'Dwelling roof', RING_T, [], 'candidate', '')
+        land = fr._object_copy({}, 'land', 'other', 'Registered property', RING_T, [], 'candidate', '')
+        marks = [(land, 'lot'), (roof, 'proposed')] if state == 'draft' else [(land, 'lot')]
+        item = bundle._scene_item(f'house-{pfi}', 'Dwelling roof', fr.RESIDENTIAL_ROOF_FAMILY,
+                                  {'pfi': pfi, 'propertyId': f'VIC:{pfi}', 'disposition': state, 'propertyIds': ['land'],
+                                   'targetIds': ['dwelling'] if state == 'draft' else [], 'trainingEligible': False},
+                                  scene, marks, [], None, ['residential-property'], 'Review the dwelling eaves.')
+        assert fr._residential_roof_receipt(item)
+        invalid = copy.deepcopy(item)
+        invalid['metadata']['addr']['targetIds'] = ['land']
+        assert not fr._residential_roof_receipt(invalid)
+    evidence = bundle._blob(fr.canonical({'aligned': True}), 'application/json', 'registration.json')
+    bundle.out_items[0]['source']['assets'] = [{'title': 'Registration', 'ref': evidence}, evidence]
+    server = FakeFieldwork()
+    stage = fr.write_bundle(bundle, {}, repo / 'stage')
+    assets = json.loads((Path(stage['stage']) / 'manifest.json').read_bytes())['itemAssets']
+    assert assets['house-81'].count(evidence['sha256']) == 1 and evidence['sha256'] not in assets['house-82']
+    fr.push(root=repo, stage_dir=stage['stage'], url='http://127.0.0.1:1', directory='mirror', client=server)
+    assert server.assets[evidence['sha256']] == fr.canonical({'aligned': True})
+    _agent_assessment(server, 'house-81', 'dwelling')
+    def retrieve():
+        out = _pull(repo, server)
+        assert not out['unknownItems'] and not out['decisions'] and out['agentReviews'] == 1
+        return json.loads(Path(out['files']['residential']).read_text())['roofs']
+    draft, shared = retrieve()
+    original, = draft['originalRoofs']
+    assert original['id'] == 'dwelling' and not shared['originalRoofs']
+    assert all(r['fieldwork']['humanRevision'] is None for r in (draft, shared))
+    updated = {'type': 'Polygon', 'coordinates': fr.normalized_polygon([RING_T_TRIM], 512, 512)}
+    server.edit('house-81', lambda d: d['annotations'][1].update(geometry=updated), actor='user:reviewer-fixture')
+    server.changes[-1]['document'] = copy.deepcopy(server.docs[('item', 'house-81')])
+    edited, _ = retrieve()
+    assert edited['lastEventMatches'] and edited['fieldwork']['actor'] == 'user:reviewer-fixture'
+    assert edited['originalRoofs'] == [original] and edited['document']['annotations'][1]['geometry'] == updated
+
+
+@pytest.mark.parametrize('access', [
+    {'doorNodeId': '222'},
+    {'entranceEvidence': {'status': 'photo-numbered', 'description': 'Number on the arcade door',
+                          'sources': {'operator photo': 'https://example.org/shop-30'},
+                          'walls': [{'geometry': {'type': 'LineString', 'coordinates': [[145, -37], [145.0001, -37]]}}]}},
+])
+def test_shop_estimate_retains_original_and_human_edit_outside_roof_training(repo, access):
+    origin, key = 'http://127.0.0.1:1', 'shop-30-estimate'
+    bundle = fr.SceneBundle(repo, fr.DEFAULT_PROJECT, set_id='shop-footprints')
+    scene = bundle.scenes.verify_image(SCENE)
+    diagram = bundle._blob(scene['image'].read_bytes(), 'image/png', 'entrances.png')
+    mark = fr._object_copy({}, 'room-30', 'other', 'Enclosed footprint', RING_T, [], 'candidate', '')
+    bundle._scene_item(key, 'Unit 30 shop', fr.OCCUPANCY_FAMILY,
+                       {'pfi': 30, 'roofPortionItemId': 'roof-portion-30', 'targetIds': ['room-30'], 'trainingEligible': False,
+                        'roomWayId': '111', 'accessDiagram': diagram, **access},
+                       scene, [(mark, 'proposed')], [], None, ['estimated-shop-footprint'], 'Check the arcade door.')
+    proposed = bundle.label_id('proposed')
+    map_item = {'id': 'shop-entrance-map', 'projectId': fr.DEFAULT_PROJECT, 'adapter': 'map', 'title': 'Entrances',
+                'source': {'center': [145, -37], 'zoom': 19}, 'tags': ['shop-entrance-map'], 'notes': '', 'status': 'unreviewed',
+                'metadata': {'addr': {'kind': 'review-proposal', 'family': fr.ENTRANCE_MAP_FAMILY, 'set': 'shop-footprints',
+                                      'trainingEligible': False, 'estimateItemIds': [key], 'footprintsSha256': 'a' * 64}},
+                'annotations': [{'id': 'door', 'labelId': proposed, 'geometry': {'type': 'Point', 'coordinates': [145, -37]},
+                                 'properties': {'estimateItemId': key}}]}
+    fr.check_item(map_item, {proposed})
+    invalid = copy.deepcopy(map_item)
+    invalid['annotations'][0]['geometry']['coordinates'][1] = 145
+    with pytest.raises(fr.ReviewError, match='entrance map'):
+        fr.check_item(invalid, {proposed})
+    bundle.out_items.append(map_item)
+    stage = fr.write_bundle(bundle, {}, repo / 'stage', labels=[label for label in fr.LABELS if label['suffix'] == 'proposed'])
+    server = FakeFieldwork()
+    fr.push(root=repo, stage_dir=stage['stage'], url=origin, directory='mirror', client=server)
+    assert diagram['sha256'] in server.assets
+
+    def retrieve():
+        result = _pull(repo, server)
+        assert not result['decisions'] and not result['unknownItems']
+        roofs = json.loads(Path(result['files']['commercial']).read_text())
+        assert not roofs['items'] and not roofs['physicalRoofItems']
+        packet = json.loads(Path(result['files']['occupancy']).read_text())
+        entrance_map, = packet['entranceMaps']
+        assert entrance_map['itemId'] == map_item['id']
+        entry, = packet['estimates']
+        return entry
+
+    initial = retrieve()
+    assert initial['originalEstimate'] == initial['document']['annotations'][0]
+    assert initial['fieldwork']['humanRevision'] is None
+    _agent_assessment(server, key, 'room-30')
+    assert retrieve()['fieldwork']['humanRevision'] is None
+    correction = {'type': 'Polygon', 'coordinates': fr.normalized_polygon([RING_T_TRIM], 512, 512)}
+    server.edit(key, lambda d: d['annotations'][0].update(geometry=correction), actor='user:reviewer-fixture')
+    server.changes[-1]['document'] = copy.deepcopy(server.docs[('item', key)])
+    edited = retrieve()
+    assert edited['lastEventMatches'] and edited['fieldwork']['actor'] == 'user:reviewer-fixture'
+    assert edited['originalEstimate'] == initial['originalEstimate'] and edited['document']['annotations'][0]['geometry'] == correction
+
+
+def test_pull_discovers_later_commercial_batches_from_publication_receipts(pushed):
+    repo, server, ids = pushed
+    folder = repo / 'mirror/review/items'
+    template = json.loads((folder / (ids['cut2'] + '.json')).read_text())
+    for name in ('frontage', 'correction', 'foreign', 'spoof'):
+        rec = copy.deepcopy(template)
+        doc = rec['document']
+        key = 'commercial-' + name
+        rec.update(itemId=key, family=fr.COMMERCIAL_FAMILY)
+        doc.update(id=key, tags=['property-portion', 'commercial-roof'])
+        doc['metadata']['addr'].update(set='later-' + name, family=fr.COMMERCIAL_FAMILY, pfi=1, propertyId='lot-1',
+                                       roofGroup='g1', scope='named portion', targetIds=[doc['annotations'][1]['id']],
+                                       trainingEligible=False, parentItemId=None)
+        server.docs['item', key] = copy.deepcopy(doc)
+        if name == 'foreign':
+            rec['origin'] = 'http://different'
+        if name != 'spoof':
+            (folder / (key + '.json')).write_text(json.dumps(rec))
+    server.edit('commercial-correction', lambda doc: doc.update(status='approved'))
+    result = _pull(repo, server)
+    inventory = json.loads(Path(result['files']['commercial']).read_text())
+    assert {r['itemId'] for r in inventory['items']} == {'commercial-frontage', 'commercial-correction'}
+    assert set(result['unknownItems']) == {'commercial-foreign', 'commercial-spoof'}
+    [row] = _decisions(result)
+    assert row['itemId'] == 'commercial-correction' and row['word'] == 'right'
+    assert not row['allTargetGeometryChecked'] and not row['trainingEligible']
+
+
+def test_pull_keeps_shared_roof_reviews_out_of_the_shop_count(pushed):
+    repo, server, ids = pushed
+    folder = repo / 'mirror/review/items'
+    rec = json.loads((folder / (ids['cut2'] + '.json')).read_text())
+    key = 'commercial-physical-shared'
+    rec.update(itemId=key, family=fr.COMMERCIAL_PHYSICAL_FAMILY)
+    doc = rec['document']
+    doc.update(id=key, tags=['commercial-roof', 'physical-roof'])
+    target = doc['annotations'][1]['id']
+    doc['metadata']['addr'].update(set='later-roofs', family=fr.COMMERCIAL_PHYSICAL_FAMILY, unitPfis=[1, 2],
+                                   roofGroup='g1', scope='physical roof', targetIds=[target], trainingEligible=False)
+    (folder / (key + '.json')).write_text(json.dumps(rec))
+    server.docs['item', key] = copy.deepcopy(doc)
+    server.edit(key, lambda item: item.update(status='approved'))
+    result = _pull(repo, server)
+    inventory = json.loads(Path(result['files']['commercial']).read_text())
+    assert not inventory['items'] and not result['unknownItems']
+    assert inventory['physicalRoofItems'][0]['targetIds'] == [target]
+    [review] = _decisions(result)
+    assert review['unitPfis'] == [1, 2] and review['word'] == 'right' and not review['trainingEligible']
+    server.edit(key, lambda item: item['metadata']['addr'].update(unitPfis=[3]))
+    [changed] = _decisions(_pull(repo, server))
+    assert changed['unread'] and not changed['word']
 
 
 def _agent_assessment(server, item_id, annotation_id):
@@ -1374,3 +1583,153 @@ def test_split_v2_items_carry_addresses_lot_boundaries_and_neighbours_clipped_to
         assert all(0 <= v <= 1 for ring in m['geometry']['coordinates'] for p in ring for v in p)
     proposals = [m['id'] for m in doc['annotations'] if m['properties']['addr']['source'].startswith('agent-proposal')]
     assert proposals == ['new-01sp1it01234567']
+
+
+@pytest.fixture
+def graph_manifest(repo):
+    """One non-square native crop, a clean view and the corresponding assisted drawing."""
+    directory = repo / 'graphs'
+    directory.mkdir()
+    scene = fr.SceneBundle(repo, fr.DEFAULT_PROJECT).scenes.verify_image(SCENE)
+    image_sha = scene['model']['image_sha256']
+    crop = (32, 48, 128, 96)
+    data = fr.crop_png(scene['image'], crop)
+    (directory / 'original.png').write_bytes(data)
+    (directory / 'wide.png').write_bytes(_png(64))
+    (directory / 'overlay.png').write_bytes(_png(32))
+    crop_sha = fr.sha256(data)
+    drawing = {
+        'sourceSha256': crop_sha,
+        'eave': {'ring': [[0, 0], [128, 0], [128, 96], [0, 96]],
+                 'holes': [[[8, 12], [8, 24], [16, 24], [16, 12]]], 'confidence': 'visible'},
+        'faces': [{'ring': [[32, 24], [96, 24], [64, 72]], 'confidence': 'uncertain'}],
+        'lines': [{'kind': kind, 'points': [[32, 24], [96, 48]],
+                   'confidence': 'uncertain' if kind == 'unknown' else 'visible',
+                   'component': 'attached cover' if kind == 'level_step' else 'main roof'}
+                  for kind in ('ridge', 'hip', 'valley', 'unknown', 'level_step')],
+        'apexes': [{'point': [64, 48], 'confidence': 'visible'}],
+    }
+    fr.write_json(directory / 'drawing.json', drawing)
+    assets = [{'path': 'wide.png', 'contentType': 'image/png', 'title': 'Wider photograph', 'role': 'clean'},
+              {'path': 'overlay.png', 'contentType': 'image/png', 'title': 'Proposed folds', 'role': 'assisted'}]
+    items = []
+    for role in ('assisted', 'independent'):
+        meta = {'worklist': role + '-roof-graph', 'physicalRoofId': 'roof-test', 'propertyId': 'VIC:81',
+                'pfi': 81, 'sceneId': SCENE, 'sourceCropSha256': crop_sha, 'base': {'imageSha256': image_sha},
+                'crop': dict(x0=32, y0=48, width=128, height=96, sourceWidth=512, sourceHeight=512,
+                             sourceImageSha256=image_sha)}
+        items.append({'id': 'graph-' + role, 'title': 'Roof graph', 'notes': '', 'metadata': meta,
+                      'original': 'original.png', 'assets': assets if role == 'assisted' else assets[:1],
+                      **({'drawing': 'drawing.json'} if role == 'assisted' else {})})
+    path = directory / 'manifest.json'
+    fr.write_json(path, {'set': 'roof-graphs-test', 'items': items})
+    return path
+
+
+def test_roof_graph_editable_native_types_and_paired_clean_round_trip(repo, graph_manifest):
+    from scripts.ml.experiments.roof_benchmark import fieldwork_graphs
+
+    stage = fieldwork_graphs.stage(graph_manifest, repo / 'stage', root=repo)
+    server = FakeFieldwork()
+    fr.push(root=repo, stage_dir=stage['stage'], url='http://127.0.0.1:1', directory='mirror', client=server)
+
+    def retrieve():
+        result = _pull(repo, server)
+        assert not result['unknownItems'] and not result['decisions']
+        graphs = json.loads(Path(result['files']['roofGraphs']).read_bytes())['graphs']
+        return {g['itemId']: g for g in graphs}
+
+    graphs = retrieve()
+    assisted, independent = graphs['graph-assisted'], graphs['graph-independent']
+    assert all(r['fieldwork']['humanRevision'] is None for r in graphs.values())
+    for r in graphs.values():
+        source = r['originalSource']
+        assert source == r['document']['source']
+        assert (source['width'], source['height']) == (128, 96)
+        assert server.assets[source['sha256']] == (graph_manifest.parent / 'original.png').read_bytes()
+        assert not r['originalGraphMetadata']['trainingEligible']
+    assert assisted['originalSource']['sha256'] == independent['originalSource']['sha256']
+    assert [a['title'] for a in independent['originalSource']['assets']] == ['Wider photograph']
+    assert [a['title'] for a in assisted['originalSource']['assets']] == ['Wider photograph', 'Proposed folds']
+    assert independent['document']['annotations'] == independent['originalGraph'] == []
+    initial = assisted['originalGraph']
+    assert initial == assisted['document']['annotations']
+    marks = {a['properties']['roofFeature']: a for a in initial}
+    assert {k: a['geometry']['type'] for k, a in marks.items()} == {
+        'eave': 'Polygon', 'face': 'Polygon', 'ridge': 'LineString', 'hip': 'LineString',
+        'valley': 'LineString', 'unknown': 'LineString', 'level-step': 'LineString', 'apex': 'Point'}
+    assert all(a['labelId'] == fr.DEFAULT_PROJECT + '-roof-' + k for k, a in marks.items())
+    assert all(a['properties']['trainingEligible'] is False for a in marks.values())
+    assert {k for k, a in marks.items() if a['properties']['confidence'] == 'uncertain'} == {'face', 'unknown'}
+    assert marks['level-step']['properties']['physicalComponent'] == 'attached cover'
+    assert marks['ridge']['properties']['physicalComponent'] == 'main roof'
+    assert marks['apex']['geometry']['coordinates'] == [0.5, 0.5]
+    assert marks['eave']['geometry']['coordinates'] == [
+        [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]],
+        [[0.0625, 0.125], [0.0625, 0.25], [0.125, 0.25], [0.125, 0.125], [0.0625, 0.125]]]
+    assert marks['face']['geometry']['coordinates'] == [[[0.25, 0.25], [0.75, 0.25], [0.5, 0.75], [0.25, 0.25]]]
+    for kind in ('ridge', 'hip', 'valley', 'unknown', 'level-step'):
+        assert marks[kind]['geometry']['coordinates'] == [[0.25, 0.25], [0.75, 0.5]]
+
+    def move_ridge(doc):
+        ridge = next(m for m in doc['annotations'] if m['id'] == marks['ridge']['id'])
+        ridge['geometry']['coordinates'][1] = [0.875, 0.625]
+    server.edit('graph-assisted', move_ridge, actor='user:fixture')
+    server.changes[-1]['document'] = copy.deepcopy(server.docs[('item', 'graph-assisted')])
+    after = retrieve()
+    edited = after['graph-assisted']
+    assert edited['lastEventMatches'] and edited['fieldwork']['actor'] == 'user:fixture'
+    assert edited['fieldwork']['humanRevision'] == edited['receiptRevision'] + 1
+    assert edited['originalGraph'] == initial
+    changed = next(a for a in edited['document']['annotations'] if a['id'] == marks['ridge']['id'])
+    assert changed['geometry']['coordinates'] == [[0.25, 0.25], [0.875, 0.625]]
+    assert after['graph-independent']['originalGraph'] == after['graph-independent']['document']['annotations'] == []
+
+    new_mark = {'id': 'human-ridge', 'labelId': fr.DEFAULT_PROJECT + '-roof-ridge',
+                'geometry': {'type': 'LineString', 'coordinates': [[0.125, 0.125], [0.625, 0.375]]},
+                'properties': {'roofFeature': 'ridge', 'confidence': 'visible', 'trainingEligible': False}}
+    server.edit('graph-independent', lambda doc: doc['annotations'].append(new_mark), actor='user:independent')
+    server.changes[-1]['document'] = copy.deepcopy(server.docs[('item', 'graph-independent')])
+    drawn = retrieve()['graph-independent']
+    assert drawn['originalGraph'] == [] and drawn['document']['annotations'] == [new_mark]
+    assert drawn['lastEventMatches'] and drawn['fieldwork']['actor'] == 'user:independent'
+
+
+@pytest.mark.parametrize(('invalid', 'error', 'message'), [
+    ('source-hash', ValueError, 'Different original image'),
+    ('shifted-origin', ValueError, 'Original crop'),
+    ('incorrect-full-size', ValueError, 'Archived source'),
+    ('drawing-hash', ValueError, 'Different drawing frame'),
+    ('out-of-bounds', fr.ReviewError, 'native image geometry'),
+    ('unsupported-confidence', fr.ReviewError, 'native image geometry'),
+    ('assisted-asset-in-clean', ValueError, 'Independent drawing received an assisted source'),
+    ('proposal-in-clean', ValueError, 'Independent drawing received an assisted source'),
+])
+def test_graph_stage_rejects_crossed_source_roles_or_invalid_geometry(repo, graph_manifest, invalid, error, message):
+    from scripts.ml.experiments.roof_benchmark import fieldwork_graphs
+
+    manifest = json.loads(graph_manifest.read_bytes())
+    assisted, independent = manifest['items']
+    drawing_path = graph_manifest.parent / assisted['drawing']
+    drawing = json.loads(drawing_path.read_bytes())
+    if invalid == 'source-hash':
+        assisted['metadata']['sourceCropSha256'] = '0' * 64
+    elif invalid == 'shifted-origin':
+        # The shifted crop still fits, but the patterned original has different pixels there.
+        assisted['metadata']['crop']['x0'] += 1
+    elif invalid == 'incorrect-full-size':
+        assisted['metadata']['crop']['sourceWidth'] += 1
+    elif invalid == 'drawing-hash':
+        drawing['sourceSha256'] = '0' * 64
+    elif invalid == 'out-of-bounds':
+        drawing['apexes'][0]['point'] = [129, 48]
+    elif invalid == 'unsupported-confidence':
+        drawing['lines'][0]['confidence'] = 'confirmed'
+    elif invalid == 'assisted-asset-in-clean':
+        independent['assets'].append(assisted['assets'][1])
+    elif invalid == 'proposal-in-clean':
+        independent['drawing'] = assisted['drawing']
+    fr.write_json(drawing_path, drawing)
+    fr.write_json(graph_manifest, manifest)
+    with pytest.raises(error, match=message):
+        fieldwork_graphs.stage(graph_manifest, repo / 'stage', root=repo)

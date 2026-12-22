@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>addr · Model house comparison</title>
+<style>
+  :root{color-scheme:light;--paper:#f6f4ee;--ink:#19312e;--muted:#52635e;--line:#c5cdc3;--green:#07695e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Inter","Helvetica Neue",Arial,sans-serif}
+  main{max-width:1232px;margin:0 auto;padding:32px clamp(18px,4vw,56px) 72px}
+  header{border-bottom:1px solid var(--line);padding:12px 0 24px}
+  h1,h2,h3,p{margin:0}h1{font-size:clamp(34px,6vw,68px);font-weight:600;line-height:1.04;letter-spacing:-.055em;margin:10px 0}
+  h2{font-size:clamp(23px,3vw,33px);line-height:1.2;letter-spacing:-.035em}h3{font-size:17px;line-height:1.2}
+  header p,section>p,figcaption,.notes{color:var(--muted)}header small{letter-spacing:.09em;text-transform:uppercase;font-weight:600}
+  section{margin-top:30px}section>p{max-width:85ch;margin-top:8px}
+  .controls,.checks,.legend,.downloads{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center}
+  .controls{margin:18px 0 12px}.controls label{display:grid;gap:3px;font-size:13px;font-weight:600}
+  select,button{font:inherit;color:var(--ink);background:#fffdf8;border:1px solid #95a59c;border-radius:5px;padding:6px 12px;min-height:36px}
+  .checks,.legend{font-size:14px}input{accent-color:var(--green)}.checks label{cursor:pointer}
+  .panes{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0 10px}figure{min-width:0;margin:0}
+  .pane-title{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+  .value{font-size:22px;color:var(--green);font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+  svg.aerial{display:block;background:#253837;width:100%;aspect-ratio:1.65;overflow:hidden;border-radius:3px}
+  figcaption{font-size:14px;margin-top:7px;font-variant-numeric:tabular-nums}
+  .legend{gap:8px 18px}.legend span{display:inline-flex;align-items:center;gap:6px}.key{width:27px;height:0;border-top:3px solid #0b8478}
+  .ref{border-top:3px dashed #b38219}.lot{border-top:2px dotted #6d62b0}.solar{border-color:#266eb6}.tree{border-color:#608d22}.withheld{border-top:2px dashed #ad4f28}
+  table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%;margin-top:12px}
+  th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left;padding-left:0}thead th{font-size:13px;font-weight:600;color:var(--muted)}
+  .model{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(210px,1fr);gap:24px;align-items:center;margin-top:12px}
+  canvas{touch-action:none;display:block;border:1px solid var(--line);background:#e8ece4;background-image:linear-gradient(#dde5dd 1px,transparent 1px),linear-gradient(90deg,#dde5dd 1px,transparent 1px);background-size:28px 28px;width:100%;aspect-ratio:1.8;border-radius:4px;cursor:grab}canvas:active{cursor:grabbing}
+  .model label{display:grid;grid-template-columns:65px 1fr;align-items:center;gap:10px;margin-top:9px;font-size:14px}
+  .downloads{margin-top:14px;font-size:14px}a{color:var(--green);text-underline-offset:3px}
+  @media(max-width:700px){main{padding-top:14px}.panes,.model{grid-template-columns:1fr}.panes{gap:16px}.controls,.checks{gap:8px 15px}table{font-size:14px}th,td{padding:7px 5px}.value{font-size:20px}}
+</style>
+<main>
+  <header><small>addr &nbsp; / &nbsp; Property intelligence</small><h1 id="address"></h1><p id="place"></p></header>
+  <section aria-labelledby="aerial-title">
+    <h2 id="aerial-title">Roof outline comparison</h2>
+    <p>Both panels show the same aerial pixels. Each percentage measures the overlap between the detected roof and the reviewed eaves.</p>
+    <div class="controls">
+      <label>Aerial view<select id="capture"><option value="close">Address close-up</option><option value="wide">Wider neighbourhood</option></select></label>
+      <label>Compare with<select id="method"></select></label>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="reference" checked> Reviewed eaves</label>
+      <label><input type="checkbox" id="parcel"> Property boundary</label>
+      <label><input type="checkbox" id="objects"> Solar and trees</label>
+      <label><input type="checkbox" id="full"> Full image</label>
+    </div>
+    <div class="panes">
+      <figure><div class="pane-title"><h3>Whole-image detector</h3><span class="value" id="before-value"></span></div>
+        <svg class="aerial" id="before-map" role="img" aria-label="Whole-image detector on the source aerial"></svg><figcaption id="before-stats"></figcaption></figure>
+      <figure><div class="pane-title"><h3 id="compared-name"></h3><span class="value" id="after-value"></span></div>
+        <svg class="aerial" id="after-map" role="img" aria-label="Comparison outline on the same source aerial"></svg><figcaption id="after-stats"></figcaption></figure>
+    </div>
+    <div class="legend" id="legend"></div><p class="notes" id="pair-note" hidden>The two outlines did not yield a continuous, supported average. This panel shows the wide-view outline.</p><p class="notes" id="object-note" hidden></p>
+  </section>
+  <section aria-labelledby="model-title">
+    <h2 id="model-title">Gabled roof model</h2>
+    <div class="model">
+      <canvas id="orbit" aria-label="Rotatable model of the gabled terracotta roof and walls">Use the OBJ link to open the mesh.</canvas>
+      <div><p id="model-note"></p><label>Rotation<input type="range" id="yaw" aria-label="Model rotation" min="-180" max="180" value="38"></label>
+        <label>Tilt<input type="range" id="tilt" aria-label="Model tilt" min="12" max="80" value="32"></label>
+        <div class="downloads"><a href="model-house.obj" download>Download 3D model</a><a href="model-house.geojson" download>Map layers</a></div>
+      </div>
+    </div>
+  </section>
+  <section aria-labelledby="checks-title">
+    <h2 id="checks-title">Other houses in the comparison</h2><p>These scores use archived agent outlines. Each row compares the same capture before and after both garage checks.</p>
+    <table><thead><tr><th>House</th><th>Whole image</th><th>Garage + rotation check</th></tr></thead><tbody id="control-rows"></tbody></table>
+  </section>
+</main>
+<script type="application/json" id="evidence">__ADDRESS_DATA__</script>
+<script>
+  'use strict';
+  const evidence = JSON.parse(document.getElementById('evidence').textContent);
+  const byId = id => document.getElementById(id);
+  const pct = n => (n*100).toFixed(1)+'%';
+  const street = name => name.toLowerCase().replace(/\b[a-z]/g, l => l.toUpperCase());
+  const parts = evidence.close.address.split(',');
+  byId('address').textContent = street(parts[0]);
+  byId('place').textContent = parts.slice(1).join(',').trim()+' · Model house';
+  document.title = byId('address').textContent+' · addr roof comparison';
+  for (const row of evidence.controls) {
+    const tr = byId('control-rows').insertRow();
+    for (const value of [street(row.address.split(',')[0]),pct(row.scores.whole_image.iou),pct(row.scores.repeated_assembly.iou)]) tr.insertCell().textContent=value;
+  }
+  function element(svg, tag, props) {
+    const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for (const [key,value] of Object.entries(props)) node.setAttribute(key,value);
+    svg.appendChild(node);
+    return node;
+  }
+  function outline(svg, object, colour, width, dash='', fill='none') {
+    if (!object) return;
+    const d=[object.ring,...(object.holes||[])].map(r => 'M'+r.map(p => p.join(',')).join('L')+'Z').join('');
+    const attrs={d,fill,'fill-opacity':.15,'fill-rule':'evenodd','stroke-linejoin':'round','vector-effect':'non-scaling-stroke'};
+    if (dash) attrs['stroke-dasharray']=dash;
+    element(svg,'path',{...attrs,stroke:'#172724','stroke-width':width+1.5,'stroke-opacity':.85});
+    element(svg,'path',{...attrs,stroke:colour,'stroke-width':width});
+  }
+  function panel(which, row, method) {
+    const svg=byId(which+'-map'), bounds=byId('full').checked ? [0,0,...row.size]:row.focus;
+    svg.setAttribute('viewBox',bounds.join(' '));
+    let picture=svg.firstElementChild;
+    if (!picture || picture.getAttribute('width')!==String(row.size[0]) || picture.dataset.scene!==row.scene_id) {
+      svg.replaceChildren();
+      picture=element(svg,'image',{href:row.image,width:row.size[0],height:row.size[1],'data-scene':row.scene_id});
+    }
+    while (svg.lastElementChild!==picture) svg.lastElementChild.remove();
+    if (byId('parcel').checked) outline(svg,row.lot,'#c7b7ff',1.8,'3 3');
+    if (byId('objects').checked) {
+      for (const tree of row.objects.trees) outline(svg,tree,'#c2ed7f',1.3,'','#a3d66e');
+      for (const solar of row.objects.solar) outline(svg,solar,solar.kept?'#73cfff':'#ffa37a',1.8,solar.kept?'':'3 3');
+    }
+    outline(svg,row.predictions[method],'#79ffe5',2.4);
+    if (byId('reference').checked) outline(svg,row.reference,'#ffda70',1.7,'6 4');
+    const score=row.scores[method];
+    byId(which+'-value').textContent=pct(score.iou);
+    const error=score.mean_boundary_m===null?'No roof detected':score.mean_boundary_m.toFixed(2)+' m mean edge error';
+    byId(which+'-stats').textContent=score.omitted_m2.toFixed(1)+' m² missed · '+score.extra_m2.toFixed(1)+' m² extra · '+error;
+  }
+  function update() {
+    const row=evidence[byId('capture').value], method=byId('method').value;
+    panel('before',row,'whole_image');panel('after',row,method);
+    byId('compared-name').textContent=evidence.methods[method];
+    byId('pair-note').hidden=method!=='paired_eaves'||row.pair_status==='combined';
+    const items=[['','Detected roof']];
+    if (byId('reference').checked) items.push(['ref','Reviewed eaves']);
+    if (byId('parcel').checked) items.push(['lot','Property boundary']);
+    if (byId('objects').checked) items.push(['solar','Solar detection'],['withheld','Withheld solar candidate'],['tree','Tree crown candidate']);
+    byId('legend').replaceChildren();
+    for (const [cls,label] of items) {
+      const span=document.createElement('span'), mark=document.createElement('i');
+      mark.className='key '+cls;span.append(mark,label);byId('legend').append(span);
+    }
+    const crowns=row.objects.trees.filter(o=>o.lot_fraction>=.5).length;
+    const solar=row.objects.solar.filter(o=>o.kept && o.roof_fraction>=.65).length;
+    const agreed=evidence.agreement?.trees.matches.filter(o=>o.both_on_lot).length;
+    byId('object-note').hidden=!byId('objects').checked;
+    byId('object-note').textContent=crowns+' tree crown candidates fall mainly on this lot in this view. '+
+      (agreed===undefined?'':agreed+' have a matching crown in both registered views. ')+solar+
+      ' retained solar detections lie on the attached-roof outline.';
+  }
+  function selectCapture() {
+    const row=evidence[byId('capture').value], menu=byId('method'), prior=menu.value;
+    menu.replaceChildren(...Object.keys(row.scores).map(key=>new Option(evidence.methods[key],key)));
+    menu.value=Object.hasOwn(row.scores,prior)?prior:'repeated_assembly';
+    update();
+  }
+  byId('capture').addEventListener('change',selectCapture);
+  for (const id of ['method','reference','parcel','objects','full']) byId(id).addEventListener('change',update);
+  selectCapture();
+  const mesh=evidence.mesh, canvas=byId('orbit'), ctx=canvas.getContext('2d');
+  const settings=evidence.settings;
+  const footprintNote=evidence.paired_surface?'The close-up supplies the roof outline. The wide aerial guides the ridge layout. ':'The wide aerial supplies the roof outline and ridge layout. ';
+  byId('model-note').textContent=footprintNote+'The property record supplies the gabled form and '+settings.material+
+    ' material. Eaves at '+settings.eave_m.toFixed(1)+' m and the ridge at '+settings.ridge_m.toFixed(1)+' m are estimates. Drag to rotate.';
+  const bounds=[0,1,2].map(k=>[Math.min(...mesh.vertices.map(v=>v[k])),Math.max(...mesh.vertices.map(v=>v[k]))]);
+  const points=mesh.vertices.map(v=>v.map((n,k)=>n-(bounds[k][0]+bounds[k][1])/2));
+  function drawModel() {
+    const scale=window.devicePixelRatio||1, w=canvas.clientWidth, h=canvas.clientHeight;
+    canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);ctx.scale(scale,scale);
+    const yaw=Number(byId('yaw').value)*Math.PI/180, tilt=Number(byId('tilt').value)*Math.PI/180;
+    const mapped=points.map(([x,y,z])=>{
+      const across=x*Math.cos(yaw)-y*Math.sin(yaw), along=x*Math.sin(yaw)+y*Math.cos(yaw);
+      return [across,-along*Math.sin(tilt)-z*Math.cos(tilt),-along*Math.cos(tilt)+z*Math.sin(tilt)];
+    });
+    const extent=[0,1].map(k=>[Math.min(...mapped.map(v=>v[k])),Math.max(...mapped.map(v=>v[k]))]);
+    const fit=.86*Math.min(w/(extent[0][1]-extent[0][0]),h/(extent[1][1]-extent[1][0]));
+    const projected=mapped.map(v=>[w/2+(v[0]-(extent[0][0]+extent[0][1])/2)*fit,h/2+(v[1]-(extent[1][0]+extent[1][1])/2)*fit,v[2]]);
+    const faces=[];
+    for (const group of ['walls','roof']) for (const ids of mesh.faces[group]) {
+      const [a,b,c]=ids.map(i=>points[i]), u=b.map((v,i)=>v-a[i]), v=c.map((n,i)=>n-a[i]);
+      const normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]], len=Math.hypot(...normal);
+      const lit=(normal[0]*-.45+normal[1]*.38+normal[2]*.80)/len;
+      const colour=group==='roof'?[182,91,55]:[200,185,157];
+      faces.push({points:ids.map(i=>projected[i]), depth:ids.reduce((sum,i)=>sum+projected[i][2],0)/3,
+        colour:'rgb('+colour.map(n=>Math.round(n*(.82+lit*.28))).join(',')+')'});
+    }
+    for (const face of faces.sort((a,b)=>a.depth-b.depth)) {
+      ctx.beginPath();face.points.forEach(([x,y],i)=>i===0?ctx.moveTo(x,y):ctx.lineTo(x,y));ctx.closePath();
+      ctx.fillStyle=ctx.strokeStyle=face.colour;ctx.lineWidth=.55;ctx.fill();ctx.stroke();
+    }
+  }
+  for (const id of ['yaw','tilt']) byId(id).addEventListener('input',drawModel);
+  let drag=null;
+  canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,+byId('yaw').value,+byId('tilt').value];canvas.setPointerCapture(e.pointerId)};
+  canvas.onpointermove=e=>{
+    if (!drag) return;
+    byId('yaw').value=((drag[2]+(e.clientX-drag[0])*.55+540)%360)-180;
+    byId('tilt').value=Math.min(80,Math.max(12,drag[3]+(e.clientY-drag[1])*.26));drawModel();
+  };
+  canvas.onlostpointercapture=()=>{drag=null};
+  new ResizeObserver(drawModel).observe(canvas);drawModel();
+</script>
+</html>

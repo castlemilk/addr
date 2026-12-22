@@ -9,11 +9,17 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import logging
 import math
+import os
+import subprocess
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import quote
 
 import numpy as np
 import requests
@@ -28,15 +34,108 @@ PROVIDERS: dict[str, str] = {
         "https://server.arcgisonline.com/ArcGIS/rest/services/"
         "World_Imagery/MapServer/tile/{z}/{y}/{x}"
     ),
+    # Apple MapKit satellite (style 7, 256 px tiles at size=1). The tile CDN
+    # needs a short-lived accessKey plus the tile version `v`, both scraped
+    # from the public Apple Maps web client by scripts/apple-session.mjs (or
+    # supplied via APPLE_MAPS_ACCESS_KEY / APPLE_TILE_V); see AppleSessionCache.
+    # Format this template only through ImageryFetcher._tile_url, which fills
+    # {v} and {accessKey} (percent-encoded) from the current session.
+    "apple": (
+        "https://sat-cdn.apple-mapkit.com/tile?style=7&size=1&scale=1"
+        "&z={z}&x={x}&y={y}&v={v}&accessKey={accessKey}"
+    ),
 }
 
 PROVIDER_MAX_ZOOM: dict[str, int] = {
     "google": 20,
     "google-hybrid": 20,
     "esri": 19,
+    "apple": 21,
 }
 
 CHILD_TILE_PX = 256
+
+APPLE_SESSION_SCRIPT = Path(__file__).resolve().parents[1] / "apple-session.mjs"
+APPLE_SESSION_TTL_S = 480.0  # refresh well inside the accessKey lifetime; 403 also forces a refresh
+APPLE_ENV_KEY = "APPLE_MAPS_ACCESS_KEY"
+APPLE_ENV_TILE_V = "APPLE_TILE_V"
+
+
+@dataclass(frozen=True)
+class AppleSession:
+    """One scraped Apple MapKit tile session. The accessKey is a short-lived
+    bearer token for Apple's tile CDN: keep it in memory only, never log,
+    cache to disk, or write into manifests (imagery_sources redacts it)."""
+
+    access_key: str
+    tile_v: str
+    style: str | None = "7"
+
+
+def redact_apple_url(url: str) -> str:
+    """Drop the accessKey value so a URL is safe to log or record."""
+    if "accessKey=" not in url:
+        return url
+    head, sep, tail = url.partition("accessKey=")
+    return head + sep + "***" + ("&" + tail.partition("&")[2] if "&" in tail else "")
+
+
+def fetch_apple_session(*, env: dict | None = None, runner=None) -> AppleSession:
+    """A fresh Apple tile session: env override, else the node helper script.
+
+    APPLE_MAPS_ACCESS_KEY + APPLE_TILE_V (both required; the CDN answers 400
+    without `v`) bypass the browser scrape, for hosts without Chrome or when
+    a session was already obtained. Otherwise scripts/apple-session.mjs is
+    run with node (puppeteer-core + system Chrome, as scripts/map-shot.mjs).
+    """
+    env = os.environ if env is None else env
+    key, tile_v = env.get(APPLE_ENV_KEY), env.get(APPLE_ENV_TILE_V)
+    if key and tile_v:
+        return AppleSession(access_key=key, tile_v=tile_v)
+    if key or tile_v:
+        raise RuntimeError(
+            f"{APPLE_ENV_KEY} and {APPLE_ENV_TILE_V} must be set together "
+            "(the Apple tile CDN rejects requests without the tile version)"
+        )
+    run = runner or subprocess.run
+    result = run(
+        ["node", str(APPLE_SESSION_SCRIPT)],
+        capture_output=True, text=True, timeout=120, check=False,
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip()[-500:]
+        raise RuntimeError(f"apple-session helper failed (exit {result.returncode}): {detail}")
+    payload = json.loads(result.stdout.strip().splitlines()[-1])
+    return AppleSession(
+        access_key=payload["accessKey"], tile_v=str(payload["v"]), style=payload.get("style"),
+    )
+
+
+class AppleSessionCache:
+    """Thread-safe memo of one AppleSession, refreshed on TTL expiry or force.
+
+    The fetcher warms tiles from many threads; a single-flight lock here means
+    one browser scrape serves them all, and a 403 (expired key) triggers one
+    shared refresh instead of a scrape per thread.
+    """
+
+    def __init__(self, *, ttl_s: float = APPLE_SESSION_TTL_S, fetcher=None, clock=time.monotonic):
+        self.ttl_s = ttl_s
+        self._fetcher = fetcher or fetch_apple_session
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._session: AppleSession | None = None
+        self._fetched_at = 0.0
+        self.refresh_count = 0
+
+    def get(self, *, force: bool = False) -> AppleSession:
+        with self._lock:
+            fresh = self._session is not None and (self._clock() - self._fetched_at) < self.ttl_s
+            if force or not fresh:
+                self._session = self._fetcher()
+                self._fetched_at = self._clock()
+                self.refresh_count += 1
+            return self._session
 
 
 @dataclass
@@ -88,9 +187,11 @@ class ImageryFetcher:
         workers: int = 8,
         procedural: bool = False,
         session: requests.Session | None = None,
+        apple_sessions: AppleSessionCache | None = None,
     ):
         if provider not in PROVIDERS and not procedural:
             raise ValueError(f"unknown imagery provider: {provider}")
+        self._apple_sessions = apple_sessions or (AppleSessionCache() if provider == "apple" else None)
         self.provider = provider
         self.cache_dir = Path(cache_dir) / provider
         self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -183,9 +284,11 @@ class ImageryFetcher:
             except OSError:
                 path.unlink(missing_ok=True)
 
-        url = PROVIDERS[self.provider].format(z=z, x=x, y=y)
         last_error: Exception | None = None
-        for _ in range(self.retries):
+        apple_refreshed = False
+        attempt = 0
+        while attempt < self.retries:
+            url = self._tile_url(z, x, y)
             try:
                 response = self.session.get(url, timeout=self.timeout)
                 response.raise_for_status()
@@ -196,10 +299,32 @@ class ImageryFetcher:
                 with Image.open(io.BytesIO(content)) as img:
                     return img.convert("RGB")
             except Exception as error:
+                # An expired Apple accessKey surfaces as 403: refresh the
+                # shared session once and retry without burning a retry.
+                status = getattr(getattr(error, "response", None), "status_code", None)
+                if (self.provider == "apple" and status == 403 and not apple_refreshed
+                        and self._apple_sessions is not None):
+                    apple_refreshed = True
+                    self._apple_sessions.get(force=True)
+                    continue
                 last_error = error
+                attempt += 1
         if last_error is not None:
-            LOGGER.debug("imagery fetch failed for %s: %s", url, last_error)
+            LOGGER.debug("imagery fetch failed for %s: %s", redact_apple_url(self._tile_url(z, x, y)), last_error)
         return None
+
+    def _tile_url(self, z: int, x: int, y: int) -> str:
+        template = PROVIDERS[self.provider]
+        if self.provider != "apple":
+            return template.format(z=z, x=x, y=y)
+        if self._apple_sessions is None:
+            raise RuntimeError("apple provider needs an AppleSessionCache")
+        session = self._apple_sessions.get()
+        return template.format(
+            z=z, x=x, y=y,
+            v=quote(session.tile_v, safe=""),
+            accessKey=quote(session.access_key, safe=""),
+        )
 
 
 def _tile_center_lat(y: int, z: int) -> float:

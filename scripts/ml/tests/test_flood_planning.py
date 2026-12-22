@@ -60,6 +60,20 @@ def test_tiny_clips_stay_distinct_from_no_overlap_and_complete_coverage():
     assert clipped(145.001)["percent"] == 100
 
 
+@pytest.mark.parametrize("code", ["FMZ", "FMZ1", "FMO", "FMO1", "FMOM2", "FMOH", "FMOVH12"])
+def test_flood_reform_schedules_retain_code_and_source(code):
+    layer = "plan_zone" if code.startswith("FMZ") else "plan_overlay"
+    rows = page(feature(code))
+    window = shp.box(144.99, -38.01, 145.01, -37.99)
+    lot = shp.box(145, -38.001, 145.001, -38)
+    control, = fp.Coverage(window, fp.check(rows, layer)).for_lot(lot)["controls"]
+    assert (control["layer"], control["code"]) == (layer, code)
+    with pytest.raises(ValueError, match="Review new"):
+        list(fp.check(rows, "plan_zone" if layer == "plan_overlay" else "plan_overlay"))
+    with pytest.raises(ValueError, match="Review new"):
+        list(fp.check(page(feature("FMOX1")), layer))
+
+
 def test_rejects_incomplete_duplicate_or_unrecognised_coverage():
     rows = page(feature("FO"), feature("DDO1", 2))
     assert [k for _, k in fp.check(rows, "plan_overlay")] == ["FO"]

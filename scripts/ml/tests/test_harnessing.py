@@ -188,6 +188,22 @@ def test_outline_judge_measures_against_heldout_and_the_start(built):
     assert judge.outcome(-.05, 0) == 'regressed'
 
 
+@pytest.mark.parametrize('word, origin', [
+    ('right', 'agent-drawn, human-confirmed'),
+    ('edited', 'human-edited'),
+    (None, 'unknown'),
+])
+def test_legacy_fieldwork_outline_authorship(word, origin):
+    outline = {'ring': ring(10, 10, 40, 40), 'holes': []}
+    case = {'fieldwork': {'item_id': 'item'}, 'start_outline_pixels': outline, 'pixel_size_m': .1}
+    reference = {'reference_outline_pixels': outline, 'human_status': word}
+    submission = {'outline_pixels': outline}
+    result = judge.score_outline(case, reference, submission)
+    assert result['reference_origin'] == origin and result['judge_iou'] == pytest.approx(1)
+    explicit = {**reference, 'reference_origin': 'documented source'}
+    assert judge.score_outline(case, explicit, submission)['reference_origin'] == 'documented source'
+
+
 def test_materialise_stages_each_executor_layout(tmp_path):
     harness = tree(**{'sub_agents/edge/AGENT.md': '---\ndescription: one edge\n---\nCheck it.\n',
                       'hooks.json': json.dumps({'hooks': {'Stop': [{'hooks': [{'type': 'command', 'command': 'true'}]}]}}),

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Find the gap · Roof review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#17342d;font:15px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1270px;margin:auto;padding:24px}nav,header,section,footer,figcaption{display:flex;align-items:center;flex-wrap:wrap;gap:10px}h1,h2,p,figure{margin:0}h1{font-size:29px;letter-spacing:-1px}h2{font-size:22px;letter-spacing:-.6px}header,section,footer,figcaption{justify-content:space-between}header,nav{margin-bottom:16px}button,select{padding:10px 12px;background:white;color:inherit;font:inherit;border:1px solid #bdcbc0;border-radius:8px;cursor:pointer;max-width:100%}#pick{flex:1;min-width:215px}button:hover{background:#e5f3eb}#next{background:#185a47;color:white}article{background:white;border:1px solid #d4ddd5;padding:17px;border-radius:15px}.tag{font-weight:600;font-size:13px;background:#fdf0d9;color:#7f4c06;border-radius:30px;padding:5px 11px}.safe{color:#125746;background:#def1e7}#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:13px 0}figure{border-radius:9px;overflow:hidden;background:#fafbf8;border:1px solid #d4ddd5}figcaption{padding:10px 12px;font-size:15px}svg{display:block;aspect-ratio:1;width:100%;background:#edf1ec}small,footer,#index{font-size:13px;color:#4c675e}p{margin:5px 0}#extra{color:#80510d;font-size:14px}footer{margin:12px 0 4px}label{cursor:pointer}a{color:#145b49}input{accent-color:#125746}#fail{padding:50px 0;color:#8f3326}.key{display:inline-block;width:18px;border-top:3px solid;margin-right:6px;vertical-align:middle}
+@media(max-width:760px){#grid{grid-template-columns:1fr}main,article{padding:12px}h1{font-size:24px}h2{font-size:19px}select{width:100%}#pick{flex-basis:100%}#index{margin-left:auto}}
+</style>
+<main>
+<header><h1>Roof gaps and missed corrections</h1><b class="tag">Review only · No live edits</b></header>
+<nav><select id="filter" aria-label="Filter by issue"><option value="">All issues</option></select>
+<select id="pick" aria-label="Roof"></select><button id="back">← Previous</button><button id="next">Next →</button><span id="index"></span></nav>
+<article>
+<section><h2 id="title"></h2><span class="tag" id="flag"></span></section>
+<p id="fail" hidden>Photo unavailable or wrong size. Open the review with the local archive present.</p>
+<div id="grid"></div>
+<p id="detail"></p><p id="extra"></p>
+<details id="notes"><summary>What the reader was unsure about</summary><p id="uncertain"></p></details>
+<footer><span id="context"></span><span>SWISSIMAGE © swisstopo · Gap is the largest boundary distance</span></footer>
+</article>
+<footer><label><input type="checkbox" id="reference"> Show visual trace in pink</label>
+<label><input type="checkbox" id="gap"> Mark largest gap in yellow</label>
+<label><input type="checkbox" id="wide"> Show wider aerial</label><a href="audit.json">Paired results</a></footer>
+<p><small>Scores compare each outline with an AI trace of the visible roof. Unresolved cases have no score. No follow-up option is included in the frozen test result.</small></p>
+</main>
+<script>
+const data=/*VIEWS*/,get=id=>document.getElementById(id),pick=get('pick'),filter=get('filter');
+filter.add(new Option('New roofs · High overlap with a gap ('+data.filter(r=>r.hidden).length+')','hidden'));
+for(const t of new Set(data.map(r=>r.status)))filter.add(new Option(t+' ('+data.filter(r=>r.status===t).length+')',t));
+function choose(name){
+ pick.replaceChildren();
+ for(const r of data)if(!filter.value||r.status===filter.value||(filter.value==='hidden'&&r.hidden))pick.add(new Option([r.group,r.site,r.name,r.status].join(' · '),r.name));
+ if([...pick.options].some(o=>o.value===name))pick.value=name;
+ show();
+}
+function show(){
+ const r=data.find(v=>v.name===pick.value),grid=get('grid');
+ grid.replaceChildren();get('fail').hidden=true;
+ if(!r){get('fail').textContent='No matching cases.';get('fail').hidden=false;return}
+ if(location.hash!=='#'+r.name)location.hash=r.name;
+ get('index').textContent=(pick.selectedIndex+1)+' of '+pick.length;
+ get('title').textContent=[r.site,r.name,r.name.startsWith(r.uid.slice(3,11))?'':r.uid.slice(3,11)].filter(Boolean).join(' · ');
+ get('flag').textContent=r.status;get('flag').classList.toggle('safe',r.status==='Within 35 cm');
+ get('detail').textContent=r.detail;
+ get('notes').hidden=!r.uncertain;
+ get('uncertain').textContent=r.uncertain;
+ get('extra').textContent=r.diagnostic?'Follow-up only. This alternative was assessed after the test was locked.':r.note;
+ get('context').textContent=[r.group,r.confidence==='unscored'?'No independent trace':r.confidence+' confidence'].join(' · ');
+ get('reference').disabled=!r.reference.length;
+ get('gap').disabled=!r.reference.length;
+ const vertices=r.points.flat().concat(r.reference);
+ const bounds=[0,1].map(i=>[Math.min(...vertices.map(p=>p[i])),Math.max(...vertices.map(p=>p[i]))]);
+ const size=get('wide').checked?Math.max(r.width,r.height):Math.min(Math.max(r.width,r.height),1.27*Math.max(...bounds.map(b=>b[1]-b[0])));
+ const view=bounds.map(([a,b],i)=>{const n=[r.width,r.height][i];return n<size?(n-size-1)/2:Math.max(-.5,Math.min((a+b-size)/2,n-size-.5))}).concat(size,size).join(' ');
+ function stroke(points,c,dash=''){return [[3.7,'#132721',.72],[2,c,1]].map(([w,ink,o])=>'<polygon points="'+points.join(' ')+'" fill="none" stroke="'+ink+'" stroke-opacity="'+o+'" stroke-width="'+w+'" '+dash+' vector-effect="non-scaling-stroke"/>').join('')}
+ const image=new Image(),id=r.name;
+ function bad(){if(pick.value===id){grid.replaceChildren();get('fail').hidden=false}}
+ image.onerror=bad;
+ image.onload=()=>{
+  if(pick.value!==id||grid.children.length)return;
+  if(image.naturalWidth!==r.width||image.naturalHeight!==r.height)return bad();
+  for(let i=0;i<3;i++){
+   const c=['','#ffae59','#3dfde2'][i],m=r.scores[i-1];
+   const shape=i?stroke(r.points[i-1],c):'';
+   const ref=i&&get('reference').checked&&r.reference.length?stroke(r.reference,'#ff8ad3','stroke-dasharray="6 4"'):'';
+   const measure=!i?'Unmodified aerial · '+(r.g*100)+' cm per pixel':m?'<b>'+ (m.iou*100).toFixed(1)+'% overlap</b><span>'+m.maxM.toFixed(2)+' m gap</span>':'No reliable visual score';
+   const fig=document.createElement('figure');
+   fig.innerHTML='<figcaption><b>'+(i?'<i class="key" style="border-color:'+c+'"></i>'+r.labels[i-1]:'Original aerial')+'</b></figcaption><svg role="img" aria-label="'+(i?r.labels[i-1]:'Aerial')+'" viewBox="'+view+'"><image x="-.5" y="-.5" width="'+r.width+'" height="'+r.height+'"/>'+shape+ref+'</svg><figcaption>'+measure+'</figcaption>';
+   if(i&&get('gap').checked&&m&&m.maxM>0){
+     const ends=r.gaps[i-1],ring=size*.022;
+     const symbols=ends.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="'+ring+'"/>').join('');
+     const marker='<polyline points="'+ends.join(' ')+'"/>'+symbols;
+     const overlay=[['#2b2016',4],['#ffdc3e',2]].map(([ink,w])=>'<g fill="none" stroke="'+ink+'" stroke-width="'+size*w/350+'">'+marker+'</g>').join('');
+     fig.querySelector('svg').insertAdjacentHTML('beforeend',overlay);
+   }
+   grid.append(fig);const pic=fig.querySelector('image');pic.onerror=bad;pic.setAttribute('href',r.src);
+  }
+ };
+ image.src=r.src;
+}
+filter.onchange=()=>choose(pick.value);
+for(const k of ['pick','reference','gap','wide'])get(k).onchange=show;
+function step(n){pick.selectedIndex=(pick.selectedIndex+n+pick.length)%pick.length;show()}
+get('back').onclick=()=>step(-1);get('next').onclick=()=>step(1);
+onhashchange=()=>{if(location.hash.slice(1)!==pick.value){filter.value='';choose(location.hash.slice(1))}};
+choose(location.hash.slice(1));
+</script></html>

@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mooroolbark | Eave review</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f3f5f1;
+        color: #132e2b;
+        font:
+          15px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          Arial,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      main {
+        max-width: 1480px;
+        padding: 24px;
+        margin: auto;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-weight: 650;
+        font-size: 30px;
+        letter-spacing: -0.9px;
+      }
+      h2 {
+        font-size: 22px;
+        letter-spacing: -0.5px;
+      }
+      header,
+      nav,
+      .line,
+      .row,
+      .options {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      nav,
+      .options {
+        justify-content: flex-start;
+        margin: 14px 0;
+      }
+      .options {
+        margin: 10px 0 0;
+      }
+      .lead {
+        font-size: 15px;
+        color: #375752;
+        margin-top: 4px;
+      }
+      .label {
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #425f58;
+        font-weight: 650;
+      }
+      a {
+        color: #006451;
+      }
+      button,
+      select {
+        color: #163831;
+        background: white;
+        border: 1px solid #bccdc6;
+        border-radius: 7px;
+        padding: 7px 10px;
+        font: inherit;
+        max-width: 100%;
+        cursor: pointer;
+      }
+      select {
+        max-width: min(100%, 390px);
+      }
+      button:hover,
+      select:hover {
+        background: #f3fcf9;
+      }
+      button[aria-pressed="true"] {
+        background: #123e35;
+        color: white;
+      }
+      button:focus-visible,
+      select:focus-visible {
+        outline: 3px solid #d89942;
+      }
+      #card {
+        padding: 18px;
+        border: 1px solid #c7d5ce;
+        background: #fff;
+        border-radius: 12px;
+      }
+      .tag {
+        padding: 5px 10px;
+        border-radius: 6px;
+        background: #eef4f1;
+        font-size: 13px;
+        line-height: 20px;
+        font-weight: 600;
+        color: #275048;
+      }
+      .tag.alert {
+        color: #76450a;
+        background: #fff2d6;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin: 12px 0;
+      }
+      figure {
+        margin: 0;
+        border-radius: 8px;
+        overflow: hidden;
+        border: 1px solid #cedad5;
+        background: #f6f8f6;
+      }
+      figure .row {
+        padding: 10px 12px;
+        min-height: 44px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      figure .sub {
+        font-size: 13px;
+        font-weight: 480;
+        color: #38534c;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        background: #e6ece7;
+        aspect-ratio: 1.1;
+      }
+      svg path {
+        fill: none;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+        vector-effect: non-scaling-stroke;
+      }
+      .hint {
+        margin-top: 10px;
+        color: #3b5a51;
+        max-width: 107ch;
+      }
+      #note {
+        font-size: 16px;
+        max-width: 112ch;
+      }
+      .key {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .key:before {
+        content: "";
+        width: 24px;
+        background: var(--c);
+        height: 3px;
+        border-radius: 2px;
+        box-shadow: 0 0 0 0.4px #29473c;
+      }
+      footer {
+        margin-top: 18px;
+        font-size: 14px;
+        color: #4e6860;
+      }
+      #bad {
+        color: #7c360f;
+      }
+      #review {
+        font-weight: 550;
+      }
+      .map {
+        display: flex;
+        gap: 18px;
+        flex-wrap: wrap;
+        font-size: 13px;
+      }
+      .itemlist {
+        flex: 1;
+      }
+      #choice {
+        width: 100%;
+      }
+      @media (max-width: 860px) {
+        main {
+          padding: 12px;
+        }
+        #card {
+          padding: 12px;
+        }
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        h2 {
+          font-size: 20px;
+        }
+        .itemlist {
+          flex-basis: 100%;
+        }
+        h1 {
+          font-size: 24px;
+        }
+        .map {
+          gap: 10px;
+        }
+        svg {
+          aspect-ratio: 1.3;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <div class="label">Mooroolbark &nbsp; / &nbsp; Outline review</div>
+          <h1>Where the roof edge stops</h1>
+        </div>
+        <a href="roofs.csv">Download results</a>
+      </header>
+      <p class="lead">
+        43 of 56 human edits still miss the 35 cm limit. All 134 controls stayed
+        fixed. The model recovered 65 of 76 simulated gaps.
+      </p>
+      <nav>
+        <select aria-label="Group" id="group"></select
+        ><button id="back" aria-label="Previous roof">←</button>
+        <div class="itemlist">
+          <select aria-label="Roof" id="choice"></select>
+        </div>
+        <button id="next" aria-label="Next roof">→</button
+        ><span id="position"></span>
+      </nav>
+      <section id="card">
+        <div class="line">
+          <h2 id="title"></h2>
+          <span id="status" class="tag"></span>
+        </div>
+        <div class="grid" id="panels"></div>
+        <div class="map" id="map"></div>
+        <p id="note" style="margin-top: 12px"></p>
+        <p class="hint" id="caution"></p>
+        <p id="bad" role="alert"></p>
+      </section>
+      <div class="options">
+        <select aria-label="Comparison" id="compare"></select
+        ><button id="overlay">Reference on both</button
+        ><button id="hide">Hide lines</button
+        ><button id="zoom">Wider aerial</button
+        ><button id="detail">Closer view</button>
+      </div>
+      <footer>
+        <p id="review">
+          All drawings use the same unshifted Vicmap crop. No Fieldwork geometry
+          has changed.
+        </p>
+        <p>
+          Overlap is the intersection divided by the union. A control measures
+          preservation. The comparison draft is chosen after scoring using the
+          reference. It earns no automatic credit.
+        </p>
+      </footer>
+    </main>
+    <script>
+      const data = /*DATA*/ null;
+      const $ = (id) => document.getElementById(id),
+        { items, photos } = data,
+        keys = Object.keys(items);
+      const labels = {
+        edited: "Human edits",
+        accepted: "Preservation controls",
+        challenge: "Challenge",
+        external: "Other archive",
+        previous: "Earlier archive",
+        held: "Archive trials",
+        archive: "Archive trials",
+        new: "Earlier simulations",
+        curve_canopy: "Simulated canopy",
+        curve_setback: "Paired setbacks",
+        uneven_gap: "Uneven gaps",
+        uneven_recess: "Paired recesses",
+      };
+      const groups = {
+        focus: [
+          "235",
+          "217",
+          "240",
+          "310",
+          "229",
+          "247",
+          "226",
+          "76",
+          "101",
+          "208",
+          "227",
+          "231",
+          "238",
+          "curve0000",
+          "curve0001",
+          "long0000",
+          "long0008",
+        ],
+        ...Object.fromEntries(
+          [...new Set(keys.map((k) => labels[items[k].group]))].map((name) => [
+            name,
+            keys.filter((k) => labels[items[k].group] === name),
+          ]),
+        ),
+        all: keys,
+      };
+      const opts = (el, rows) =>
+        el.replaceChildren(
+          ...rows.map(([key, label]) => new Option(label, key)),
+        );
+      opts(
+        $("group"),
+        Object.entries(groups).map(([key, list]) => [
+          key,
+          (key === "focus"
+            ? "Review queue"
+            : key === "all"
+              ? "Every case"
+              : key) +
+            " · " +
+            list.length,
+        ]),
+      );
+      let mode = "final",
+        wide = false,
+        close = false,
+        hidden = false,
+        ref = false;
+      const names = {
+        final: "Automatic",
+        alignment: "Photo alignment",
+        alignedDraft: "Aligned draft",
+        diagnostic: "Closest draft",
+        trial: "Without return check",
+        axes: "First trial",
+      };
+      const original = "#ff946a",
+        latest = "#35f8d4",
+        yellow = "#ffe354";
+      const pct = (x) => (100 * x).toFixed(2) + "%",
+        m = (x) => x.toFixed(2) + " m";
+      function roster(k) {
+        const list = groups[$("group").value];
+        opts(
+          $("choice"),
+          list.map((id) => [
+            id,
+            items[id].title.startsWith(id + " · ")
+              ? items[id].title
+              : id + " · " + items[id].title,
+          ]),
+        );
+        $("choice").value = list.includes(k) ? k : list[0];
+        show();
+      }
+      function where(v) {
+        let pts = v.shape.before[0].concat(v.shape[mode][0], v.truth[0]);
+        let xs = pts.map((p) => p[0]),
+          ys = pts.map((p) => p[1]),
+          L = Math.min(...xs),
+          R = Math.max(...xs),
+          T = Math.min(...ys),
+          B = Math.max(...ys);
+        let {
+            size: [w, h],
+          } = photos[v.source],
+          s = Math.min(
+            w / 1.1,
+            h,
+            (Math.max(R - L, (B - T) * 1.1) * 1.25) / 1.1 + 8,
+          );
+        let x = (L + R) / 2,
+          y = (T + B) / 2;
+        if (close) {
+          const a = v.shape.before[0],
+            b = v.shape[mode][0];
+          let diff = [
+            ...a.filter(
+              (pt) =>
+                !b.some((q) => Math.hypot(pt[0] - q[0], pt[1] - q[1]) < 0.3),
+            ),
+            ...b.filter(
+              (pt) =>
+                !a.some((q) => Math.hypot(pt[0] - q[0], pt[1] - q[1]) < 0.3),
+            ),
+          ];
+          if (diff.length) {
+            let [xx, yy] = [0, 1].map((i) => diff.map((pt) => pt[i]));
+            x = (Math.min(...xx) + Math.max(...xx)) / 2;
+            y = (Math.min(...yy) + Math.max(...yy)) / 2;
+            s = Math.min(
+              s,
+              Math.max(
+                38,
+                (Math.max(...xx) - Math.min(...xx)) * 1.24,
+                (Math.max(...yy) - Math.min(...yy)) * 1.35,
+              ) + 7,
+            );
+          } else {
+            s *= 0.7;
+          }
+        }
+        return wide
+          ? [0, 0, w, h]
+          : [
+              Math.max(0, Math.min(w - 1.1 * s, x - 0.55 * s)),
+              Math.max(0, Math.min(h - s, y - 0.5 * s)),
+              s * 1.1,
+              s,
+            ];
+      }
+      function outline(shape, colour, dashed = false) {
+        if (!shape || hidden) return "";
+        let p = [shape[0], ...shape[1]]
+          .map((r) => "M" + r.map((pt) => pt.join(",")).join("L") + "Z")
+          .join(" ");
+        return ["#132623", colour]
+          .map(
+            (c, i) =>
+              `<path d="${p}" stroke="${c}" stroke-width="${(dashed ? 1.55 : 2.1) + (i ? 0 : 1.45)}" opacity="${i ? 1 : 0.77}" stroke-dasharray="${dashed ? "5 5" : "none"}"/>`,
+          )
+          .join("");
+      }
+      function render(v, key, name, shade) {
+        const src = photos[v.source],
+          dims = src.size,
+          val = v.ratings[key];
+        return `<figure><div class="row"><span>${name}</span><span>${val ? pct(val[0]) : ""}</span></div>
+ <svg viewBox="${where(v).join(" ")}" role="img" aria-label="${name}"><image width="${dims[0]}" height="${dims[1]}" href="${src.path}" onerror="document.getElementById('bad').textContent='The original Vicmap crop is unavailable. Open this report from the addr workspace.'"/>
+ ${key ? outline(v.shape[key], shade) + (ref ? outline(v.truth, yellow, true) : "") : ref ? "" : outline(v.truth, yellow)}</svg>
+ <div class="row sub">${key ? "<span>Largest gap &nbsp;" + m(val[1]) + "</span><span>" + (val[2] ? "False addition" : val[3] ? "False cut" : v.group === "photo" ? "Photo gap" : val[1] > 0.35 ? "Above limit" : "Within limit") + "</span>" : ref ? "Unmarked image" : v.group === "photo" ? "AI photo trace" : v.group === "edited" ? "Human edit" : v.group === "accepted" ? "Starting outline" : "Comparison outline"}</div></figure>`;
+      }
+      function show() {
+        const id = $("choice").value,
+          base = items[id],
+          arr = groups[$("group").value];
+        if (!(mode in base.shape)) mode = "final";
+        const photo = mode === "alignment" || mode === "alignedDraft";
+        const v = photo
+          ? { ...base, truth: base.alt, ratings: base.photo, group: "photo" }
+          : base;
+        opts(
+          $("compare"),
+          Object.entries(names).filter(([k]) => k in v.shape),
+        );
+        $("compare").value = mode;
+        $("position").textContent = arr.indexOf(id) + 1 + " / " + arr.length;
+        $("title").textContent =
+          "Roof " +
+          id +
+          " · " +
+          (v.title.startsWith(id + " · ") &&
+          !v.title.includes("mooroolbark-") &&
+          !v.title.includes("win-")
+            ? v.title.slice(id.length + 3)
+            : labels[base.group]);
+        const desc = {
+          alignment: "Photo check · same outline",
+          alignedDraft: "Photo check · review draft",
+          final:
+            base.ratings.before[0] === base.ratings.final[0]
+              ? "Automatic · unchanged"
+              : "Automatic · changed",
+          diagnostic: "Review only · selected against reference",
+          trial: "Rejected trial · before safeguard",
+          axes: "Rejected trial · first fit",
+        };
+        $("status").textContent = desc[mode];
+        $("status").className = "tag" + (mode === "final" ? "" : " alert");
+        $("bad").textContent = "";
+        const txt =
+          mode === "diagnostic" ? "Closest to reference" : names[mode];
+        $("panels").innerHTML =
+          render(
+            v,
+            "before",
+            photo ? "Original placement" : "Earlier outline",
+            original,
+          ) +
+          render(v, mode, txt, latest) +
+          render(
+            v,
+            null,
+            ref
+              ? "Original aerial"
+              : photo
+                ? "AI photo trace"
+                : v.group === "edited"
+                  ? "Human edit"
+                  : v.group === "accepted"
+                    ? "Control"
+                    : "Reference",
+            yellow,
+          );
+        let legend = [
+          [original, photo ? "Original placement" : "Earlier outline"],
+          [latest, names[mode]],
+          [yellow, photo ? "AI photo trace" : "Reference"],
+        ];
+        $("map").innerHTML = hidden
+          ? "Lines hidden"
+          : legend
+              .map(([s, t]) => `<span class="key" style="--c:${s}">${t}</span>`)
+              .join("");
+        const notes = {
+          235: "The lower eave runs from the blue bin to the white cover. The old fit moved the right corner sideways as the line turned. Freeing that end produced a closer draft.",
+          217: "A tree covers the right edge of the narrow white structure. Extending the opposite eave gives a closer map outline. The roof appears displaced in this photo.",
+          240: "The long left edge now has a draft that follows the main pitch. The white side cover needs a separate decision.",
+          76: "The short edges are on different sides of a courtyard. The rejected line crossed the opening and added 5.33 m². The final check leaves the courtyard open.",
+          101: "The white cover has a strong edge in this photo. Following it would cut 8.61 m² from the saved control. The earlier trial is off.",
+          247: "The white fascia is visible beneath the tree. The closest rectangular draft still makes a false cut.",
+          229: "The closest draft is within the distance limit but adds area outside the reference.",
+          310: "The draft adjusts a short return beside the drive. The visual evidence does not establish both ends.",
+        };
+        const synthetic =
+          v.group.startsWith("curve") || v.group.startsWith("uneven");
+        $("note").textContent =
+          notes[id] ||
+          (synthetic
+            ? v.group.endsWith("recess") || v.group.endsWith("setback")
+              ? "Simulated setback. The correct decision is to leave the recess open."
+              : "Simulated interruption on an archived outline. Only the input geometry changed. The aerial is unaltered."
+            : "The same reference and photo frame are used for both outlines.");
+        $("caution").textContent =
+          mode === "diagnostic"
+            ? "This draft had the smallest gap after scoring. The automatic result has " +
+              pct(base.ratings.final[0]) +
+              " overlap and a " +
+              m(base.ratings.final[1]) +
+              " maximum gap."
+            : mode !== "final"
+              ? "This trial is off. The retained outline has " +
+                pct(base.ratings.final[0]) +
+                " overlap."
+              : v.reason === "sharp return"
+                ? "The return check blocked this change."
+                : v.stage === "draft only"
+                  ? "A passing draft exists. The automatic model did not choose it."
+                  : v.stage === "no passing option"
+                    ? "No proposal met the 35 cm limit."
+                    : "The 35 cm limit applies to the largest boundary gap.";
+        if (photo) {
+          const [x, y] = v.offset;
+          $("note").textContent =
+            "The image fit moves the outline " +
+            m(Math.abs(x)) +
+            (x < 0 ? " left" : " right") +
+            " and " +
+            m(Math.abs(y)) +
+            (y < 0 ? " up." : " down.") +
+            (mode === "alignedDraft"
+              ? " This view also uses the closest draft from the map comparison."
+              : " The shape stays the same.");
+          $("caution").textContent =
+            "Scores in this view use a separate AI trace of the aerial. The map drawing, human edit and benchmark scores stay fixed.";
+        }
+        $("review").textContent = photo
+          ? "The same crop is shown throughout. Only the middle overlay moves."
+          : "All drawings use the same unshifted Vicmap crop. No Fieldwork geometry has changed.";
+        for (const [btn, b] of [
+          ["overlay", ref],
+          ["hide", hidden],
+          ["zoom", wide],
+          ["detail", close],
+        ])
+          $(btn).setAttribute("aria-pressed", String(b));
+        $("hide").textContent = hidden ? "Show lines" : "Hide lines";
+        history.replaceState(null, "", "#" + id + "/" + mode);
+      }
+      $("group").onchange = () => roster();
+      $("choice").onchange = show;
+      $("compare").onchange = () => {
+        mode = $("compare").value;
+        show();
+      };
+      $("overlay").onclick = () => {
+        ref = !ref;
+        show();
+      };
+      $("hide").onclick = () => {
+        hidden = !hidden;
+        show();
+      };
+      $("zoom").onclick = () => {
+        wide = !wide;
+        close = false;
+        show();
+      };
+      $("detail").onclick = () => {
+        close = !close;
+        wide = false;
+        show();
+      };
+      for (const [btn, delta] of [
+        ["back", -1],
+        ["next", 1],
+      ])
+        $(btn).onclick = () => {
+          let x = $("choice");
+          x.selectedIndex = (x.selectedIndex + delta + x.length) % x.length;
+          show();
+        };
+      let [start, selected] = location.hash.slice(1).split("/");
+      if (!Object.hasOwn(items, start)) start = "235";
+      if (Object.hasOwn(names, selected)) mode = selected;
+      $("group").value = groups.focus.includes(start) ? "focus" : "all";
+      roster(start);
+    </script>
+  </body>
+</html>

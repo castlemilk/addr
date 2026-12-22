@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Roof edges · Local review</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f6f1;color:#1d3431;font:15px/1.48 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:0}main{max-width:1440px;padding:28px 32px;margin:auto}header,nav,.bar,section{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.bar{justify-content:space-between}h1,h2,p,figure{margin:0}h1{font-size:28px;letter-spacing:-.85px}h2{font-size:20px;letter-spacing:-.3px}small,figcaption,#detail{color:#4c6663;font-size:14px}.label{font-weight:650;font-size:12px;letter-spacing:1.6px;color:#28645a;text-transform:uppercase}nav{margin:21px 0 16px}button,select{border:1px solid #a9bcb6;border-radius:7px;background:white;font:inherit;color:inherit;max-width:100%;padding:7px 10px;cursor:pointer}button:hover{background:#e3efe9}input{accent-color:#126054}label{display:flex;align-items:center;gap:4px;cursor:pointer}.tag{font-weight:600;border-radius:6px;padding:4px 9px;font-size:13px;background:#e9f2ee;color:#116052}.issue{color:#974a14;background:#fff0df}article{background:white;border:1px solid #cdd7d1;padding:17px;border-radius:12px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:14px 0}figure{border:1px solid #d7ded8;border-radius:7px;overflow:hidden;background:#fafbf8}figcaption{display:flex;align-items:center;justify-content:space-between;padding:9px 10px;font-weight:600;color:#233f3b}svg{display:block;width:100%;aspect-ratio:1/1;background:#e9eee9}path{stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;fill:none}.key{display:inline-block;width:22px;height:3px;margin:0 7px 4px 0}#note{max-width:1000px;font-size:16px}#detail{margin-top:7px}.caption{padding:12px 0;border-bottom:1px solid #ccd7d1;margin:15px 0}.foot{margin-top:17px;color:#52655e;max-width:1000px}#fail{background:#ffe9dc;color:#803312;padding:12px;margin:6px 0}.legend{gap:20px;font-size:14px;margin-bottom:13px}strong{font-weight:640}summary{cursor:pointer}details p{max-width:960px;margin-top:8px}select:focus-visible,button:focus-visible{outline:3px solid #217663}#pick{width:260px}#mode{width:206px}#position{font-variant-numeric:tabular-nums}button{min-width:39px}a{color:#185b52}
+@media(max-width:760px){main{padding:16px 10px}h1{font-size:24px}.grid{grid-template-columns:1fr}nav{gap:8px}article{padding:10px}#pick{width:calc(100% - 98px)}#mode{width:100%}}
+</style>
+<main>
+<header><div><div class="label">addr &nbsp; / &nbsp; Roof review</div><h1>Where does the roof end?</h1></div><small id="position"></small></header>
+<p class="caption">The wide photo stays fixed across all three views. White dashes show the earlier photo limit. Yellow dashes show the reference when selected.</p>
+<nav><button id="prev" aria-label="Previous case">←</button><select aria-label="Roof" id="pick"></select><button id="next" aria-label="Next case">→</button><select aria-label="Comparison" id="mode"></select>
+<label><input type="checkbox" id="border" checked>Crop boundary</label><label><input type="checkbox" id="ref">Reference</label><label><input type="checkbox" id="plain">Hide lines</label><label><input type="checkbox" id="wide">Full photo</label></nav>
+<div id="fail" hidden></div><article hidden></article>
+<div class="foot"><details><summary>How to interpret these outlines</summary>
+<p>Local human edits are limited to the earlier review window. In the wider photo, an extension may be plausible even if it lies outside the saved mark. The independent reader saw the native photographs without outlines. The later review trace was made after opening the results. Both are for review only.</p>
+<p>In the Swiss examples the starting polygon was artificially clipped. The reference is the surveyed polygon. The straight projection continues the visible eaves when the trained image model supports a roof beyond the cut. The first trial and wide view are alternatives. No live geometry was updated.</p></details></div></main>
+<script>
+const records=@@RECORDS@@;
+const $=s=>document.querySelector(s), pick=$('#pick'),mode=$('#mode'),article=$('article');
+const title={manual:'Reviewer trace',rays:'Straight projection',wide:'Wide view draft',first:'First trial',blind:'Independent read',ref:'Reference'};
+const sub={error:'Survey challenge',pass:'Survey recovery',miss:'Remaining gap',edited:'Human edit',accepted:'Accepted control'};
+const pct=x=>(100*x).toFixed(1)+'%';
+const label=r=>sub[r.group]+' · '+r.id;
+for(const r of records)pick.add(new Option(label(r),r.id));
+let token=0;
+const dpath=r=>[r[0],...r[1]].map(q=>'M'+q.map(p=>p.join(' ')).join('L')+'Z').join('');
+function lines(r,c,w=2.2,dash=false){if(!r||$('#plain').checked)return '';let attr='d="'+dpath(r)+'" '+(dash?'stroke-dasharray="6 5"':'');return '<path '+attr+' stroke="#081b21" opacity=".65" stroke-width="'+(w+1.55)+'"/><path '+attr+' stroke="'+c+'" stroke-width="'+w+'"/>'}
+function render(keep=false){
+ const serial=++token;
+ const r=records.find(z=>z.id===pick.value);
+ article.hidden=true;$('#fail').hidden=false;$('#fail').textContent='Opening local photo…';
+ if(!r){$('#fail').textContent='Choose a roof to view its comparison.';return}
+ const id=keep?mode.value:'';
+ mode.replaceChildren();for(const k of ['rays','wide','manual','blind','first','ref'])if(r.paths[k])mode.add(new Option(title[k],k));
+ mode.value=r.paths[id]?id:'rays';
+ const key=mode.value, local=['accepted','edited'].includes(r.group),tag=key==='manual'?'Reviewer estimate':key==='rays'?(r.meta==='review extension'?'Proposed extension':'No change'):title[key];
+ const data=r.paths;const pts=[...data.old[0],...data.rays[0],...data.ref[0],...(data.manual?.[0]||[]),...(data.wide?.[0]||[]),...(key==='blind'?data.blind[0]:[])];
+ const x=pts.map(v=>v[0]),y=pts.map(v=>v[1]);const extent=a=>Math.max(...a)-Math.min(...a),centre=a=>(Math.min(...a)+Math.max(...a))/2;
+ const size=Math.max(extent(x),extent(y))*1.27;
+ const area=$('#wide').checked?[0,0,r.width,r.height]:[centre(x)-size/2,centre(y)-size/2,size,size];
+ const swatch=(c,t)=>'<span><i class="key" style="background:'+c+'"></i>'+t+'</span>';
+ const im=new Image();
+ im.onerror=()=>{if(token===serial){article.hidden=true;$('#fail').hidden=false;$('#fail').textContent='Photo unavailable or changed. Check the archive and the local capture.'}};
+ im.onload=()=>{
+ if(token!==serial)return;if(im.naturalWidth!==r.width||im.naturalHeight!==r.height){im.onerror();return}
+ const c=key==='ref'?'#ffe976':'#48f6d5', colour='#ff9869';
+ const panel=(name,q,tone)=>'<figure><figcaption>'+name+'</figcaption><svg viewBox="'+area.join(' ')+'"><image width="'+r.width+'" height="'+r.height+'" href="'+r.src+'"/>'+(q?(($('#border').checked&&r.contact)?lines(r.frame,'#fff',1.4,true):'')+lines(q,tone)+($('#ref').checked&&key!=='ref'?lines(data.ref,'#ffe976',1.65,true):''):'')+'</svg></figure>';
+ const evidence=key==='blind'?r.independent:r.note;
+ let detail=local?'Original overlap with the saved mark '+pct(r.base)+'. ':'';
+ if(local&&r.read&&key==='rays'&&r.meta==='review extension')detail+='Overlap with the independent photo trace '+pct(r.read[0])+' → '+pct(r.read[1])+'. ';
+ if(local&&key==='manual')detail+=r.confidence[0].toUpperCase()+r.confidence.slice(1)+' confidence. Drawn after viewing the other outlines. ';
+ if(local&&r.contact)detail+='The saved edit stops at the earlier crop.';
+ article.innerHTML='<div class="bar"><h2>'+label(r)+'</h2><span class="tag '+(r.group==='error'?'issue':'')+'">'+tag+'</span></div><div class="grid">'+panel(local?'Vicmap aerial':'SWISSIMAGE',null)+panel('Starting outline',data.old,colour)+panel(title[key],data[key],c)+'</div><section class="legend">'+swatch(colour,'Starting outline')+swatch(c,title[key])+($('#ref').checked?swatch('#e5b524',local?'Saved outline':'Survey'):'')+'</section><p id="note"></p><p id="detail"></p>';
+ $('#note').textContent=evidence||'This case was checked for unintended changes.';$('#detail').textContent=detail;
+ $('#position').textContent=(pick.selectedIndex+1)+' of '+records.length+'  ·  Offline review';article.hidden=false;$('#fail').hidden=true;
+ };
+ im.src=r.src;
+}
+function go(){history.replaceState(null,'','#'+pick.value);render(false)}
+pick.onchange=go;for(let x of document.querySelectorAll('input,#mode'))x.onchange=()=>render(true);
+for(let [key,dir] of [['#prev',-1],['#next',1]])$(key).onclick=()=>{pick.selectedIndex=(pick.selectedIndex+dir+records.length)%records.length;go()};
+pick.value=location.hash.substring(1)||records[0].id;render();
+</script></html>

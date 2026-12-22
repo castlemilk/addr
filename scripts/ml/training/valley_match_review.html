@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Valley matches · Roof review</title>
+<style>
+:root{font-family:Inter,system-ui,sans-serif;color:#213a34;background:#f5f5ef;font-size:15px}*{box-sizing:border-box}body{max-width:1270px;padding:clamp(14px,3vw,42px);margin:auto}h1{font-size:clamp(26px,3.5vw,44px);letter-spacing:-.04em;margin:0 0 .45em}h2{font-size:1.1rem;margin:0}.bar,.controls,.series{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}.bar{justify-content:space-between;margin-bottom:18px}.controls{padding:12px 0;color:#344940}.pane{background:white;border:1px solid #d3dbd4;border-radius:9px;overflow:hidden}.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(290px,1fr);gap:18px}.frame{background:#1e2b2b;position:relative}.frame canvas{width:100%;height:auto;display:block}.legend{padding:11px 14px;background:#283637;color:#fff;display:flex;gap:18px;font-size:.86rem;flex-wrap:wrap}.legend b{font-size:18px;vertical-align:middle;line-height:1}.ref{color:#ffd75b}.auto{color:#43e4f7}.hist{color:#f6a47e}.body{padding:17px}.note{color:#54625a;line-height:1.5;font-size:.94rem}p{margin:.45rem 0 .85rem}select,button{font:inherit;color:inherit;border:1px solid #a8b6ac;border-radius:5px;background:#fff;padding:7px 11px}button{cursor:pointer}button[aria-pressed=true]{background:#264c43;border-color:#264c43;color:#fff}.arms{display:inline-flex;gap:3px}label{cursor:pointer}input{accent-color:#235d4c}table{border-collapse:collapse;width:100%;font-size:.88rem}th,td{padding:8px 3px;text-align:left;border-bottom:1px solid #e1e6e0}th{font-weight:600}tr button{padding:5px 8px;text-align:left;width:100%}small{font-size:.85rem}.count{font-variant-numeric:tabular-nums}#details{margin-top:15px}#metrics{line-height:1.55}#status{font-weight:650}a{color:#185d57}.series{gap:5px;border-top:1px solid #e1e6e0;padding-top:12px}@media(max-width:780px){.layout{grid-template-columns:1fr}.bar{align-items:start;gap:4px}.controls{gap:8px}.body{padding:13px}}
+</style><body>
+<h1>Valley matches</h1>
+<div class="bar"><label>Roof <select id="roof"></select></label><span id="source" class="note"></span></div>
+<div class="layout"><div>
+<div class="controls"><div class="arms" aria-label="Drawing"><button id="before">Before</button><button id="after">After</button></div>
+<label><input id="refs" type="checkbox" checked>Reference</label><label><input id="auto" type="checkbox" checked>Model</label>
+<label><input id="rest" type="checkbox">Other valleys</label><label><input type="checkbox" id="wide">Whole roof</label></div>
+<div class="pane"><div class="frame"><canvas id="cv" width="960" height="700" aria-label="Native aerial with reference and model endpoints"></canvas></div>
+<div class="legend"><span><b class="ref">◇ ┄</b> <span id="leg"></span></span><span><b class="auto">● ━</b> Model</span><span id="candidateKey" hidden><b style="color:#e9a2ff">┄</b> Undrawn candidate</span><span id="histKey" hidden><b class="hist">━</b> Earlier partial line</span></div></div>
+<div class="controls"><label hidden id="blindToggle"><input type="checkbox" id="blind">Highest-ranked partner at this junction</label><label id="candidateToggle" hidden><input type="checkbox" id="candidate">Undrawn candidate</label><label id="otherPhoto" hidden><input type="checkbox" id="second">Second aerial</label><label id="older" hidden><input type="checkbox" id="fragment">Show earlier partial line</label></div></div>
+<div class="pane"><div class="body"><h2 id="sideTitle"></h2><p class="note" id="counts"></p><table><thead><tr><th id="markHeading">Reference valley</th><th>Before</th><th>After</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="details" aria-live="polite"><h2 id="lineTitle"></h2><p id="status"></p><p class="count" id="metrics"></p><p class="note" id="explain"></p></div>
+<p class="note" id="scope"></p></div></div></div>
+<script id="data" type="application/json">__MATCH_DATA__</script>
+<script>
+"use strict";
+const data=JSON.parse(document.getElementById("data").textContent), by=id=>document.getElementById(id);
+let roof,mark=0,arm="after",generation=0;
+const items=()=>roof.extras||roof.marks;
+const images=new Map(), metres=x=>x.toFixed(2)+" m";
+for(const d of data){const o=new Option(d.name,d.key);by("roof").add(o)}
+function stateFromURL(){const [key,n]=location.hash.slice(1).split("/");roof=data.find(r=>r.key===key)||data[0];const i=Number(n)-1;mark=Number.isInteger(i)&&i>=0&&i<items().length?i:roof.defaultMark;by("wide").checked=Boolean(roof.extras);by("roof").value=roof.key;by("second").checked=false;by("fragment").checked=false;by("candidate").checked=false;refresh()}
+function setCase(key,i){location.hash=key+"/"+(i+1)}
+by("roof").onchange=()=>{const r=data.find(v=>v.key===by("roof").value);setCase(r.key,r.defaultMark)};
+for(const id of ["before","after"]) by(id).onclick=()=>{arm=id;refresh()};
+for(const id of ["refs","auto","wide","rest","second","fragment","candidate","blind"])by(id).onchange=refresh;
+window.addEventListener("hashchange",stateFromURL);
+function text(id,value){by(id).textContent=value}
+function refresh(){
+const selected=items()[mark],m=selected[arm],hist=roof.historical&&mark===roof.historical.mark;
+by("blindToggle").hidden=!selected.blindPartner?.points;
+by("candidateToggle").hidden=!selected.candidateReview?.points;by("candidateKey").hidden=!(selected.candidateReview?.points && by("candidate").checked);
+by("older").hidden=!hist;by("histKey").hidden=!(hist&&by("fragment").checked);by("otherPhoto").hidden=roof.images.length<2;
+text("source",roof.source+" · "+(100*roof.g).toFixed(1)+" cm per pixel");text("leg",roof.extras?"Surveyed terrace steps and ridges":roof.source);text("sideTitle",roof.name);
+text("counts",roof.extras?"The complete survey records zero valleys.":roof.hitsBefore+" of "+roof.marks.length+" matched before · "+roof.hitsAfter+" of "+roof.marks.length+" matched after");
+for(const id of ["before","after"])by(id).setAttribute("aria-pressed",String(arm===id));by("rows").replaceChildren();
+text("markHeading",roof.extras?"Model line":"Reference valley");
+items().forEach((q,i)=>{const row=by("rows").insertRow(),b=document.createElement("button");b.textContent=(roof.extras?"Line ":"Valley ")+(i+1)+" · "+metres(q.lengthM);b.setAttribute("aria-pressed",String(i===mark));b.onclick=()=>setCase(roof.key,i);row.insertCell().appendChild(b);for(const key of ["before","after"])row.insertCell().textContent=roof.extras?(q[key].line?"False valley":"Absent"):(q[key].match?"Match":"Miss")});
+text("lineTitle",(roof.extras?"Extra valley ":"Valley ")+(mark+1));text("status",(arm==="after"?"After":"Before")+" · "+(roof.extras?(m.line?"False valley":"Absent"):m.match?"Matched":m.line?"Miss · closest model line shown":"Miss · no nearby model line"));
+text("metrics",roof.extras?(m.line?metres(selected.lengthM)+" automatic line":"No automatic line at this location."):metres(m.coveredM)+" of "+metres(selected.lengthM)+" covered"+(m.line?" · "+m.line.angleErrorDeg.toFixed(2)+"° bearing error · endpoint errors "+m.line.endpointErrorsM.map(metres).join(" and "):""));
+text("explain",selected.note || (roof.extras?"Gold shows the ridges and terrace steps in the survey. Toggle the model to inspect the diagonal in the aerial.":hist?"Of the "+metres(roof.historical.coveredM)+" that the earlier stroke covered, this drawing retains "+metres(roof.historical[arm+"RetainedM"])+". Toggle the orange line to compare the same section.":(roof.key==="cambridge"&&mark===0?"The straight upper connector is beside the signed edit. Compare the two handles and the bearing here.":"")));
+text("scope",roof.extras?"Every surveyed fold on this roof is shown.":roof.complete?"Each reference valley can match one automatic line. The length score also credits aligned partial sections.":"This human drawing covers selected folds. An additional model line can be unverified.");
+const audit=selected.candidateReview;
+if(audit?.description){by("scope").append(" "+audit.description)}else if(audit){const note=audit.points?(audit.reason==="matching candidate"?"The model generated a line that meets the matching tolerance.":"The archived candidate places both ends within one metre.")+" Its larger endpoint error is "+metres(audit.endpointErrorM)+". Toggle Undrawn candidate to inspect it.":"The archived candidate set has no line with both ends within one metre.";by("scope").append(" "+note)}
+render()}
+async function render(){const version=++generation,idx=by("second").checked&&roof.images.length>1?1:0,imgKey=roof.key+idx;
+if(!images.has(imgKey)){const im=new Image(); im.src=roof.images[idx];images.set(imgKey,im)}const im=images.get(imgKey);await im.decode();if(version!==generation)return;
+const cv=by("cv"),ctx=cv.getContext("2d"),ref=items()[mark],m=ref[arm],whole=by("wide").checked;
+let pts=whole?roof.ring:ref.points.concat(m.line?m.line.points:[],by("candidate").checked&&ref.candidateReview?.points?ref.candidateReview.points:[],by("blind").checked&&ref.blindPartner?.points?ref.blindPartner.points:[]);
+const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;
+const W=cv.width,H=cv.height,pad=whole?1.15:1.75;const k=Math.min(W/Math.max(2.6/roof.g,(Math.max(...xs)-Math.min(...xs))*pad),H/Math.max(2.6/roof.g,(Math.max(...ys)-Math.min(...ys))*pad));
+const cvp=p=>[(p[0]-cx)*k+W/2,(p[1]-cy)*k+H/2];
+ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#1e2b2b";ctx.fillRect(0,0,W,H);ctx.imageSmoothingEnabled=false;const pos=cvp(roof.origin);ctx.drawImage(im,pos[0],pos[1],im.width*k,im.height*k);
+function line(p,col,weight,dash,ends,alpha=1){if(!p)return;const xy=p.map(cvp);ctx.save();ctx.globalAlpha=alpha;ctx.lineCap="round";
+function path(width,c){ctx.beginPath();ctx.moveTo(...xy[0]);xy.slice(1).forEach(v=>ctx.lineTo(...v));ctx.lineWidth=width;ctx.strokeStyle=c;ctx.stroke()}
+ctx.setLineDash(dash);path(weight+2.6,"#173639");path(weight,col);ctx.setLineDash([]);
+if(ends)for(const [x,y] of xy){ctx.beginPath();if(ends==="diamond"){ctx.moveTo(x,y-7);ctx.lineTo(x+7,y);ctx.lineTo(x,y+7);ctx.lineTo(x-7,y);ctx.closePath()}else ctx.arc(x,y,5.3,0,2*Math.PI);ctx.fillStyle=col;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle="#263534";ctx.stroke()}ctx.restore()}
+if(by("rest").checked){if(by("auto").checked)roof[arm].forEach((p,i)=>{if(i!==m.index)line(p,"#45c3d4",2.3,[],null,0.52)});if(by("refs").checked)roof.marks.forEach((q,i)=>{if(i!==mark)line(q.points,"#ffdb60",2.3,[6,5],null,.55)})}
+if(by("blind").checked&&ref.blindPartner?.points)line(ref.blindPartner.points,"#fd9b65",3,[7,3],"dot");
+if(by("candidate").checked&&ref.candidateReview?.points)line(ref.candidateReview.points,"#e9a2ff",3,[3,8],"dot");
+if(by("fragment").checked&&roof.historical?.mark===mark)line(roof.historical.points,"#ff9c72",4,[],null);
+if(by("auto").checked&&m.line)line(m.line.points,"#48e8ff",4,[],"dot");
+if(by("refs").checked){if(roof.extras){for(const fold of roof.surveyedFolds)line(fold.points,"#ffdb60",2.4,[7,5],null)}else line(ref.points,"#ffdb60",3,[8,6],"diamond")}
+}
+stateFromURL();
+</script></body></html>

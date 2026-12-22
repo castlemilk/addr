@@ -29,6 +29,16 @@ agent boundary edits from user feedback, also load `addr-roof-tracing`
 (`.opencode/skills/addr-roof-tracing/SKILL.md`). It documents complete edge/corner
 review and source-pixel MCP inspection, preview and draft saving.
 
+For shared commercial roofs, shop and unit evidence, and measured Fieldwork corrections,
+use `.opencode/skills/addr-commercial-roof-review/SKILL.md`.
+
+For recurring roof errors, training, weight changes, adversarial review or a request
+to continue improving the roof model, use [addr-roof-model-loop](.opencode/skills/addr-roof-model-loop/SKILL.md).
+Resume from the last recorded decision and verified parent. Pair the target with a
+lookalike that should stay unchanged, freeze predictions before judging them and
+record the result and next experiment in [the run history](docs/roof-model-loops/).
+Use the Harness² process below for changes to the tracing agent.
+
 Agents review Fieldwork items with `save_agent_review` (RPC `SaveAgentReview`), including projects ending in `-review`.
 This appends an evidence-bound assessment to `item.agentReviews` with a server-assigned `agent:fieldwork:<reviewer>` actor.
 Agent decisions and notes are separate from human item status and annotation overrides; they never set human checks or

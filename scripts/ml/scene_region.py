@@ -17,8 +17,8 @@ from .tiles import WORLD_SPAN_M, lonlat_to_tile_xy, tile_xy_to_lonlat
 
 def region_frame(bounds, provider='google', *, frame_px=512):
     """The registered frame for a bounds request; frame_px (512, the clicked map-* default, or 1024) is the image side."""
-    if provider not in ('google', 'esri'):
-        raise ValueError('Choose Google or ESRI aerial imagery')
+    if provider not in ('google', 'esri', 'apple'):
+        raise ValueError('Choose Google, ESRI or Apple aerial imagery')
     if frame_px not in (512, 1024):
         raise ValueError('frame_px must be 512 or 1024')
     if not isinstance(bounds, (list, tuple)) or len(bounds) != 4 or any(isinstance(v, bool) or not isinstance(v, (float, int)) or not math.isfinite(v) for v in bounds):

@@ -1,0 +1,29 @@
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px}article{padding:10px;margin:0}h2{font-size:17px}.tag{font-size:12px}.map{margin:8px 0;border-radius:7px}p{font-size:14px}.bare polygon{display:none}footer{margin-top:20px}
+</style>
+<h1>Detached structures</h1>
+<p>These mapped roofs have a gap of more than 1.25 m to the nearest mapped neighbour. The aerial suggests what to check. It cannot confirm use, ownership or open sides. No outline here was added to a house.</p>
+<nav><select aria-label="Review queue"><option value="gazebo">Garden structures</option><option value="garage">Driveway structures</option><option value="detached">Other structures</option><option value="small">All small roofs flagged</option></select><button aria-pressed="true">Mapped outlines</button><span id="count" aria-live="polite"></span><a href="index.html">Footprint comparison</a></nav>
+<main></main>
+<footer class="foot">Aerials and mapping © swisstopo · Gap measured between mapped outlines · Notes are visual checks only</footer>
+<script>
+const cases=__CASES__,main=document.querySelector('main'),select=document.querySelector('select');
+const notes={
+ '37BC4D70':'The tree hides one side. The map records an open structure. Check where the lighter strip ends.',
+ '01F9EE6C':'The tile ridge is visible beside the road. Check vehicle access before calling this a garden shed.',
+ '7DEAC254':'A regular panel grid is visible. Check for solar panels or glazing before inferring the use underneath.',
+ '96C83D30':'The map records an open structure. The surface is pale and flat beside a cleared site. Its use is uncertain.',
+ 'B94DC96D':'A small roof sits between planted rows. Farm storage is also plausible.',
+ 'F4A31D44':'A tree shades one end of the roof. The aerial does not establish whether the sides are enclosed.',
+ 'B17469B9':'The main roof and a lighter rear strip are visible. Check whether the strip belongs to the same structure.'
+};
+function draw(){
+ const rows=cases.filter(r=>select.value==='small'?r.group==='small':r.question.includes(select.value));
+ document.querySelector('#count').textContent=rows.length+' to check';
+ main.innerHTML=rows.map(r=>{
+ const [w,h]=r.size,points=r.part.map(p=>p.join(',')).join(' ');
+ return '<article><header><h2>'+r.id+'</h2><span class="tag muted">'+r.gap.toFixed(1)+' m gap</span></header><div class="map"><svg viewBox="0 0 '+w+' '+h+'" style="--line:#ffca44" aria-label="'+r.id+' aerial" role="img"><image width="'+w+'" height="'+h+'" href="'+r.path+'" onerror="this.closest(\'.map\').querySelector(\'.missing\').hidden=false"/><polygon class="halo" points="'+points+'"/><polygon points="'+points+'"/></svg><div class="missing" hidden>Aerial unavailable. Check the local archive.</div></div><b>'+r.question+'</b><p>'+(notes[r.id]||'Tile '+r.tile+' · Survey class · '+r.structure)+'</p></article>';
+ }).join('')||'<p>No questions in this group.</p>';
+}
+document.querySelector('button').onclick=e=>{e.target.setAttribute('aria-pressed',String(!main.classList.toggle('bare')))};
+select.onchange=draw; draw();
+</script></html>

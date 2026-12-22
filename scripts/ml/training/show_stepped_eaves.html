@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stepped roofs · Mooroolbark</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#f3f5f0;font:15px/1.42 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#153432}
+main{max-width:1280px;margin:auto}h1,h2{margin:0;line-height:1.2;letter-spacing:-.035em}h1{font-size:28px}
+p{margin:.5em 0}.bar,header,figcaption,.key{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,figcaption{justify-content:space-between}
+.bar{margin:18px 0}button,select{font:inherit;background:white;color:inherit;border:1px solid #b6c6be;border-radius:7px;padding:7px 10px;max-width:100%}select{width:255px}button{cursor:pointer}
+input{accent-color:#00685d}article{padding:18px;background:#fff;border:1px solid #d0d8d1;border-radius:12px}
+.grid{margin:16px 0 10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+figure{margin:0;background:#f4f6f2;border-radius:8px;border:1px solid #dbe1da;overflow:hidden}
+figcaption,.metrics{padding:9px 11px;font-size:14px;font-variant-numeric:tabular-nums}figcaption{font-weight:650}
+.metrics{color:#405b57;font-size:13px}svg{display:block;width:100%;aspect-ratio:1.26}path{vector-effect:non-scaling-stroke;fill:none;stroke-linejoin:round}
+.key{gap:18px;font-size:13px}.key i{display:inline-block;border-top:3px solid;margin-right:6px;width:23px;vertical-align:middle}
+h2{font-size:23px}strong{background:#e0f4eb;color:#055848;border-radius:20px;padding:5px 12px;font-size:13px}
+strong.warn{background:#fff0d9;color:#823900}
+#note{font-size:16px;margin:10px 0 0}footer{color:#4d625e;font-size:13px;margin-top:12px}#fail{color:#912617}
+@media(max-width:840px){body{padding:10px}article{padding:11px}.grid{grid-template-columns:1fr}.key{gap:8px}select{width:100%}h2{font-size:20px}}
+</style>
+<main>
+<h1>Stepped roof review</h1>
+<p>190 local outlines and the survey cases with a proposed change. All views share one image registration.</p>
+<div class="bar"><select aria-label="Select roof" id="pick"></select><button id="back">Previous</button><button id="next">Next</button>
+<label><input type="checkbox" id="wide"> Wider photo</label><label><input type="checkbox" id="plain"> Photo only</label><label><input type="checkbox" id="ref"> Compare edges</label><label><input type="checkbox" id="final"> Final trial only</label></div>
+<label id="readers" hidden><input type="checkbox" id="independent"> Show independent photo traces</label>
+<article aria-live="polite">Loading original photo…</article>
+<footer>Overlap is intersection over union against the saved outline. Missing and outside areas are in m². A withheld proposal gets no credit in the trial. Only local source photos are used. Imagery from Vicmap and swisstopo.</footer>
+</main>
+<script>
+const data=__ROWS__,el=id=>document.getElementById(id),pick=el("pick"),card=document.querySelector('article')
+for(const r of data)pick.add(new Option(r.title,r.uid))
+if(data.some(r=>r.uid===location.hash.slice(1)))pick.value=location.hash.slice(1)
+let version=0
+function show(){
+ const v=++version,r=data.find(d=>d.uid===pick.value)
+ if(!r){card.textContent="No comparison selected";return}
+ location.hash=r.uid;card.textContent='Loading original photo…'
+ const im=new Image()
+ el('readers').hidden=r.reviewers.length!==2
+ function fail(){if(v===version)card.innerHTML='<div id="fail">Original photo missing or mismatched. Select another roof.</div>'}
+ im.onerror=fail
+ im.onload=()=>{
+  if(v!==version)return
+  if(im.naturalWidth!==r.width||im.naturalHeight!==r.height){fail();return}
+  const plain=el("plain").checked,wide=el("wide").checked,overlay=el("ref").checked
+  const use=r.active||!el("final").checked, b=use?r.proposal:r.before, s=use?r.proposed:r.old
+  const readers=r.reviewers.length===2&&el("independent").checked
+  const pts=wide?[[0,0],[r.width-1,r.height-1]]:[...r.old[0],...r.proposed[0],...r.human[0],...(readers?r.reviewers.flatMap(d=>d.ring):[])]
+  const x=pts.map(a=>a[0]),y=pts.map(a=>a[1]),max=Math.max,min=Math.min
+  const w=max(...x)-min(...x),h=max(...y)-min(...y),scale=max(w+1,1.26*(h+1))*(wide?1:1.30)
+  const cx=(min(...x)+max(...x))/2,cy=(min(...y)+max(...y))/2
+  const box=[cx-scale/2,cy-scale/2/1.26,scale,scale/1.26].join(' ')
+  const fmt=a=>(100*a.iou).toFixed(2)+'%'
+  const line=(rings,c,dash='')=>rings.map(z=>'<path d="M'+z.map(a=>a.join(',')).join('L')+'Z" stroke="#102627" stroke-width="3.6" opacity=".74" stroke-dasharray="'+dash+'"/><path d="M'+z.map(a=>a.join(',')).join('L')+'Z" stroke="'+c+'" stroke-width="2.05" stroke-dasharray="'+dash+'"/>').join('')
+  function panel(label,score,geo,color,txt,more=''){
+    return '<figure><figcaption>'+label+'<span>'+score+'</span></figcaption><svg viewBox="'+box+'" aria-label="'+label+'"><image x="-.5" y="-.5" width="'+r.width+'" height="'+r.height+'" href="'+encodeURI(r.src)+'"/>'+(plain?'':line(geo,color)+more)+'</svg><div class="metrics">'+txt+'</div></figure>'
+  }
+  const stats=a=>'Missing '+a.missing.toFixed(2)+' m² &nbsp; · &nbsp; Outside '+a.extra.toFixed(2)+' m²'
+  card.innerHTML='<header><h2></h2><strong class="'+(r.has&&!r.active?'warn':'')+'">'+r.status+'</strong></header><div class="grid">'+
+    panel('Earlier outline',fmt(r.before),r.old,'#ff9772',stats(r.before))+
+    panel(!use||!r.has?'Retained outline':r.active?'Trial outline':'Review proposal',fmt(b),s,'#37f9df',stats(b),overlay?line(r.human,'#fff181','5 5'):'')+
+    panel(r.ref,'Reference',r.human,'#fff181','Largest gap in trial &nbsp; '+(r.active?r.proposal:r.before).maxM.toFixed(2)+' m')+
+    '</div><div class="key"><span><i style="color:#ff8458"></i>Earlier</span><span><i style="color:#14c2a9"></i>Comparison</span><span><i style="color:#e8bc1e"></i>'+r.ref+'</span></div><p id="note"></p>'
+  card.querySelector("h2").textContent=r.title;el("note").textContent=r.note
+  if(readers){
+   const mark=r.reviewers
+   card.querySelector('.grid').innerHTML=panel('Independent trace 1','', [mark[0].ring],'#ff9772','First reading from the original photo')+
+     panel('Independent trace 2','',[mark[1].ring],'#37f9df','Dashed edges mark separate covers',line(mark[1].surfaces,'#c3fbff','4 4'))+
+     panel(r.ref,'Reference',r.human,'#fff181','Saved outline on the same photo')
+   card.querySelector('.key').textContent="Both readers traced the original image without the model outline or reference. These drawings are for review only."
+   card.querySelector('strong').textContent=r.agreement==null?'Independent review':(100*r.agreement).toFixed(2)+'% overlap between main outlines'
+   el('note').textContent=r.uid==='308'?'Both readers saw a dark cover behind the main roof. The second reader traced it as a separate surface. The tree hides the right return.':r.uid==='232'?'Both readers traced the widening on the right. The saved edit stops inside the cream surface. The narrow walkway and the large white roof remain separate.':''
+  }
+ }
+ im.src=r.src
+}
+for(const control of document.querySelectorAll('input,select'))control.onchange=show
+function step(n){pick.selectedIndex=(pick.selectedIndex+n+data.length)%data.length;show()}
+el('back').onclick=()=>step(-1);el('next').onclick=()=>step(1)
+onhashchange=()=>{const value=location.hash.slice(1);if(pick.value!==value&&data.some(r=>r.uid===value)){pick.value=value;show()}}
+show()
+</script></html>

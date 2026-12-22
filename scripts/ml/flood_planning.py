@@ -35,7 +35,13 @@ CONTROLS = {
     "LSIO": "Land Subject to Inundation Overlay",
     "SBO": "Special Building Overlay",
     "UFZ": "Urban Floodway Zone",
+    "FMZ": "Flood Management Zone",
+    "FMO": "Flood Management Overlay",
+    "FMOM": "Flood Management Overlay, moderate schedule",
+    "FMOH": "Flood Management Overlay, high schedule",
+    "FMOVH": "Flood Management Overlay, very high schedule",
 }
+ZONES = {"UFZ", "FMZ"}
 
 
 def check(payload, layer):
@@ -56,17 +62,20 @@ def check(payload, layer):
             raise ValueError("Invalid planning feature or repeated identifier")
         last = p["ufi"]
         code = re.sub(r"[0-9]+$", "", p["zone_code"])
-        if code in CONTROLS and (code == "UFZ") == (layer == "plan_zone"):
+        if code in CONTROLS and layer == ("plan_zone" if code in ZONES else "plan_overlay"):
             yield row, code
-        elif re.search(r"flood|special building|inundation|overland flow", p["zone_description"], re.I):
+        elif code in CONTROLS or code.startswith(("FMO", "FMZ")) or re.search(
+            r"flood|special building|inundation|overland flow", p["zone_description"], re.I
+        ):
             raise ValueError(f"Review new flood control code {p['zone_code']} before publishing coverage")
 
 
-def snapshot(directory, download=False):
+def snapshot(directory, download=False, *, full=False):
+    """Validate both layers even when retaining the complete records for site design."""
     sources, regions = {}, {}
     for name, bounds in REGIONS.items():
         sources[name] = {}
-        controls = []
+        controls, layers = [], {}
         for layer in SOURCES:
             url = query(layer, bounds) + "&count=4000&sortBy=ufi"
             file = directory / f"{name}-{layer}.json"
@@ -77,11 +86,13 @@ def snapshot(directory, download=False):
             raw = file.read_bytes()
             data = json.loads(raw)
             controls.extend(check(data, layer))
+            if full:
+                layers[layer] = data["features"]
             sources[name][layer] = {
                 "url": url, "matched": data["numberMatched"], "retrieved": data["timeStamp"],
                 "sha256": hashlib.sha256(raw).hexdigest(),
             }
-        regions[name] = Coverage(shp.box(*bounds), controls)
+        regions[name] = layers if full else Coverage(shp.box(*bounds), controls)
     return regions, sources
 
 
@@ -106,13 +117,13 @@ def freeze(cache=CACHE, *, local=None):
         Path(pointer.name).replace(cache / "current")
 
 
-def read(cache=CACHE, version=None):
+def read(cache=CACHE, version=None, *, full=False):
     version = version or (cache / "current").read_text().strip()
     if not re.fullmatch(r"[a-f0-9]{16}", version):
         raise ValueError("Invalid planning snapshot")
     directory = cache / version
     raw = (directory / "sources.json").read_text()
-    regions, sources = snapshot(directory)
+    regions, sources = snapshot(directory, full=full)
     if sha(raw)[:16] != version or encode(sources) != raw:
         raise ValueError("Planning snapshot does not match its manifest")
     return regions, sources
@@ -145,7 +156,7 @@ class Coverage:
                 shapes.append(part)
                 self.controls.append({
                     "code": p["zone_code"], "name": CONTROLS[category], "ufi": p["ufi"], "council": p["lga"],
-                    "layer": "plan_zone" if category == "UFZ" else "plan_overlay",
+                    "layer": "plan_zone" if category in ZONES else "plan_overlay",
                 })
         self.index = shp.STRtree(shapes)
 

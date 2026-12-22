@@ -23,7 +23,8 @@ INSPECT = ('Returns the original RGB, a source-pixel grid and an indexed outline
            'Numbered v indices label vertices; e indices label the outgoing edge, including last vertex back to '
            'first. Optional edge_index focuses one outer-ring edge with its neighbouring corners; hole labels use '
            'hN:v/e. With preview_id it renders that proposal (amber, labelled proposed). Display magnification adds '
-           'no source detail; never read card pixels as source pixels.')
+           'no source detail; never read card pixels as source pixels. Whole building inspections include '
+           'eave_junctions with an edge_index for checking a stepped outline against the photo.')
 PREVIEW = ('Preview a traced outline: proposed_outline_pixels is {"ring": [[x, y], ...], "holes": [[[x, y], ...]]} '
            'in original-image pixels, x right / y down, open rings (do not repeat the first point), 3-200 vertices '
            'per ring. Returns a registered original/current/proposed card and an immutable preview_id. Inspect the '

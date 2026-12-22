@@ -1,0 +1,191 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Roof diagnostics • addr</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#182f2b;font:14px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;--muted:#536964;--green:#006657}header{background:#103c34;color:white}header>div,main{max-width:1360px;margin:auto;padding:0 clamp(14px,3vw,40px)}header>div,.row,.tabs,.line,.grid{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header>div{padding-block:12px}.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;margin-right:auto;letter-spacing:-.4px}.tag{background:#e3efe6;color:#15664c;padding:5px 10px;border-radius:20px;font-size:12px;font-weight:600}.hold{background:#fff0d7;color:#804500}.tabs button{background:none;color:#c7dcd6;border:0}.tabs button.on{background:#ffffff21;color:white}
+main{padding-top:20px;padding-bottom:40px}h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,2.1vw,32px);line-height:1.25;letter-spacing:-.75px}h2{font-size:19px;letter-spacing:-.5px}h3{font-size:15px}p{color:var(--muted)}.over{color:#32655b;font-weight:700;letter-spacing:1px;text-transform:uppercase;font-size:11px;margin-bottom:5px}button,select,input{font:inherit;border:1px solid #cbd7cf;border-radius:7px;background:#fff;color:inherit;font-weight:550;padding:7px 10px;max-width:100%}button,select{cursor:pointer}button:hover,select:hover{border-color:#257164}button.on{background:var(--green);border-color:var(--green);color:white}button:disabled{opacity:.45;cursor:default}.space{justify-content:space-between}.card,.panel{background:#fff;border:1px solid #d8dfd6;border-radius:12px;overflow:hidden;min-width:0}.panel{padding:18px}.stack{display:grid;gap:14px;min-width:0}.toolbar{margin:14px 0}.toolbar input{flex:1;min-width:130px;width:195px}.toolbar select{flex:1;min-width:155px}.split{display:grid;grid-template-columns:minmax(0,1fr) 344px;gap:14px;align-items:start}.pictures{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#e1e7df}.pic{min-width:0;background:white}.pic>.row,.under{padding:10px 13px}.pic svg{display:block;width:100%;height:auto;background:#142723}.under,small,.fine{font-size:12px;color:var(--muted)}.under{display:flex;gap:4px 10px;flex-wrap:wrap;justify-content:space-between}.row select{font-size:13px}.legend{display:inline-flex;align-items:center;gap:6px}.legend:before{content:'';display:inline-block;width:18px;height:3px;background:var(--c);border-radius:2px;box-shadow:0 0 0 .5px #17302b40}.pad{padding:13px}.gap{margin-top:12px}.row a,a{color:var(--green);text-decoration:underline;text-underline-offset:3px}.key{font-weight:640}.text{line-height:1.52}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.metrics b{font-size:22px;letter-spacing:-.5px;display:block;font-variant-numeric:tabular-nums}.metrics span{display:block;color:var(--muted);font-size:12px}.track{height:7px;background:#e7ede6;border-radius:6px;overflow:hidden;margin-top:4px}.track div{background:#248478;height:100%}.chart{display:block;width:100%;height:auto}hr{margin:0;border:0;border-top:1px solid #e0e6de}.flow{display:grid;grid-template-columns:1fr auto;gap:8px 10px;font-size:13px}.flow span{color:var(--muted)}.flow b{font-variant-numeric:tabular-nums;text-align:right}.call{padding:12px 14px;background:#ecf4ee;border-radius:8px;color:#184f46}.call.risk{background:#fff3e2;color:#74410d}.sep{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:9px;text-align:right;border-bottom:1px solid #e6ebe5;white-space:nowrap}th{font-size:12px;color:var(--muted);font-weight:600}td:first-child,th:first-child{text-align:left}tr.tint{background:#eaf4ef}tr:last-child td{border:0}b{font-weight:650}.meter{display:grid;grid-template-columns:1fr 42px;gap:12px;align-items:end}.meter>b{text-align:right}.muted{color:var(--muted)}.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.gallery button{text-align:left;display:grid;gap:5px;padding:10px}.gallery svg{width:100%;aspect-ratio:1.65;object-fit:cover;border-radius:5px;display:block}.chart text{fill:#536964;font-size:11px}.edge{cursor:pointer}.edge:hover{stroke:#fff;stroke-opacity:.8}footer{font-size:11.5px;color:#546762;margin-top:20px;line-height:1.6}.alert{padding:14px 0;color:#8b3400}#err:empty{display:none}
+@media(max-width:960px){.split,.sep{grid-template-columns:1fr}.gallery{grid-template-columns:1fr 1fr}.tabs{gap:1px}.controls{gap:6px}}@media(max-width:620px){.pictures{grid-template-columns:1fr}.toolbar input,.toolbar select{flex-basis:44%;max-width:100%}.panel{padding:13px}.gallery{grid-template-columns:1fr}.tabs button{font-size:13px}.row{gap:6px}.toolbar>select:last-of-type{flex-basis:65%}header>div{gap:7px}h1{font-size:22px}button{padding:7px 8px}.brand{width:100%}.metrics b{font-size:20px}}
+</style></head>
+<body><header><div><div class="brand"><svg width="32" height="30" viewBox="0 0 32 30" fill="none" stroke="#85e7c7" stroke-width="2.1" stroke-linejoin="round"><path d="M3 13 16 3l13 10v13H3zM3 13h26m-13-10v10l-6 13"/></svg>addr <span style="color:#afcfc5;font-weight:450">Roof diagnostics</span></div><nav class="tabs" id="nav"></nav></div></header>
+<main><div id="err" role="alert"></div><div id="app"></div><footer>17 December 2026 · Read-only experiment · SAM 3, frozen encoder · Model record <span id="digest"></span><br>
+Vicmap Basemaps © State of Victoria, Department of Transport and Planning. Local licensed use. ACT Aerial Imagery 2023-09 urban 75 mm © ACT Government (ACTmapi) and Aerometrex, CC BY 4.0. Cropped for analysis. <a href="comparison.json">Scores</a> · <a href="queue.json">Review queue</a> · <a href="annotations.json">Training annotations</a></footer>
+</main><script>
+const db=__PACKET__, $=s=>document.getElementById(s), rows=db.rows, app=$('app')
+$('digest').textContent=db.lock.slice(0,12)
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const pct=n=>(100*n).toFixed(1)+'%', cm=n=>Math.round(100*n)+' cm', metres=n=>n.toFixed(2)+' m', signed=n=>(n>0?'+':'')+metres(n)
+const names={before:'Input outline',old_sam:'Earlier SAM fit',sam:'New SAM fit',rgb:'Colour only',old_rgb:'Earlier colour',paired:'Both agree',shift:'Whole shift',sam_auto:'Final automatic'}
+const groups={edited:'56 saved edits',accepted:'134 controls',edited_review:'53 AI redraws · edits',accepted_review:'128 AI redraws · controls',blind:'Canberra · blind',second:'Local · blind',intact:'Intact prompts',offset:'Shifted prompts',box:'Box prompts',hull:'Hull prompts'}
+const reasons={angle:'Corner angle',holes:'Interior opening',unpaired:'Unpaired edges',fit:'Residual fitting error',within:'Within 35 cm',cutoff:'Withheld by cutoff',collapse:'Shortened or reversed',stretch:'Overextended edge',no_vote:'No eligible motion',crossing:'Crossing lines',area:'Area change',overlap:'Low overlap',frame:'Outside photo',drawn:'Geometry passed',short:'Below 1 m',stable:'Below movement threshold',limit:'At search limit',eligible:'Eligible',no_pair:'No matching reference edge',rotation:'Angle mismatch',reach:'Beyond search',already:'Already aligned',runner_up:'Better second peak',wrong_peak:'Peak off target',geometry:'Geometry veto',used:'Used',recovered:'Recovered'}
+const colors={before:'#ff9d64',new:'#39f3d1',ref:'#ffdb49',active:'#ffffff'}
+const select=(id,options,v,extra='')=>`<select aria-label="${id}" id="${id}" ${extra}>${Object.entries(options).map(([k,t])=>`<option value="${esc(k)}" ${k==v?'selected':''}>${esc(t)}</option>`).join('')}</select>`
+const legend=(text,c)=>`<span class="legend" style="--c:${c}">${text}</span>`
+const table=(h,rs,highlight='')=>`<div class="scroll"><table><thead><tr>${h.map(c=>'<th>'+c+'</th>').join('')}</tr></thead><tbody>${rs.map(r=>`<tr class="${r[0]==highlight?'tint':''}">${r.map(c=>'<td>'+c+'</td>').join('')}</tr>`).join('')}</tbody></table></div>`
+let tab='inspect',idx=0,edge=0,trial='sam',ref='',zoom=true,lines=true,highlight=false,filter='all',query='',summary='edited'
+function current(){return rows[idx]}
+function target(r){return r.review.targets[ref]}
+function preferred(r){return (['second','blind','edited_review','accepted_review'].find(k=>r.review.targets[k])||Object.keys(r.review.targets)[0]||'')}
+function code(r){return r.review.number+(r.kind!='transfer'&&r.kind!='local'?'-'+r.kind:'')}
+const title=r=>String(code(r))+' · '+(r.review.title.startsWith('mooroolbark-')?'Mooroolbark':r.review.title)
+function jump(k,reference){
+ let i=rows.findIndex(r=>code(r)==k);idx=Math.max(0,i);tab='inspect';ref=reference&&current().review.targets[reference]?reference:preferred(current());edge=0;highlight=false;lines=true
+ if(!filtered().includes(idx)){filter='all';query=''}
+ render();window.scrollTo(0,0)
+}
+function filtered(){return rows.map((r,i)=>[r,i]).filter(([r])=>{
+ let ok=filter==='all'||r.review.targets[filter]||filter==='blind'&&r.kind==='transfer'||filter==='shift'&&r.shift.status==='shift'||filter==='veto'&&r.stages.sam.reason!=='drawn'||filter==='bad'&&Object.values(r.review.targets).some(t=>t.values.sam.iou<t.values.before.iou-.02)
+ return ok&&(title(r)+' '+r.code+' '+r.review.note).toLowerCase().includes(query.toLowerCase())}).map(pair=>pair[1])}
+function extent(r,detail=true){
+ const [w,h]=r.size
+ if(!detail)return [-.5,-.5,w,h]
+ const ps=[...r.drawings.before[0],...r.drawings.sam[0],...(target(r)?.truth[0]||[])]
+ let [x,y]=[0,1].map(j=>ps.map(q=>q[j])),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y)
+ const s=Math.min(Math.max(w,h),Math.max(x1-x0,y1-y0)*1.29+8)
+ return [Math.min(w-s,Math.max(0,(x0+x1-s)/2)),Math.min(h-s,Math.max(0,(y0+y1-s)/2)),s,s]
+}
+function picture(r,k,color,detail,marks,small=false){
+ const view=extent(r,detail),unit=view[2]/390
+ const path=(shape,c,dash='')=>[shape[0],...shape[1]].map(a=>`<polygon points="${a.join(' ')}" stroke="${c}" fill="none" stroke-width="${unit*1.8}" stroke-linejoin="round" stroke-dasharray="${dash}" />`).join('')
+ const head=r.heads.sam
+ const strokes=marks?path(r.drawings[k],color)+(target(r)?path(target(r).truth,colors.ref,unit*6+' '+unit*4):''):''
+ let extra=''
+ if(marks&&!small&&k!=='before'&&k==='sam'){
+  const s=r.stages.sam
+  if(s.reason==='angle')extra+=s.indices.map(j=>`<circle cx="${head[j].start[0]}" cy="${head[j].start[1]}" r="${unit*4}" fill="#fb9757" stroke="#391d08" stroke-width="${unit*1.3}"/>`).join('')
+  if(highlight){
+   const a=head[edge]
+   const moved=point=>point.map((x,j)=>x+a.normal[j]*a.offset/r.g)
+   const pts=[a.start,moved(a.start),moved(a.end),a.end]
+   extra+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" stroke="#041d18" stroke-width="${unit*4.4}" fill="none"/><polyline points="${pts.map(p=>p.join(',')).join(' ')}" stroke="#fff" stroke-dasharray="${unit*4} ${unit*2}" stroke-width="${unit*2.2}" fill="none"/>`
+  }
+ }
+ const handles=marks&&!small&&k==='before'?head.map((a,i)=>`<line class="edge" data-ix="${i}" x1="${a.start[0]}" y1="${a.start[1]}" x2="${a.end[0]}" y2="${a.end[1]}" stroke="white" stroke-opacity="${highlight&&edge===i?1:0}" stroke-width="${unit*(highlight&&edge===i?3:10)}"/>`).join(''):''
+ return `<svg role="img" aria-label="${esc(title(r))} • ${names[k]}" viewBox="${view.join(' ')}" preserveAspectRatio="xMidYMid meet"><image href="${esc(r.photo)}" x="-.5" y="-.5" width="${r.size[0]}" height="${r.size[1]}" onerror="imageError()"/>${strokes}${handles}${extra}</svg>`
+}
+function imageError(){$('err').innerHTML='<div class="alert">The source photo is unavailable. Open this page inside the addr checkout with its local captures.</div>'}
+function probability(r,t){
+ let a=r.heads.sam[edge],b=r.heads.old_sam[edge],match=t?.sides[edge]?.match,top=Math.max(...a.curve,...b.curve,.01)
+ const x=v=>14+(v+2.2)/4.4*266
+ const curve=(s,c)=>`<polyline points="${s.curve.map((v,i)=>[x((i-22)/10),87-74*v/top].join(',')).join(' ')}" fill="none" stroke-linejoin="round" stroke="${c}" stroke-width="2.1"/>`
+ return `<svg class="chart" viewBox="0 0 296 111"><path d="M14 87H280M147 9V88" stroke="#ccd8cf"/>${match&&Math.abs(match.need)<=2.2?`<path d="M${x(match.need)} 8V88" stroke="#be8700" stroke-dasharray="3 3" stroke-width="2"/>`:''}${curve(b,'#b1754c')}${curve(a,'#008d73')}<text x="6" y="103">−2.2 m</text><text x="147" text-anchor="middle" y="103">0</text><text x="288" text-anchor="end" y="103">+2.2 m</text></svg>`
+}
+function render(){
+ $('nav').innerHTML=Object.entries({inspect:'Inspect roofs',results:'Backtest',training:'Training'}).map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')
+ if(tab==='results'){results();return}if(tab==='training'){training();return}
+ inspect()
+}
+function inspect(){
+ const r=current(), t=target(r), m=r.review, a=r.heads.sam[edge],e=t?.sides[edge],stage=r.stages.sam,raw=t?.values.sam,final=t?.values.sam_auto
+ const reason=reasons[stage.reason],n=stage.requested.filter(x=>x).length
+ const keys=filtered(),pos=keys.indexOf(idx)
+ const badge=x=>`<span class="tag ${x?'hold':''}">${x?'Review only':'Diagnostic'}</span>`
+ const toolbar=`<div class="row toolbar"><input type="search" id="query" placeholder="Search address or ID" aria-label="Find a roof" value="${esc(query)}">${select('Filter',{all:'All cases · 230',edited:'Saved edits',accepted:'Controls',blind:'Canberra · all 16',second:'Local blind outlines',veto:'Geometry checks',bad:'Overlap drops > 2 pts',shift:'Whole shifts',offset:'Deliberate shifts'},filter)}
+ ${select('Roof',Object.fromEntries(keys.map(i=>[i,title(rows[i])])),idx)}<span class="fine">${pos+1} / ${keys.length}</span><button aria-label="Previous roof" id="prev" ${pos<=0?'disabled':''}>←</button><button aria-label="Next roof" id="next" ${pos>=keys.length-1?'disabled':''}>→</button></div>`
+ if(!keys.length){app.innerHTML=toolbar+'<div class="panel">No matching roofs. <button id="reset">Reset filters</button></div>';return}
+ const panel=k=>{
+   const s=t?.values[k],c=k==='before'?colors.before:colors.new
+   return `<article class="pic"><div class="row space"><b>${legend(names[k],c)}</b><b>${s?pct(s.iou):'Unscored'}</b></div>${picture(r,k,c,zoom,lines)}<div class="under">${s?`<span>Largest gap <b>${metres(s.maxM)}</b></span><span>Missing ${s.missing.toFixed(1)} m²</span><span>Outside ${s.extra.toFixed(1)} m²</span>`:'No reliable perimeter to score.'}</div></article>`
+ }
+ const stageNote=stage.reason==='drawn'?`The shape checks let ${n} edge moves through. The automatic cutoff withheld ${n-r.stages.sam_auto.drawn.filter(x=>x).length} of them.`:`${reason} stopped the raw drawing${stage.indices.length?' at '+(stage.reason==='angle'?'corners':'sides')+' '+stage.indices.map(i=>i+1).join(', '):''}. The original outline stays in place.${stage.reason==='angle'&&lines&&trial==='sam'?' Orange dots mark the blocked corners.':''}`
+ const label=ref==='second'?'Independent read':ref==='blind'?'Blind read':ref.endsWith('_review')?'AI redraw':ref==='edited'?'Saved edit':ref==='accepted'?'Control':'Reference'
+ let note=(ref==='second'?m.second:m.note)||'These probes alter the starting geometry on a known roof.'
+ const refOptions=Object.fromEntries(Object.keys(m.targets).map(k=>[k,groups[k]]))
+ app.innerHTML=`<div class="row space"><div><div class="over">${r.kind==='transfer'?'Canberra · transfer check':r.kind==='local'?'Mooroolbark · replay':'Mooroolbark · artificial probe'}</div><h1>${esc(title(r))}</h1></div>${badge(true)}</div>${toolbar}
+ <div class="split"><div class="stack"><div class="card"><div class="row space pad controls"><div class="row">${select('Drawing',Object.fromEntries(Object.entries(names).filter(([k])=>k!='before')),trial)}${t?select('Reference',refOptions,ref):''}</div><div class="row"><button id="zoom">${zoom?'Wider view':'Zoom to roof'}</button><button id="lines">${lines?'Hide lines':'Show lines'}</button></div></div>
+ <div class="pictures">${panel('before')}${panel(trial)}</div>
+ <div class="row space pad fine"><span>${lines&&t?legend(label+' · dashed',colors.ref):'Source pixels'} · ${(r.g*100).toFixed(1)} cm/px</span>${m.link?`<a href="${esc(m.link)}" rel="noreferrer">Fieldwork ↗</a>`:''}</div></div>
+ <div class="panel stack"><div class="row space"><h2>Photo review</h2><small>${ref==='second'?'Independent AI review':r.kind==='local'?'AI photo review':t?label:'Held out of scoring'}</small></div><p class="text">${esc(note)}</p>${t&&Object.keys(m.targets).length>1?`<div class="scroll">${table(['Compare with','Input','New fit','Shift','Final'],Object.entries(m.targets).map(([k,x])=>[groups[k],...['before','sam','shift','sam_auto'].map(o=>pct(x.values[o].iou))]),groups[ref])}</div>`:''}
+ ${r.shift.vote?`<p>Separate shift test · ${signed(r.shift.vote.motion[0])} x, ${signed(r.shift.vote.motion[1])} y · ${pct(r.shift.vote.support)} of perimeter supported a single move. ${r.shift.status==='shift'?'Applied in the trial only.':'Withheld.'}</p>`:''}</div>
+ </div>
+ <aside class="panel stack"><div class="row space"><h2>New SAM fit</h2><span class="tag hold">Held</span></div>
+ <div class="metrics"><div><span>Proposed</span><b>${n}/${r.heads.sam.length}</b></div><div><span>Fit overlap</span><b>${raw?pct(raw.iou):'—'}</b></div><div><span>Final overlap</span><b>${final?pct(final.iou):'—'}</b></div></div>
+ <div class="call ${raw&&(raw.falseAdd||raw.falseCut)?'risk':''}">${stageNote}${raw?.falseCut?' <b>False cut.</b>':''}${raw?.falseAdd?' <b>False addition.</b>':''}</div><hr>
+ <div class="row space"><h3>Inspect an eave</h3>${select('Side',Object.fromEntries(r.heads.sam.map((x,i)=>[i,'Side '+(i+1)+' · '+metres(x.metres)])),edge)}</div>
+ <div><div class="row fine">${legend('Earlier','#b1754c')}${legend('New','#008d73')}${e?.match?legend('Target','#be8700'):''}</div>${probability(r,t)}
+ <p class="fine">Distance from the input edge. Positive goes outward. Peak mass measures concentration within three bins, not the chance of being correct.</p></div>
+ <div class="flow">${[['Earlier peak',signed(r.heads.old_sam[edge].offset)],['New peak',signed(a.offset)],['Other peak',a.alternative===null?'None':signed(a.alternative)+' · '+pct(a.ratio)+' as high'],['Colour only',signed(r.heads.rgb[edge].offset)],['Target at midpoint',e?.match?signed(e.match.need):'Unpaired'],['Peak mass',pct(a.mass)],['Edge check',reasons[a.state]],['Final movement',signed(r.stages.sam_auto.drawn[edge])]].map(([k,v])=>`<span>${k}</span><b>${v}</b>`).join('')}</div>
+ ${e?`<div class="call"><b>${reasons[e.first.sam]}</b><br>${e.match?'Required at ends '+e.match.ends.map(signed).join(' and ')+'.':'Check the length, direction and whether both outlines describe the same roof level.'}</div>`:''}
+ <p class="fine">${highlight&&trial==='sam'&&lines?'The white dashes on the right show the raw peak before checks. ':''}Choose a side on the input photo or in the menu. This panel always follows the new SAM fit. The drawing menu compares other outputs.</p>
+ </aside></div>`
+}
+function results(){
+ const s=db.summary[summary],a=s.metrics
+ const row=k=>[names[k],a[k].changed,a[k].misses,a[k].falseAdd,a[k].falseCut,pct(a[k].iou)]
+ const choices=Object.fromEntries(Object.entries(groups).filter(([k])=>db.summary[k]))
+ app.innerHTML=`<div class="stack"><div class="row space"><div><div class="over">Paired evaluation</div><h1>What reached the drawing?</h1></div>${select('Cohort',choices,summary)}</div>
+ <div class="panel stack">${table(['Output','Changed','Misses','False additions','False cuts','Overlap'],['before','old_sam','sam','rgb','paired','shift','sam_auto'].map(row),'Final automatic')}
+ <p>One miss per record if the largest discrete boundary distance exceeds 35 cm. A change over 0.01 m² is flagged when less than 65% of added area is supported or more than 35% of removed area was correct. Overlap is mean intersection over union. Controls match their own input by construction.</p></div>
+ <div class="sep"><div class="panel stack"><h2>Where the ${a.before.misses} misses stop</h2>${Object.entries(s.first).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="meter"><div>${reasons[k]}<div class="track"><div style="width:${pct(v/a.before.misses)}"></div></div></div><b>${v}</b></div>`).join('')||'<p>No misses against this input reference.</p>'}
+ <p class="fine">The raw fit is checked first. Geometry can block a move before it can be assessed. Remaining failures are split by whether all eaves can be paired. A cutoff is counted only if the raw drawing clears 35 cm.</p></div>
+ <div class="panel stack"><h2>Why the final check holds</h2><p>On 44 calibration probes, the strict rule kept only cutoffs with zero false cuts, zero false additions and no changes to intact roofs.</p>
+ ${table(['Peak mass','Changed','Harm flags¹','Intact moved'],db.calibration.sam.sweep.filter(r=>[0,.8,.9,.95,1.01].includes(r.floor)).map(r=>[r.floor>1?'Hold all':pct(r.floor),r.moved,r.bad.length,r.intact.length]),'Hold all')}
+ <small>¹ Records with at least one false addition or cut. The chosen cutoff of 1.01 disables all moves.</small></div></div>
+ <div class="panel stack"><h2>Cases to inspect</h2><div class="gallery">${[[250,'Stepped return'],[235,'Open gap beside a pale cover'],[193,'Conflicting references'],['R8a39c','Recovered in the raw fit'],['Ra9c25','False cut'],['Rbb14e','Large remaining gap']].map(([k,h])=>{const r=rows.find(z=>code(z)==k);return `<button data-case="${k}">${picture(r,'sam',colors.new,true,true,true)}<b>${k} · ${h}</b></button>`}).join('')}</div></div>
+ <div class="call">Canberra started with 24 separate image windows. The detector supplied 16 eligible crops. An independent AI reader could trace 11 unambiguous four-sided roofs. Five remain unscored. This measures outline refinement on selected detections only.</div></div>`
+}
+function patch(q){
+ const [a,b]=q.points
+ const s=Math.max(115,Math.abs(a[0]-b[0])+44,Math.abs(a[1]-b[1])+44)
+ const path=(d,c,dash='')=>{
+  const pts=q.points.map(p=>p.map((x,i)=>x+d*q.normal[i]).join(',')).join(' ')
+  return `<polyline points="${pts}" stroke="${c}" stroke-width="${s/126}" stroke-dasharray="${dash}"/>`
+ }
+ return `<div class="card"><div class="row space pad"><b>${esc(q.edge)}</b><small>SAM error ${cm(q.features.chosen)}</small></div>
+ <svg class="chart" viewBox="${(a[0]+b[0]-s)/2} ${(a[1]+b[1]-s)/2} ${s} ${s}"><image x="-.5" y="-.5" width="768" height="768" href="${esc(q.photo)}" onerror="imageError()"/>${path(q.rgb.signed,'#fe9661')}${path(q.features.signed,'#13eac1')}${path(0,'#ffe500',s/46+' '+s/70)}</svg><p class="pad">${esc(q.note)}</p></div>`
+}
+function training(){
+ const arms=db.fit.arms
+ app.innerHTML=`<div class="stack"><div><div class="over">32 training passes · 115 validation eaves</div><h1>When additional training hurts</h1></div>
+ <div class="call">44 new outlines added 203 eaves to 329 earlier examples. Validation used 11 separate local roofs. The blind Canberra photos came from other areas. SAM 3 is frozen. Only the small edge models were retrained.</div>
+ <div class="sep">${['features','rgb'].map(k=>{
+ const r=arms[k],ep=r.epochs,best=r.selected-1
+ const x=i=>40+460*i/31, y=v=>157-(v-.16)*840
+ return `<div class="panel stack"><h2>${k==='features'?'SAM features and colour':'Colour only'}</h2>
+ <div class="metrics">${[['Earlier',r.old.mae],['Selected · '+r.selected,r.current.mae],['Last pass',ep[31].mae]].map(([k,v])=>`<div><span>${k}</span><b>${(v*100).toFixed(1)} cm</b></div>`).join('')}</div>
+ <svg class="chart" viewBox="0 0 528 191">${[.18,.22,.26,.30].map(v=>`<path d="M40 ${y(v)}H505" stroke="#e0e6df"/><text x="2" y="${y(v)+4}">${cm(v)}</text>`).join('')}<path d="M40 ${y(r.old.mae)}H505" stroke="#b1754c" stroke-dasharray="5 4"/><polyline points="${ep.map((v,i)=>x(i)+','+y(v.mae)).join(' ')}" stroke="#047260" fill="none" stroke-width="2.5"/><circle cx="${x(best)}" cy="${y(r.current.mae)}" r="5" fill="#e99536" stroke="#183d33"/>${[0,7,15,23,31].map(i=>`<text x="${x(i)}" text-anchor="middle" y="175">${i+1}</text>`).join('')}</svg>
+ <p class="fine">Average error by pass. Dashed line shows the previous model. The orange marker minimises validation loss. Edges over 35 cm went from ${ep[best].failures} at selection to ${ep[31].failures} on the last pass.</p>
+ <hr><h3>Restore one previous layer</h3>
+ ${table(['Layer','Change¹','Error','Misses','Fixed / lost'],r.swaps.map(s=>[s.layer,pct(r.layers[s.layer+'.weight'].change/r.layers[s.layer+'.weight'].parent),(100*s.mae).toFixed(1)+' cm',s.failures,s.fixed+' / '+s.lost]))}
+ <small>¹ Weight difference as a fraction of the earlier layer norm. Error is remeasured after replacing only that layer and bias on a temporary copy.</small>
+ </div>`}).join('')}</div>
+ <div class="panel stack"><h2>Seven difficult eaves</h2>
+<p>Both models missed these sides during at least half their training passes. The lines show the selected weights on the same shifted test strip. Each full roof stayed out of fitting.</p>
+<div class="row">${legend('Validation mark · dashed','#ffe500')}${legend('SAM peak','#13eac1')}${legend('Colour peak','#fe9661')}</div>
+<div class="gallery">${db.fit.persistent.filter(q=>Math.min(q.features.failedEpochs,q.rgb.failedEpochs)>=16).map(patch).join('')}</div></div>
+<div class="panel stack"><h2>Persistent validation errors</h2><p>At least 16 passes over 35 cm in either model. IDs after the slash are zero-based side numbers. These roofs remain separate from training. Use them to identify similar training examples.</p>
+ ${table(['Roof / side','SAM failures','Colour failures','Selected SAM','Selected colour'],db.fit.persistent.map(q=>[q.edge,q.features.failedEpochs,q.rgb.failedEpochs,cm(q.features.chosen),cm(q.rgb.chosen)]))}
+ <p><a href="fit.json">Training history and gradients</a> · <a href="ablation.json">Layer swaps</a> · <a href="calibration.json">All cutoff checks</a></p></div>
+ </div>`
+}
+function search(){
+ const keys=filtered()
+ if(keys.length&&!keys.includes(idx)){idx=keys[0];ref=preferred(current());edge=0;highlight=false}
+ render()
+}
+document.addEventListener('input',e=>{if(e.target.id==='query'){query=e.target.value;search();$('query').focus()}})
+document.addEventListener('change',e=>{
+ const v=e.target.value
+ switch(e.target.id){
+ case 'Drawing':trial=v;break
+ case 'Reference':ref=v;break
+ case 'Side':edge=+v;lines=true;highlight=true;break
+ case 'Cohort':summary=v;break
+ case 'Filter':filter=v;search();return
+ case 'Roof':jump(code(rows[+v]));return
+ default:return
+ }render()
+})
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,[data-ix]')
+ if(!b)return
+ if(b.dataset.tab){tab=b.dataset.tab;render();return}
+ if(b.dataset.case){trial='sam';zoom=true;jump(b.dataset.case);return}
+ if(b.dataset.ix!=null){edge=Number(b.dataset.ix);highlight=true;render();return}
+ switch(b.id){
+ case 'zoom':zoom=!zoom;break
+ case 'lines':lines=!lines;break
+ case 'prev':case 'next':{let keys=filtered(),i=keys.indexOf(idx)+(b.id==='prev'?-1:1);if(keys[i]!=null)jump(code(rows[keys[i]]));return}
+ case 'reset':filter='all';query='';break
+ default:return
+ }render()
+})
+jump(location.hash.slice(1)||'111')
+</script></body></html>

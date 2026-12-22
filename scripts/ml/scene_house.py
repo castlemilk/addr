@@ -67,7 +67,49 @@ def normalise_evidence_views(evidence_views, image):
     return pairs, provenance
 
 
-def add_roof_estimates(scene, image, *, evidence_views=None, context_hints=None, optical_guidance=True):
+def store_fold_drawings(scene, image):
+    """Save routed linework and its release for each eligible building in a new capture."""
+    # Existing captures use this same predictor when opened in the model layer.
+    from PIL import Image
+
+    from .fold_retrace import VERSION as fold_version
+    from .fold_retrace import scene_prediction
+    from .roof_form_router import scene_layers
+    from .scene_fold_model import compose
+    aerial = image
+    if image is not None and not isinstance(image, Image.Image):
+        aerial = Image.fromarray(np.asarray(image))
+    fold_counts, fold_failures, by_family = {}, [], {}
+    release = None
+    for obj in scene['objects']:
+        try:
+            layers = scene_layers(Path('.'), scene, obj, aerial,
+                                  lambda: scene_prediction(scene, obj, aerial), compose) if aerial is not None else None
+            trace = layers[0] if layers else None
+            if layers:
+                obj['roof_fold_model'] = layers[1]
+        except (ValueError, ArithmeticError, RuntimeError, GEOSException) as error:
+            fold_counts['failed'] = fold_counts.get('failed', 0) + 1
+            fold_failures.append({'object_id': obj['id'], 'reason': str(error)[:500]})
+            obj.pop('roof_fold_prediction', None)
+            obj.pop('roof_fold_model', None)
+            continue
+        if trace is not None:
+            obj['roof_fold_prediction'] = trace
+            form = trace.get('roofForm')
+            if form:
+                release = form['releaseSha256']
+                by_family[form['family']] = by_family.get(form['family'], 0) + 1
+            fold_counts[trace['status']] = fold_counts.get(trace['status'], 0) + 1
+        else:
+            obj.pop('roof_fold_prediction', None)
+            obj.pop('roof_fold_model', None)
+    scene['analysis']['rgb_folds'] = {'version': fold_version, 'statuses': fold_counts, 'failures': fold_failures}
+    if release:
+        scene['analysis']['rgb_folds'].update(roofFormRelease=release, roofFamilies=by_family)
+
+
+def add_roof_estimates(scene, image, *, evidence_views=None, context_hints=None, optical_guidance=True, include_fold_drawings=True):
     """Use the shared audited inference path; these are never checked labels.
 
     context_hints (default None: output byte-identical) is the dict from scene_object_quality.class_hints_for_scene
@@ -162,6 +204,9 @@ def add_roof_estimates(scene, image, *, evidence_views=None, context_hints=None,
                          'roof_physics_code': hashlib.sha256(Path(__file__).with_name('roof_physics.py').read_bytes()).hexdigest(),
                          'roof_structure_code': hashlib.sha256(Path(__file__).with_name('roof_structure.py').read_bytes()).hexdigest(),
                          'geometry_code': hashlib.sha256(Path(__file__).with_name('scene_roof.py').read_bytes()).hexdigest()}
+    # Keep the independently learned 2D drawing alongside the 3D roof estimate.
+    if include_fold_drawings:
+        store_fold_drawings(scene, image)
     if provenance is not None:
         from .roof_line_fit import EXTRA_VIEWS_VERSION
         scene['analysis'].update(evidence_views=provenance, extra_views_version=EXTRA_VIEWS_VERSION)

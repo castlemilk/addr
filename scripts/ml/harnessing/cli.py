@@ -25,6 +25,7 @@ from pathlib import Path
 from . import cases, evaluate, executor, judge, promote, report, schedule, surface
 from .adapter import TracingAdapter
 from .channels import CHANNELS, ChannelSpec, Improver
+from .engineered import CANDIDATES
 
 RUNS = Path(os.environ.get('ADDR_HARNESS_RUNS_DIR', 'data/harness/runs'))
 CASES = Path(os.environ.get('ADDR_HARNESS_CASES_DIR', str(cases.ROOT)))
@@ -410,8 +411,6 @@ def cmd_gate(args):
 
 def cmd_candidate(args):
     """Write an engineered candidate (base + a named component) for `gate`."""
-    from .engineered import CANDIDATES
-
     adapter = _adapter(args)
     base = surface.read_tree(adapter.base_harness())
     tree = CANDIDATES[args.name](base)
@@ -622,7 +621,7 @@ def parser():
             g.add_argument('--label', required=True)
     cand = sub.add_parser('candidate', help='write an engineered candidate harness for the gate')
     _namespace_args(cand)
-    cand.add_argument('name', choices=('edge-profile',))
+    cand.add_argument('name', choices=tuple(CANDIDATES))
     cand.add_argument('--out', type=Path, required=True)
     cand.set_defaults(func=cmd_candidate)
     tr = sub.add_parser('trace', help='roll the lineage head repeatedly on (unlabeled) cases for the review queue')

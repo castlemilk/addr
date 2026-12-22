@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Roof structure atlas · addr</title>
+    <style>
+      :root {
+        --ink: #122c2a;
+        --muted: #4c6562;
+        --paper: #f5f4ed;
+        --card: #fffef9;
+        --border: #c7d0c9;
+        --pine: #12493d;
+        --map: #182927;
+        --ridge: #ffda65;
+        --valley: #ff749c;
+        --hip: #71d7ff;
+        --apex: #fff7cf;
+        --outline: #3df0b0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          15px/1.5 "DM Sans",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+      main,
+      header {
+        max-width: 1440px;
+        margin: auto;
+        padding: 0 clamp(16px, 4vw, 65px);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding-top: 25px;
+        padding-bottom: 15px;
+        border-bottom: 1px solid var(--border);
+      }
+      .mark {
+        font-size: 24px;
+        font-weight: 850;
+        letter-spacing: -0.09em;
+      }
+      .rule {
+        height: 20px;
+        border-left: 1px solid var(--border);
+      }
+      .muted,
+      small {
+        color: var(--muted);
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font:
+          500 clamp(38px, 5vw, 66px) / 1.04 "Instrument Serif",
+          Georgia,
+          serif;
+        letter-spacing: -0.045em;
+        margin-bottom: 8px;
+      }
+      h2 {
+        font:
+          500 31px/1.12 "Instrument Serif",
+          Georgia,
+          serif;
+        letter-spacing: -0.035em;
+      }
+      h3 {
+        font-size: 19px;
+        line-height: 1.25;
+      }
+      a {
+        color: var(--pine);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
+      }
+      .lead {
+        padding: 28px 0 21px;
+      }
+      .lead p {
+        max-width: 800px;
+        color: var(--muted);
+      }
+      .top {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 18px;
+      }
+      button,
+      select {
+        font: inherit;
+        color: var(--ink);
+      }
+      button {
+        cursor: pointer;
+      }
+      button,
+      select,
+      .download {
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--card);
+        padding: 7px 11px;
+      }
+      .download {
+        white-space: nowrap;
+        text-decoration: none;
+      }
+      .filters {
+        display: grid;
+        grid-template-columns: 170px 170px minmax(220px, 1fr);
+        gap: 10px;
+        margin-bottom: 13px;
+      }
+      .filters label,
+      .options legend {
+        font-size: 12px;
+        letter-spacing: 0.03em;
+        color: var(--muted);
+        font-weight: 650;
+      }
+      .filters select {
+        display: block;
+        width: 100%;
+        margin-top: 3px;
+        height: 38px;
+        font-size: 14px;
+      }
+      .work {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 293px;
+        align-items: stretch;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--card);
+      }
+      .map {
+        position: relative;
+        background: var(--map);
+        min-width: 0;
+        display: grid;
+        place-items: center;
+      }
+      .map svg {
+        display: block;
+        width: 100%;
+        height: clamp(390px, 49vw, 630px);
+      }
+      .map button {
+        position: absolute;
+        bottom: 12px;
+        right: 12px;
+        background: #f8f8eef2;
+        font-size: 13px;
+      }
+      .map .error {
+        position: absolute;
+        color: #fff;
+        font-weight: 600;
+        top: 1em;
+        left: 1em;
+      }
+      .info {
+        padding: 19px 18px;
+        overflow-wrap: anywhere;
+      }
+      .info h3 {
+        margin: 3px 0 6px;
+      }
+      .info p {
+        font-size: 13px;
+        margin: 4px 0 11px;
+      }
+      .options {
+        margin: 12px 0 0;
+        padding: 10px 0 0;
+        border: 0;
+        border-top: 1px solid var(--border);
+      }
+      .options legend {
+        padding-right: 8px;
+      }
+      .options select {
+        width: 100%;
+        font-size: 13px;
+      }
+      .layers {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+      }
+      .layers label {
+        font-size: 13px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .layers input {
+        accent-color: var(--pine);
+        margin: 0;
+      }
+      .sw {
+        width: 11px;
+        height: 4px;
+        border-radius: 4px;
+        background: var(--c);
+        border: 1px solid #51625a;
+      }
+      .facts {
+        margin: 13px 0 0;
+        border-top: 1px solid var(--border);
+      }
+      .facts div {
+        padding: 6px 0;
+        border-bottom: 1px solid #e0e4db;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 13px;
+      }
+      .facts dt {
+        color: var(--muted);
+      }
+      .facts dd {
+        margin: 0;
+        font-weight: 650;
+        text-align: right;
+      }
+      .note {
+        padding: 10px 0 23px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .results {
+        padding: 20px 0 36px;
+        border-top: 1px solid var(--border);
+      }
+      .results h2 {
+        margin-bottom: 7px;
+      }
+      .results > p {
+        max-width: 860px;
+        color: var(--muted);
+      }
+      .tablewrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      td,
+      th {
+        padding: 8px;
+        border-bottom: 1px solid var(--border);
+        text-align: right;
+        white-space: nowrap;
+      }
+      th {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+      }
+      .sources {
+        margin-top: 16px;
+        font-size: 13px;
+      }
+      .sources a {
+        display: inline-block;
+        margin-right: 11px;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      a:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #008d70;
+        outline-offset: 2px;
+      }
+      @media (max-width: 800px) {
+        .work {
+          grid-template-columns: 1fr;
+        }
+        .map svg {
+          height: clamp(300px, 80vw, 570px);
+        }
+        .filters {
+          grid-template-columns: 1fr 1fr;
+        }
+        .filters label:last-child {
+          grid-column: 1/-1;
+        }
+        .layers {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .top {
+          display: block;
+        }
+        .download {
+          display: inline-block;
+          margin-top: 10px;
+        }
+        .info {
+          padding: 16px;
+        }
+        .facts {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 0 15px;
+        }
+        td,
+        th {
+          padding: 7px 5px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span class="mark">addr</span><span class="rule"></span><span>Property intelligence</span>
+      <a href="https://fieldwork-annotations.ben-ebsworth.workers.dev/">Open Fieldwork</a>
+    </header>
+    <main id="entry">
+      <h1>Roof review</h1>
+      <p>The roof images and comparisons are loaded alongside the generated atlas.</p>
+      <p><a href="https://fieldwork-annotations.ben-ebsworth.workers.dev/?project=mooroolbark-review">Open the roof review queue in Fieldwork</a></p>
+    </main>
+    <main id="atlas" hidden>
+      <div class="top lead">
+        <div>
+          <h1>Roof structure atlas</h1>
+          <p>
+            Inspect 27 Cambridge Road and 44 Melbourne buildings. Follow the roof edge, the slopes
+            between folds and the points at the crest.
+          </p>
+        </div>
+        <a href="roof-structure.geojson" download class="download">Download map layers ↓</a>
+      </div>
+      <div class="filters">
+        <label>Building use<select id="use"></select></label
+        ><label>Comparison set<select id="split"></select></label
+        ><label>Property<select id="site"></select></label>
+      </div>
+      <section class="work" aria-label="Property inspection">
+        <div class="map">
+          <svg
+            id="map"
+            role="group"
+            aria-label="Aerial roof map with selectable faces and folds"
+            viewBox="0 0 700 700"
+          ></svg
+          ><span class="error" id="error"></span><button id="zoom">Show whole site</button>
+        </div>
+        <aside class="info">
+          <small id="position"></small>
+          <h3 id="address"></h3>
+          <p id="place"></p>
+          <fieldset class="options">
+            <legend>Surface</legend>
+            <select id="method" aria-label="Surface source"></select>
+          </fieldset>
+          <fieldset class="options">
+            <legend>Visible layers</legend>
+            <div class="layers" id="layers"></div>
+          </fieldset>
+          <dl class="facts" id="facts"></dl>
+          <p id="status"></p>
+          <p id="feature-info" aria-live="polite"></p>
+        </aside>
+      </section>
+      <p class="note" id="credit"></p>
+      <section class="results">
+        <h2>Held-out comparison</h2>
+        <p>
+          Four properties per use were held out. A roof matches when at least half the combined
+          detected and mapped area overlaps. The council reference follows the building walls at
+          ground level.
+        </p>
+        <div class="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Building use</th>
+                <th>Sites</th>
+                <th>Roof matches¹</th>
+                <th>Closer-crop matches</th>
+                <th>Use from shape</th>
+                <th>Use from aerial</th>
+                <th>Use with maps</th>
+                <th>Both correct¹</th>
+              </tr>
+            </thead>
+            <tbody id="scores"></tbody>
+          </table>
+        </div>
+        <p class="note">
+          ¹ The roof and joint columns use the two whole-site prompts. Each property also includes
+          the closer-crop comparison where available.
+        </p>
+        <p id="form-trial" hidden></p>
+        <p id="outline-trial" hidden></p>
+        <div class="sources" id="sources"></div>
+      </section>
+    </main>
+    <script src="benchmark-data.js"></script>
+    <script>
+      "use strict";
+      if (Array.isArray(window.ROOF_BENCHMARK?.rows) && window.ROOF_BENCHMARK.summary) startAtlas();
+      function startAtlas() {
+        document.getElementById("entry").hidden = true;
+        document.getElementById("atlas").hidden = false;
+        const { rows, house, summary } = window.ROOF_BENCHMARK;
+        const svgNS = "http://www.w3.org/2000/svg",
+          el = (id) => document.getElementById(id),
+          colors = {
+            face: "#73e0b2",
+            ridge: "#ffda65",
+            valley: "#ff749c",
+            hip: "#71d7ff",
+            apex: "#fff7cf",
+            roof: "#3df0b0",
+            wall: "#ffffff",
+            baseline: "#ff994d",
+            cross: "#bb9bff",
+            reviewed: "#ffffff",
+          };
+        const names = {
+          residential: "Residential",
+          commercial: "Commercial",
+          school: "School",
+          industrial_storage: "Industrial / storage",
+          healthcare: "Healthcare",
+        };
+        const layerNames = {
+          roof: "Roof edge",
+          face: "Faces",
+          ridge: "Ridges",
+          valley: "Valleys",
+          hip: "Hips",
+          apex: "Apexes",
+          wall: "City walls",
+          baseline: "Roof prompt",
+          cross: "Closer crop",
+          reviewed: "Reviewed lines",
+        };
+        const all = [...(house ? [house] : []), ...rows],
+          state = {
+            id: house?.id || rows[0].id,
+            mode: null,
+            wide: false,
+            active: new Set(["roof", "face", "ridge", "valley", "hip", "apex"]),
+          };
+        const option = (v, t) => new Option(t, v),
+          pct = (v) => (100 * v).toFixed(1) + "%",
+          item = () => all.find((r) => r.id === state.id);
+        function fill(select, options) {
+          select.replaceChildren(...options.map(([v, t]) => option(v, t)));
+        }
+        fill(el("use"), [["all", "All uses"], ...Object.entries(names)]);
+        fill(el("split"), [
+          ["all", "All properties"],
+          ["test", "Held out"],
+          ["development", "Development"],
+          ["model house", "Model house"],
+        ]);
+        function filtered() {
+          return all.filter(
+            (r) =>
+              (el("use").value === "all" || r.use === el("use").value) &&
+              (el("split").value === "all" || r.split === el("split").value),
+          );
+        }
+        function sites() {
+          const list = filtered();
+          fill(
+            el("site"),
+            list.map((r) => [r.id, r.title || (r.name ? r.name + " · " : "") + r.address]),
+          );
+          if (!list.some((r) => r.id === state.id)) state.id = list[0]?.id;
+          if (!state.id) {
+            el("map").replaceChildren();
+            el("error").textContent = "No properties in this selection";
+            el("address").textContent = "No properties";
+            el("position").textContent = "";
+            el("place").textContent = "";
+            el("status").textContent = "";
+            el("feature-info").textContent = "";
+            el("credit").textContent = "";
+            el("facts").replaceChildren();
+            el("layers").replaceChildren();
+            el("method").replaceChildren();
+            return;
+          }
+          el("site").value = state.id;
+          selectSite();
+        }
+        function selectSite() {
+          const r = item();
+          el("error").textContent = "";
+          state.wide = false;
+          state.mode = r === house ? "house" : r.measured ? "measured" : "rgb";
+          fill(
+            el("method"),
+            r === house
+              ? [
+                  ["house", "Model-house roof"],
+                  ["none", "Aerial only"],
+                ]
+              : [
+                  ...(r.measured ? [["measured", "Measured height faces"]] : []),
+                  ["rgb", "Image-only faces"],
+                  ["none", "Aerial only"],
+                ],
+          );
+          el("method").value = state.mode;
+          const layers = [
+            "roof",
+            "face",
+            "ridge",
+            "valley",
+            "hip",
+            "apex",
+            ...(r === house
+              ? ["reviewed"]
+              : ["wall", "baseline", ...(r.outlines.cross_scale ? ["cross"] : [])]),
+          ];
+          el("layers").replaceChildren();
+          for (const k of layers) {
+            const l = document.createElement("label"),
+              cb = document.createElement("input"),
+              sw = document.createElement("i");
+            cb.type = "checkbox";
+            cb.checked = state.active.has(k);
+            cb.addEventListener("change", () => {
+              cb.checked ? state.active.add(k) : state.active.delete(k);
+              draw();
+            });
+            sw.className = "sw";
+            sw.style.setProperty("--c", colors[k]);
+            l.append(cb, sw, layerNames[k]);
+            el("layers").append(l);
+          }
+          draw();
+        }
+        function pts(g) {
+          if (!g) return [];
+          if (g.type === "Point") return [g.coordinates];
+          return g.coordinates.flat(
+            g.type === "MultiPolygon"
+              ? 2
+              : g.type === "Polygon" || g.type === "MultiLineString"
+                ? 1
+                : 0,
+          );
+        }
+        function frame(r, xy) {
+          const f = r.frame;
+          return [
+            xy[0] * f[0][0] + xy[1] * f[1][0] + f[2][0],
+            xy[0] * f[0][1] + xy[1] * f[1][1] + f[2][1],
+          ];
+        }
+        function node(t, attrs) {
+          const n = document.createElementNS(svgNS, t);
+          for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+          return n;
+        }
+        function path(r, g) {
+          const rings =
+            g.type === "MultiPolygon"
+              ? g.coordinates.flat()
+              : g.type === "Polygon" || g.type === "MultiLineString"
+                ? g.coordinates
+                : [g.coordinates];
+          return rings
+            .map(
+              (ring) =>
+                ring
+                  .map(
+                    (p, i) =>
+                      (i ? "L" : "M") +
+                      frame(r, p)
+                        .map((n) => n.toFixed(2))
+                        .join(" "),
+                  )
+                  .join("") + (g.type.endsWith("Polygon") ? "Z" : ""),
+            )
+            .join(" ");
+        }
+        function describe(f, idx) {
+          if (!f) return "";
+          const points = f.geometry.coordinates;
+          if (f.kind === "face") {
+            const rings = points.map(
+              (ring) =>
+                Math.abs(
+                  ring.slice(1).reduce((sum, p, i) => sum + ring[i][0] * p[1] - ring[i][1] * p[0], 0),
+                ) / 2,
+            );
+            const area = rings[0] - rings.slice(1).reduce((a, b) => a + b, 0);
+            const pitch = (Math.atan(Math.hypot(f.plane[0], f.plane[1])) * 180) / Math.PI;
+            return `Face ${idx + 1} · ${area.toFixed(1)} m² in plan · ${pitch.toFixed(1)}° pitch`;
+          }
+          const datum = state.mode === "measured" ? "m AHD" : "m estimated";
+          if (f.kind === "apex") return `Apex · ${f.height_m.toFixed(2)} ${datum}`;
+          const length = points
+            .slice(1)
+            .reduce((sum, p, i) => sum + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0);
+          const heights = f.heights_m || [];
+          const elevation = heights.length
+            ? ` · ${Math.min(...heights).toFixed(2)}–${Math.max(...heights).toFixed(2)} ${datum}`
+            : "";
+          return `${f.kind[0].toUpperCase() + f.kind.slice(1)} · ${length.toFixed(1)} m in plan${elevation}`;
+        }
+        function inspectable(svg, element, detail) {
+          if (detail) {
+            const title = node("title", {});
+            title.textContent = detail;
+            element.append(title);
+            element.setAttribute("tabindex", "0");
+            element.setAttribute("aria-label", detail);
+            element.style.cursor = "pointer";
+            for (const trigger of ["click", "focus"])
+              element.addEventListener(trigger, () => {
+                el("feature-info").textContent = detail;
+              });
+          }
+          svg.append(element);
+        }
+        function overlay(svg, r, g, kind, unit, alpha = 1, idx = 0, detail = "") {
+          if (!g) return;
+          if (kind === "apex") {
+            const [cx, cy] = frame(r, g.coordinates);
+            inspectable(
+              svg,
+              node("circle", {
+                cx,
+                cy,
+                r: unit * 3.3,
+                fill: colors.apex,
+                stroke: "#30270c",
+                "stroke-width": unit * 1.4,
+              }),
+              detail,
+            );
+            return;
+          }
+          const isFace = kind === "face",
+            dashed = ["wall", "baseline", "reviewed", "cross"].includes(kind),
+            palette = ["#76f1d1", "#ffd386", "#88d9fd", "#d4a7ff", "#ff9a94", "#a9e363"];
+          inspectable(
+            svg,
+            node("path", {
+              d: path(r, g),
+              fill: isFace ? palette[idx % palette.length] : "none",
+              "fill-opacity": isFace ? 0.24 : 0,
+              "fill-rule": "evenodd",
+              stroke: isFace ? "none" : colors[kind],
+              "stroke-width": unit * (kind === "roof" ? 2.6 : kind === "reviewed" ? 1.6 : 2.05),
+              "stroke-dasharray": dashed ? unit * 5 + " " + unit * 3 : "none",
+              "stroke-linejoin": "round",
+              "stroke-linecap": "round",
+              opacity: alpha,
+            }),
+            detail,
+          );
+        }
+        function fact(term, value) {
+          const d = document.createElement("div"),
+            t = document.createElement("dt"),
+            v = document.createElement("dd");
+          t.textContent = term;
+          v.textContent = value;
+          d.append(t, v);
+          el("facts").append(d);
+        }
+        function draw() {
+          const r = item();
+          if (!r) return;
+          const isHouse = r === house,
+            svg = el("map"),
+            foot = isHouse ? r.footprint : r.outlines.dual_prompt;
+          const bounds = pts(foot || r.wall)
+            .concat(!isHouse ? pts(r.wall) : [])
+            .map((p) => frame(r, p));
+          let box = [0, 0, r.size, r.size];
+          if (!state.wide && bounds.length) {
+            const xs = bounds.map((p) => p[0]),
+              ys = bounds.map((p) => p[1]),
+              x0 = Math.min(...xs),
+              x1 = Math.max(...xs),
+              y0 = Math.min(...ys),
+              y1 = Math.max(...ys),
+              w = Math.min(r.size, Math.max(x1 - x0, y1 - y0, 35) * 1.22);
+            box = [
+              Math.max(0, Math.min(r.size - w, (x0 + x1 - w) / 2)),
+              Math.max(0, Math.min(r.size - w, (y0 + y1 - w) / 2)),
+              w,
+              w,
+            ];
+          }
+          svg.setAttribute("viewBox", box.join(" "));
+          svg.replaceChildren();
+          const im = node("image", { href: r.image, x: 0, y: 0, width: r.size, height: r.size });
+          im.addEventListener("error", () => {
+            el("error").textContent = "Source image unavailable";
+          });
+          svg.append(im);
+          const u = box[2] / Math.max(320, Math.min(svg.clientWidth || 600, svg.clientHeight || 600)),
+            model = isHouse ? r : r[state.mode],
+            feats = state.mode === "none" ? [] : model?.features || [];
+          let fi = 0;
+          el("feature-info").textContent = feats.length
+            ? "Select a face or fold for measurements."
+            : "";
+          for (const f of feats)
+            if (f.kind === "face" && state.active.has("face"))
+              overlay(svg, r, f.geometry, f.kind, u, 1, fi, describe(f, fi++));
+          if (state.mode !== "none") {
+            for (const [k, g] of [
+              ["wall", r.wall],
+              ["baseline", r.outlines?.roof],
+              ["cross", r.outlines?.cross_scale],
+              ["roof", foot],
+            ])
+              if (state.active.has(k)) overlay(svg, r, g, k, u);
+            for (const f of feats)
+              if (f.kind !== "face" && state.active.has(f.kind))
+                overlay(svg, r, f.geometry, f.kind, u, 1, 0, describe(f, 0));
+            if (isHouse && state.active.has("reviewed"))
+              for (const f of r.reviewed_features) overlay(svg, r, f.geometry, "reviewed", u);
+          }
+          el("zoom").textContent = state.wide ? "Zoom to roof" : "Show whole site";
+          el("address").textContent = r.title || r.name || r.address;
+          el("place").textContent = r.name ? r.address : "";
+          el("position").textContent =
+            (isHouse ? "Model house" : r.split === "test" ? "Held out" : "Development") +
+            " · " +
+            names[r.use];
+          el("facts").replaceChildren();
+          if (!isHouse) {
+            fact("Reference use", names[r.use]);
+            fact("Use with maps", names[r.prediction.combined] || "Unclassified");
+            fact("Whole-site overlap", pct(r.iou.dual_prompt));
+            if (r.iou.cross_scale != null) fact("Closer-crop overlap", pct(r.iou.cross_scale));
+          }
+          if (state.mode !== "none") {
+            const counts = isHouse ? r.counts : model?.counts || {};
+            fact("Faces", counts.face || 0);
+            fact(
+              "Ridges / valleys / hips",
+              [counts.ridge || 0, counts.valley || 0, counts.hip || 0].join(" / "),
+            );
+            fact("Apex points", counts.apex || 0);
+            if (r.form_proposal) fact("Trial roof form", r.form_proposal);
+            if (state.mode === "measured" && r.height_check)
+              fact("Height error", r.height_check.dsm_mae_m.toFixed(2) + " m");
+          }
+          el("status").textContent =
+            state.mode === "none"
+              ? "Original registered image."
+              : isHouse
+                ? "Gabled reconstruction using the recorded 2.7 m eave and 4.8 m ridge estimates. Dashed reviewed lines can be toggled above."
+                : state.mode === "measured"
+                  ? "Faces fit separate elevation blocks. Gaps mark areas without a supported surface."
+                  : model?.status === "no_roof"
+                    ? "No target roof was detected."
+                    : model?.status === "unresolved_coplanar"
+                      ? "The roof family is unresolved. The level face is a placeholder."
+                      : "Image-guided shape. Pitch, height and crease placement are estimates.";
+          el("credit").textContent = isHouse
+            ? "27 Cambridge Road · registered Mooroolbark aerial from the addr scene archive."
+            : "Aerial and building mapping © City of Melbourne, May 2018 · CC BY 4.0. Victorian school locations © State of Victoria.";
+        }
+        for (const id of ["use", "split"]) el(id).addEventListener("change", sites);
+        el("site").addEventListener("change", () => {
+          state.id = el("site").value;
+          selectSite();
+        });
+        el("method").addEventListener("change", () => {
+          state.mode = el("method").value;
+          draw();
+        });
+        el("zoom").addEventListener("click", () => {
+          state.wide = !state.wide;
+          draw();
+        });
+        for (const [k, v] of [...Object.entries(summary.by_use), ["total", summary.test]]) {
+          const tr = document.createElement("tr"),
+            c = v.classification;
+          for (const text of [
+            names[k] || "All held-out properties",
+            v.sites,
+            v.outlines.dual_prompt.matched,
+            v.outlines.cross_scale?.matched ?? "—",
+            c.shape.correct,
+            c.visual.correct,
+            c.combined.correct,
+            c.combined.joint_correct,
+          ]) {
+            const td = document.createElement("td");
+            td.textContent = text;
+            tr.append(td);
+          }
+          el("scores").append(tr);
+        }
+        for (const [k, t] of [
+          ["aerial", "Aerial imagery"],
+          ["footprints", "Building footprints"],
+          ["clue", "Building-use census"],
+          ["surface", "Elevation model"],
+          ["schools", "School register"],
+        ]) {
+          const a = document.createElement("a");
+          a.href = summary.sources[k];
+          a.textContent = t;
+          el("sources").append(a);
+        }
+        if (summary.form_trial) {
+          const { original, aerial, majority } = summary.form_trial;
+          el("form-trial").textContent = `Roof form on ${aerial.total} single-form buildings. The image classifier identified ${aerial.correct} correctly and the existing model identified ${original.correct}. Always choosing flat identified ${majority.correct}.`;
+          el("form-trial").hidden = false;
+        }
+        if (summary.outline_trial) {
+          const { before, after } = summary.outline_trial;
+          el("outline-trial").textContent = `Outline selection on ${after.sites} buildings. Choosing masks by learned preferences matched ${after.matched_50} roofs. The existing cross-scale comparison matched ${before.matched_50} and was retained.`;
+          el("outline-trial").hidden = false;
+        }
+        sites();
+        window.addEventListener("resize", () => {
+          if (item()) draw();
+        });
+      }
+    </script>
+  </body>
+</html>

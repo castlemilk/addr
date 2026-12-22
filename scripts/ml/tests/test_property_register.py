@@ -4,9 +4,11 @@ import gzip
 import hashlib
 import json
 import sqlite3
+from contextlib import closing
 from types import SimpleNamespace
 
 import pytest
+from scripts.ml import explore_index, stage_local_register
 from scripts.ml import (
     property_register as reg,
 )
@@ -108,6 +110,59 @@ def test_coincident_titles_and_wrong_side_of_boundary(tmp_path):
     assert props.surface_of["VIC:U"] == props.surface_of["VIC:V"]
 
 
+@pytest.mark.parametrize("east,complete", [(4.02, True), (4.25, False)])
+def test_shared_lot_beyond_pin_window(tmp_path, monkeypatch, east, complete):
+    """Two pins share a lot. The building lies outside both original pin windows."""
+    monkeypatch.chdir(tmp_path)
+    folder = tmp_path / reg.DEFAULT_DIR
+    folder.mkdir(parents=True)
+    lot = box(3.999, 3.999, east, 4.02).difference(box(4.005, 4.003, 4.009, 4.009))
+    db, _ = properties(folder, [("A", "2 WEST ROAD", lot, None), ("B", "4 WEST ROAD", lot, None)])
+    db.close()
+    with closing(sqlite3.connect("data/australia_geo.db")) as geo, geo:
+        geo.execute("CREATE TABLE addresses(id,uuid,full_address,lat,lon,state,postcode,suburb,street,number,unit)")
+        for number in ("2", "4"):
+            geo.execute(
+                "INSERT INTO addresses VALUES (?,?,?,4,4,'VIC','3000','TOWN','WEST ROAD',?,'')",
+                (int(number), "pin-" + number, number + " WEST ROAD", number),
+            )
+    tile = reg.quadkey(4, 4, 9)
+    assert (reg.quadkey(east, 4, 9) == tile) == complete
+    manifest = tmp_path / "data/elevation/raw/ms-buildings/tiles.csv"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(f"Location,QuadKey,UploadDate,Url\nAustralia,{tile},2026-02-23,local\n")
+    with gzip.open(folder / f"ms-{tile}.geojsonl.gz", "wt") as stream:
+        stream.write(json.dumps({"geometry": mapping(box(4.01, 4.01, 4.015, 4.015))}) + "\n")
+        # Inside the bounding box, but wholly within a hole in the lot.
+        stream.write(json.dumps({"geometry": mapping(box(4.006, 4.004, 4.008, 4.008))}) + "\n")
+    reg.build(tmp_path, reg.DEST)
+    with closing(sqlite3.connect(reg.DEST)) as db:
+        assert db.execute("SELECT count(*) FROM footprint").fetchone()[0] == 1
+        assert db.execute("SELECT status,footprint_count,footprint_coverage FROM record").fetchall() == [
+            ("shared_site", 1, int(complete))
+        ] * 2
+    explore_index.build(explore_index.INDEX, False)
+    with closing(sqlite3.connect(explore_index.INDEX)) as db:
+        for raw, in db.execute("SELECT metrics FROM address"):
+            metrics = json.loads(raw)
+            assert metrics.get("buildings") == (1 if complete else None)
+            assert ("built" in metrics) == complete
+
+
+def test_staging_failure_leaves_no_partial_release_and_preserves_prior_files(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    release = tmp_path / "candidate"
+    with pytest.raises(sqlite3.OperationalError):  # no address database
+        stage_local_register.stage(release)
+    assert not release.exists()
+    release.mkdir()
+    prior = release / "current.sqlite"
+    prior.write_bytes(b"previous release")
+    with pytest.raises(FileExistsError):
+        stage_local_register.stage(release)
+    assert prior.read_bytes() == b"previous release"
+
+
 def test_similar_numbers_in_different_unit_types_and_states_are_distinct():
     p = {
         "stateterritory": "NSW",
@@ -206,6 +261,14 @@ def test_crowns_choose_one_capture_and_keep_overhang(tmp_path, monkeypatch):
     db.execute("DELETE FROM canopy_scene")
     canopy.index_canopy(db, outside, tmp_path)
     assert 0 < db.execute("SELECT coverage FROM canopy_scan").fetchone()[0] < 1
+
+
+def test_unscanned_frame_cannot_report_zero_or_block_a_complete_neighbour(tmp_path):
+    complete = {"tree": {"status": "complete"}}
+    scene = dict(id="empty", objects=[], image_sha256="image", model_signature="model")
+    frames = [({**scene, "scans": scans}, box(0, 0, 1, 1), 1) for scans in ([], None, {}, {"tree": []}, complete)]
+    frames.append(({**scene, "scans": complete, "objects": None}, box(0, 0, 1, 1), 1))
+    assert [(row[0], row[4]) for row in canopy.registered_scans(tmp_path, frames)] == [("empty", [])]
 
 
 def test_scan_requires_current_scene_signature_and_original_image(tmp_path):

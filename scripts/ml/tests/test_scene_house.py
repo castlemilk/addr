@@ -15,7 +15,7 @@ DEFAULT_KEYS = {'pipeline', 'roof_proposals', 'roof_failures', 'roof_failure_det
                 'topology_version', 'junction_version', 'canopy_version', 'canopy_boundary_code', 'assembly_version',
                 'wings_version', 'roof_wings_code', 'roof_assembly_code', 'boundary_code', 'roof_line_code',
                 'roof_topology_code', 'roof_junction_code', 'roof_end_code', 'roof_physics_code', 'roof_structure_code',
-                'geometry_code', 'roof_optical_guidance', 'roof_optical_guidance_code', 'optical_layers_code'}
+                'geometry_code', 'roof_optical_guidance', 'roof_optical_guidance_code', 'optical_layers_code', 'rgb_folds'}
 
 
 def _image():

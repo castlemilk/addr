@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mooroolbark | Local corners and setbacks</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f0;color:#142f2b;font:15px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main{max-width:1600px;margin:auto;padding:18px}h1,h2,p{margin:0}h1{font-size:clamp(23px,2.4vw,32px);letter-spacing:-.7px}h2{font-size:22px;line-height:1.2}
+header,nav,.choose,.bar,.key,section,.tools,label{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header,section{justify-content:space-between}header{border-bottom:1px solid #cbd6d1;padding:4px 0 16px}
+nav{justify-content:space-between;margin:15px 0}select,button{border:1px solid #adbfba;background:white;color:inherit;font:inherit;border-radius:7px;padding:8px 10px;min-height:38px;max-width:100%}
+button{cursor:pointer}button:hover{background:#e5f1ea}select:focus-visible,button:focus-visible{outline:3px solid #2a836b}
+article{border-radius:13px;background:white;border:1px solid #d5ded8;padding:18px;overflow:hidden}
+b{font-weight:640}.badge{border-radius:6px;color:#71420c;font-weight:600;background:#fff1d6;padding:6px 11px;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0}
+figure{margin:0;background:#f4f7f4;overflow:hidden;border:1px solid #dae2dc;border-radius:9px}
+figcaption{padding:10px;font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:5px;align-items:center}
+svg{width:100%;display:block;background:#182820}svg path{fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke-width:1.8}
+figcaption span{font-variant-numeric:tabular-nums;color:#355950}
+.key{gap:18px;font-size:13px;color:#305449}.key span:before{background:var(--c);content:'';display:inline-block;width:19px;height:4px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.bar{margin:13px 0 0;border-top:1px solid #d3dfd9;padding-top:12px}.bar p{max-width:99%}aside,.hint{color:#4b655c;font-size:13px}
+aside{padding:12px 0 0}label{gap:5px}input{accent-color:#195f50}#error{background:#fff0da;color:#773e12;padding:12px;margin-top:10px}
+@media(max-width:1050px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){main{padding:9px}article{padding:10px}.choose,.tools{gap:6px;max-width:100%}h2{font-size:19px}.grid{grid-template-columns:1fr}.key{gap:10px}select{max-width:100%}#pick{width:100%;order:-1}}
+</style>
+<style>.focus{color:#075c50}.grid small{font-weight:400}.bar b{white-space:nowrap}summary{cursor:pointer;font-weight:600}details{padding:16px 0;border-bottom:1px solid #ccc}select{min-width:0}svg image{pointer-events:none}h2{max-width:100%}.tools,.choose{max-width:100%}</style><main>
+
+<header><h1>Mooroolbark · Corners and setbacks</h1><div id="totals"></div></header>
+<nav><div class="choose"><button id="prev" aria-label="Previous roof">←</button><select aria-label="Roof" id="pick"></select><button id="next" aria-label="Next roof">→</button></div>
+<div class="tools"><select aria-label="Comparison" id="mode"><option value="review">Level review</option><option value="truth">Saved reference</option><option value="first">First trial</option><option value="native">Full redraw</option><option value="seam">Predicted levels</option><option value="colour">Colour edges</option><option value="geometry">Straight edges</option></select>
+<label><input type="checkbox" id="human">Reference line</label>
+<label><input type="checkbox" id="hide">Hide lines</label>
+<label><input type="checkbox" id="wide">Wider view</label>
+<label><input type="checkbox" id="original">Other capture</label></div></nav>
+<article id="panel" aria-live="polite"></article><div id="error" role="alert" hidden>Photo unavailable. Open on the review Mac with the archive connected.</div>
+<aside>Local trial · 16 December 2026. A miss means the largest boundary gap exceeds 35 cm. Overlap compares the whole outline to the fixed reference. Accepted controls measure stability. The second capture and level interpretations are for review only. No live changes.</aside>
+<details id="atlas"><summary>48 local roof annotations · 31 training, 11 selection and 6 separate checks</summary>
+<nav><select aria-label="Annotation" id="label"></select><span>AI interpretation from Vicmap · Heights unverified</span></nav><article id="drawing"></article></details></main>
+<script>
+const {rows,metrics,annotations}=__PACKET__
+const by=id=>document.getElementById(id),pick=by('pick')
+const pct=x=>(100*x).toFixed(2)+'%'
+const summary=(m,name)=>'<b>'+m.after.n+' '+name+'</b> · '+m.before.misses+' → '+m.after.misses+' misses · '+(100*m.before.iou).toFixed(3)+' → '+(100*m.after.iou).toFixed(3)+'%'
+by('totals').innerHTML=summary(metrics.edited,'edits')+'<br>'+summary(metrics.accepted,'controls')
+const aqua='#13ffda',gold='#ffe75b',orange='#ff9751',blue='#86c8ff',coral='#ff6660'
+const key=(c,n)=>'<span style="--c:'+c+'">'+n+'</span>'
+const line=(coords,c,dash='')=>'<path stroke="'+c+'" stroke-dasharray="'+dash+'" d="M'+coords.join('L')+'Z"/>'
+const polygon=(d,c,dash='')=>[d[0],...d[1]].map(v=>line(v,c,dash)).join('')
+function crop(r,all,scale){
+ const [w,h]=r.size,m=r.matrix||[1,0,0,0,1,0]
+ const [x,y]=[0,1].map(i=>all.map(v=>v[i]))
+ const l=Math.min(...x),u=Math.max(...x),t=Math.min(...y),b=Math.max(...y),side=Math.max(u-l,b-t)*scale
+ const box=[(l+u-side)/2,(t+b-side)/2,side,side].join(' ')
+ const photo='<image width="'+w+'" height="'+h+'" transform="matrix('+[m[0],m[3],m[1],m[4],m[2],m[5]].join(' ')+')" href="'+r.src+'" onerror="document.getElementById(\'error\').hidden=false"/>'
+ return (title,detail,paths='')=>'<figure><figcaption>'+title+'<span>'+detail+'</span></figcaption><svg role="img" aria-label="'+title+'" viewBox="'+box+'">'+photo+paths+'</svg></figure>'
+}
+const modes={review:'Photo review',truth:'Saved reference',first:'First trial',native:'Full redraw',colour:'Colour edges',geometry:'Straight edges',seam:'Model surfaces'}
+for(const r of rows)pick.add(new Option(r.n+' · '+r.name,r.n))
+function draw(){
+ if(!rows.length)return
+ by('error').hidden=true
+ const r=rows[pick.selectedIndex],v=r.values,a=r.shapes,n=r.note
+ let mode=by('mode').value
+ if(mode==='review'&&!n)mode='truth'
+ const orig=by('original')
+ orig.disabled=!r.photo
+ const other=orig.checked&&r.photo
+ const all=Object.values(a).flatMap(p=>p[0]).concat(n?[...n.main,...n.other.flat()]:[])
+ const image=crop(other||r,all,by('wide').checked?2.12:1.27)
+ const xy=(paths,ref=true)=>by('hide').checked?'':paths+(by('human').checked&&ref?polygon(a.truth,gold,'5 4'):'')
+ const last=mode==='review'?line(n.main,aqua)+n.other.map(q=>line(q,orange)).join('')+(n.level.length?line(n.level,'white','4 4'):''):mode==='seam'?polygon(a.native,blue)+polygon(a.primary,'white','5 4'):polygon(a[mode],mode==='truth'?gold:blue)
+ const body=image(other?'Other capture':'Vicmap aerial','')+
+  image('Earlier outline',pct(v.before.iou),xy(polygon(a.before,orange)))+
+  image(v.after.changed?'Setback repair':'Unchanged',pct(v.after.iou),xy(polygon(a.after,aqua)))+
+  image(modes[mode],mode==='truth'?'Saved':v[mode]?pct(v[mode].iou):'Draft',xy(last,mode!=='truth'))
+ const extra=mode==='review'?'The level sketch is a separate AI interpretation, excluded from training and scores.':mode==='truth'?'The saved outline stays in its original coordinates.':mode==='seam'?'The dashed line is the inferred main surface. The blue outline is the free fit. Neither changes the final score.':'This alternative is shown separately from the scored result.'
+ const keys=key(orange,'Earlier')+key(aqua,'Final trial')+((mode==='truth'||by('human').checked)?key(gold,'Reference'):'')+(mode==='review'?(n.other.length?key(orange,'Other cover'):'')+(n.level.length?'White dashes show a possible level change.':''):mode==='truth'?'':key(blue,'Alternative'))
+ const metric=(field,title,unit,digits=2)=>'<div>'+title+' <b>'+v.before[field].toFixed(digits)+' → '+v.after[field].toFixed(digits)+' '+unit+'</b></div>'
+ by('panel').innerHTML='<section><h2>'+r.n+' · '+r.name+'</h2><span class="badge">'+(v.after.maxM>.35?'Outside 35 cm':'Within 35 cm')+'</span></section><div class="grid">'+body+'</div><div class="key">'+keys+'</div><div class="bar">'+metric('maxM','Largest gap','m',3)+metric('extra','Excess','m²')+metric('missing','Missing','m²')+'</div><p>'+(r.text||(r.group==='accepted'?'The accepted outline is unchanged.':'The model retained the earlier outline.'))+'</p><aside>'+extra+'</aside>'
+ history.replaceState(null,'','#'+encodeURIComponent(r.n))
+}
+function setRow(i){pick.selectedIndex=(i+rows.length)%rows.length;draw()}
+by('prev').onclick=()=>setRow(pick.selectedIndex-1)
+by('next').onclick=()=>setRow(pick.selectedIndex+1)
+for(const e of document.querySelectorAll('nav:first-of-type select,nav:first-of-type input'))e.onchange=draw
+if(rows.length)setRow(Math.max(0,rows.findIndex(x=>x.n===decodeURIComponent(location.hash.slice(1)))))
+else by('panel').textContent='No roofs in this comparison.'
+for(const r of annotations)by('label').add(new Option(r.name+' · '+r.role,r.name))
+function atlas(){
+ const r=annotations[by('label').selectedIndex],image=crop(r,r.points.map(p=>p.point),1.44)
+ const outline=r.points.map(p=>p.point)
+ const dots=r.points.map(p=>'<circle cx="'+p.point[0]+'" cy="'+p.point[1]+'" r="2.3" fill="'+(p.setback?coral:aqua)+'" stroke="#142f2b" stroke-width=".6"/>').join('')
+ by('drawing').innerHTML='<section><h2>'+r.name+' · '+r.role+'</h2><span>'+r.grade+' confidence</span></section><div class="grid">'+image('Vicmap','')+image('Main roof','',line(r.main,aqua))+image('Other sections',String(r.covers.length),r.covers.map(p=>line(p,orange)).join(''))+image('All corners',String(r.points.length),line(outline,gold)+dots)+'</div><div class="key">'+key(aqua,'Outer corner')+key(coral,'Setback')+'</div><p>'+r.text+'</p>'
+}
+by('atlas').ontoggle=atlas
+by('label').onchange=atlas
+</script></html>

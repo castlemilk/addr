@@ -1,0 +1,77 @@
+.ref polygon{stroke-width:1.6}.ref{opacity:.96}.note{line-height:1.55}
+.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:1.4px;font-weight:700;color:#476d63}
+nav{gap:10px} header h2{font-size:19px}#summary strong{font-size:18px}#summary small{font-size:14px;color:#3c5d54}
+.foot{line-height:1.5} .grid .label{gap:4px} #audit[hidden]{display:none}
+.legend{margin-bottom:8px}.legend span:last-child:before{display:none}.legend span:last-child{margin-left:auto;color:#4e645f}.measures{font-weight:540;gap:18px}
+button:focus-visible,select:focus-visible{outline:3px solid #edae60}a+a{margin-left:4px}
+@media(max-width:600px){.measures{gap:4px 14px}#summary div{width:100%}nav{gap:7px}nav a{margin-left:0}}
+</style>
+<div class="eyebrow">Roof review &nbsp; / &nbsp; Langenthal and Locarno</div>
+<h1>Where does the lower roof end?</h1>
+<p>Compare the outlines with the original aerial. The survey measures the footprint. The suggested use of each structure needs confirmation. False additions include the intact controls.</p>
+<div id="summary"></div>
+<nav><select aria-label="Choose roofs"></select><button id="survey" aria-pressed="false">Show survey</button><button id="audit" aria-pressed="false">Show skipped candidate</button><a href="README.md">Method</a><a href="scores.csv">Scores</a><a href="remaining/scores.csv">Extra tiles</a></nav>
+<main></main>
+<footer class="foot">© swisstopo · SWISSIMAGE and swissSURFACE3D. Dashed lines show the survey when selected. All outlines are drafts. Overlap is intersection over union.</footer>
+<script>
+const rows=__ROWS__,metrics=__RESULTS__,main=document.querySelector('main'),sel=document.querySelector('select'),get=id=>document.getElementById(id),on=id=>get(id).getAttribute('aria-pressed')==='true';
+const notes={
+EA42760B:'The square grey roof at the street meets a short section of the house. Check the dark strip at the left end before joining.',
+E95F6395:'Check the short grey roof on the right. The pale roof on the opposite side is a different structure.',
+'1083949B':'The narrow projection on the lawn has a clear outline. Verify whether the path passes underneath or runs across its surface.',
+'9B7CBE95':'The candidate includes paving beyond the lower end of the tiled roof. Check the eave on the street side.',
+C39EBBD5:'A pale cover reaches the driveway. The suggested left edge sits in shadow. Check for a gap along the house wall.',
+E82ADDEA:'The brown pitch changes direction at the forecourt. Check whether the outline extends into the paved area.',
+E614B3C1:'Deep shadow conceals the street-side section. The bright strip helps locate the outside edge. Check that the surface extends to the house.',
+'66F0E1AA':'The proposed side wing has a narrow connection to the main roof. Check the join on the drive side.',
+'5C60B878':'The narrow light strip along the left side could include paving. Check its height before extending the house.',
+'213215B5':'A ribbed grey roof projects into the garden. Check its upper edge against the darker strip beyond it.',
+'5A3EF8D1':'The bright square at the far end and the shadowed strip beside it may be separate surfaces. Check the connection to the house.',
+B419B65B:'The survey includes an area with what looks like a parasol and vegetation. Check whether it is a terrace above another level before using it as a roof label.',
+BD87D747:'The shaded strip continues past the house corner. The raised surface has three supported edges and a clear approach from the drive.',
+'673D4C1B':'The small grey roof runs past the corner of the tiled roof. About half of its width meets the house. Check the short return on the drive side.',
+E288D0AF:'The shallow grey roof reaches both ends of the main wall. The aerial and height profile support two different corner cuts of 1.50 m and 0.75 m. Both projecting tips are still short of the survey.',
+'92002CC2':'The small grey cover is visible beside the driveway. The first pass added it to the house. Its attachment is uncertain, so it remains a separate review item.',
+'2C520177':'The lower plane continues around the back corner. The draft includes the side facing the street. The narrow rear strip under the hedge still needs review.',
+'5EEFD21F':'The brown wing slopes towards the drive. Following its pitch recovers the side roof. Check the short return at the garden end.',
+'606A4CE5':'The side roof follows a long edge of the house. Check the ends against the survey.',
+'4248751D':'The long return recovers part of the omitted area. It still falls short of the recovery threshold.',
+'8D402BD4':'A light strip is visible between the dark roof and the house. One end has weak height support. Check for a real gap before joining.',
+'44045198':'The photo shows construction work. Check whether the aerial and survey represent the same stage of the building.'
+};
+const num=x=>x.toFixed(2),pct=a=>num(a.iou*100)+'%',after='#32f3d1',before='#ff875c',yellow='#fff572',blue='#83c1ff';
+const fresh=r=>['sectionRest','sectionCheck'].includes(r.group);
+const labels={'sloping wing':'Sloping wing','full wall':'Full wall','corner return':'Corner return','wide return':'Wide return','driveway':'Driveway side','offset driveway':'Offset driveway'};
+const filters=[['changed','Changed outlines',r=>r.changed],['original','Original 15',r=>r.group==='eaveTransfer'&&r.eligible],['new','Independent check',fresh],['defer','Skipped candidates',r=>!r.changed],['all','All examples',r=>true]];
+for (const [v,title,fn] of filters)sel.add(new Option(title+' · '+rows.filter(fn).length,v));
+function headline(title,s){
+ const b=s.level.before,a=s.level.planes;
+ return '<div>'+title+' · '+s.level.n+' sections<strong>'+pct(b)+' → '+pct(a)+'</strong><small>Misses '+b.misses+' → '+a.misses+' &nbsp;·&nbsp; False additions '+(b.false+s.intact.before.false)+' → '+(a.false+s.intact.planes.false)+'</small></div>';
+}
+get('summary').innerHTML=headline('Revisited',metrics.replay)+headline('First test, revisited',metrics.round)+headline('Unseen tiles',metrics.fresh);
+function line(ring,c,kind=''){
+ const v=ring.map(x=>x.join(',')).join(' ');
+ return '<g class="shape '+kind+'" style="--line:'+c+'"><polygon class="halo" points="'+v+'"/><polygon points="'+v+'"/></g>';
+}
+function card(r){
+ const audit=on('audit')&&!r.changed,a=r.before,b=audit?r.audit:r.after;
+ const [w,h]=r.size,all=[...r.ref,...a.ring,...b.ring,...(r.audit?.ring||[])],x=all.map(p=>p[0]),y=all.map(p=>p[1]);
+ const dx=Math.max(...x)-Math.min(...x),dy=Math.max(...y)-Math.min(...y),size=Math.min(Math.max(dx,dy)*1.36+20,w,h),left=Math.max(0,Math.min(w-size,Math.min(...x)+(dx-size)/2)),top=Math.max(0,Math.min(h-size,Math.min(...y)+(dy-size)/2));
+ function panel(title,score,lines){
+ return '<section><div class="label">'+title+'<span>'+score+'</span></div><div class="map"><svg role="img" aria-label="'+title+' '+r.id+'" viewBox="'+[left,top,size,size].join(' ')+'"><image width="'+w+'" height="'+h+'" href="'+r.path+'" onerror="this.closest(\'.map\').querySelector(\'.missing\').hidden=false"/>'+lines+(lines?line(r.ref,yellow,'ref'):'')+'</svg><div hidden class="missing">Aerial unavailable. Open with the local photo archive.</div></div></section>';
+ }
+ const legend=(c,t)=>'<span style="--line:'+c+'">'+t+'</span>',label=r.first?'First pass':'Earlier outline';
+ const note=audit?'Shown for diagnosis only. The survey was used to select this candidate. It received no credit.':notes[r.id]||(!r.changed?'The footprint stayed unchanged. '+(r.reason?'Review the join before including this section.':'The available evidence was insufficient to include this section.'):'Review both ends of the addition against the eaves.');
+ const tag=audit?'Audit only':r.first?'Kept separate':!r.changed?'Held for review':b.false?'False addition':b.recovered?'Above 65% threshold':'Partial';
+ const heading=r.use?'Possible '+r.use:(labels[r.support]||'Roof outline');
+ const location=fresh(r)?'New tiles':r.group==='sectionRoles'?'First test, revisited':r.group==='eaveTransfer'?'Original 15':'Earlier test';
+ return '<article id="'+r.id+'"><header><h2>'+r.id+' · '+heading+'</h2><span class="tag '+(b.false?'bad':!r.changed?'muted':'')+'">'+tag+'</span></header><div class="grid">'+panel('Original aerial',r.tile,'')+panel(label,pct(a),line(a.ring,before))+panel(audit?'Survey-selected candidate':'Revised draft',pct(b),line(b.ring,audit?blue:after))+'</div><div class="legend">'+legend(before,label)+legend(audit?blue:after,audit?'Unselected candidate':'Revised draft')+(on('survey')?legend(yellow,'Survey'):'')+'<span>'+location+'</span></div><div class="measures"><span>Missing '+num(a.missingM2)+' → '+num(b.missingM2)+' m²</span><span>Outside survey '+num(a.excessM2)+' → '+num(b.excessM2)+' m²</span></div><p class="note">'+note+'</p></article>';
+}
+function render(){
+ const show=rows.filter(filters.find(f=>f[0]===sel.value)[2]);get('audit').hidden=!show.some(r=>!r.changed);
+ main.classList.toggle('survey',on('survey'));
+ main.innerHTML=show.length?show.map(card).join(''):'<p>No examples in this group.</p>';
+}
+sel.onchange=()=>{get('audit').setAttribute('aria-pressed','false');render()};
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{b.setAttribute('aria-pressed',String(!on(b.id)));render()});render();
+</script></html>

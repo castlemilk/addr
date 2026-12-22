@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mooroolbark roof review</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: #f6f6f1;
+        color: #152f2c;
+        font:
+          15px/1.48 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        margin: 0;
+      }
+      main {
+        max-width: 1400px;
+        margin: auto;
+        padding: 22px 3.2% 38px;
+      }
+      h1 {
+        font-size: clamp(25px, 3vw, 35px);
+        margin: 0;
+        letter-spacing: -1.05px;
+      }
+      h2 {
+        font-size: 23px;
+        letter-spacing: -0.45px;
+        line-height: 1.24;
+        margin: 0;
+      }
+      p {
+        margin: 4px 0;
+      }
+      .muted,
+      small {
+        color: #4f6762;
+      }
+      small {
+        font-size: 13px;
+      }
+      a {
+        color: #126352;
+      }
+      header,
+      .bar,
+      .spread,
+      .nav {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+      header,
+      .spread {
+        justify-content: space-between;
+      }
+      header {
+        padding-bottom: 14px;
+      }
+      .flag {
+        font-size: 13px;
+        color: #894911;
+        background: #fff0d7;
+        padding: 5px 11px;
+        border-radius: 20px;
+        font-weight: 600;
+      }
+      .nav {
+        border-top: 1px solid #ccd9d4;
+        padding: 14px 0;
+      }
+      .bar {
+        margin: 14px 0;
+      }
+      select,
+      button,
+      input {
+        font: inherit;
+        font-size: 14px;
+        color: inherit;
+        background: white;
+        border: 1px solid #b8c9c3;
+        border-radius: 7px;
+        min-height: 37px;
+        padding: 6px 11px;
+        max-width: 100%;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover,
+      button[aria-pressed="true"] {
+        border-color: #318778;
+        background: #def1eb;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: auto;
+      }
+      input {
+        width: 175px;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #ecad46;
+        outline-offset: 1px;
+      }
+      #case {
+        flex: 1;
+        min-width: 120px;
+        width: 0;
+      }
+      #summary {
+        margin-bottom: 17px;
+      }
+      .count {
+        font-variant-numeric: tabular-nums;
+        min-width: 61px;
+        text-align: center;
+      }
+      #sheet {
+        padding: 17px;
+        background: white;
+        border: 1px solid #cedbd5;
+        border-radius: 14px;
+      }
+      .grid {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      figure {
+        border-radius: 9px;
+        border: 1px solid #cedbd5;
+        background: #f7f8f5;
+        overflow: hidden;
+        margin: 0;
+      }
+      figcaption,
+      figure footer {
+        padding: 8px 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      figcaption {
+        font-weight: 650;
+        font-size: 15px;
+      }
+      figure footer {
+        font-size: 13px;
+        color: #38524e;
+      }
+      figure svg {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1;
+        background: #e0e5df;
+      }
+      figure b {
+        font-variant-numeric: tabular-nums;
+      }
+      #details {
+        margin: 14px 0 2px;
+        font-size: 16px;
+        max-width: 96ch;
+      }
+      #explain {
+        margin-top: 9px;
+      }
+      .failed svg {
+        display: none;
+      }
+      figure .missing {
+        display: none;
+      }
+      .failed .missing {
+        display: grid;
+        padding: 24px;
+        aspect-ratio: 1;
+        place-items: center;
+      }
+      #empty {
+        padding: 28px 2px;
+      }
+      #scope {
+        font-size: 14px;
+        color: #4f6762;
+      }
+      hr {
+        border: 0;
+        border-top: 1px solid #dce3dc;
+        margin: 14px 0;
+      }
+      #warning {
+        font-size: 13px;
+        font-weight: 550;
+        color: #864716;
+      }
+      #legend {
+        margin-top: 11px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        font-size: 13px;
+      }
+      .line {
+        display: inline-block;
+        height: 3px;
+        width: 24px;
+        vertical-align: middle;
+        margin-right: 6px;
+        border-radius: 3px;
+      }
+      details {
+        margin-top: 18px;
+      }
+      summary {
+        cursor: pointer;
+      }
+      #foot {
+        margin-top: 15px;
+        font-size: 13px;
+        color: #47625b;
+      }
+      .review {
+        color: #134f44;
+        font-weight: 600;
+      }
+      #note {
+        font-size: 13px;
+        max-width: 95ch;
+        margin-top: 9px;
+      }
+      #name {
+        max-width: 79%;
+      }
+      #itemhead {
+        gap: 5px;
+      }
+      @media (max-width: 830px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        #case {
+          flex-basis: 100%;
+          width: 100%;
+        }
+        #name {
+          max-width: 100%;
+        }
+        main {
+          padding: 16px 12px;
+        }
+        #sheet {
+          padding: 11px;
+        }
+        input {
+          flex: 1;
+          min-width: 100px;
+        }
+        .nav {
+          gap: 6px;
+        }
+        #set {
+          max-width: 55%;
+        }
+        .bar {
+          gap: 6px;
+        }
+        button,
+        select,
+        input {
+          min-height: 40px;
+        }
+        figure svg {
+          max-height: 620px;
+        }
+        .bar button {
+          flex-grow: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>Mooroolbark roof review</h1>
+          <p class="muted">Main roofs and attached covers · 236 local cases</p>
+        </div>
+        <span class="flag">Trial only · No saved outlines changed</span>
+      </header>
+      <div class="nav">
+        <select id="set" aria-label="Review group">
+          <option value="all">All cases</option>
+          <option value="shape">27 need new shapes</option>
+          <option value="translation">6 possible shifts</option>
+          <option value="pending">Separate sections</option>
+          <option value="risk">Near another roof</option>
+          <option value="edited">56 human edits</option>
+          <option value="accepted">134 controls</option>
+          <option value="previous">14 level traces</option>
+          <option value="challenge">21 address crops</option>
+          <option value="external">11 extra crops</option>
+        </select>
+        <input
+          id="find"
+          type="search"
+          aria-label="Search cases"
+          placeholder="Address or ID"
+        />
+        <select id="case" aria-label="Choose a roof"></select>
+        <button id="prev" aria-label="Previous roof">←</button
+        ><small class="count" id="count"></small
+        ><button id="next" aria-label="Next roof">→</button>
+      </div>
+      <div id="empty" hidden>
+        No roofs match this search. <button id="reset">Show all roofs</button>
+      </div>
+      <section id="sheet">
+        <div id="itemhead" class="spread">
+          <h2 id="name"></h2>
+          <span id="warning"></span>
+        </div>
+        <div id="scope"></div>
+        <div class="bar">
+          <select id="mode" aria-label="Comparison">
+            <option value="change">Compare drafts</option>
+            <option value="safe">Checked output</option>
+            <option value="surface">Separate sections</option>
+            <option value="sources">Compare aerials</option>
+          </select>
+          <button id="toggle" aria-pressed="false">Hide lines</button
+          ><button id="ref" aria-pressed="false">Overlay reference</button
+          ><button id="gaps" aria-pressed="false">Highlight gaps</button
+          ><button id="wide" aria-pressed="false">Wider view</button
+          ><button id="alt" aria-pressed="false">Second reading</button>
+        </div>
+        <div id="grid" class="grid"></div>
+        <div id="legend"></div>
+        <p id="details"></p>
+        <p id="note" class="muted"></p>
+      </section>
+      <div id="foot">
+        <b>How to read this comparison</b> · Overlap measures shared area
+        divided by combined area. Outside is total roof area beyond the
+        reference. The gap is the largest boundary error. A gap over 35 cm
+        counts as a miss. A small area error can still hide a missed corner. The
+        controls match the starting outlines by design. Second readings are AI
+        interpretations. All decisions on ownership and roof height need
+        independent evidence. <a href="items.csv">Case measurements</a> ·
+        <a href="cover-review.json">Separate polygons</a>
+      </div>
+    </main>
+    <script>
+      const rows = __CARDS__;
+      const $ = (k) => document.getElementById(k),
+        ns = "http://www.w3.org/2000/svg";
+      const tint = {
+        missing: "#fed850",
+        outside: "#ff6577",
+        before: "#9cddff",
+        after: "#ff925e",
+        extent: "#20ffda",
+        primary: "#20ffda",
+        ref: "#ffdf51",
+        covers: "#ffbb61",
+        main: "#ff925e",
+        pending: "#ffbb61",
+      };
+      const labels = {
+        missing: "Missing roof",
+        outside: "Outside reference",
+        before: "Starting outline",
+        after: "First join trial",
+        extent: "New full draft",
+        primary: "Checked main roof",
+        ref: "Reference",
+        pending: "Possible cover",
+        main: "Main roof proposal",
+        covers: "Possible cover",
+      };
+      const group = {
+        edited: "Human edit",
+        accepted: "Preservation control",
+        previous: "AI trace by roof level",
+        challenge: "Archived address trace",
+        external: "Additional archive check",
+      };
+      const toggle = (k) => $(k).getAttribute("aria-pressed") === "true";
+      const set = (k, b) => $(k).setAttribute("aria-pressed", String(b));
+      const fmt = (v) => (v === null ? "No outline" : v.toFixed(2) + " m"),
+        pct = (v) => (100 * v).toFixed(2) + "%";
+      function node(tag, attrs = {}) {
+        const x = document.createElementNS(ns, tag);
+        for (const [k, v] of Object.entries(attrs)) x.setAttribute(k, v);
+        return x;
+      }
+      function text(tag, value) {
+        const x = document.createElement(tag);
+        x.textContent = value;
+        return x;
+      }
+      let current, subset;
+      function draw() {
+        const r = current;
+        if (!r) return;
+        const mode = $("mode").value,
+          alt = toggle("alt") && r.alt,
+          overlays = toggle("ref"),
+          hide = toggle("toggle"),
+          wide = toggle("wide");
+        const truth = alt ? r.alt : r.truth,
+          scores = alt ? r.altValues : r.values;
+        const rect = wide ? [0, 0, ...r.size] : r.crop,
+          viewbox = rect.join(" ");
+        const used = new Set();
+        const g = $("grid");
+        g.replaceChildren();
+        $("toggle").textContent = hide ? "Show lines" : "Hide lines";
+        $("alt").disabled = !r.alt;
+        $("mode").querySelector('option[value="sources"]').disabled = !r.source;
+        $("name").textContent = r.title;
+        $("scope").textContent =
+          group[r.group] +
+          (alt ? " · Second AI reading" : " · Original comparison") +
+          (r.confidence ? " · New reading " + r.confidence : "");
+        $("warning").textContent = r.flags.includes("missing start")
+          ? "No wide detection"
+          : r.flags.includes("near another roof")
+            ? "Nearby roof needs checking"
+            : r.area
+              ? r.area.toFixed(1) + " m² to review"
+              : "";
+        function panel(k, title, src = false, add = false) {
+          const a = scores[k],
+            f = document.createElement("figure"),
+            caption = document.createElement("figcaption"),
+            foot = document.createElement("footer");
+          const image = src ? r.source : { path: r.path, size: r.size };
+          caption.append(
+            text("span", title),
+            text("b", a ? pct(a.iou) : src ? "Review only" : ""),
+          );
+          const svg = node("svg", {
+            viewBox: viewbox,
+            role: "img",
+            "aria-label": title + " · " + r.title,
+          });
+          const photo = node("image", {
+            width: image.size[0],
+            height: image.size[1],
+          });
+          if (src) {
+            let [[a, b, c], [d, e, h]] = image.matrix;
+            photo.setAttribute(
+              "transform",
+              "matrix(" + [a, d, b, e, c, h].join(" ") + ")",
+            );
+          }
+          photo.onload = () => (f.className = "loaded");
+          photo.onerror = () => (f.className = "failed");
+          photo.setAttribute("href", image.path);
+          svg.append(photo);
+          function outline(shape, key, dash = false, fill = false) {
+            if (!shape || hide) return;
+            used.add(key);
+            const data = [shape[0], ...shape[1]]
+              .map((z) => "M" + z.map((p) => p.join(" ")).join("L") + "Z")
+              .join(" ");
+            for (const [color, w] of [
+              ["#0b191aa6", 3.1],
+              [tint[key], 1.85],
+            ]) {
+              const path = node("path", {
+                d: data,
+                stroke: color,
+                "stroke-width": w,
+                "vector-effect": "non-scaling-stroke",
+                fill: fill && w < 2 ? tint[key] : "none",
+                "fill-opacity": ".22",
+                "fill-rule": "evenodd",
+                "stroke-linejoin": "round",
+              });
+              if (dash) path.setAttribute("stroke-dasharray", "5 4");
+              svg.append(path);
+            }
+          }
+          if (a && toggle("gaps") && !hide) {
+            function geometry(s) {
+              return s
+                ? [s[0], ...s[1]]
+                    .map((z) => "M" + z.map((p) => p.join(" ")).join("L") + "Z")
+                    .join(" ")
+                : "";
+            }
+            function difference(source, remove, key) {
+              if (!source) return;
+              used.add(key);
+              const id = "gap-" + k + "-" + key;
+              const mask = node("mask", {
+                id,
+                maskUnits: "userSpaceOnUse",
+                x: 0,
+                y: 0,
+                width: r.size[0],
+                height: r.size[1],
+              });
+              mask.append(
+                node("path", {
+                  d: geometry(source),
+                  fill: "white",
+                  "fill-rule": "evenodd",
+                }),
+              );
+              if (remove)
+                mask.append(
+                  node("path", {
+                    d: geometry(remove),
+                    fill: "black",
+                    "fill-rule": "evenodd",
+                  }),
+                );
+              svg.append(
+                mask,
+                node("rect", {
+                  width: r.size[0],
+                  height: r.size[1],
+                  fill: tint[key],
+                  opacity: 0.76,
+                  mask: "url(#" + id + ")",
+                }),
+              );
+            }
+            difference(truth, r.draw[k], "missing");
+            difference(r.draw[k], truth, "outside");
+          }
+          if (add) {
+            for (const shape of r.pending)
+              outline(shape, "pending", false, true);
+          }
+          if (k === "ref") {
+            outline(truth, "ref");
+            if (alt) for (const q of r.covers) outline(q, "covers", true);
+          }
+          if (a) outline(r.draw[k], k);
+          if (overlays && k !== "ref") outline(truth, "ref", true);
+          if (a)
+            foot.append(
+              text("span", "Gap · " + fmt(a.maxM)),
+              text("span", "Missing " + a.missing.toFixed(1) + " m²"),
+              text("span", "Outside " + a.extra.toFixed(1) + " m²"),
+            );
+          else
+            foot.append(
+              text(
+                "span",
+                src
+                  ? "Original edit capture · Google"
+                  : k === "ref"
+                    ? alt
+                      ? "AI reading · " + (r.confidence || "review")
+                      : group[r.group]
+                    : "Native Vicmap aerial",
+              ),
+            );
+          const msg = text(
+            "div",
+            "Aerial unavailable. Check the local archive.",
+          );
+          msg.className = "missing";
+          f.append(caption, svg, msg, foot);
+          g.append(f);
+        }
+        if (mode === "change") {
+          panel("before", "Starting outline");
+          panel("after", "First join trial");
+          panel("extent", "New full draft");
+        }
+        if (mode === "safe") {
+          panel("before", "Starting outline");
+          panel("primary", "Checked main roof");
+          panel("ref", "Comparison outline");
+        }
+        if (mode === "surface") {
+          panel("raw", "Vicmap aerial");
+          panel("primary", "Main + review layer", false, true);
+          panel("ref", "Comparison outline");
+        }
+        if (mode === "sources" && r.source) {
+          panel("ref", "Original capture", true);
+          panel("ref", "Same outline on Vicmap");
+          panel("extent", "New full draft");
+        }
+        const legend = $("legend");
+        legend.replaceChildren();
+        for (let k of used) {
+          let t = text("span", labels[k]);
+          let i = document.createElement("i");
+          i.className = "line";
+          i.style.background = tint[k];
+          i.style.boxShadow = "0 0 0 0.6px #16383270";
+          t.prepend(i);
+          legend.append(t);
+        }
+        $("details").textContent =
+          r.note ||
+          "Compare each eave with the aerial. Toggle the reference to check the corners.";
+        $("note").textContent =
+          mode === "change"
+            ? "The full draft includes possible secondary roofs. The checked main outline has " +
+              pct(scores.primary.iou) +
+              " overlap. " +
+              (scores.extent.falseCut
+                ? "The draft also cuts away part of the reference."
+                : "")
+            : mode === "surface"
+              ? "Amber shapes are unverified additions. The score measures the main outline alone."
+              : mode === "sources"
+                ? "The same reference is projected into each capture. Google imagery is used only for review."
+                : "Uncertain changes fall back to the starting roof. None of these outlines has been published.";
+        if (!alt && r.limits) {
+          let t = r.limits;
+          $("note").textContent +=
+            " " +
+            (t.allWrongSpan
+              ? "All " +
+                t.options +
+                " available outlines have the wrong dimensions. Shifting the starting outline would leave a gap of at least " +
+                (Math.floor(t.lowerBoundM * 100) / 100).toFixed(2) +
+                " m."
+              : t.kind === "translation fits"
+                ? "An experimental shift towards the reference can reach 35 cm. Check the photo before moving anything."
+                : t.kind === "different span"
+                  ? "The starting outline has different dimensions. Shifting it alone cannot resolve this gap."
+                  : "The shift check is inconclusive.");
+        }
+      }
+      function show(id) {
+        current = subset.find((r) => r.id === id) || subset[0];
+        $("sheet").hidden = !current;
+        $("empty").hidden = !!current;
+        for (let k of ["prev", "next", "case"]) $(k).disabled = !current;
+        if (!current) {
+          $("count").textContent = "0 / 0";
+          return;
+        }
+        $("case").value = current.id;
+        $("count").textContent =
+          subset.indexOf(current) + 1 + " / " + subset.length;
+        if (!current.source && $("mode").value === "sources")
+          $("mode").value = "change";
+        set("alt", false);
+        window.location.hash = current.id;
+        draw();
+      }
+      function filter(id) {
+        const q = $("find").value.trim().toLowerCase(),
+          m = $("set").value;
+        subset = rows.filter(
+          (r) =>
+            (m === "all" ||
+              m === r.group ||
+              (m === "shape" && r.limits?.allWrongSpan) ||
+              (m === "translation" && r.limits?.kind === "translation fits") ||
+              (m === "pending" && r.area) ||
+              (m === "risk" && r.flags.includes("near another roof"))) &&
+            r.title.toLowerCase().includes(q),
+        );
+        $("case").replaceChildren(
+          ...subset.map((r) => new Option(r.title, r.id)),
+        );
+        show(id);
+      }
+      $("find").oninput = () => filter();
+      $("set").onchange = () => filter();
+      $("case").onchange = () => show($("case").value);
+      $("reset").onclick = () => {
+        $("find").value = "";
+        $("set").value = "all";
+        filter();
+      };
+      for (let [k, step] of [
+        ["prev", -1],
+        ["next", 1],
+      ])
+        $(k).onclick = () =>
+          show(
+            subset[
+              (subset.indexOf(current) + step + subset.length) % subset.length
+            ].id,
+          );
+      for (let k of ["alt", "wide", "ref", "toggle", "gaps"])
+        $(k).onclick = () => {
+          set(k, !toggle(k));
+          draw();
+        };
+      $("mode").onchange = draw;
+      window.onhashchange = () => {
+        const id = location.hash.slice(1);
+        if (id !== current?.id && subset.some((r) => r.id === id)) show(id);
+      };
+      filter(location.hash.slice(1));
+    </script>
+  </body>
+</html>

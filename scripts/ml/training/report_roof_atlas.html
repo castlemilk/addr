@@ -1,0 +1,978 @@
+<style>
+  #atlas {
+    font-variant-numeric: tabular-nums;
+  }
+  #atlas .titlebar {
+    margin-bottom: 17px;
+    gap: 14px;
+  }
+  .mode {
+    display: flex;
+    align-items: center;
+    padding: 3px;
+    background: #e3e9e2;
+    border-radius: 9px;
+    gap: 1px;
+  }
+  .mode button {
+    font-size: 13px;
+    line-height: 1.3;
+    background: none;
+    border: 0;
+    color: #49615b;
+  }
+  .mode button.on {
+    background: white;
+    color: #145848;
+    box-shadow: 0 1px 3px #173e3726;
+  }
+  .atlaslayout {
+    display: grid;
+    gap: 17px;
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 365px);
+    align-items: start;
+  }
+  .atlaslayout > section {
+    min-width: 0;
+  }
+  .atlasboard,
+  .atlaspanel {
+    background: white;
+    border: 1px solid #d4ded6;
+    border-radius: 12px;
+  }
+  .atlasboard {
+    padding: 17px;
+  }
+  #atlas .filterbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 11px;
+    align-items: center;
+  }
+  .filterbar label {
+    display: grid;
+    font-size: 11px;
+    color: #506660;
+    gap: 4px;
+    font-weight: 600;
+    flex: 1;
+    min-width: 116px;
+  }
+  .filterbar select {
+    font-size: 13px;
+    width: 100%;
+    padding: 7px 6px;
+    color: #183932;
+    min-width: 0;
+  }
+  .scoreKey {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 13px;
+    font-size: 12px;
+    color: #324f47;
+    margin: 12px 0 4px;
+  }
+  .scoreKey span {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .scoreKey i {
+    height: 13px;
+    width: 15px;
+    border-radius: 3px;
+    display: block;
+    background: var(--swatch);
+  }
+  .atlasband {
+    margin-top: 16px;
+    border-top: 1px solid #e0e8e3;
+    padding-top: 13px;
+  }
+  .atlasband h2 {
+    font-size: 15px;
+    font-weight: 680;
+    letter-spacing: -0.23px;
+  }
+  .atlasband h2 small {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--muted);
+    margin-left: 5px;
+  }
+  .atlasband .row {
+    gap: 3px 10px;
+  }
+  .atlasband .numbers {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .atlasband .numbers b {
+    color: #22433b;
+    font-weight: 650;
+  }
+  .atlasband p {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  .cells {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(31px, 1fr));
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .cells.samples {
+    grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  }
+  .cells.wide {
+    grid-template-columns: repeat(auto-fill, minmax(57px, 1fr));
+  }
+  .cells.probes {
+    grid-template-columns: repeat(auto-fill, minmax(55px, 1fr));
+  }
+  .cell {
+    background: var(--swatch);
+    border: none;
+    color: var(--ink, #223e37);
+    font-weight: 620;
+    font-size: 11px;
+    letter-spacing: -0.12px;
+    padding: 0;
+    height: 27px;
+    border-radius: 4px;
+    line-height: 1;
+  }
+  .cell:hover,
+  .cell:focus-visible,
+  .cell.selected {
+    outline: 2px solid #152d28;
+    outline-offset: 1px;
+    position: relative;
+    z-index: 2;
+  }
+  .cell.void,
+  .scoreKey i.void {
+    background: repeating-linear-gradient(-45deg, #f2f4f4 0 4px, #dfe5e4 4px 6px);
+    color: #425551;
+    box-shadow: inset 0 0 0 1px #c7d0d0;
+  }
+  .atlaspanel {
+    position: sticky;
+    top: 14px;
+    overflow: hidden;
+  }
+  .atlaspanel .pad {
+    padding: 14px 16px;
+  }
+  .atlaspanel h2 {
+    font-size: 17px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .atlaspanel .scene {
+    background: #e6ede6;
+    aspect-ratio: 1;
+    position: relative;
+    overflow: hidden;
+  }
+  .atlaspanel .scene svg,
+  .atlaspanel .scene img {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .atlaspanel .scene button {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    background: #153934e8;
+    color: #fff;
+    border: 1px solid #ffffff55;
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+  .atlaspanel .scene button:hover {
+    background: #06392e;
+  }
+  .atlaspanel .scene .tag {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+  }
+  .atlaspanel .ref {
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    color: #4a645e;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .atlaspanel p {
+    font-size: 13px;
+    line-height: 1.5;
+    margin-top: 10px;
+  }
+  .scorelines {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr;
+    column-gap: 10px;
+    row-gap: 7px;
+    font-size: 13px;
+    align-items: center;
+    border-top: 1px solid #e3e9e3;
+    margin: 12px 0 0;
+    padding-top: 10px;
+  }
+  .scorelines > *:not(:nth-child(3n + 1)) {
+    text-align: right;
+  }
+  .scorelines strong {
+    font-weight: 650;
+  }
+  .scorelines small {
+    font-size: 11px;
+    color: #58736b;
+  }
+  .openheat {
+    width: 100%;
+    margin-top: 13px;
+    background: var(--green);
+    color: white;
+    border-color: var(--green);
+    font-weight: 600;
+  }
+  .openheat:hover {
+    background: #125346;
+  }
+  .statsline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 16px;
+    margin-top: 6px;
+    color: #46635c;
+    font-size: 13px;
+  }
+  .statsline b {
+    color: #133b31;
+  }
+  .help {
+    font-size: 12px;
+    color: #506760;
+    margin: 10px 2px;
+  }
+  .atlasnote {
+    padding: 11px 14px;
+    background: #edf3ef;
+    color: #38574f;
+    margin-top: 14px;
+    border-radius: 7px;
+    font-size: 12px;
+  }
+  .district {
+    display: grid;
+    aspect-ratio: 1;
+    max-width: 600px;
+    margin: 14px auto 2px;
+    gap: 2px;
+  }
+  .district .cell {
+    height: auto;
+    min-width: 0;
+    border-radius: 3px;
+  }
+  .district i {
+    background: #f1f4f0;
+    border-radius: 2px;
+  }
+  .empty {
+    margin: 24px auto;
+    padding: 32px 10px;
+    text-align: center;
+  }
+  .atlasband .viewlist {
+    margin-top: 9px;
+  }
+  #atlas button:focus-visible {
+    outline: 2px solid #1361b4;
+    outline-offset: 2px;
+  }
+  @media (max-width: 1000px) {
+    .atlaslayout {
+      grid-template-columns: minmax(0, 1fr) 282px;
+    }
+    .atlasboard {
+      padding: 13px;
+    }
+    .atlasband .row {
+      align-items: baseline;
+    }
+    .filterbar label {
+      flex-basis: 40%;
+    }
+  }
+  @media (max-width: 635px) {
+    .mode {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (max-width: 800px) {
+    .atlaslayout {
+      grid-template-columns: 1fr;
+    }
+    .atlaspanel {
+      position: static;
+    }
+    .atlaspanel .scene {
+      max-height: 430px;
+    }
+    .mode {
+      max-width: 100%;
+    }
+    .mode button {
+      padding: 7px 9px;
+    }
+    .tabs {
+      gap: 2px;
+    }
+    .tabs button {
+      padding: 7px;
+      font-size: 13px;
+    }
+    .atlasband h2 small {
+      display: inline-block;
+      margin-left: 1px;
+    }
+    .atlasband .numbers {
+      font-size: 11px;
+    }
+    .cells {
+      grid-template-columns: repeat(auto-fill, minmax(35px, 1fr));
+    }
+    .cell {
+      height: 33px;
+    }
+    .district {
+      gap: 1px;
+    }
+    .district .cell {
+      font-size: 10px;
+    }
+    .atlasboard {
+      padding: 12px;
+    }
+    .atlasband .numbers b {
+      font-weight: 650;
+    }
+  }
+</style>
+<script>
+  const models = {
+    sam: "New SAM fit",
+    old_sam: "Previous SAM fit",
+    before: "Input outline",
+    sam_auto: "Automatic output",
+    rgb: "Colour only",
+    paired: "Both agree",
+    shift: "Whole shift",
+    straight: "Straight eaves",
+    refit: "Straight + refit",
+  }
+  const measures = {
+    coverage: "Edge coverage",
+    iou: "Overlap",
+    maxM: "Largest gap",
+    delta: "Overlap change",
+    evidence: "Reference status",
+  }
+  const sources = { saved: "Saved outlines", review: "AI redraws", second: "Blind review" }
+  const sections = {
+    edited: "Mooroolbark · edits",
+    accepted: "Mooroolbark · controls",
+    fresh: "Canberra · new",
+    blind: "Canberra · previous",
+    probes: "Artificial checks",
+  }
+  const modes = {
+    items: "All items",
+    map: "Local map",
+    labels: "Label checks",
+    images: "Image windows",
+    train: "Training set",
+  }
+  const buckets = {
+    all: "All items",
+    gap: "Over 35 cm",
+    hidden: "≥94% with a gap",
+    flag: "False additions or cuts",
+    down: "Worse overlap",
+    unscored: "Unscored only",
+  }
+  const H = {
+    mode: "items",
+    model: "sam",
+    metric: "coverage",
+    source: "saved",
+    subset: "all",
+    select: "250",
+    square: null,
+    window: null,
+    bare: false,
+    scroll: 0,
+    training: 75,
+    label: "188",
+  }
+  const shades = ["#af4939", "#eea272", "#f6dfa4", "#a1d6bf", "#368974", "#075449"]
+  const keys = {
+    coverage: ["<50%", "50–70%", "70–85%", "85–95%", "95–<100%", "100%"],
+    iou: ["<65%", "65–75%", "75–85%", "85–90%", "90–95%", "≥95%"],
+    maxM: [">2 m", "1–2 m", "0.5–1 m", "35–50 cm", "15–35 cm", "≤15 cm"],
+    delta: ["<−5 pp", "−5 to −1", "Small loss", "No change", "Up to +5", ">+5 pp"],
+    evidence: ["Saved edit", "Control", "AI redraw", "Blind read", "Artificial"],
+  }
+  const measuresByKey = { coverage: [0.5, 0.7, 0.85, 0.95, 1], iou: [0.65, 0.75, 0.85, 0.9, 0.95] }
+  const evidenceColors = ["#075449", "#acc8be", "#366c87", "#405088", "#f6dfa4"]
+  const qid = (r) => String(code(r))
+  const cohort = (r) =>
+    r.kind === "local"
+      ? r.review.targets.edited
+        ? "edited"
+        : "accepted"
+      : r.kind === "transfer"
+        ? r.fresh
+          ? "fresh"
+          : "blind"
+        : "probes"
+  function sourceKey(r) {
+    const c = cohort(r)
+    if (c === "probes") return r.kind
+    if (r.kind !== "local") return c
+    return H.source === "second" ? "second" : c + (H.source === "review" ? "_review" : "")
+  }
+  function bin(value, key) {
+    if (value == null) return -1
+    if (key === "evidence") return value
+    if (key === "maxM") return [2, 1, 0.5, 0.35, 0.15].filter((t) => value <= t).length
+    if (key === "delta")
+      return value < -0.05
+        ? 0
+        : value <= -0.01
+          ? 1
+          : value < 0
+            ? 2
+            : value === 0
+              ? 3
+              : value <= 0.05
+                ? 4
+                : 5
+    return measuresByKey[key].filter((x) => value >= x).length
+  }
+  function sample(r) {
+    const c = cohort(r),
+      key = sourceKey(r),
+      t = r.review.targets[key],
+      v = t?.values[H.model],
+      id = qid(r)
+    const old = t?.values.old_sam,
+      delta = t ? +(v.iou - old.iou).toFixed(6) : null
+    const kind =
+      key === "edited"
+        ? 0
+        : key === "accepted"
+          ? 1
+          : key.endsWith("_review")
+            ? 2
+            : c === "probes"
+              ? 4
+              : 3
+    const value = !t
+      ? null
+      : H.metric === "evidence"
+        ? kind
+        : H.metric === "delta"
+          ? delta
+          : v[H.metric]
+    return { r, c, t, v, key, id, old, delta, kind, value, level: bin(value, H.metric) }
+  }
+  function passes(x) {
+    if (H.mode === "map" && x.r.kind !== "local") return false
+    return (
+      H.subset === "all" ||
+      (H.subset === "unscored" && !x.t) ||
+      (H.subset === "hidden" && x.c !== "probes" && x.v?.iou >= 0.94 && x.v.maxM > 0.35) ||
+      (H.subset === "gap" && x.v?.maxM > 0.35) ||
+      (H.subset === "flag" && (x.v?.falseAdd || x.v?.falseCut)) ||
+      (H.subset === "down" && x.delta < 0)
+    )
+  }
+  function readout(value, metric = H.metric) {
+    if (value == null) return "Unscored"
+    if (metric === "evidence") return keys.evidence[value]
+    if (metric === "maxM") return metres(value)
+    if (metric === "delta") return (value > 0 ? "+" : "") + (100 * value).toFixed(2) + " pp"
+    return pct(value)
+  }
+  function paint(i, palette) {
+    return i < 0
+      ? 'class="cell void"'
+      : `class="cell" style="--swatch:${palette[i]};--ink:${["#075449", "#af4939", "#368974", "#366c87", "#405088"].includes(palette[i]) ? "white" : "#21372f"}"`
+  }
+  function palette() {
+    return H.metric === "evidence" ? evidenceColors : shades
+  }
+  function keybar(labels, colors, missing = "Unscored") {
+    return `<div class="scoreKey">${labels.map((text, i) => `<span><i style="--swatch:${colors[i]}"></i>${text}</span>`).join("")}${missing ? `<span><i class="void"></i>${missing}</span>` : ""}</div>`
+  }
+  function tile(x) {
+    const label = esc(
+      title(x.r) + " · " + readout(x.value) + (x.v ? " · " + metres(x.v.maxM) + " gap" : ""),
+    )
+    return `<button ${paint(x.level, palette())} data-heat="${x.id}" aria-label="${label}" title="${label}">${esc(x.id)}</button>`
+  }
+  function band(c, set, name = sections[c]) {
+    if (!set.length) return ""
+    const scored = set.filter((x) => x.v),
+      n = scored.length
+    const cover =
+      scored.reduce((s, x) => s + x.v.coverage * x.t.perimeter, 0) /
+      scored.reduce((s, x) => s + x.t.perimeter, 0)
+    const iou = scored.reduce((s, x) => s + x.v.iou, 0) / n
+    const sub =
+      H.metric === "evidence"
+        ? `${set.length - n} unscored`
+        : n
+          ? `<b>${pct(cover)}</b> edge coverage &nbsp; · &nbsp; <b>${pct(iou)}</b> overlap &nbsp; · &nbsp; <b>${scored.filter((x) => x.v.maxM > 0.35).length}</b> over 35 cm`
+          : "No scores"
+    const description =
+      c === "accepted" && H.source === "saved"
+        ? "Controls use the input as their reference. Switch to AI redraws to check against the photos."
+        : c === "probes"
+          ? "Four input variations on each of six local roofs."
+          : ""
+    return `<section class="atlasband" data-group="${c}"><div class="row space"><h2>${name} <small>${n}/${set.length} scored</small></h2><span class="numbers">${sub}</span></div>
+ <div class="cells ${c === "probes" ? "probes" : set[0].r.kind === "transfer" ? "wide" : ""}">${set.map(tile).join("")}</div>${description ? `<p>${description}</p>` : ""}</section>`
+  }
+  function detail(x) {
+    const { r, v, old, t, kind } = x
+    const label = keys.evidence[kind]
+    const col = H.model === "before" ? colors.before : colors.new
+    const photo = picture(r, H.model, col, true, !H.bare, true, x.key)
+    const metric = (name, k, fmt) =>
+      `<span>${name}</span><span>${fmt(old[k])}</span><strong>${fmt(v[k])}</strong>`
+    const badge = v ? (v.maxM > 0.35 ? "Over 35 cm" : "Within 35 cm") : "Unscored"
+    return `<div class="pad"><div class="over">${sections[x.c]}</div><h2>${esc(title(r))}</h2></div>
+ <div class="scene">${photo}<button data-bare>${H.bare ? "Show outlines" : "Hide outlines"}</button><span class="tag ${!v || v.maxM > 0.35 ? "hold" : ""}">${badge}</span></div>
+ <div class="pad"><div class="ref">${legend(models[H.model], col)}${t ? legend(label + " · dashed", colors.ref) : "No reference"}</div>
+ ${
+   t
+     ? `<div class="scorelines"><small>Measure</small><small>Previous SAM</small><small>Selected</small>
+ ${metric("Edge coverage", "coverage", pct)}${metric("Overlap", "iou", pct)}${metric("Largest gap", "maxM", metres)}${metric("Missing area", "missing", (n) => n.toFixed(1) + " m²")}${metric("Outside", "extra", (n) => n.toFixed(1) + " m²")}</div>
+ ${v.falseCut || v.falseAdd ? `<p><b>${[v.falseCut ? "False cut" : "", v.falseAdd ? "False addition" : ""].filter(Boolean).join(" · ")}</b></p>` : ""}`
+     : `<p>${esc(r.kind === "transfer" ? r.review.note : "No matching reference for this selection. The photo and model output are available for inspection.")}</p>`
+ }
+ ${r.kind === "local" && db.labels[x.id].iou == null ? `<p>Photo check withheld. ${esc(db.labels[x.id].note)}</p>` : ""}
+ <button class="openheat" data-open="${x.id}">Inspect this roof &nbsp; →</button></div>`
+  }
+  function mapPanel(xs) {
+    const n = 19,
+      local = rows.filter((r) => r.kind === "local")
+    const lower = [0, 1].map((i) => Math.min(...local.map((r) => r.xy[i])))
+    const span = Math.max(...local.map((r) => Math.max(...r.xy.map((p, i) => p - lower[i]))))
+    const step = Math.ceil((span + 1) / n)
+    const grid = Array.from({ length: n * n }, () => [])
+    for (const x of xs) {
+      const [col, row] = x.r.xy.map((v, i) => Math.floor((v - lower[i]) / step))
+      grid[row * n + col].push(x)
+    }
+    let id = grid.findIndex((a) => a.some((x) => x.id === H.select))
+    if (id < 0) id = grid.findIndex((a) => a.length)
+    const content = grid
+      .map((items, i) => {
+        if (!items.length) return "<i></i>"
+        const sample = items.filter((x) => x.v)
+        const value = sample.length ? sample.reduce((s, x) => s + x.value, 0) / sample.length : null
+        const desc = `${items.length} items · ${sample.length} scored · ${readout(value)}`
+        return `<button ${paint(bin(value, H.metric), palette())} data-square="${i}" aria-label="${desc}" title="${desc}">${items.length}</button>`
+      })
+      .join("")
+    H.square = id
+    return {
+      grid,
+      html: `<section class="atlasband"><div class="row space"><h2>Mooroolbark</h2><span class="numbers">↑ North &nbsp; · &nbsp; ~${Math.round(step * local[0].g)} m per square</span></div>
+ <p>Numbers count items. Colour shows the mean for scored items. Empty cells have no matching records. Select a square to see its roofs.</p>
+ <div class="district" style="grid-template-columns:repeat(${n},1fr);grid-template-rows:repeat(${n},1fr)">${content}</div></section><div id="localTiles">${band("area", grid[id], "Selected square")}</div>`,
+    }
+  }
+  const batches = {
+    new: "New Canberra outlines",
+    earlier: "Previous additions",
+    original: "Original training set",
+  }
+  const trainingPalette = ["#af4939", "#eea272", "#a1d6bf", "#075449"]
+  function trainingPanel() {
+    const entries = db.trainingSet
+    const count = (set) => set.reduce((n, r) => n + r.used.length, 0)
+    const total = (set) => set.reduce((n, r) => n + r.xy.length, 0)
+    const sections = Object.entries(batches).map(([k, label]) => {
+      const subset = entries.filter((t) => t.group === k)
+      const tiles = subset
+        .map((t) => {
+          const i = entries.indexOf(t),
+            percent = t.used.length / t.xy.length
+          const bin = percent < 0.5 ? 0 : percent < 0.75 ? 1 : percent < 1 ? 2 : 3
+          const hint = esc(t.key + " · " + t.used.length + " of " + t.xy.length + " eaves used")
+          return `<button data-train="${i}" ${paint(bin, trainingPalette)} title="${hint}" aria-label="${hint}">${t.used.length}/${t.xy.length}</button>`
+        })
+        .join("")
+      return `<section class="atlasband"><div class="row space"><h2>${label} <small>${subset.length} outlines</small></h2>
+      <span class="numbers"><b>${count(subset)}</b> of ${total(subset)} eaves used</span></div>
+      <div class="cells samples">${tiles}</div></section>`
+    })
+    return `<h2>Training coverage</h2>
+ <p class="help">Each tile shows eaves used / eaves traced on one training outline. Select a tile to see the exact sides used.</p>
+ ${keybar(["<50%", "50–75%", "75–<100%", "100%"], trainingPalette, "")}
+ ${sections.join("")}<div class="atlasnote">${total(entries) - count(entries)} edges were excluded. The new batch omits uncertain eaves and sides shorter than one metre. Repeated training variations do not increase these counts. These labels do not measure model accuracy.</div>`
+  }
+  function showTraining(i) {
+    H.training = i
+    const t = db.trainingSet[i],
+      [w, h] = t.size
+    const x = t.xy.map((a) => a[0]),
+      y = t.xy.map((a) => a[1])
+    const spread = (a) => Math.max(...a) - Math.min(...a)
+    const side = Math.min(Math.max(w, h), Math.max(spread(x), spread(y)) * 1.45 + 10)
+    const bound = (a, total) =>
+      Math.max(-0.5, Math.min(total - side - 0.5, (Math.max(...a) + Math.min(...a) - side) / 2))
+    const trace = t.xy
+      .map((p, i) => {
+        const used = t.used.includes(i)
+        return `<polyline points="${p} ${t.xy[(i + 1) % t.xy.length]}" stroke="${used ? "#4df8db" : "#ffb145"}" fill="none" stroke-width="${side / 182}" stroke-dasharray="${used ? "none" : side / 60 + " " + side / 100}"/>`
+      })
+      .join("")
+    document
+      .querySelectorAll("[data-train]")
+      .forEach((b) => b.classList.toggle("selected", +b.dataset.train === i))
+    $("preview").innerHTML =
+      `<div class="pad"><div class="over">Training only · ${esc(t.confidence)} confidence</div><h2>${esc(t.key)}</h2></div>
+ <div class="scene"><svg role="img" aria-label="Training outline" viewBox="${bound(x, w)} ${bound(y, h)} ${side} ${side}"><image href="${esc(t.photo)}" x="-.5" y="-.5" width="${w}" height="${h}" onerror="imageError()"/>${H.bare ? "" : trace}</svg><button data-bare>${H.bare ? "Show lines" : "Hide lines"}</button></div>
+ <div class="pad"><div class="ref">${legend(t.used.length + " used", "#14af95")}${legend(t.xy.length - t.used.length + " skipped · dashed", "#f6a53c")}</div><p>${esc(t.note)}</p></div>`
+  }
+  function labelCheck() {
+    const cases = Object.values(db.labels).sort((a, b) => a.number - b.number)
+    const paired = cases.filter((a) => a.iou != null)
+    const tab = (name, arr) => {
+      const colors = arr
+        .map((a) => {
+          const text = esc(
+            title(itemByCode.get(String(a.number))) +
+              " · " +
+              (a.iou == null ? "No redraw" : pct(a.iou)),
+          )
+          return `<button data-label="${a.number}" ${paint(bin(a.iou, "iou"), shades)} aria-label="${text}" title="${text}">${a.number}</button>`
+        })
+        .join("")
+      return `<div class="atlasband"><h2>${name} <small>${arr.length} items</small></h2><div class="cells">${colors}</div></div>`
+    }
+    return `<h2>Saved outlines vs AI redraws</h2>
+ <p class="help">The two outlines are compared in the same image coordinates. Colour shows their overlap, without shifting either drawing.</p>
+ ${keybar(keys.iou, shades, "No redraw")}
+ ${tab(
+   "No usable redraw",
+   cases.filter((a) => a.iou == null),
+ )}
+ ${tab(
+   "Below 80% overlap",
+   paired.filter((a) => a.iou < 0.8),
+ )}
+ ${tab(
+   "At least 80% overlap",
+   paired.filter((a) => a.iou >= 0.8),
+ )}
+ <p class="atlasnote">80% is a review filter. A difference may come from image alignment, roof level, address selection or tracing error. Neither reference is assumed correct. <a href="labels.json">Download comparisons</a></p>`
+  }
+  function showLabel(id) {
+    const r = itemByCode.get(id),
+      a = db.labels[id],
+      paired = a.iou != null
+    H.label = id
+    document
+      .querySelectorAll("[data-label]")
+      .forEach((b) => b.classList.toggle("selected", b.dataset.label === id))
+    const item = { ...r, drawings: { ...r.drawings, archive: r.review.targets[a.saved].truth } }
+    $("preview").innerHTML =
+      `<div class="pad"><div class="over">${a.saved === "edited" ? "Saved edit" : "Input control"} · ${paired ? pct(a.iou) + " overlap" : "Review needed"}</div><h2>${esc(title(r))}</h2></div>
+ <div class="scene">${picture(item, "archive", colors.new, true, !H.bare, true, a.redraw)}<button data-bare>${H.bare ? "Show outlines" : "Hide outlines"}</button></div>
+ <div class="pad"><div class="ref">${legend("Saved outline", colors.new)}${paired ? legend("AI redraw · dashed", colors.ref) : "No redraw"}</div>
+ ${paired ? `<p>Only in saved outline <b>${a.onlySaved.toFixed(1)} m²</b><br>Only in AI redraw <b>${a.onlyRedraw.toFixed(1)} m²</b></p>` : ""}
+ <p>${esc(a.note)}</p><button class="openheat" data-open="${id}">Inspect ${id} &nbsp; →</button></div>`
+  }
+
+  const windowStates = ["Scored roof", "Review needed"]
+  const windowColors = ["#075449", "#f6dfa4"]
+  const itemByCode = new Map(rows.map((r) => [qid(r), r]))
+  const windowState = (w) =>
+    !w.code ? -1 : Object.keys(itemByCode.get(w.code).review.targets).length ? 0 : 1
+  function windowsPanel() {
+    const sections = [true, false].map((fresh) => {
+      const set = db.windows.filter((w) => w.fresh === fresh)
+      const count = (i) => set.filter((w) => windowState(w) === i).length
+      return `<div class="atlasband"><div class="row space"><h2>${fresh ? "New corner crops" : "Earlier centre crops"} <small>${set.length} windows</small></h2>
+ <span class="numbers">${count(0)} scored · ${count(1)} unscored · ${count(-1)} without selection</span></div>
+ <div class="cells wide">${set
+   .map(
+     (w) =>
+       `<button ${paint(windowState(w), windowColors)} data-window="${w.key}" aria-label="${w.key} · ${windowStates[windowState(w)] || "None selected"}">${w.key
+         .slice(6)
+         .replace(/r0?|c0?/g, "")
+         .toUpperCase()}</button>`,
+   )
+   .join("")}</div></div>`
+    })
+    return `<h2>Canberra image coverage</h2>
+ <p class="help">Each tile represents a native aerial crop. The detector selects up to one four-sided roof per crop for blind review.</p>
+ ${keybar(windowStates, windowColors, "None selected")}${sections.join("")}
+ <p class="atlasnote">The new north-west and south-east views share source areas with the centre views. Their pixels do not overlap. An empty selection can mean no detections or no eligible shape. These counts measure sampling coverage, not detector recall.</p>`
+  }
+  function showWindow(w) {
+    const x = w.code && sample(itemByCode.get(w.code))
+    H.window = w.key
+    document
+      .querySelectorAll("[data-window]")
+      .forEach((b) => b.classList.toggle("selected", b.dataset.window === w.key))
+    const shape = x ? x.r.drawings.before[0].join(" ") : ""
+    $("preview").innerHTML =
+      `<div class="pad"><div class="over">Canberra · 2023</div><h2>${w.key}</h2></div>
+ <div class="scene"><svg viewBox="-.5 -.5 1152 1152" role="img" aria-label="Selected aerial window"><image href="${esc(w.photo)}" x="-.5" y="-.5" width="1152" height="1152" onerror="imageError()"/>${x ? `<polygon points="${shape}" stroke="#47ffdc" stroke-width="5" fill="none"/>` : ""}</svg></div>
+ <div class="pad"><b>${windowStates[windowState(w)] || "None selected"}</b><p>${w.detected} detected · ${w.eligible} eligible</p>
+ ${x ? `<p>${esc(x.r.review.note)}</p><button class="openheat" data-open="${x.id}">Inspect ${x.id} &nbsp; →</button>` : "<p>This window stays in the selection count. It has no individual outline to score.</p>"}</div>`
+  }
+  let district = []
+  function preview(x, force = false) {
+    if (!force && H.select === x.id && $("preview").hasChildNodes()) return
+    H.select = x.id
+    document
+      .querySelectorAll("[data-heat]")
+      .forEach((b) => b.classList.toggle("selected", b.dataset.heat === H.select))
+    $("preview").innerHTML = detail(x)
+  }
+  function chooseSquare(i) {
+    H.square = i
+    $("localTiles").innerHTML = band("area", district[i], "Selected square")
+    document
+      .querySelectorAll("[data-square]")
+      .forEach((b) => b.classList.toggle("selected", +b.dataset.square === i))
+    preview(district[i].find((x) => x.id === H.select) || district[i][0], true)
+  }
+  function heatmap() {
+    const isMap = H.mode === "map",
+      isWindows = H.mode === "images",
+      isTrain = H.mode === "train",
+      isLabel = H.mode === "labels"
+    if (isMap && H.metric === "evidence") H.metric = "coverage"
+    const options = Object.fromEntries(
+      Object.entries(measures).filter(([k]) => !isMap || k !== "evidence"),
+    )
+    const control = (label, key, items) =>
+      `<label>${label}${select("heat-" + key, items, H[key])}</label>`
+    const set = rows
+      .map(sample)
+      .filter(passes)
+      .sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }))
+    const scoped = rows.filter((r) => !isMap || r.kind === "local").length
+    const scored = set.filter((x) => x.t).length
+    const picked = db.windows.filter((w) => w.code).length
+    const marked = db.windows.filter((w) => windowState(w) === 0).length
+    const labelCounts = Object.values(db.labels)
+    const count = isLabel
+      ? `<span><b>${labelCounts.length}</b> local items</span><span><b>${labelCounts.filter((x) => x.iou != null).length}</b> paired</span><span><b>${labelCounts.filter((x) => x.iou == null).length}</b> without redraws</span>`
+      : isTrain
+        ? `<span><b>${db.trainingSet.length}</b> outlines</span><span><b>${db.trainingSet.reduce((n, t) => n + t.used.length, 0)}</b> usable eaves</span><span>Training only</span>`
+        : isWindows
+          ? `<span><b>${db.windows.length}</b> windows</span><span><b>${picked}</b> selected</span><span><b>${marked}</b> scored</span><span><b>${db.windows.length - picked}</b> without selection</span>`
+          : `<span><b>${set.length}${H.subset === "all" ? "" : " / " + scoped}</b> items</span><span><b>${scored}</b> scored</span><span><b>${set.length - scored}</b> unscored</span><span><b>${set.length ? pct(scored / set.length) : "—"}</b> reference coverage</span>`
+    let body = ""
+    if (isLabel) body = labelCheck()
+    else if (isTrain) body = trainingPanel()
+    else if (isWindows) body = windowsPanel()
+    else {
+      const msg =
+        H.metric === "delta"
+          ? "Change in overlap from the previous SAM fit, in percentage points."
+          : H.metric === "evidence"
+            ? "Each item contributes once, using the selected reference."
+            : "Edge coverage measures the marked perimeter within 35 cm of the drawing. Overlap compares areas."
+      body = `<div class="filterbar">${control("Measure", "metric", options)}${control("Drawing", "model", models)}${control("Local reference", "source", sources)}${control("Show", "subset", buckets)}</div>
+  ${H.subset === "hidden" ? '<p class="help">Photo cases with at least 94% overlap and a gap over 35 cm. Artificial checks are excluded.</p>' : ""}${keybar(keys[H.metric], palette())}<p class="help">${msg}</p>`
+      if (!set.length)
+        body +=
+          '<div class="empty"><h2>No matching items</h2><p class="help">Try another drawing or reference.</p><button id="allTiles">Clear filter</button></div>'
+      else if (isMap) {
+        const map = mapPanel(set)
+        district = map.grid
+        body += map.html
+      } else
+        body += Object.keys(sections)
+          .map((k) =>
+            band(
+              k,
+              set.filter((x) => x.c === k),
+            ),
+          )
+          .join("")
+      body +=
+        ' <div class="atlasnote">Each tile is one evaluation record. Some buildings appear more than once. Local reference choices apply only to Mooroolbark edits and controls. The new fit and geometry trials are proposals. Automatic output applies the release check.</div>'
+    }
+    app.innerHTML = `<div id="atlas"><div class="row space titlebar"><div><h1>Roof quality &amp; coverage</h1><div class="statsline" role="status">${count}</div></div>
+ <div class="mode">${Object.entries(modes)
+   .map(
+     ([k, v]) =>
+       `<button data-mode="${k}" aria-pressed="${H.mode === k}" class="${H.mode === k ? "on" : ""}">${v}</button>`,
+   )
+   .join("")}</div></div>
+ <div class="atlaslayout"><section><div class="atlasboard">${body}</div><p class="help">${isTrain ? "Colour indicates the fraction of usable training edges." : isWindows ? "Select a crop to see the original image." : "Select an item to inspect the photo and individual eaves."}</p></section><aside id="preview" class="atlaspanel"></aside></div></div>`
+    if (isLabel) showLabel(H.label)
+    else if (isTrain) showTraining(H.training)
+    else if (isWindows)
+      showWindow(
+        db.windows.find((w) => w.key === H.window) || db.windows.find((w) => w.fresh && w.code),
+      )
+    else if (!set.length) $("preview").hidden = true
+    else if (isMap) chooseSquare(H.square)
+    else preview(set.find((x) => x.id === H.select) || set[0])
+  }
+  function route() {
+    const p = new URLSearchParams(location.hash.slice(1))
+    for (const [k, opts] of Object.entries({
+      mode: modes,
+      metric: measures,
+      source: sources,
+      subset: buckets,
+      model: models,
+    })) {
+      if (Object.hasOwn(opts, p.get(k))) H[k] = p.get(k)
+    }
+    if (Object.hasOwn(db.labels, p.get("label"))) H.label = p.get("label")
+    if (
+      p.has("train") &&
+      Object.hasOwn(db.trainingSet, p.get("train")) &&
+      Number.isInteger(+p.get("train"))
+    )
+      H.training = +p.get("train")
+    if (db.windows.some((w) => w.key === p.get("window"))) H.window = p.get("window")
+    if (itemByCode.has(p.get("item"))) H.select = p.get("item")
+    const record = p.get("roof") || location.hash.slice(1)
+    if (itemByCode.has(record)) {
+      trial = H.model === "before" ? "sam" : H.model
+      H.select = record
+      jump(record, Object.hasOwn(groups, p.get("ref")) ? p.get("ref") : null)
+    } else {
+      tab = "heat"
+      render()
+    }
+  }
+  function bookmark(inspectId) {
+    const p = new URLSearchParams()
+    for (const k of ["mode", "metric", "source", "subset", "model"]) p.set(k, H[k])
+    if (H.mode === "train") p.set("train", H.training)
+    if (H.mode === "images" && H.window) p.set("window", H.window)
+    if (H.mode === "labels") p.set("label", H.label)
+    if (itemByCode.has(H.select)) p.set("item", H.select)
+    if (inspectId) {
+      p.set("roof", inspectId)
+      p.set("ref", sourceKey(itemByCode.get(inspectId)))
+    }
+    try {
+      history.replaceState(null, "", "#" + p.toString())
+    } catch {}
+  }
+  function point(e) {
+    if (tab !== "heat") return
+    const b = e.target.closest("[data-heat],[data-window],[data-train],[data-label]")
+    if (b?.dataset.label && b.dataset.label !== H.label) showLabel(b.dataset.label)
+    if (b?.dataset.train != null && +b.dataset.train !== H.training) showTraining(+b.dataset.train)
+    if (b?.dataset.heat) preview(sample(itemByCode.get(b.dataset.heat)))
+    if (b?.dataset.window && b.dataset.window !== H.window)
+      showWindow(db.windows.find((w) => w.key === b.dataset.window))
+  }
+  app.addEventListener("pointerover", (e) => {
+    if (e.pointerType === "mouse") point(e)
+  })
+  app.addEventListener("focusin", point)
+  document.addEventListener("change", (e) => {
+    if (!e.target.id.startsWith("heat-")) return
+    H[e.target.id.slice(5)] = e.target.value
+    heatmap()
+    bookmark()
+    $(e.target.id).focus({ preventScroll: true })
+  })
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("button")
+    if (!b) return
+    const d = b.dataset
+    if (d.tab === "heat") {
+      bookmark()
+      window.scrollTo(0, H.scroll)
+      return
+    }
+    if (d.mode) {
+      H.mode = d.mode
+      heatmap()
+      bookmark()
+      return
+    }
+    if (b.id === "allTiles") {
+      H.subset = "all"
+      heatmap()
+      bookmark()
+      return
+    }
+    if (d.square != null) {
+      chooseSquare(+d.square)
+      bookmark()
+      return
+    }
+    if (d.window) {
+      showWindow(db.windows.find((w) => w.key === d.window))
+      bookmark()
+      if (matchMedia("(max-width:800px)").matches) $("preview").scrollIntoView()
+      return
+    }
+    if (d.label != null) {
+      showLabel(d.label)
+      bookmark()
+      if (matchMedia("(max-width:800px)").matches) $("preview").scrollIntoView()
+      return
+    }
+    if (d.train != null) {
+      showTraining(+d.train)
+      bookmark()
+      if (matchMedia("(max-width:800px)").matches) $("preview").scrollIntoView()
+      return
+    }
+    if ("bare" in d) {
+      H.bare = !H.bare
+      if (H.mode === "labels") showLabel(H.label)
+      else if (H.mode === "train") showTraining(H.training)
+      else preview(sample(itemByCode.get(H.select)), true)
+      return
+    }
+    const id = d.heat || d.open
+    if (id) {
+      H.scroll = window.scrollY
+      H.select = id
+      trial = H.model === "before" ? "sam" : H.model
+      filter = "all"
+      query = ""
+      zoom = true
+      bookmark(id)
+      jump(id, sourceKey(itemByCode.get(id)))
+    }
+  })
+  window.addEventListener("hashchange", route)
+  route()
+</script>

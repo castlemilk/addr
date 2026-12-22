@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garage and patio roof review</title>
+<style>
+*{box-sizing:border-box}html{color:#183c36;background:#f4f6f2;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}body{max-width:1480px;margin:auto;padding:24px}
+header,nav,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer{justify-content:space-between}h1,h2,p{margin:0}h1{font-size:27px;letter-spacing:-.8px}h2{font-size:19px;letter-spacing:-.35px}
+.tag,.status{font-size:13px;border-radius:6px;padding:5px 10px;font-weight:650;color:#8c4514;background:#fce7cf}
+.tag{color:#245d50;background:#e4f2ea}button,select,a{font:inherit;color:inherit}button,select{background:white;border:1px solid #bfcec7;padding:7px 10px;border-radius:7px;cursor:pointer;max-width:100%}
+button:hover{background:#dfeee4}nav{margin:16px 0 12px}label{margin-left:auto;cursor:pointer}input{accent-color:#1c755e}
+article,section{background:white;border:1px solid #d0d9d1;border-radius:12px;padding:16px}article .row{margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+figure{margin:0;overflow:hidden;border-radius:8px;background:#f5f7f3;border:1px solid #dae0d8}
+figcaption{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;padding:9px 10px;font-weight:650;font-size:14px}
+figcaption span{color:#38675c;font-size:13px}
+svg{display:block;width:100%;background:#e6e9e3;aspect-ratio:1}
+polygon{stroke-width:1.65;fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.foot{padding:8px 10px;color:#49635b;font-size:13px}
+#reader{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:24px;font-size:14px}
+#reader b{display:block;margin-bottom:3px}section{margin-top:14px;overflow:auto}table{width:100%;border-collapse:collapse;margin-top:9px;font-size:14px}td,th{padding:6px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid #e1e7e2}
+#profile:not(:empty){border-top:1px solid #d5dfd6;margin-top:12px;padding-top:10px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#profile svg{aspect-ratio:auto;background:#f5f8f6;max-width:540px;border-radius:6px;color:#34534c}
+#profile div{flex:1;min-width:215px;font-size:14px}
+td:first-child,th:first-child{text-align:left}th{font-weight:600;color:#45645b;background:#edf3ee}
+#desc,.note,footer,#count{font-size:13px;color:#506b61}.note{margin-top:10px}#desc{margin-top:4px}footer{padding:13px 2px}
+#id{margin-right:auto}#count{min-width:52px;text-align:center}
+@media(max-width:1060px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}body{padding:12px}}
+@media(max-width:600px){.grid,#reader{grid-template-columns:1fr}label{margin-left:0}article,section{padding:11px}h1{font-size:24px}#reader{gap:10px}}
+</style>
+<header><h1>Garages and patios · Roof attachment</h1><span class="status">On hold · Earlier model retained</span></header>
+<p id="desc">Aerials, laser heights and nearby building outlines · Swiss survey comparison · 15 December 2026</p>
+<nav>
+<select id="filter" aria-label="Show cases"><option value="all">All inspected roofs</option><option value="strict">Stricter rule changes</option><option value="blind">Blind challenges</option><option value="fresh">Fresh misses</option><option value="false">Fresh false additions</option><option value="other">Other replay changes</option></select>
+<button id="prev" aria-label="Previous roof">←</button><span id="count"></span><button id="next" aria-label="Next roof">→</button>
+<select id="case" aria-label="Select a roof"></select>
+<label><input type="checkbox" id="reference"> Show survey over drawings</label></nav>
+<article>
+<div class="row"><h2 id="id"></h2><span class="tag" id="scope"></span><span class="tag" id="status"></span></div>
+<div class="grid" id="panels"></div>
+<div id="reader"></div>
+<div id="profile"></div>
+</article>
+<section>
+<h2>What changed across the full test?</h2>
+<table><thead><tr><th>Drawing including drafts</th><th>Misses</th><th>False additions</th><th>Overlap</th><th>Neighbour joins</th></tr></thead><tbody id="stats"></tbody></table>
+<p class="note">Fresh covers 945 buildings with 46 simulated omissions. Replay covers 16,497 buildings with 926 omissions. Every building has an intact check. False additions include both checks. Overlap is mean footprint IoU on omissions. The automatic route did not change.</p>
+<p class="note" id="residual"></p>
+</section>
+<footer><span>© swisstopo · SWISSIMAGE · Roof use unverified</span><a href="scores.csv">Paired measurements</a><a href="blind-review.json">Blind evidence</a><a href="report.json">Results</a></footer>
+<script>
+const data=__DATA__;
+const el=id=>document.getElementById(id);
+const pct=n=>(100*n).toFixed(2)+'%';
+const filters={all:r=>true, strict:r=>r.change, blind:r=>r.review, fresh:r=>r.fresh&&r.reason, false:r=>r.fresh&&r.scores.before.false, other:r=>r.part&&!r.change};
+let list=[],i=0;
+function graph(r){
+  if(!r.profile)return '';
+  const {length,m}=r.profile;
+  const lo=Math.floor(Math.min(-0.1,...m)),hi=Math.ceil(Math.max(.1,...m));
+  const x=t=>42+(t+1.5)*480/((m.length-1)*.25), y=v=>9+77*(hi-v)/(hi-lo);
+  const line=m.map((v,k)=>x(k*.25-1.5)+','+y(v)).join(' ');
+  const tick=(a,b,t)=>'<text x="'+a+'" y="'+b+'" fill="#315953" font-size="12">'+t+'</text>';
+  const notes={
+    DD972CD7:'The profile drops near ground level for about five metres before rising to a second roof. The existing outline bridges that gap even though it intersects no mapped neighbour.',
+    '6A88A92B':'The surface looks elevated for most of its depth. That supports a raised structure, but does not establish membership of the surveyed building.',
+    C97FFA2C:'The height falls before the proposed end. The aerial also shows the edge ending short of the full rectangle.'
+  };
+  return '<svg viewBox="0 0 540 112" role="img" aria-label="Relative laser heights across the proposed section">'+
+    '<rect x="'+x(0)+'" y="6" width="'+(x(length)-x(0))+'" height="84" fill="#d2e9df"/>'+
+    '<path d="M42 '+y(0)+' H524" stroke="#b2c9c2"/>'+
+    '<polyline points="'+line+'" stroke="#096956" stroke-width="2.5" fill="none"/>'+
+    tick(6,16,hi+' m')+tick(6,88,lo+' m')+tick(x(0)-14,105,'Wall')+tick(x(length)-23,105,length.toFixed(2)+' m')+'</svg>'+
+    '<div><b>Laser heights across the proposed section</b><p>'+(notes[r.uid]||'Green shading spans the proposed depth, from the main wall to the outer edge.')+'</p><p class="note">Median of 25 profiles, relative to the last sample beyond the outer edge. Heights alone cannot establish attachment.</p></div>'
+}
+function draw(){
+  const r=list[i];
+  el('profile').innerHTML=graph(r);
+  el('count').textContent=(i+1)+' / '+list.length;
+  el('case').value=i;
+  history.replaceState(null,'','#'+r.uid);
+  const alt=r.change||!r.part?'corroborated':r.alt;
+  const s=r.scores[alt];
+  el('id').textContent=r.uid+' · '+(r.kind==='level'?'Withheld lower section':'Intact control');
+  el('scope').textContent=(r.fresh?'Fresh':'Replay')+' · '+r.tile;
+  el('status').textContent=s.false?'False addition':s.recovered?'Recovered':r.reason|| (r.kind==='intact'?'Left intact':'Partial recovery');
+  el('status').className=s.false?'status':'tag';
+  const panel=(mode,title,color)=>{
+    const original=mode==='rgb', survey=mode==='survey', m=r.scores[mode], points=r.outlines[mode];
+    const line=(pts,c,style='')=>'<polygon points="'+pts.map(p=>p.join(',')).join(' ')+'" stroke="'+c+'" '+style+'/>';
+    let layer='',foot='Original pixels · 12.5 cm grid';
+    if(!original){
+      if(!survey&&mode!== 'before'&&r.part)layer+=line(r.part,color,'style="fill:'+color+';fill-opacity:.14;stroke-dasharray:4 3"');
+      layer+=line(points,color);
+      if(!survey&&el('reference').checked)layer+=line(r.outlines.survey,'#ffdc64','stroke-dasharray="5 4"');
+      foot=survey?'Surveyed footprint · Use unknown':'Missing '+m.missingM2.toFixed(1)+' m² · Excess '+m.excessM2.toFixed(1)+' m²';
+    }
+    const dim=r.size.join(' ');
+    return '<figure><figcaption>'+title+'<span>'+(m?pct(m.iou):'')+'</span></figcaption><svg role="img" aria-label="'+title+' '+r.uid+'" viewBox="0 0 '+dim+'"><image href="data:image/png;base64,'+r.photo+'" width="'+r.size[0]+'" height="'+r.size[1]+'"/>'+layer+'</svg><div class="foot">'+foot+'</div></figure>'
+  };
+  const title={corroborated:'Stricter draft',contact:'Learned draft',relaxed:'Lower cutoff'};
+  el('panels').innerHTML=panel('rgb','Aerial')+panel('before','Previous drawing','#ff8966')+panel(alt,title[alt],'#42ffde')+panel('survey','Survey','#ffdf57');
+  const rev=r.review, note=rev?rev.challenge:(r.fresh?'The earlier and proposed routes agree on this roof. Inspect the survey beside the untouched photo.':'The tinted area marks the extra proposal in this trial.');
+  const choice=rev?(rev.join?(rev.decision==='A'||rev.decision==='B'?(rev.decision===rev.join?'include':'exclude'):rev.decision):rev.decision):'';
+  const header=rev?'Blind read · '+choice+(rev.confidence?' · '+rev.confidence+' confidence':''):'Visual check';
+  const verdict=rev?rev.judge:(r.reason?'First blocker in the learned trial — '+r.reason+'.':'Compare any addition with the survey at both ends.');
+  el('reader').innerHTML='<div><b>'+header+'</b>'+note+'</div><div><b>After survey check</b>'+verdict+(r.part&&!r.change?' The stricter rule kept the previous drawing.':'')+'</div>';
+}
+function fill(code){
+ list=data.cases.filter(filters[el('filter').value]);
+ el('case').innerHTML=list.map((r,n)=>'<option value="'+n+'">'+r.uid+' · '+(r.fresh?'Fresh':'Replay')+'</option>').join('');
+ i=Math.max(0,list.findIndex(r=>r.uid===code));draw()
+}
+el('filter').onchange=()=>fill();el('case').onchange=e=>{i=+e.target.value;draw()};
+el('reference').onchange=draw;
+const step=d=>{i=(i+list.length+d)%list.length;draw()};
+el('prev').onclick=()=>step(-1);el('next').onclick=()=>step(1);
+document.onkeydown=e=>{if(e.target.tagName!=='SELECT'&&['ArrowLeft','ArrowRight'].includes(e.key))step(e.key==='ArrowLeft'?-1:1)};
+const tr=(name,m)=>'<tr><td>'+name+'</td><td>'+m.misses+'</td><td>'+m.false+'</td><td>'+pct(m.iou)+'</td><td>'+m.joins+'</td></tr>';
+const a=data.groups.replay;
+el('stats').innerHTML=tr('Fresh · All four versions',data.groups.fresh.before)+tr('Replay · Previous',a.before)+tr('Replay · Lower cutoff',a.relaxed)+tr('Replay · Learned',a.contact)+tr('Replay · Stricter',a.corroborated);
+el('residual').textContent='Fresh misses by first blocker · '+Object.entries(data.misses).sort((a,b)=>b[1]-a[1]).map(([k,n])=>n+' '+k).join(' · ')+'.';
+fill(location.hash.slice(1));
+</script>
+</html>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mooroolbark · Roof outline review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ef;color:#152f2b;font:15px/1.44 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1480px;margin:auto;padding:22px clamp(14px,3vw,44px)}
+h1,h2,p,figure{margin:0}h1{font-weight:650;font-size:clamp(23px,3.1vw,34px);letter-spacing:-.04em}h2{font-size:21px;letter-spacing:-.03em}
+small{font-size:13px;color:#45625a}header,.row,nav,figcaption,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:17px}nav{border-block:1px solid #c2d0c9;padding:13px 0;gap:9px}
+a{color:#086456;text-underline-offset:3px}
+select,input,button,.go{font:inherit;border:1px solid #baccc5;border-radius:7px;background:#fff;color:inherit;padding:8px 11px;cursor:pointer;max-width:100%;min-height:41px}
+select#case{flex:1;min-width:160px}button:hover,button[aria-pressed=true]{background:#d3ece4;border-color:#096c5e}
+button:disabled{opacity:.4;cursor:default}.go{display:inline-block;background:#115f51;color:#fff;text-decoration:none;border-color:#115f51}
+.row{margin:18px 0 12px}.row small{display:block;margin-top:3px}.actions{gap:7px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+figure{overflow:hidden;border:1px solid #cbd6d0;border-radius:10px;background:white}figcaption{padding:10px 12px;font-weight:620;gap:4px;font-size:14px}figcaption span{color:#48665f;font-size:13px}figcaption i{display:inline-block;width:10px;height:10px;border:1px solid #31484156;border-radius:100%;margin-right:7px}
+svg{display:block;background:#e2e6e0;width:100%;aspect-ratio:1}
+aside{background:#fff;border:1px solid #cbd6d0;border-radius:10px;margin:14px 0;padding:15px 17px}
+aside p{max-width:95ch;margin-top:7px}aside .row{margin:0}footer{font-size:13px;color:#48665f;max-width:100ch}
+[hidden]{display:none!important}#error{padding:17px;background:#ffe6cc}
+@media(max-width:780px){.grid{grid-template-columns:1fr}.actions{flex-wrap:wrap}header{gap:3px}nav{align-items:stretch}select#case{flex-basis:100%}main{padding-top:12px}}
+</style></head><body><main>
+<header><div><h1>Mooroolbark roof outlines</h1><small>Vicmap aerials · 16 December 2026</small></div><div>190 records &nbsp;·&nbsp; 181 redraws &nbsp;·&nbsp; 9 held for review</div></header>
+<nav aria-label="Review queue">
+<select id="filter" aria-label="Show records"><option value="all">All records</option><option value="edited">Edit set</option><option value="accepted">Controls</option><option value="gap">Largest differences first</option><option value="high">High confidence</option><option value="low">Low confidence</option><option value="held">No polygon</option></select>
+<select id="case" aria-label="Select roof"></select>
+<div class="actions"><button id="prev">Previous</button><span id="position"></span><button id="next">Next</button></div>
+</nav>
+<section class="row"><div><h2 id="label"></h2><small id="detail"></small></div>
+<div class="actions">
+<select aria-label="Middle outline" id="mode"><option value="saved">Saved outline</option><option value="before">Earlier model</option><option value="features">Straight eaves · SAM 3</option><option value="rgb">Straight eaves · Colour</option><option value="pyramid">Surface · SAM 3</option><option value="pixels">Surface · Colour</option></select>
+<button id="zoom" aria-pressed="false">Wider view</button><button id="corners" aria-pressed="false">Corners</button>
+</div></section>
+<div id="error" role="alert" hidden>The local aerial is unavailable. Open the Fieldwork link below to inspect this record.</div>
+<div class="grid" id="panels"></div>
+<aside><div class="row"><b id="verdict"></b><div class="actions"><a target="_blank" rel="noopener" id="source">Source item</a> &nbsp; <a target="_blank" rel="noopener" id="link" class="go">Review in Fieldwork ↗</a></div></div>
+<p id="note"></p><p><small id="read"></small></p></aside>
+<footer>Overlap compares the middle drawing with the AI redraw in the same photo. A difference can indicate a shift or a different choice of roof level. All proposals await human review. The trials show unfiltered predictions. The earlier model remains in use.</footer>
+</main>
+<script>
+const data=__CASES__, blind=__BLIND__
+const $=s=>document.getElementById(s),pct=a=>(100*a).toFixed(1)+'%',name=r=>(r.number||'031')+' · '+r.title
+let list=data, index=0,wide=false,corners=false
+function setList(target){
+ const k=$('filter').value
+ list=data.filter(r=>k==='all'||k===r.group||k===r.confidence||(k==='gap'&&r.values))
+ if(k==='gap')list.sort((a,b)=>a.values.saved.iou-b.values.saved.iou)
+ $('case').replaceChildren(...list.map(r=>new Option(name(r),r.number)))
+ index=Math.max(0,list.findIndex(r=>r.number===target))
+ refresh()
+}
+function refresh(){
+ const r=list[index],k=$('mode').value,v=r.values?.[k],dim=Math.max(r.w,r.h)
+ $('case').value=r.number
+ $('prev').disabled=index===0;$('next').disabled=index===list.length-1
+ $('position').textContent=(index+1)+' / '+list.length
+ $('label').textContent=name(r)
+ $('detail').textContent=(r.group==='edited'?'Edit set':'Control')+' · '+r.w+' × '+r.h+' pixels · '+(100*r.scale).toFixed(1)+' cm per pixel'
+ $('verdict').textContent=v?'AI redraw · '+r.confidence+' confidence':'Held for review · No new outline'
+ $('note').textContent=r.note
+ const read=blind.find(t=>t.number===r.number)
+ $('read').textContent=read?'Blind review · '+read.note+' '+read.uncertain:''
+ $('source').href=r.source;$('source').hidden=!v;$('link').href=r.link
+ $('corners').setAttribute('aria-pressed',corners);$('zoom').setAttribute('aria-pressed',wide)
+ $('zoom').textContent=wide?'Closer view':'Wider view'
+ $('panels').replaceChildren();$('error').hidden=true
+ const all=Object.values(r.drawings).flatMap(t=>t[0])
+ const [x,y]=[0,1].map(i=>all.map(p=>p[i]))
+ let side=Math.min(dim,Math.max(74,1.26*Math.max(Math.max(...x)-Math.min(...x),Math.max(...y)-Math.min(...y))))
+ if(wide)side=dim
+ const view=[x,y].map((a,i)=>{const d=i?r.h:r.w;return d<side?(d-side)/2:Math.max(0,Math.min(d-side,(Math.max(...a)+Math.min(...a)-side)/2))})
+ function pane(title,sub,drawing,colour){
+  const fig=document.createElement('figure'),cap=document.createElement('figcaption')
+  const lbl=document.createElement('strong'),metric=document.createElement('span')
+  if(drawing){const dot=document.createElement('i');dot.style.background=colour;lbl.append(dot)}
+  lbl.append(title);metric.textContent=sub;cap.append(lbl,metric);fig.append(cap)
+  const el=(tag,props)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [key,val] of Object.entries(props))e.setAttribute(key,val);return e}
+  const frame=el('svg',{viewBox:[view[0]-.5,view[1]-.5,side,side].join(' '),role:'img','aria-label':title+' for '+name(r)})
+  const photo=el('image',{href:r.photo,x:-.5,y:-.5,width:r.w,height:r.h})
+  photo.onerror=()=>{if(frame.isConnected)$('error').hidden=false};frame.append(photo)
+  if(drawing){
+   const [ring,holes]=drawing
+   for(const p of [ring,...holes]){
+    for(const [stroke,width] of [['#0c2826bc',3.8],[colour,1.9]])frame.append(el('polygon',{points:p.join(' '),fill:'none',stroke,'stroke-width':width,'stroke-linejoin':'round','vector-effect':'non-scaling-stroke'}))
+    if(corners)for(const [cx,cy] of p)frame.append(el('circle',{cx,cy,r:side*.008,fill:colour,stroke:'#132d2d','stroke-width':1,'vector-effect':'non-scaling-stroke'}))
+   }
+  }
+  fig.append(frame);$('panels').append(fig)
+ }
+ pane('Original aerial','Vicmap')
+ pane($('mode').selectedOptions[0].textContent,v?pct(v.iou)+' overlap':'',r.drawings[k],k==='saved'?'#ffdf61':'#ff9a73')
+ pane(v?'Direct redraw':'Original context',v?r.confidence+' confidence':'Review only',r.drawings.direct,'#4fffd4')
+ if(location.hash!=='#'+r.number)location.hash=r.number
+}
+$('mode').onchange=refresh;$('filter').onchange=()=>setList(list[index].number)
+$('case').onchange=()=>{index=$('case').selectedIndex;refresh()}
+$('prev').onclick=()=>{index--;refresh()};$('next').onclick=()=>{index++;refresh()}
+$('zoom').onclick=()=>{wide=!wide;refresh()};$('corners').onclick=()=>{corners=!corners;refresh()}
+window.onhashchange=()=>{const n=Number(location.hash.slice(1));if(n!==list[index].number){if(!list.some(r=>r.number===n))$('filter').value='all';setList(n)}}
+setList(location.hash?Number(location.hash.slice(1)):250)
+</script></body></html>

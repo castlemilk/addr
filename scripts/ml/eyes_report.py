@@ -19,10 +19,13 @@ import hashlib
 import json
 import math
 import re
+import subprocess
 import sys
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 
 from . import eyes_guard, eyes_index
@@ -99,12 +102,34 @@ def _median(values):
     return quantile([v for v in map(_finite, values) if v is not None], .5)
 
 
+def _read_ahead(root):
+    # The real object index spans tens of thousands of non-consecutive pages.
+    # This optional hint has no role in reading, validating or decoding data.
+    try:
+        index = eyes_index.path(root)
+        if sys.platform == 'darwin' and index.stat().st_size >= 64 << 20:
+            helper = Path(__file__).with_name('_eyes_readahead.py')
+            subprocess.run([sys.executable, '-IS', str(helper), str(root / CONFIDENCE), str(index)],
+                           timeout=1, check=False, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def _snapshot_scan(db):
+    # These two read-only scans touch tens of thousands of 4 KiB pages. Let
+    # the OS read ahead, capped at 512 MiB per connection. On Windows a
+    # mapped database can prevent a concurrent writer from truncating it.
+    if sys.platform != 'win32' and sys.maxsize > 2**32:
+        db.execute('PRAGMA mmap_size=536870912')
+
+
 def load_roofs(root):
     """Indexed roof properties from confidence.sqlite (read-only)."""
     path = root / CONFIDENCE
     if not path.is_file():
         return [], 0
     with closing(eyes_guard.connect_readonly(path)) as db:
+        _snapshot_scan(db)
         scenes = db.execute('SELECT COUNT(*) FROM scenes').fetchone()[0]
         roofs, seen = [], set()
         # After a profile promotion (roof-promotion-v1) the live `roofs` table follows production and the frozen
@@ -203,13 +228,42 @@ def mismatch(owned):
     }
 
 
-def load_sidecars(root):
-    """Every eyes table as rows (read-only); empty when the index does not exist yet."""
+def _summary_rows(db, table):
+    if table == 'references':
+        return [{'ref_id': ref, 'tier': tier} for ref, tier in db.execute('SELECT ref_id,tier FROM "references"')]
+    if table == 'object_quality':
+        columns = ()
+        fields = ('kind', 'unparented', 'plausibility_flags', 'support_tier')
+    elif table in ('roof_diagnostics', 'shadow_bands'):
+        columns = ('scene_id', 'object_id', 'model_signature', 'version')
+        fields = ('error', 'recomputed_matches_stored') if table == 'roof_diagnostics' else ('band_v1', 'band_v2', 'flip')
+    else:
+        return eyes_index.rows(db, table)
+    # Large per-roof payloads include geometry and evidence. The aggregate needs only these fields.
+    paths = ','.join('?' for _ in fields)
+    selected = ','.join((*columns, f"CASE WHEN json_valid(payload) THEN json_extract(payload,{paths}) END"))
+    records = db.execute(f'SELECT {selected} FROM "{table}"', tuple('$.' + field for field in fields))
+    def project(record):
+        props = dict(zip(fields, json.loads(record[-1]), strict=True)) if record[-1] else {}
+        return {**dict(zip(columns, record[:-1], strict=True)), 'payload': props}
+
+    # Only the read-only aggregate uses these rows. The four object fields
+    # repeat across thousands of detections. Decode each combination once
+    # per scan, keeping every occurrence and no state between snapshots.
+    decode = lru_cache(maxsize=512)(project) if table == 'object_quality' else project
+    return list(map(decode, records))
+
+
+def load_sidecars(root, tables=eyes_index.TABLES, *, summary_only=False):
+    """Read requested tables from the eyes index. Missing tables have no rows."""
     if not eyes_index.path(root).exists():
-        return {table: [] for table in eyes_index.TABLES}
+        return {table: [] for table in tables}
     with closing(eyes_index.connection(root, readonly=True)) as db:
+        if summary_only:
+            _snapshot_scan(db)
         present = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        return {table: (eyes_index.rows(db, table) if table in present else []) for table in eyes_index.TABLES}
+        fetch = _summary_rows if summary_only else eyes_index.rows
+        return {table: (fetch(db, table) if table in present else []) for table in tables}
 
 
 def _payload(row):
@@ -366,9 +420,16 @@ def snapshot_id(snapshot):
 
 def snapshot(root=Path('.'), *, persist=True):
     root = Path(root)
-    roofs, indexed_scenes = load_roofs(root)
-    pop, owned, run_bands = population(root, roofs, indexed_scenes)
-    sidecars = load_sidecars(root)
+    # The confidence and diagnostics indexes are independent files. Each
+    # reader owns its connection and closes it before any snapshot write.
+    tables = ('shadow_bands', 'cross_capture', 'references', 'agreement', 'object_quality', 'roof_diagnostics')
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = pool.submit(load_sidecars, root, tables, summary_only=True)
+        advice = pool.submit(_read_ahead, root)
+        roofs, indexed_scenes = load_roofs(root)
+        pop, owned, run_bands = population(root, roofs, indexed_scenes)
+        sidecars = pending.result()
+        advice.result()
     report = {
         'version': VERSION, 'code_sha256': code_sha256(),
         'note': 'Diagnostics, not labels/accuracy: bands, agreement, cross-capture and object quality are never calibrated accuracy.',

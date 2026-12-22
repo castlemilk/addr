@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mooroolbark | Eaves and roof levels</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f0;color:#142f2b;font:15px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main{max-width:1600px;margin:auto;padding:18px}h1,h2,p{margin:0}h1{font-size:clamp(23px,2.4vw,32px);letter-spacing:-.7px}h2{font-size:22px;line-height:1.2}
+header,nav,.choose,.bar,.key,section,.tools,label{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header,section{justify-content:space-between}header{border-bottom:1px solid #cbd6d1;padding:4px 0 16px}
+nav{justify-content:space-between;margin:15px 0}select,button{border:1px solid #adbfba;background:white;color:inherit;font:inherit;border-radius:7px;padding:8px 10px;min-height:38px;max-width:100%}
+button{cursor:pointer}button:hover{background:#e5f1ea}select:focus-visible,button:focus-visible{outline:3px solid #2a836b}
+article{border-radius:13px;background:white;border:1px solid #d5ded8;padding:18px;overflow:hidden}
+b{font-weight:640}.badge{border-radius:6px;color:#71420c;font-weight:600;background:#fff1d6;padding:6px 11px;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0}
+figure{margin:0;background:#f4f7f4;overflow:hidden;border:1px solid #dae2dc;border-radius:9px}
+figcaption{padding:10px;font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:5px;align-items:center}
+svg{width:100%;display:block;background:#182820}svg path{fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke-width:1.8}
+figcaption span{font-variant-numeric:tabular-nums;color:#355950}
+.key{gap:18px;font-size:13px;color:#305449}.key span:before{background:var(--c);content:'';display:inline-block;width:19px;height:4px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.bar{margin:13px 0 0;border-top:1px solid #d3dfd9;padding-top:12px}.bar p{max-width:99%}aside,.hint{color:#4b655c;font-size:13px}
+aside{padding:12px 0 0}label{gap:5px}input{accent-color:#195f50}#error{background:#fff0da;color:#773e12;padding:12px;margin-top:10px}
+@media(max-width:1050px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){main{padding:9px}article{padding:10px}.choose,.tools{gap:6px;max-width:100%}h2{font-size:19px}.grid{grid-template-columns:1fr}.key{gap:10px}select{max-width:100%}#pick{width:100%;order:-1}}
+</style>
+<main>
+<header><h1>Mooroolbark roof outlines</h1><div id="totals"></div></header>
+<nav><div class="choose"><button id="prev" aria-label="Previous roof">←</button><select aria-label="Roof" id="pick"></select><button id="next" aria-label="Next roof">→</button></div>
+<div class="tools"><select aria-label="Comparison" id="mode"><option value="review">Visual review</option><option value="truth">Human reference</option><option value="camera">First selector</option><option value="layer">Upper surface</option><option value="trim">Initial cut</option><option value="raw">Location only</option><option value="proposal">Possible cut</option></select>
+<label><input type="checkbox" id="human">Human line</label>
+<label><input type="checkbox" id="hide">Hide lines</label>
+<label><input type="checkbox" id="wide">Wider view</label>
+<label><input type="checkbox" id="original">Original capture</label></div></nav>
+<article id="panel" aria-live="polite"></article><div id="error" role="alert" hidden>Image unavailable. Open this file on the review Mac with the aerial archive connected.</div>
+<aside>16 December 2026 · Local replay · The miss threshold is 0.35 m at the worst point. Percentages measure overlap with the saved reference. The right panel is excluded from scoring. Switch captures to check camera displacement. References always stay in their original map coordinates.</aside></main>
+<script>
+const {rows,metrics}=__PACKET__
+const by=id=>document.getElementById(id), pick=by('pick')
+const pct=x=>(x*100).toFixed(2)+'%'
+const key=(c,n)=>'<span style="--c:'+c+'">'+n+'</span>'
+const labels={truth:'Reference',camera:'First selector',layer:'Upper surface',trim:'Initial cut',raw:'Location only',proposal:'Possible cut',review:'Visual review'}
+const summary=(m,name)=>'<b>'+m.after.misses+' / '+m.after.n+'</b> '+name+' missed · '+pct(m.after.iou)
+by('totals').innerHTML=summary(metrics.edited,'edits')+'<br>'+summary(metrics.accepted,'controls')
+const colours={old:'#ff9751',auto:'#24ffe3',truth:'#ffea5a',lower:'#ffbc52',main:'#3df9f6'}
+for(const r of rows)pick.add(new Option(r.n+'  ·  '+r.name,r.n))
+function draw(){
+ const r=rows[pick.selectedIndex],v=r.values, a=r.paths,n=r.note
+ let mode=by('mode').value
+ if(mode==='review'&&!n)mode='truth'
+ const raw=by('original')
+ raw.disabled=!r.photo
+ const original=raw.checked&&r.photo
+ const view=original?r.photo:r
+ const [w,h]=view.size,m=original?view.matrix:[1,0,0,0,1,0]
+ const all=[...a.before[0],...a.truth[0],...a.after[0],...(n?[...n.main,...n.other.flat()]:[])]
+ let [x,y]=[0,1].map(i=>all.map(v=>v[i]))
+ let low=Math.min(...x),high=Math.max(...x),t=Math.min(...y),bottom=Math.max(...y)
+ let size=Math.max(high-low,bottom-t)*(by('wide').checked?2.15:1.3)
+ let box=[(low+high-size)/2,(t+bottom-size)/2,size,size].join(' ')
+ const line=(coords,c,dash='')=>'<path stroke="'+c+'" stroke-dasharray="'+dash+'" d="M'+coords.join('L')+'Z"/>'
+ const polygon=(d,c,dash='')=>[d[0],...d[1]].map(v=>line(v,c,dash)).join('')
+ const ref=polygon(a.truth,colours.truth,'5 3')
+ const photo='<image width="'+w+'" height="'+h+'" transform="matrix('+[m[0],m[3],m[1],m[4],m[2],m[5]].join(' ')+')" href="'+view.src+'" onerror="document.getElementById(\'error\').hidden=false"/>'
+ function pane(title,detail,paths='',show=false){
+   return '<figure><figcaption>'+title+'<span>'+detail+'</span></figcaption><svg role="img" aria-label="'+title+'" viewBox="'+box+'">'+photo+(by('hide').checked?'':paths+(show&&by('human').checked?ref:''))+'</svg></figure>'
+ }
+ const manual=mode==='review'
+ const alt=manual?line(n.main,colours.main)+n.other.map(c=>line(c,colours.lower)).join('')+(n.level.length?line(n.level,'#fff','5 4'):''):polygon(a[mode],mode==='truth'?colours.truth:colours.main)
+ const body=pane(original?'Original photo':'Vicmap aerial','')+pane('Earlier outline',pct(v.before.iou),polygon(a.before,colours.old),true)+pane('Automatic',pct(v.after.iou),polygon(a.after,colours.auto),true)+pane(labels[mode],manual?'Draft':mode==='truth'?'Saved':'Trial',alt,mode!=='truth')
+ const note=n?n.note:'The worst boundary discrepancy measures '+v.before.maxM.toFixed(2)+' m before and '+v.after.maxM.toFixed(2)+' m after. '+(r.status==='check capture'?'The automatic alignment check flagged a possible shift.':'')
+ const legend=key(colours.old,'Earlier')+key(colours.auto,'Automatic')+(manual?key(colours.main,'Reviewed main roof')+(n.other.length?key(colours.lower,'Separate cover'):'')+(n.level.length?'White dashes show a possible level change.':''):'')+(mode==='truth'||by('human').checked?key(colours.truth,'Human reference'):'')
+ const extra=n?'The photo match is '+r.check+'. Shifting the earlier outline alone would give '+pct(n.diagnostic.cameraOnly.iou)+' overlap. This check does not move the saved geometry.':''
+ by('error').hidden=true
+ by('panel').innerHTML='<section><h2>'+r.n+' · '+r.name+'</h2><span class="badge">'+(v.after.changed?'Changed in trial':'Automatic outline unchanged')+'</span></section><div class="grid">'+body+'</div><div class="key">'+legend+'</div><div class="bar"><p>'+note+'</p></div><aside>'+extra+(manual?' The review is an AI estimate, excluded from training and scores.':'')+'</aside>'
+ history.replaceState(null,'','#'+encodeURIComponent(r.n))
+}
+function setRow(i){pick.selectedIndex=(i+rows.length)%rows.length;draw()}
+by('prev').onclick=()=>setRow(pick.selectedIndex-1)
+by('next').onclick=()=>setRow(pick.selectedIndex+1)
+for(const x of document.querySelectorAll('select,input'))x.onchange=draw
+if(!rows.length){by('panel').textContent='No roofs in this comparison.'}
+else setRow(Math.max(0,rows.findIndex(x=>x.n===decodeURIComponent(location.hash.slice(1)))))
+</script></html>

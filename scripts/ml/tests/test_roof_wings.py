@@ -70,3 +70,15 @@ def test_real_courtyards_and_non_rectangular_footprints_use_existing_model():
     for p in [courtyard, octagon, box(0, 0, 12, 8)]:
         assert not roof_rectangles(p)
         assert not wing_candidates(p, 3, 2)
+
+
+def test_registered_axes_cover_the_detailed_footprint_and_reject_a_different_roof():
+    target = Polygon([(.35, .4), (24, 0), (24, 6.2), (15.1, 6), (15, 16), (8.8, 15.9), (9, 6), (0, 6)])
+    assert not roof_rectangles(target)
+    parts, details = wing_candidates(target, 2.7, 2.1, support=T)[0]
+    assert details['hip_ends'] == 0
+    assert unary_union([Polygon(p['coords']) for p in parts]).symmetric_difference(target).area < 1e-5
+    assert audit_roof(parts, target, 2.7)['drainage']['passed']
+    assert not wing_candidates(target, 2.7, 2.1, support=L)
+    hole = Polygon(target.exterior, [box(10, 2, 11, 3).exterior])
+    assert not wing_candidates(hole, 2.7, 2.1, support=T)

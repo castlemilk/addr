@@ -16,6 +16,7 @@ from PIL import Image, ImageDraw
 from shapely.geometry import Polygon
 
 from ..training.metrics import boundary_f_score, outline_pair
+from .cases import FIELDWORK_OUTLINE_ORIGINS
 from .schedule import Namespace
 
 TOLERANCE_M = .5
@@ -80,7 +81,11 @@ def score_outline(case, heldout, submission):
            'delta_iou': _delta(submitted['iou'], start['iou']),
            'delta_boundary_f': _delta(submitted['boundary_f'], start['boundary_f']),
            'delta_hausdorff_m': _delta(submitted['hausdorff_m'], start['hausdorff_m'], lower_is_better=True)}
-    row.update(reference_origin=heldout.get('reference_origin', 'human'),
+    origin = heldout.get('reference_origin')
+    if origin is None:
+        # Older Fieldwork snapshots kept the review decision but omitted who drew the geometry.
+        origin = FIELDWORK_OUTLINE_ORIGINS.get(heldout.get('human_status'), 'unknown') if 'fieldwork' in case else 'human'
+    row.update(reference_origin=origin,
                boundary_reference=heldout.get('boundary_reference', True))
     if not row['boundary_reference']:  # an agent-drawn simplification: area agreement only
         for key in [k for k in row if k.endswith(('boundary_f', 'boundary_precision', 'boundary_recall'))]:

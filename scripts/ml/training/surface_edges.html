@@ -1,0 +1,122 @@
+.ref polygon{stroke-width:1.6}.ref{opacity:.96}.note{line-height:1.55}
+.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:1.4px;font-weight:700;color:#476d63}
+nav{gap:10px} header h2{font-size:19px}#summary strong{font-size:18px}#summary small{font-size:14px;color:#3c5d54}
+.foot{line-height:1.5} .grid .label{gap:4px} #audit[hidden]{display:none}
+.legend{margin-bottom:8px}.legend span:last-child:before{display:none}.legend span:last-child{margin-left:auto;color:#4e645f}.measures{font-weight:540;gap:18px}
+button:focus-visible,select:focus-visible{outline:3px solid #edae60}a+a{margin-left:4px}
+@media(max-width:600px){.measures{gap:4px 14px}#summary div{width:100%}nav{gap:7px}nav a{margin-left:0}}
+.review polygon:not(.halo){fill:var(--line);fill-opacity:.15}.near polygon{stroke-width:1.5}.near .halo{stroke-width:3.5}.missing{background:#f6f6f0;border-radius:6px;padding:8px 12px;text-align:center;inset:36% 8% auto}.grid .map{isolation:isolate}.grid .label{min-height:38px}.map svg{position:absolute;inset:0}
+[hidden]{display:none}#summary div{min-width:0}.detail{margin:0 0 12px;color:#45605b;font-size:14px}h1{line-height:1.2;margin:5px 0 10px}
+
+#summary{margin-bottom:0}.stripgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 2px}
+details{padding-top:10px;border-top:1px solid #dae5e0;margin-top:12px}
+summary{cursor:pointer;color:#176056;font-weight:600;font-size:14px}
+canvas{width:100%;height:95px;display:block;image-rendering:pixelated;border-radius:4px}
+figure{margin:0}figcaption{font-size:13px;color:#455f59;margin:2px 0 6px}
+@media(max-width:780px){.stripgrid{grid-template-columns:1fr}.legend span:last-child{margin:0}}
+</style>
+<div class="eyebrow">Building outlines &nbsp; / &nbsp; Lower roofs</div>
+<h1>Where the lower roof meets the house</h1>
+<p>Check the photo, the earlier outline and the new draft against the same survey. The figures show average footprint overlap on buildings with a missing section. False additions include intact controls.</p>
+<div id="summary"></div>
+<nav><select aria-label="Review group"></select><button id="survey" aria-pressed="false">Survey</button><button id="near" aria-pressed="false">Wider aerial</button><button id="audit" aria-pressed="false">Skipped shapes</button><a href="README.md">Method</a><a href="scores.csv">Scores</a></nav>
+<p id="help" class="detail"></p>
+<main></main>
+<footer class="foot">© swisstopo · SWISSIMAGE, swissBUILDINGS3D and swissSURFACE3D. Every change is a proposal. The survey can include terraces, and a visible cover can lie outside the surveyed building.</footer>
+<script>
+const rows=__ROWS__,metrics=__STATS__,main=document.querySelector('main'),sel=document.querySelector('select'),get=id=>document.getElementById(id),on=id=>get(id).getAttribute('aria-pressed')==='true';
+const notes={
+'39D2EB5D':'The pale front rim slopes across the earlier rectangle. The new line follows it in one span. The left side comes in 63 cm. The front corners still differ from the survey by about 40 cm.',
+'710BCF01':'The white roof on the left continues through the shadow of the main roof. The laser heights support the join. Check both short returns against the survey. An extra 5.02 m² remains outside it.',
+'15FDE136':'The long narrow roof beside the driveway now connects to the house. The outer edge runs beyond part of the survey. Its use as a garage is plausible.',
+'6B37E98B':'The conflict with another building is on the opposite side of the house. The new section itself clears the map by 2.31 m. Check whether the rear was finished when the aerial was taken.',
+'D439EEC7':'The lower surface on the left is distinct from the road behind the building. A small part remains outside the draft.',
+'47B03A6B':'The lower red roof at the upper left meets the house. This draft includes 9.20 m² outside the survey. Review the end beside the lawn.',
+'BBE487FF':'The survey includes this lower level. The visible furniture suggests an open terrace. Confirm the use before treating this as a covered area.',
+'6B4F3E14':'A narrow red band meets the small projection on the right. The projection agrees with the survey, though the proposal extends beyond it.',
+'BEB17CBA':'The proposed strip covers 78.4% of the missing section. The 2.77 m drop is below the current 3 m check. The deep shadow hides the join. Check the return on the right.',
+'B6455A8E':'The separate proposal covers 84.2% of the missing section. The roof beside the drive has its own row of solar panels. The measured drop is only 2.14 m.',
+'E4E996D0':'The grey roof on the right has a continuous dark channel next to the house. Both sides of the channel are lighter. Keeping it separate avoids a 24.59 m² false addition.',
+'0359DD26':'One visible cover spans two driveways. The building map crosses it. Keep the cover separate until the division can be verified.',
+'AF76DEF5':'The long shallow strip is mostly in shade. The survey excludes it. Keep its outline separate from the house.',
+'AA78D3F0':'Shade obscures the connection at the road. The contrast check keeps this apparent strip out of the house outline.',
+'94A7F03A':'The short end by the yard covers 96.8% of the missing section but is shallow. Check whether it is enclosed.',
+'B0961C15':'The shaded band beside the yard and the light structure on the opposite side need separate checks. The two trials for this property start from different footprints.',
+'BC0A9068':'The upper section is partly obscured. The proposal recovers just 54% of the missing area.',
+'DDE53CCC':'Work is underway. The apparent return extends over equipment. Check capture dates before using this as a finished building.',
+'6C5D460C':'Exposed walls and unfinished surfaces make a roof boundary uncertain. Check the survey date against the aerial.',
+'72C0E0ED':'The translucent strip on the left is visible. The survey includes the adjacent section. Verify the separate outer strip before extending the main building.',
+'D96BAE58':'A pale structure beside the drive is visible. Check for a separate carport before assigning it to the house.',
+'A1D213E7':'A side patch extends into the garden. The skipped shape is on the driveway side. Check the two locations separately.',
+'54450BB1':'The darker strip facing the road is outside the reference. Check its level against the main slope.',
+'B6328F81':'The upper end in heavy shadow extends beyond the survey. Confirm the join with the neighbouring building.',
+'216040C0':'A bright translucent strip is included on the lower left. The omitted section is on the other side of the house.',
+'332FCEAB':'A light narrow cover and a larger driveway roof compete. The survey favours more of the driveway side.',
+'588630EB':'The transparent cover on the garden side falls outside the survey. Confirm whether it should remain separate.',
+'36DA80B8':'Objects are visible across the open terrace. The raised surface was included as a roof. Review it together with 5240EA91.',
+'5240EA91':'The adjoining example has a similar open terrace and furniture. Height alone is insufficient evidence of a cover.'
+};
+const num=x=>Math.max(0,x).toFixed(2),pct=a=>num(a.iou*100)+'%',after='#32f3d1',before='#ff875c',yellow='#fff572',blue='#82baff',purple='#ef9cff';
+const filters=[
+ ['changed','Changed outlines',r=>r.changed],['fresh','New test examples',r=>r.fresh],
+ ['question','Kept separate',r=>r.question],['failed','Existing false additions',r=>r.fresh&&r.after.false],
+ ['skip','Undrawn matches',r=>r.alternative],['pair','Neighbour checks',r=>['E4E996D0','0359DD26','6B37E98B'].includes(r.id)],['all','All examples',()=>true]
+];
+for (const [v,t,fn] of filters)sel.add(new Option(t+' · '+rows.filter(fn).length,v));
+function headline(title,s){
+ const b=s.level.before,a=s.level.after;
+ return '<div>'+title+' · '+s.level.n+' omissions<strong>'+pct(b)+' → '+pct(a)+'</strong><small>Misses '+b.misses+' → '+a.misses+' &nbsp;·&nbsp; False additions '+(b.false+s.intact.before.false)+' → '+(a.false+s.intact.after.false)+'</small></div>';
+}
+get('summary').innerHTML=headline('New tiles',metrics.fresh)+headline('Revisited',metrics.replay)+headline('Archive',metrics.archive);
+function line(ring,c,kind=''){
+ const v=ring.map(x=>x.join(',')).join(' ');
+ return '<g class="shape '+kind+'" style="--line:'+c+'"><polygon class="halo" points="'+v+'"/><polygon points="'+v+'"/></g>';
+}
+
+function strip(r){
+ if(!r.detail)return '';
+ const title=r.action==='fitted eave'?'Why the front edge moved':r.changed?'Evidence along the eave':'Evidence for the separate shape';
+ return '<details><summary>'+title+'</summary><div class="stripgrid">'+['Aerial across the edge','Colour and contrast','Laser height drop'].map((t,i)=>'<figure><figcaption>'+t+'</figcaption><canvas width="25" height="17" data-layer="'+i+'" aria-label="'+t+'"></canvas></figure>').join('')+'</div><p class="foot">Each column samples across the exposed edge, from inside to outside, at 12.5 cm intervals. The earlier candidate runs through the middle row. Brighter marks in the last two panels show stronger evidence. The 25 samples run from left to right in the aerial.</p></details>';
+}
+function paint(article,r){
+ if(!r.detail)return;
+ const data=r.detail;
+ article.querySelectorAll('canvas').forEach((cv,i)=>{
+   const ctx=cv.getContext('2d'),values=[data.native,data.colour,data.laser][i];
+   for(let x=0;x<25;x++)for(let y=0;y<17;y++){
+     const z=values[data.reverse?24-x:x][y];
+     ctx.fillStyle='rgb('+(i?[12+.92*z,38+.81*z,48+.48*z]:z).join(',')+')';
+     ctx.fillRect(x,y,1,1);
+   }
+ })
+}
+const reasons={'gap':'The join may contain a gap.','low step':'The height difference is below 3 m.','neighbour':'The section is too close to a mapped building.','contact':'The wall or roof plane lacks consistent support.','score':'The combined score fell below the threshold.','earlier review':'An earlier decision takes priority.','shallow':'The section is shallow or has several returns.','obscured contact':'The join is too dark to resolve confidently.'};
+function card(r){
+ const audit=on('audit')&&(!r.query||sel.value==='skip')&&r.audit,other=audit||r.query?.part,near=on('near');
+ const [w,h]=r.size,all=[...r.ref,...r.original,...r.revised,...(r.audit||[]),...(r.query?.part||[])],x=all.map(p=>p[0]),y=all.map(p=>p[1]);
+ const dx=Math.max(...x)-Math.min(...x),dy=Math.max(...y)-Math.min(...y),size=Math.min(Math.max(dx,dy)*(near?1.69:1.3)+10,w,h),left=Math.max(0,Math.min(w-size,Math.min(...x)+(dx-size)/2)),top=Math.max(0,Math.min(h-size,Math.min(...y)+(dy-size)/2));
+ function panel(title,score,lines){
+ const context=lines&&near?r.neighbours.map(n=>line(n,purple,'near')).join(''):'';
+ return '<section><div class="label">'+title+'<span>'+score+'</span></div><div class="map"><svg role="img" aria-label="'+title+' '+r.id+'" viewBox="'+[left,top,size,size].join(' ')+'"><image width="'+w+'" height="'+h+'" href="'+r.path+'" onerror="this.closest(\'.map\').querySelector(\'.missing\').hidden=false"/>'+context+lines+(lines?line(r.ref,yellow,'ref'):'')+'</svg><div hidden class="missing">Aerial unavailable. Open with the local photo archive.</div></div></section>';
+ }
+ const legend=(c,t)=>'<span style="--line:'+c+'">'+t+'</span>';
+ const why=r.issue==='near another building'?'The building map leaves the join unresolved.':r.issue==='check exposed edges'?'One or more outside edges lack a clear height change.':r.issue==='check wall continuity'?'Wall contact is uncertain.':r.issue==='incomplete plane'?'The height samples support only part of the surface.':r.issue==='rank'?'The score was below the selection threshold.':'The available evidence is insufficient to include this section.';
+
+ const note=notes[r.id]||reasons[r.check||r.action]||'Confirm the connection and the use of this surface.';
+ const tag=r.changed?(r.action==='fitted eave'?'Edge refitted':'Recovered'):r.after.false?'Existing false addition':r.query?'Review separately':'Unchanged';
+ const location=r.fresh?'New test':r.group==='surfaceTowns'?'Revisited':'Earlier trial';
+ const heading=r.action==='fitted eave'?'Angled front edge':r.changed?'Lower section':r.query?'Separate cover':r.after.false?'Outside survey':r.alternative?'Missed section':'Boundary check';
+ const extra=audit?'<p class="foot">'+(r.id==='E4E996D0'?'Blue shows the separate roof from the earlier neighbour check.':'The skipped shape in blue was chosen with the survey after scoring. It earns no credit.')+'</p>':'';
+ return '<article id="'+r.id+'-'+r.index+'" data-case="'+r.id+'"><header><h2>'+r.id+' · '+heading+'</h2><span class="tag '+(r.after.false?'bad':r.changed?'':'muted')+'">'+tag+'</span></header><div class="grid">'+panel('Original aerial',r.tile,'')+panel('Earlier outline',pct(r.before),line(r.original,before))+panel(r.changed?'Revised draft':'Retained outline',pct(r.after),line(r.revised,after)+(other?line(other,blue,'review'):''))+'</div><div class="legend">'+legend(before,'Earlier')+legend(after,r.changed?'Revised':'Retained')+(other?legend(blue,audit?'Excluded shape':'Separate proposal'):'')+(on('survey')?legend(yellow,'Survey'):'')+(near?legend(purple,'Nearby buildings'):'')+'<span>'+location+' · '+(r.kind==='level'?'Omission':'Intact control')+'</span></div><div class="measures"><span>Missing '+num(r.before.missingM2)+' → '+num(r.after.missingM2)+' m²</span><span>Outside survey '+num(r.before.excessM2)+' → '+num(r.after.excessM2)+' m²</span></div><p class="note">'+note+'</p>'+extra+(r.changed||r.query||audit?strip(r):'')+'</article>';
+}
+function render(){
+ const expanded=new Set([...main.querySelectorAll('details[open]')].map(d=>d.closest('article').id));
+ const show=rows.filter(filters.find(f=>f[0]===sel.value)[2]);get('audit').hidden=!show.some(r=>r.audit&&(!r.query||sel.value==='skip'));
+ main.classList.toggle('survey',on('survey'));
+ get('help').textContent=sel.value==='failed'?'These false additions were already present in the earlier outlines. The new model left them unchanged.':on('audit')?'The blue alternatives are for inspection only. Scores always refer to the turquoise footprint.':sel.value==='question'?'Blue areas stay separate. They have no effect on the footprint or its score.':'Turn on the survey to check both outlines. Expand the evidence beneath a draft to compare contrast with height changes.';
+ main.innerHTML=show.length?show.map(card).join(''):'<p>No examples in this group.</p>';
+ main.querySelectorAll('article').forEach((a,i)=>{paint(a,show[i]);if(expanded.has(a.id)&&a.querySelector('details'))a.querySelector('details').open=true});
+}
+sel.onchange=()=>{get('audit').setAttribute('aria-pressed',String(sel.value==='skip'||sel.value==='pair'));render()};
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{b.setAttribute('aria-pressed',String(!on(b.id)));render()});render();
+</script></html>

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roof model improvement loop"
+  short_description: "Challenge roof model changes and measure regressions"
+  default_prompt: "Use $addr-roof-model-loop to investigate the next roof error, test a targeted change against hard counterexamples, and report paired results with a rollback decision."

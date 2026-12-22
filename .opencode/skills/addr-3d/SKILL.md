@@ -5,6 +5,8 @@ description: Use when working on the addr repo's 3D building pipeline — AI roo
 
 # addr 3D roof & building pipeline
 
+For local imagery and weights, run `python3 -B -m scripts.ml.roof_storage` from the repo first. Bulk inputs live on `gamma-systems-1` behind the repo links. [Check data locations](../../../docs/data-and-models.md#roof-inputs) before regenerating a missing cache.
+
 Repo: Go tile/geo service + Next.js 16 frontend + Python 3.12 ML pipeline.
 Flow: aerial imagery → AI segmentation/depth → tile props (roof type, eave/ridge,
 angle, area, kind) → per-address records → MapLibre roof meshes + Deep 3D Studio.

@@ -112,8 +112,8 @@ def replace_rows(db, table, rows):
     return len(prepared)
 
 
-def _decode(table, record):
-    row = dict(zip(_columns(table), record, strict=True))
+def _decode(columns, record):
+    row = dict(zip(columns, record, strict=True))
     if isinstance(row.get('payload'), str):
         try:
             row['payload'] = json.loads(row['payload'])
@@ -137,7 +137,7 @@ def rows(db, table, **where):
     clause = ' AND '.join(f'"{k}"=?' for k in where) or '1=1'
     names = ','.join(f'"{c}"' for c in columns)
     cursor = db.execute(f'SELECT {names} FROM "{table}" WHERE {clause}', tuple(where.values()))
-    return [_decode(table, record) for record in cursor.fetchall()]
+    return [_decode(columns, record) for record in cursor]
 
 
 def fetch_object(root, scene_id, object_id):

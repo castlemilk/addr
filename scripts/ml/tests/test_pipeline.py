@@ -251,6 +251,71 @@ def test_merge_sam3_polygons_respects_add_gate_area():
     assert merged == []
 
 
+def test_tile_recovers_a_sam3_only_roof_when_the_first_detector_is_empty(tmp_path):
+    from scripts.ml.pipeline import _building_footprints, generate_tile_mvt
+    from scripts.ml.sam3 import Sam3Proposal
+
+    window = _synthetic_window()
+    window.tile_span_meters = 64.0
+    empty = np.zeros((256, 256), dtype=bool)
+    roof = empty.copy()
+    roof[84:116, 64:112] = True
+    weak = empty.copy()
+    weak[132:164, 132:180] = True
+
+    class Segmenter:
+        calls = 0
+
+        def encode_image(self, image):
+            assert image is window.image
+            return ['tile']
+
+        def proposals(self, features, prompt, size, threshold):
+            self.calls += 1
+            assert features == ['tile'] and size == window.image.size
+            return [Sam3Proposal(roof, .9, (0, 0, 1, 1)), Sam3Proposal(weak, .5, (0, 0, 1, 1))]
+
+    segmenter = Segmenter()
+    cfg = _tree_config(tmp_path, sam3=True, sam3_add_detections=False)
+    assert _building_footprints(cfg, window, empty, None, segmenter, ['tile']) == ([], None)
+    assert segmenter.calls == 0
+    cfg.sam3_add_detections = True
+    footprints, calibration = _building_footprints(cfg, window, empty, None, segmenter, ['tile'])
+    assert segmenter.calls == 1 and calibration is None
+    footprint, = footprints
+    assert footprint.area_m2 == 96
+    assert window.local_to_pixel(*footprint.geometry.centroid.coords[0]) == (88, 100)
+
+    class EmptyFirstPass:
+        def segment(self, image):
+            return empty
+
+    context = PipelineContext(_FakeFetcher(window), EmptyFirstPass(), None, [], segmenter)
+    assert generate_tile_mvt(cfg, context, window.z, window.x, window.y)
+    cfg.sam3_add_detections = False
+    assert generate_tile_mvt(cfg, context, window.z, window.x, window.y) == b''
+
+
+def test_required_sam3_failure_cannot_be_reported_as_a_completed_baseline(tmp_path):
+    import pytest
+    from scripts.ml.pipeline import _building_footprints
+
+    class BrokenDetector:
+        def proposals(self, *args, **kwargs):
+            raise RuntimeError('decoder failed')
+
+    window = _synthetic_window()
+    window.tile_span_meters = 64.
+    mask = np.zeros((256, 256), dtype=bool)
+    mask[84:116, 64:112] = True
+    cfg = _tree_config(tmp_path, require_models=True)
+    with pytest.raises(RuntimeError, match='decoder failed'):
+        _building_footprints(cfg, window, mask, None, BrokenDetector(), ['features'])
+    cfg.require_models = False
+    footprints, _ = _building_footprints(cfg, window, mask, None, BrokenDetector(), ['features'])
+    assert len(footprints) == 1
+
+
 def test_merge_sam3_polygons_keeps_low_iou_base():
     from scripts.ml.pipeline import _merge_sam3_polygons
 

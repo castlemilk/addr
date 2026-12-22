@@ -15,7 +15,7 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
-from shapely import STRtree, make_valid
+from shapely import STRtree, make_valid, prepare
 from shapely.geometry import Point, box, mapping, shape
 from shapely.ops import unary_union
 
@@ -284,8 +284,31 @@ class Properties:
         return bool((exact_site or street_only) and g.intersection(outer).area >= 0.995 * g.area)
 
 
+def footprint_windows(geo, props):
+    # A pin window is useful for unregistered addresses, but can clip a long
+    # lot. Search the entire polygon once, including its outlying parts.
+    windows = [
+        box(w - 0.002, s - 0.002, e + 0.002, n + 0.002)
+        for w, s, e, n in geo.execute("""
+            SELECT min(lon),min(lat),max(lon),max(lat) FROM addresses
+            GROUP BY state,suburb,CAST(lon*20 AS INTEGER),CAST(lat*20 AS INTEGER)
+        """)
+    ]
+    pin_area = unary_union(windows)
+    prepare(pin_area)
+    sites = set()
+    for row in geo.execute("SELECT state,postcode,suburb,street,number,unit FROM addresses"):
+        for pid in props.by_name.get(address_key(*row), ()):
+            sites.add(props.surface_of[pid])
+    for sid in sorted(sites):
+        lot = props.shapes[sid]
+        if not pin_area.covers(lot):
+            windows.append(lot)
+    return windows
+
+
 def load_footprints(db, root, folder, extents, *, wanted_tiles=None):
-    """Filter a source tile to the populated locality envelopes, retaining polygons across their edges."""
+    """Keep whole footprints intersecting the requested windows or outlying lots."""
     paths = sorted(folder.glob("ms-*.geojsonl.gz"))
     links = {}
     for path in (root / "data/elevation/raw/ms-buildings").glob("*.csv"):
@@ -294,6 +317,7 @@ def load_footprints(db, root, folder, extents, *, wanted_tiles=None):
                 {r["QuadKey"]: r for r in csv.DictReader(f) if r["Location"] == "Australia"}
             )
     shapes, ids, seen, tiles = [], [], set(), set()
+    tree = STRtree(extents)
     for path in paths:
         tile = path.name[3:].split(".")[0]
         if wanted_tiles is not None and tile not in wanted_tiles:
@@ -312,12 +336,13 @@ def load_footprints(db, root, folder, extents, *, wanted_tiles=None):
                 None,
             ),
         )
-        tree = STRtree(extents)
         with gzip.open(path, "rt") as stream:
             for line in stream:
                 f = json.loads(line)
                 g = shape(f["geometry"])
                 if not len(tree.query(g)) or (g := valid_polygon(g)) is None:
+                    continue
+                if not len(tree.query(g, predicate="intersects")):
                     continue
                 fid = hashlib.sha256(g.wkb).hexdigest()
                 if fid in seen:
@@ -368,6 +393,11 @@ def assess(props, links, key, point, pin_count, in_tile, pin_hits, read_area):
     )
 
 
+def footprint_coverage(props, pids, in_tile, read_area):
+    # Shared sites still need complete coverage, regardless of address status.
+    return in_tile and all(read_area.covers(props.shapes[props.surface_of[pid]]) for pid in pids)
+
+
 def assess_properties(
     props, links, pids, point, pin_count, in_tile, pin_hits, read_area, *, covered, shared=False
 ):
@@ -393,7 +423,7 @@ def assess_properties(
         or shared
     ):
         return "shared_site", pids, len(connected)
-    if not in_tile or not read_area.covers(props.shapes[i]):
+    if not footprint_coverage(props, pids, in_tile, read_area):
         return "incomplete_building_coverage", pids, len(connected)
     # An importer can have several houses, sheds or wings on a site. No largest-roof promotion.
     supported = [fid for fid, _, ok in links[i] if ok]
@@ -428,15 +458,9 @@ def build(root, output):
                     "SELECT lon,lat,count(*) FROM addresses GROUP BY lon,lat HAVING count(*)>1"
                 )
             }
-            # Locality-sized windows bound the building work even when the register spans states.
-            extents = [
-                box(w - 0.002, s - 0.002, e + 0.002, n + 0.002)
-                for w, s, e, n in geo.execute(
-                    "SELECT min(lon),min(lat),max(lon),max(lat) FROM addresses GROUP BY state,suburb,CAST(lon*20 AS INTEGER),CAST(lat*20 AS INTEGER)"
-                )
-            ]
             props = Properties(db, root, folder)
             print(f"{len(props.surface_of):,} property identifiers loaded", flush=True)
+            extents = footprint_windows(geo, props)
             buildings, fids, tiles = load_footprints(db, root, folder, extents)
             print(f"{len(fids):,} candidate building outlines", flush=True)
             from .tiles import tile_xy_to_lonlat
@@ -450,7 +474,11 @@ def build(root, output):
                 west, north = tile_xy_to_lonlat(x, y, len(tile))
                 east, south = tile_xy_to_lonlat(x + 1, y + 1, len(tile))
                 tile_bounds.append(box(west, south, east, north))
-            read_area = unary_union(extents).intersection(unary_union(tile_bounds))
+            # footprint_windows already searches every matched lot. Test the
+            # original lot against the downloaded tiles directly. Unioning a
+            # lot back into overlapping pin windows can introduce slivers.
+            read_area = unary_union(tile_bounds)
+            prepare(read_area)
             ftree = STRtree(buildings)
             links = intersections(db, props, buildings, fids)
             for a in geo.execute("SELECT * FROM addresses ORDER BY id"):
@@ -480,7 +508,7 @@ def build(root, output):
                         pack(pids),
                         pack(pin_hits),
                         n,
-                        int(tile),
+                        int(footprint_coverage(props, pids, tile, read_area)),
                     ),
                 )
             canopy.index_canopy(db, props, root)

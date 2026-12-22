@@ -36,4 +36,21 @@ def edge_profile(tree):
     return out
 
 
-CANDIDATES = {'edge-profile': edge_profile}
+def eave_junction(tree):
+    path = f'skills/{SKILL}/SKILL.md'
+    if AUDIT_ANCHOR not in tree.get(path, ''):
+        raise ValueError(f'{path} is missing the perimeter audit step')
+    step = """\
+   For a small step between two eaves, compare the outline around the projection with the
+   junction the adjoining eaves would make if continued. A whole-roof inspection lists
+   `eave_junctions` where both continuations have image support. Open the listed `edge_index`
+   on clean RGB. Follow both eaves into the join and look for an outer lip around any attached
+   cover. A different colour alone cannot establish whether that area is roofed. A finer aerial
+   can resolve the join when its alignment to the original has been verified. If both paths
+   remain plausible, record the disputed edges for a human check. Use any reported junction
+   as a place to look and place the final vertices on the visible edges.
+"""
+    return {**tree, path: tree[path].replace(AUDIT_ANCHOR, AUDIT_ANCHOR + step, 1)}
+
+
+CANDIDATES = {'edge-profile': edge_profile, 'eave-junction': eave_junction}

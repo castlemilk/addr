@@ -1,0 +1,104 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Straight eaves · Mooroolbark</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f5ef;color:#16332e;font:15px/1.45 system-ui;margin:0}
+main{max-width:1220px;padding:26px 22px;margin:auto}header,nav,.title,figcaption,.text{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2,p,figure{margin:0}h1{font-size:29px;letter-spacing:-1.1px}h2{font-size:22px;letter-spacing:-.5px}
+header{padding-bottom:14px;border-bottom:1px solid #c8d3ca}nav{justify-content:start;gap:7px;margin:16px 0}
+select,button,a{border-radius:7px;padding:7px 10px;background:white;border:1px solid #b8cac4;color:#174037;font:600 14px system-ui;cursor:pointer;text-decoration:none;max-width:100%}
+button:hover,a:hover{background:#e1ece7}button[aria-pressed=true]{background:#164c40;color:white}
+.card{margin:14px 0;border:1px solid #cfdbd3;padding:15px;background:white;border-radius:13px;break-inside:avoid}
+.views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+figure{overflow:hidden;border:1px solid #d7e0dc;border-radius:7px;background:#f7f8f4}
+figcaption{padding:8px 10px;gap:4px;font-weight:630;font-size:14px}
+svg{width:100%;display:block;background:#dce3da}b{font-variant-numeric:tabular-nums;font-weight:650}
+p{font-size:15px}small,.aside{font-size:13px;color:#47665d}small{display:block;margin-top:8px}
+.badge{font:650 12px system-ui;padding:6px 10px;background:#e5f3ed;border-radius:14px;color:#135345}
+.tag{background:#fff0d6;color:#7b4600}
+.hide path,.hide circle{visibility:hidden}summary{margin-top:10px;cursor:pointer;color:#285f52}
+details p{font-size:14px;padding:6px 0}.panel{display:flex;gap:18px;flex-wrap:wrap;font-size:14px}
+.text{justify-content:start;margin:8px 0;gap:20px}span i{width:18px;height:3px;display:inline-block;vertical-align:middle;margin:0 6px 3px 0}
+@media(max-width:690px){.views{grid-template-columns:1fr}main{padding:12px}.card{padding:10px}h2{font-size:19px}nav{gap:5px}}
+</style>
+<main><header><div><h1>Straight eaves</h1><p>Vicmap aerials · Mooroolbark · 16 December 2026</p></div><a href="roofs.csv" download>Download comparison</a></header>
+<nav><select id="mode" aria-label="Comparison"><option value="draft">Review the redraw</option><option value="retained">Kept outlines</option><option value="mask">Model contours</option><option value="primary">Main roof level</option><option value="full">Full footprint</option></select>
+<button id="prev" aria-label="Previous roof">←</button><select id="roof" aria-label="Roof"></select><button id="next" aria-label="Next roof">→</button>
+<button id="lines" aria-pressed="false">Hide outlines</button><button id="wide" aria-pressed="false">Wider view</button><button id="points" aria-pressed="false">Corners</button><button id="limit" aria-pressed="false">Old crop</button></nav>
+<div class="panel" id="panel"></div><div id="target"></div>
+<p class="aside" id="help"></p>
+</main>
+<script>
+const {local,levels,summary}=__CASES__
+const $=k=>document.getElementById(k),mode=$('mode'),pick=$('roof'),target=$('target')
+const pct=x=>(100*x).toFixed(2)+'%', names={250:'21A Sweetland Road',220:'Red roof beside the tree',224:'Setback facing the drive',217:'Narrow white cover',74:'Curved shade cover',75:'Pale shade cover',241:'Garden frontage'}
+const notes={
+250:'The straight proposal keeps the opening beside the back cover and the step by the drive. The two corners at the end of the rear cover fall 0.93 m and 0.96 m short of the edit.',
+220:'The old photo ends at the dashed line. The red roof continues to the right. The straight proposal follows its visible rim, but the tree hides the lower corner.',
+224:'The step by the drive is real. The new right edge falls 0.64 m short of a marked corner. The previous shape stays in use.',
+217:'The white rim continues below the tree. The original positions disagree with the wider photo, so this is a placement check.',
+74:'The blue fabric bows in on the sides. The rectangular guess is rejected.',
+75:'The sides of the cover curve inward. Keep the curved outline.',
+236:'The main hip ends before the lighter rear section. Their shared edge needs a separate level check.',
+241:'The short returns along the garden are visible. A single diagonal would cut across them.'}
+const first=[250,220,224,217,214,247,236,231,241,227,238,74,75]
+const rank=r=>first.includes(r.n)?first.indexOf(r.n):100+(Number(r.n)||1000)
+local.sort((a,b)=>rank(a)-rank(b))
+let wide=false,points=false,hide=false,limit=false
+const rings=v=>v[0].length-1
+function card(r,kind){
+ const main=kind==="primary"||kind==="full", raw=main||kind==="mask", kept=kind==="retained"
+ if(kind==='mask')r={...r,fit:r.maskFit}
+ const old=kept||!raw?'before':'raw', now=kept?'after':'fit'
+ const localRef=r.group==='accepted'?'Control':main?'AI annotation':'Human edit'
+ const coords=[r[old],r[now],r.ref].flat(2)
+ const [x,y]=[0,1].map(k=>coords.map(p=>p[k]))
+ const mid=a=>(Math.min(...a)+Math.max(...a))/2
+ const width=Math.max(Math.max(...x)-Math.min(...x),Math.max(...y)-Math.min(...y))*(wide?1.92:1.27)
+ const view=[mid(x)-width/2,mid(y)-width/2,width,width].join(' ')
+ const colors={before:'#ff8956',raw:'#ff8956',fit:'#10ffe2',after:'#10ffe2',ref:'#ffdf49'}
+ function pane(key,title,detail){
+   function path(arr,c,dash=''){
+     return arr.map(a=>'<path d="M'+a.join('L')+'Z" fill="none" stroke="'+c+'" stroke-width="1.55" stroke-linejoin="round" stroke-dasharray="'+dash+'" vector-effect="non-scaling-stroke"/>').join('')
+   }
+   let dots=points&&key!=='raw'?r[key][0].slice(1).map(a=>'<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+width*.007+'" fill="'+colors[key]+'" stroke="#132e29" stroke-width="'+width*.002+'"/>').join(''):''
+   return '<figure><figcaption>'+title+'<b>'+detail+'</b></figcaption><svg viewBox="'+view+'"><image x="-.5" y="-.5" width="'+r.size[0]+'" height="'+r.size[1]+'" href="'+r.src+'"/>'+(r.crop&&(limit!== (r.n===220))?path(r.crop,'white','5 5'):'')+path(r[key],colors[key])+dots+'</svg></figure>'
+ }
+ const num=r.n, title=main?num+' · '+(kind==='primary'?'Main roof level':'Full footprint'):num+(names[num]?' · '+names[num]:'')
+ let tag=raw?'Model comparison':kept?'Retained offline':'Review only'
+ let note=raw?'Same aerial, same starting outline. The new fit joins straight runs at their intersections.':kept?'Only redundant points on straight lines can be removed. The previous corners and steps stay in place.':notes[num]||'This shows the proposed fit before checks for placement, real openings and separate levels.'
+ let stat=raw?'Area overlap with '+(main?'AI annotation':localRef.toLowerCase())+' on the model grid': 'Area overlap with '+localRef.toLowerCase()
+ let left=raw?r.rawIoU:r.base, right=raw?r.fitIoU:kept?r.retained:r.check
+ return '<article class="card"><div class="title"><h2>'+title+'</h2><span class="badge '+(kept?'':'tag')+'">'+tag+'</span></div>'+
+ '<div class="views">'+pane(old,raw?'Pixel contour':'Earlier outline',raw?r.rawCount+' points':rings(r[old])+' segments')+pane(now,kept?'Kept outline':'Straight fit',rings(r[now])+' segments')+pane('ref',localRef,'Reference')+'</div>'+
+ '<div class="text"><b>'+stat+' &nbsp; '+pct(left)+' → '+pct(right)+'</b>'+(num===220&&!kept?'<span>'+r.hidden+' m² beyond the old crop</span>':'')+'</div><p>'+note+'</p>'+
+ (r.blind?'<details><summary>Independent photo review</summary><p>'+r.blind+'</p></details>':'')+'</article>'
+}
+function changes(){
+ let v=mode.value,stage=v==="full"||v==="primary",k=pick.value,rows=stage?levels.filter(z=>z.group===v):local
+ pick.replaceChildren(...rows.map(r=>new Option(String(r.n)+(stage?'':r.group==='accepted'?' · Control':' · Edit'),r.n)))
+ if(rows.some(r=>String(r.n)===k))pick.value=k
+ $('limit').disabled=stage
+ draw()
+}
+function draw(){
+ const v=mode.value,r=(['full','primary'].includes(v)?levels.filter(z=>z.group===v):local).find(r=>String(r.n)===pick.value)
+ if(!r){target.textContent='No roofs are available for this view.';return}
+ $('limit').setAttribute('aria-pressed',String((r.n===220)!==limit))
+ target.innerHTML=card(r,v)
+ const check=new Image(),active=target.querySelector('.card')
+ check.onerror=()=>{if(active.isConnected)active.textContent='The Vicmap photo is unavailable. Reconnect the archive before reviewing this outline.'}
+ check.src=r.src
+ target.classList.toggle("hide",hide)
+ $('panel').textContent=v==='retained'?'56 human edits · 628 → 599 segments · 91.43% overlap · 45 misses. All 134 controls unchanged.':v==='draft'?'Straight proposals are separate from the kept outlines. Some drafts lose real corners.':v==='mask'?'Unfiltered model on 56 edits · 79.72% → 83.21% overlap. Twelve results got worse.':'Six separately annotated roofs with intact starting outlines. These are AI references.'
+ $('help').textContent='Every column uses identical Vicmap pixels. Use the arrow buttons to change roofs. All comparisons are local. Human edits and live geometry are unchanged.'
+ history.replaceState(null,'','#'+v+'/'+encodeURIComponent(r.n))
+}
+const [v,k]=location.hash.slice(1).split('/')
+if([...mode.options].some(o=>o.value===v))mode.value=v
+mode.onchange=changes;pick.onchange=draw
+for(let [id,j] of [['prev',-1],['next',1]])$(id).onclick=()=>{pick.selectedIndex=(pick.selectedIndex+pick.length+j)%pick.length;draw()}
+function toggle(id,cb){$(id).onclick=()=>{const state=$(id).getAttribute('aria-pressed')!=='true';cb(state);$(id).setAttribute('aria-pressed',state);draw()}}
+toggle('lines',s=>{hide=s;$('lines').textContent=s?'Show outlines':'Hide outlines'})
+toggle('wide',s=>wide=s);toggle('points',s=>points=s);toggle('limit',()=>limit=!limit)
+changes();if(k&&[...pick.options].some(o=>o.value===decodeURIComponent(k))){pick.value=decodeURIComponent(k);draw()}
+</script></html>

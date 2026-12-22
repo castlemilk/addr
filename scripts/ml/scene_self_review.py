@@ -22,6 +22,7 @@ from shapely.errors import GEOSException
 from shapely.geometry import Polygon, box
 
 from .annotation_check import check_annotation
+from .roof_eave_junctions import eave_junctions
 from .roof_line_fit import image_segments
 from .roof_structure import _parts_from_faces, audit_roof
 from .roof_topology import topology_cost
@@ -69,6 +70,10 @@ def audit_object(obj, scene, image):
             raise ValueError('Invalid or sub-square-metre roof outline')
         result['area_m2'] = round(polygon.area, 3)
         pixels = Polygon(obj['ring'], obj.get('holes', []))
+        junctions = eave_junctions(image, obj)
+        if junctions:
+            result['eave_junctions'] = junctions
+            flags.append(issue('eave_junction', 'review', 'Check whether the stepped section is covered. Both adjoining edges continue in the aerial.'))
         if pixels.distance(box(0, 0, scene['image_width'], scene['image_height']).boundary) <= 1:
             flags.append(issue('image_cut', 'context', 'Roof touches the image edge; capture more context before changing its end.'))
         if (obj.get('boundary_refinement', {}).get('construction', {}).get('inferred_edges')):

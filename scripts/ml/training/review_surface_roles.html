@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Mooroolbark · Roof component review</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0 auto;
+      background: #f6f7f3;
+      color: #153832;
+      max-width: 1450px;
+      font:
+        15px/1.45 -apple-system,
+        BlinkMacSystemFont,
+        Arial,
+        sans-serif;
+      padding: 26px 3%;
+    }
+    header,
+    nav,
+    .line,
+    .tools,
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header,
+    nav,
+    .line {
+      justify-content: space-between;
+    }
+    header {
+      padding-bottom: 18px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(24px, 3vw, 36px);
+      letter-spacing: -1.1px;
+      line-height: 1.17;
+    }
+    h2 {
+      font-size: 23px;
+      letter-spacing: -0.6px;
+    }
+    small,
+    .dim {
+      font-size: 13px;
+      color: #49645c;
+    }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 1.6px;
+      font-weight: 750;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      color: #276653;
+    }
+    nav {
+      border-block: 1px solid #cbd9d1;
+      padding: 14px 0;
+      margin-bottom: 22px;
+    }
+    button,
+    select {
+      font: inherit;
+      border-radius: 7px;
+      background: white;
+      color: inherit;
+      border: 1px solid #a7bdb4;
+      min-height: 38px;
+      padding: 5px 11px;
+      max-width: 100%;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] {
+      background: #124b40;
+      color: white;
+    }
+    button:hover {
+      border-color: #006b54;
+    }
+    select {
+      max-width: min(100%, 350px);
+    }
+    .line {
+      margin: 0 0 12px;
+    }
+    #canvases {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    figure {
+      margin: 0;
+      overflow: hidden;
+      border-radius: 11px;
+      border: 1px solid #c5d6ce;
+      background: white;
+    }
+    figcaption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 13px;
+      font-weight: 650;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      background: #e2e6de;
+    }
+    figcaption b {
+      font-weight: 620;
+      font-feature-settings: "tnum";
+      color: #29634f;
+    }
+    figcaption small {
+      font-weight: 450;
+    }
+    .legend {
+      padding: 13px 0;
+      gap: 18px;
+      font-size: 13px;
+    }
+    .legend b:before {
+      content: "";
+      display: inline-block;
+      width: 18px;
+      height: 4px;
+      vertical-align: middle;
+      margin: 0 6px 2px 0;
+      background: var(--swatch);
+      border-bottom: 1px solid #748981;
+    }
+    .legend b {
+      font-weight: 500;
+    }
+    #desc {
+      max-width: 950px;
+      font-size: 16px;
+      margin-top: 6px;
+    }
+    .metric {
+      font-weight: 600;
+      background: #e2ede6;
+      border-radius: 16px;
+      padding: 6px 11px;
+      font-size: 13px;
+    }
+    .chip {
+      border-left: 4px solid var(--tone);
+      padding: 6px 12px;
+      background: #fff;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    #chips {
+      margin: 14px 0;
+      display: flex;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .note {
+      margin: 10px 0 12px;
+      color: #48675e;
+      font-size: 13px;
+    }
+    #error {
+      padding: 24px;
+      background: #fff1e0;
+      font-size: 16px;
+    }
+    summary {
+      cursor: pointer;
+      color: #285f52;
+      font-weight: 650;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+    }
+    td,
+    th {
+      text-align: left;
+      padding: 7px 2px;
+      border-bottom: 1px solid #d5e1d9;
+      font-size: 13px;
+    }
+    td b {
+      font-weight: 580;
+    }
+    details {
+      margin-top: 16px;
+    }
+    #footer {
+      padding-top: 9px;
+      color: #49645c;
+      font-size: 13px;
+    }
+    @media (max-width: 800px) {
+      #canvases {
+        grid-template-columns: 1fr;
+      }
+      .controls {
+        width: 100%;
+      }
+      body {
+        padding: 14px;
+      }
+      select {
+        width: 100%;
+      }
+      .tools {
+        gap: 6px;
+      }
+      nav {
+        margin-bottom: 14px;
+      }
+      .line {
+        gap: 7px;
+      }
+      .legend {
+        gap: 10px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <div class="eyebrow">
+        Mooroolbark &nbsp; / &nbsp; Vicmap &nbsp; / &nbsp; Local trial
+      </div>
+      <h1>Roof boundaries and separate covers</h1>
+    </div>
+    <small
+      >56 human edits &nbsp; · &nbsp; 134 controls &nbsp; · &nbsp; 14 level
+      checks</small
+    >
+  </header>
+  <nav>
+    <div class="tools controls">
+      <select id="batch" aria-label="Filter">
+        <option value="focus">24 multi-region misses</option>
+        <option value="win">Changed outline</option>
+        <option value="bad">8 rejected expansions</option>
+        <option value="edited">56 human edits</option>
+        <option value="accepted">134 accepted controls</option>
+        <option value="levels">14 level checks</option>
+        <option value="all">All 204 records</option>
+      </select>
+      <select id="select" aria-label="Choose roof"></select>
+    </div>
+    <div class="tools">
+      <button id="prev" aria-label="Previous">←</button
+      ><span id="page" class="dim"></span
+      ><button id="next" aria-label="Next">→</button>
+    </div>
+  </nav>
+  <main>
+    <div id="top" class="line">
+      <h2 id="name"></h2>
+      <div class="metric" id="score"></div>
+    </div>
+    <div class="line">
+      <div class="tools">
+        <button id="left" aria-pressed="false">Earlier outline</button>
+        <button id="failed" aria-pressed="false">First trial</button>
+        <button id="align" aria-pressed="true">Photo alignment</button>
+        <button id="wide" aria-pressed="false">Whole photo</button>
+        <button id="marks" aria-pressed="true">Show covers</button>
+      </div>
+      <small id="shift"></small>
+    </div>
+    <div id="error" hidden role="status"></div>
+    <div id="canvases"></div>
+    <div class="legend">
+      <b style="--swatch: #22d2b9">Selected footprint</b
+      ><b style="--swatch: #ba93fa">Internal section</b
+      ><b style="--swatch: #ff9b46">Outside cover candidate</b
+      ><b style="--swatch: #ffda52">Reference</b>
+    </div>
+    <p id="desc"></p>
+    <div id="chips"></div>
+    <div class="note" id="footnote"></div>
+  </main>
+  <details id="results" open>
+    <summary>What changed across the local sample</summary>
+    <table>
+      <thead>
+        <tr>
+          <th>Set</th>
+          <th>Misses</th>
+          <th>False additions</th>
+          <th>Mean overlap</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>24 priority cases</td>
+          <td>24 → 24</td>
+          <td>0 → 0</td>
+          <td>91.47% → 91.47%</td>
+        </tr>
+        <tr>
+          <td>56 human edits</td>
+          <td>43 → 42</td>
+          <td>0 → 0</td>
+          <td>91.65% → 92.01%</td>
+        </tr>
+        <tr>
+          <td>134 accepted controls</td>
+          <td>0 → 0</td>
+          <td>0 → 0</td>
+          <td>100% → 100%</td>
+        </tr>
+      </tbody>
+    </table>
+    <small
+      >The 24 are included in the 56. A miss exceeds 35 cm at the worst boundary
+      point. A false addition adds over 0.01 m² with less than 65% in the
+      reference. The earlier trial expanded eight roofs incorrectly. Only 217
+      changed in the revised test. Controls measure preservation.</small
+    >
+  </details>
+  <div id="footer">
+    Use labels are tentative aerial readings. An orange outline is a proposed
+    cover outside the target. It has no effect on the mapped footprint. Where
+    masks overlap, the internal sections show the partition within the map.
+    Neighbouring roofs are omitted from the coloured layers. No Fieldwork edits.
+  </div>
+  <script>
+    const data = __REVIEW__,
+      el = (id) => document.getElementById(id),
+      pressed = (id) => el(id).getAttribute("aria-pressed") === "true";
+    const priority = [
+      "231",
+      "230",
+      "239",
+      "236",
+      "233",
+      "241",
+      "250",
+      "227",
+      "217",
+      "238",
+      "235",
+      "H22c",
+      "H22d",
+      "H24b",
+    ];
+    let keys = [],
+      token = 0;
+    const pct = (n) => (n * 100).toFixed(2) + "%",
+      fmt = (v) => v.toFixed(2) + " m";
+    function list() {
+      const b = el("batch").value;
+      const subset = Object.keys(data).filter((k) => {
+        const d = data[k];
+        return (
+          b === "all" ||
+          b === d.group ||
+          (b === "focus" && d.priority) ||
+          (b === "win" && d.values?.scope.changed) ||
+          (b === "bad" && d.values?.final.changed)
+        );
+      });
+      keys = [
+        ...priority.filter((k) => subset.includes(k)),
+        ...subset.filter((k) => !priority.includes(k)),
+      ];
+      el("select").replaceChildren(
+        ...keys.map((k) => new Option(k + " · " + data[k].name, k)),
+      );
+    }
+    function render() {
+      const k = el("select").value,
+        d = data[k],
+        count = ++token,
+        archive = d.group === "levels",
+        s = d.values,
+        aligned = pressed("align");
+      if (!d) return;
+      location.hash = k;
+      el("name").textContent = k + " · " + d.name;
+      el("page").textContent = keys.indexOf(k) + 1 + " / " + keys.length;
+      el("score").textContent = archive
+        ? d.found.matches.length +
+          " of " +
+          d.found.n +
+          " additional sections matched"
+        : "Largest gap  " + fmt(s.before.maxM) + " → " + fmt(s.scope.maxM);
+      el("desc").textContent =
+        d.note ||
+        "Compare the visible eaves with the reference and the separated surfaces.";
+      el("shift").textContent = aligned
+        ? "Photo offset  " + fmt(Math.hypot(...d.alignment.shiftM))
+        : "Original map placement";
+      el("footnote").textContent = archive
+        ? "Agent reference in native pixels. A detected section matches at 50% overlap. The reference stays on the image."
+        : "Scored in the original map frame. Alignment moves both map outlines for display only. The cover detections stay in native photo coordinates.";
+      const panels = el("canvases");
+      panels.replaceChildren();
+      el("error").hidden = false;
+      el("error").textContent = "Loading the original photo…";
+      const im = new Image();
+      const chips = [];
+      const offset = d.alignment.shiftM.map((v) => v / d.g);
+      function shifted(r, delta) {
+        return r.map((pt) => [pt[0] + delta[0], pt[1] + delta[1]]);
+      }
+      const place = aligned ? offset : [0, 0];
+      const add = (type, area, role, tone) => {
+        const span = document.createElement("span");
+        span.className = "chip";
+        span.style.setProperty("--tone", tone);
+        span.textContent =
+          type +
+          "  ·  " +
+          area.toFixed(1) +
+          " m²" +
+          (role ? "  ·  " + role + "?" : "  ·  use uncertain");
+        chips.push(span);
+      };
+      function area(r) {
+        return Math.abs(
+          r
+            .slice(1)
+            .reduce((sum, p, i) => sum + p[0] * r[i][1] - p[1] * r[i][0], 0) *
+            0.5 *
+            d.g ** 2,
+        );
+      }
+      for (const part of d.surfaces)
+        if (part.role === "attached")
+          add(
+            "Inside",
+            area(part.shape[0]) -
+              part.shape[1].reduce((a, r) => a + area(r), 0),
+            part.use,
+            "#ad87ee",
+          );
+      for (const o of d.layers)
+        if (o.affiliation === "outside cover")
+          add("Outside", o.area, o.use, "#ef8834");
+      el("chips").replaceChildren(...chips);
+      function fail() {
+        if (count === token) {
+          panels.replaceChildren();
+          el("error").hidden = false;
+          el("error").textContent =
+            "The source photo is unavailable. Reconnect the project drive or select another roof.";
+        }
+      }
+      im.onerror = fail;
+      im.onload = () => {
+        if (count !== token) return;
+        const pts = [
+          ...shifted(d.final[0], place),
+          ...shifted(d.base[0], place),
+          ...shifted(d.reference[0], archive ? [0, 0] : place),
+          ...d.layers
+            .filter((o) => o.affiliation === "outside cover")
+            .flatMap((o) => o.shape[0]),
+        ];
+        const xs = pts.map((t) => t[0]),
+          ys = pts.map((t) => t[1]),
+          loX = Math.min(...xs),
+          loY = Math.min(...ys),
+          hiX = Math.max(...xs),
+          hiY = Math.max(...ys);
+        const wide = pressed("wide"),
+          w = Math.max(hiX - loX, hiY - loY) * 1.22 + 6;
+        const view = wide
+          ? [0, 0, im.width, im.height]
+          : [(hiX + loX - w) / 2, (hiY + loY - w) / 2, w, w];
+        function outline(shape, clr, delta = place, fill = 0, dash = "") {
+          const path = [shape[0], ...shape[1]]
+            .map(
+              (r) =>
+                "M" +
+                shifted(r, delta)
+                  .map((pt) => pt.join(","))
+                  .join(" ") +
+                "Z",
+            )
+            .join("");
+          return ["#172022", clr]
+            .map(
+              (color, i) =>
+                '<path d="' +
+                path +
+                '" fill-rule="evenodd" fill="' +
+                clr +
+                '" fill-opacity="' +
+                (i ? fill : 0) +
+                '" stroke="' +
+                color +
+                '" opacity="' +
+                (i ? 1 : 0.6) +
+                '" vector-effect="non-scaling-stroke" stroke-width="' +
+                (i ? 1.6 : 3) +
+                '" stroke-dasharray="' +
+                dash +
+                '"/>',
+            )
+            .join("");
+        }
+        function panel(name, meta, paths) {
+          const fig = document.createElement("figure");
+          fig.innerHTML =
+            "<figcaption>" +
+            name +
+            "<b>" +
+            meta +
+            '</b></figcaption><svg viewBox="' +
+            view.join(" ") +
+            '" role="img" aria-label="' +
+            k +
+            " " +
+            name +
+            '"><image width="' +
+            im.width +
+            '" height="' +
+            im.height +
+            '"/>' +
+            paths +
+            "</svg>";
+          fig.querySelector("image").setAttribute("href", d.picture);
+          panels.append(fig);
+        }
+        if (pressed("failed"))
+          panel(
+            "First trial",
+            archive ? "" : pct(s.final.iou),
+            outline(d.trial, "#ff8b73"),
+          );
+        else if (pressed("left"))
+          panel(
+            "Earlier outline",
+            archive ? "" : pct(s.before.iou),
+            outline(d.base, "#fc9976"),
+          );
+        else panel("Original aerial", "Vicmap", "");
+        let split = "";
+        if (pressed("marks")) {
+          for (const t of d.surfaces)
+            if (t.role === "attached")
+              split += outline(
+                t.shape,
+                "#d7a6ff",
+                aligned ? [0, 0] : offset.map((x) => -x),
+                0.21,
+              );
+          for (const t of d.layers)
+            if (t.affiliation === "outside cover")
+              split += outline(t.shape, "#ffa953", [0, 0], 0.13, "5 3");
+        }
+        panel(
+          "Revised trial",
+          archive ? "" : pct(s.scope.iou),
+          split + outline(d.final, "#42ffe0"),
+        );
+        panel(
+          archive
+            ? "Agent traces"
+            : d.group === "edited"
+              ? "Human edit"
+              : "Accepted control",
+          archive ? "" : pct(s.before.iou) + " before",
+          archive
+            ? d.target.map((r) => outline([r, []], "#ffde55", [0, 0])).join("")
+            : outline(d.reference, "#ffde55"),
+        );
+        el("error").hidden = true;
+        document.body.dataset.ready = k;
+      };
+      document.body.dataset.ready = "";
+      im.src = d.picture;
+    }
+    el("select").onchange = render;
+    el("batch").onchange = () => {
+      list();
+      render();
+    };
+    function go(i) {
+      el("select").selectedIndex =
+        (keys.indexOf(el("select").value) + i + keys.length) % keys.length;
+      render();
+    }
+    el("next").onclick = () => go(1);
+    el("prev").onclick = () => go(-1);
+    for (const k of ["wide", "left", "failed", "align", "marks"])
+      el(k).onclick = () => {
+        el(k).setAttribute("aria-pressed", String(!pressed(k)));
+        if (k === "left" || k === "failed")
+          el(k === "left" ? "failed" : "left").setAttribute(
+            "aria-pressed",
+            "false",
+          );
+        render();
+      };
+    const initial = location.hash.slice(1);
+    if (Object.hasOwn(data, initial)) {
+      const d = data[initial];
+      el("batch").value = d.priority ? "focus" : d.group;
+    }
+    list();
+    if (keys.includes(initial)) el("select").value = initial;
+    render();
+  </script>
+</html>

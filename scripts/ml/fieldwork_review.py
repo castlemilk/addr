@@ -80,6 +80,17 @@ DEFAULT_CONTEXT = REVIEW_DIR / 'answer-context.json'
 DEFAULT_PULL_OUT = REVIEW_DIR / 'fieldwork'
 DEFAULT_STAGE_ROOT = Path('.run/fieldwork-review') / SET
 FAMILIES = ('shadow', 'cut', 'veg', 'join', 'round5', 'corner', 'unit', 'lot', 'split', 'trace')
+COMMERCIAL_SET = 'mooroolbark-commercial-roofs'
+COMMERCIAL_FAMILY = 'commercial-premise'
+COMMERCIAL_PHYSICAL_FAMILY = 'commercial-physical-roof'
+COMMERCIAL_FAMILIES = (COMMERCIAL_FAMILY, COMMERCIAL_PHYSICAL_FAMILY)
+FRONTAGE_REFERENCE_FAMILY = 'commercial-frontage-reference'
+OCCUPANCY_FAMILY = 'commercial-occupancy-estimate'
+ENTRANCE_MAP_FAMILY = 'commercial-entrance-map'
+RESIDENTIAL_ROOF_FAMILY = 'residential-roof-review'
+ROOF_GRAPH_FAMILY = 'roof-structure-review'
+ROOF_GRAPH_TYPES = {'eave': 'Polygon', 'face': 'Polygon', 'ridge': 'LineString', 'hip': 'LineString',
+                    'valley': 'LineString', 'unknown': 'LineString', 'level-step': 'LineString', 'apex': 'Point'}
 FAMILY_TAG = {'shadow': 'shadows', 'cut': 'cuts', 'veg': 'veg', 'join': 'joins', 'round5': 'round5', 'corner': 'corners', 'unit': 'units', 'lot': 'lots', 'split': 'splits', 'trace': 'traces'}
 UNITS_TAG = 'units-2026-10-12'  # units card 2026-10-12 item 2: split proposals for outlines spanning several Vicmap lots
 CORNER_TAG = 'corners-2026-10-10'  # roof corners card 2026-10-10 item 2: right-angle redraws of confirmed roofs
@@ -445,26 +456,22 @@ def _annotation(obj, label_id, width, height):
                                     'geometry_reviewed': obj['geometry_reviewed'], 'source': obj['source']}}}
 
 
-def _frame_doc(item_id, title, scene_model, width, height, image_sha, p2m, m2p, objects, groups):
+def _frame_doc(item_id, title, scene_model, width, height, image_sha, p2m, m2p, objects, groups, set_id=SET):
     doc = {'schema_version': 1, 'id': item_id, 'title': title, 'image_sha256': image_sha, 'image_width': width,
            'image_height': height, 'pixel_to_meters': p2m, 'meters_to_pixel': m2p, 'objects': objects, 'groups': groups,
-           'review_frame': {'set': SET, 'sceneId': scene_model.get('id'), 'sceneModelSignature': scene_model.get('model_signature'),
+           'review_frame': {'set': set_id, 'sceneId': scene_model.get('id'), 'sceneModelSignature': scene_model.get('model_signature'),
                             'note': 'A review copy for Fieldwork. Not a scene, not training data.'},
            'model_signature': ''}
     doc['model_signature'] = sha256(canonical(doc))
     return doc
 
 
-class Stager:
-    def __init__(self, root, items_path, context_path, project, drop_stale=False, full_frame=False):
+class SceneBundle:
+    def __init__(self, root, project, set_id=SET, full_frame=False):
         self.root = Path(root)
-        self.items_path = _repo_path(root, items_path)
-        self.context_path = _repo_path(root, context_path)
         self.project = project
-        self.drop_stale = drop_stale
+        self.set_id = set_id
         self.full_frame = full_frame
-        self.items = json.loads(self.items_path.read_text())
-        self.context = json.loads(self.context_path.read_text())
         self.scenes = Scenes(root)
         self.blobs = {}          # sha -> {'bytes': b, 'contentType', 'path'} or {'file': Path, ...}
         self.out_items = []
@@ -500,10 +507,14 @@ class Stager:
         return {'reviewRevision': scene_data['revision'], 'reviewUpdatedAt': review.get('updated_at'),
                 'modelSignature': scene_data['model']['model_signature'], 'imageSha256': scene_data['model']['image_sha256']}
 
-    def _scene_item(self, item_id, title, family, line_meta, scene_data, objects_with_labels, groups, crop_rings, tags, notes):
+    def _scene_item(self, item_id, title, family, line_meta, scene_data, objects_with_labels, groups, crop_rings, tags, notes, *, fixed_crop=None):
         model = scene_data['model']
         W, H = int(model['image_width']), int(model['image_height'])
-        if crop_rings is not None and not self.full_frame:
+        if fixed_crop is not None:
+            x0, y0, w, h = fixed_crop
+            if not (all(type(v) is int for v in fixed_crop) and 0 <= x0 < x0 + w <= W and 0 <= y0 < y0 + h <= H):
+                raise ReviewError(f'{item_id}: original Fieldwork crop is outside its source frame')
+        elif crop_rings is not None and not self.full_frame:
             x0, y0, w, h = crop_box(crop_rings, model['meters_to_pixel'], W, H)
         else:
             x0, y0, w, h = 0, 0, W, H
@@ -516,7 +527,7 @@ class Stager:
             png = crop_png(scene_data['image'], (x0, y0, w, h))
             if png_size(png) != (w, h):
                 raise ReviewError(f'{item_id}: crop size mismatch')
-            image_ref = self._blob(png, 'image/png', f'{SET}/crops/{item_id}.png')
+            image_ref = self._blob(png, 'image/png', f'{self.set_id}/crops/{item_id}.png')
         p2m, m2p = crop_frame(model['pixel_to_meters'], model['meters_to_pixel'], x0, y0)
         objects, annotations = [], []
         for obj, label_suffix in objects_with_labels:
@@ -530,9 +541,9 @@ class Stager:
                 obj['holes'] = [shift_ring(h, x0, y0) for h in obj['holes']]
             objects.append(obj)
             annotations.append(_annotation(obj, self.label_id(label_suffix), w, h))
-        frame = _frame_doc(item_id, title, model, w, h, image_ref['sha256'], p2m, m2p, objects, groups)
-        frame_ref = self._blob(canonical(frame), 'application/json', f'{SET}/frames/{item_id}.json')
-        meta = {**line_meta, 'schemaVersion': 1, 'kind': 'review-proposal', 'set': SET, 'family': family,
+        frame = _frame_doc(item_id, title, model, w, h, image_ref['sha256'], p2m, m2p, objects, groups, self.set_id)
+        frame_ref = self._blob(canonical(frame), 'application/json', f'{self.set_id}/frames/{item_id}.json')
+        meta = {**line_meta, 'schemaVersion': 1, 'kind': 'review-proposal', 'set': self.set_id, 'family': family,
                 'sceneId': scene, 'base': self._base(scene_data),
                 'crop': {'x0': x0, 'y0': y0, 'width': w, 'height': h, 'sourceImageSha256': model['image_sha256'],
                          'sourceWidth': W, 'sourceHeight': H, 'fullFrame': full},
@@ -543,6 +554,15 @@ class Stager:
                 'metadata': {'addr': meta}, 'tags': tags, 'status': 'unreviewed', 'notes': notes, 'annotations': annotations}
         self.out_items.append(item)
         return item
+
+class Stager(SceneBundle):
+    def __init__(self, root, items_path, context_path, project, drop_stale=False, full_frame=False):
+        super().__init__(root, project, full_frame=full_frame)
+        self.items_path = _repo_path(root, items_path)
+        self.context_path = _repo_path(root, context_path)
+        self.items = json.loads(self.items_path.read_text())
+        self.context = json.loads(self.context_path.read_text())
+        self.drop_stale = drop_stale
 
     # -- families --------------------------------------------------------------------------------------------------------
     def stage_shadows(self):
@@ -735,9 +755,9 @@ class Stager:
                                     'candidate', 'Another unit of the PROPOSED split (context).', source='parcel-units-v3'), 'unit')
                       for u in x['units'] if u['id'] != big['id']]
             # context: Vicmap lot boundaries (the cut's source of truth, drawn as used) and neighbouring saved buildings
-            ctx = [(_object_copy(live, f"lot-{l['pfi']}", 'other', l['label'], l['ring'], [], 'candidate',
+            ctx = [(_object_copy(live, f"lot-{lot['pfi']}", 'other', lot['label'], lot['ring'], [], 'candidate',
                                  'Legal lot boundary (Vicmap Parcel, aligned to this photo). Context: not answered.', source='vicmap-parcel'), 'lot')
-                   for l in x.get('lot_rings', [])]
+                   for lot in x.get('lot_rings', [])]
             ctx += [(_object_copy(live, f"nb-{b['id']}", 'other', f"Saved building {b['id'][:8]} · {b['status']}", b['ring'], [], b['status'],
                                   'Another saved building nearby (context, not answered).'), 'context') for b in x.get('neighbours', [])]
             for obj, _ in ctx:
@@ -949,6 +969,114 @@ class Stager:
         return self.out_items
 
 
+def _valid_map_geometry(geometry, types, *, simple=False):
+    from shapely.errors import GEOSException
+    from shapely.geometry import shape
+
+    if not isinstance(geometry, dict) or geometry.get('type') not in types:
+        return False
+    try:
+        geom = shape(geometry)
+        if geom.is_empty or not geom.is_valid or (simple and not geom.is_simple):
+            return False
+        west, south, east, north = geom.bounds
+    except (ValueError, KeyError, IndexError, TypeError, GEOSException):
+        return False
+    return -180 <= west <= east <= 180 and -90 <= south <= north <= 90
+
+
+def _documented_shop_access(meta):
+    """A photographed wall or a documented unresolved approach can support a draft without an OSM door."""
+    if meta.get('doorNodeId'):
+        return True
+    access = meta.get('entranceEvidence') or {}
+    if not isinstance(access, dict):
+        return False
+    status = access.get('status')
+    sources, walls = access.get('sources'), access.get('walls')
+    if (status not in ('photo-numbered', 'photo-adjacent', 'frontage-only', 'route-only', 'unlocated')
+            or not access.get('description') or not isinstance(sources, dict) or not sources
+            or not all(isinstance(url, str) and url.startswith(('https://', 'http://')) for url in sources.values())
+            or not isinstance(walls, list) or (status.startswith('photo-') and not walls)):
+        return False
+    return all(isinstance(wall, dict) and _valid_map_geometry(wall.get('geometry'), ('LineString',), simple=True)
+               for wall in walls)
+
+
+def _entrance_map(item):
+    meta = item.get('metadata', {}).get('addr', {})
+    members = meta.get('estimateItemIds') or []
+    marks = item.get('annotations') or []
+    if not (meta.get('kind') == 'review-proposal' and meta.get('family') == ENTRANCE_MAP_FAMILY
+            and meta.get('trainingEligible') is False and re.fullmatch('[0-9a-f]{64}', str(meta.get('footprintsSha256')))
+            and isinstance(members, list) and members and all(isinstance(k, str) and ID_PATTERN.fullmatch(k) for k in members)
+            and len(set(members)) == len(members) and marks):
+        return False
+    covered = set()
+    for mark in marks:
+        member = mark.get('properties', {}).get('estimateItemId')
+        if member not in members or not _valid_map_geometry(mark.get('geometry'), ('Point', 'LineString', 'Polygon')):
+            return False
+        covered.add(member)
+    return covered == set(members)
+
+
+def _roof_graph_receipt(item):
+    """Bind editable native image annotations to one photographed roof and its full scene frame."""
+    from shapely.errors import GEOSException
+    from shapely.geometry import shape
+
+    meta = item.get('metadata', {}).get('addr', {})
+    source = item.get('source') or {}
+    crop = meta.get('crop') or {}
+    sha = meta.get('sourceCropSha256')
+    dims = [crop.get(k) for k in ('x0', 'y0', 'width', 'height', 'sourceWidth', 'sourceHeight')]
+    has_property = type(meta.get('pfi')) is int and meta['pfi'] > 0 and bool(meta.get('propertyId'))
+    # Focused eaves and folds can belong to a signed building spanning several property records.
+    scene_roof = (meta.get('reviewScope') in ('roof-eave', 'roof-fold') and 'pfi' not in meta and 'propertyId' not in meta
+                  and isinstance(meta.get('sourceObjectId'), str) and ID_PATTERN.fullmatch(meta['sourceObjectId'])
+                  and meta.get('physicalRoofId') == f"{meta.get('sceneId')}/{meta.get('sourceObjectId')}"
+                  and re.fullmatch('[a-f0-9]{64}', str(meta.get('base', {}).get('modelSignature', ''))))
+    if (item.get('adapter') != 'image' or item.get('crop') is not None
+            or meta.get('kind') != 'review-proposal' or meta.get('family') != ROOF_GRAPH_FAMILY
+            or meta.get('trainingEligible') is not False or not (has_property or scene_roof)
+            or not meta.get('physicalRoofId') or not meta.get('sceneId')
+            or not isinstance(sha, str) or not re.fullmatch('[a-f0-9]{64}', sha)
+            or source.get('url') != f'/api/v1/assets/{sha}' or source.get('sha256') != sha
+            or not re.fullmatch('[a-f0-9]{64}', str(crop.get('sourceImageSha256', '')))
+            or crop.get('sourceImageSha256') != meta.get('base', {}).get('imageSha256')
+            or not all(type(v) is int for v in dims)):
+        return False
+    x, y, w, h, width, height = dims
+    if not (0 <= x < x+w <= width and 0 <= y < y+h <= height and (w, h) == (source.get('width'), source.get('height'))):
+        return False
+    marks = item.get('annotations')
+    if not isinstance(marks, list):
+        return False
+    if meta.get('worklist') == 'independent-roof-graph':
+        return not marks
+    if meta.get('worklist') != 'assisted-roof-graph' or not marks:
+        return False
+    seen = set()
+    for mark in marks:
+        props = mark.get('properties') or {}
+        kind = props.get('roofFeature')
+        geometry = mark.get('geometry') or {}
+        uid = mark.get('id')
+        if (not isinstance(uid, str) or not ID_PATTERN.fullmatch(uid) or uid in seen or kind not in ROOF_GRAPH_TYPES
+                or mark.get('labelId') != f'{item["projectId"]}-roof-{kind}' or geometry.get('type') != ROOF_GRAPH_TYPES[kind]
+                or props.get('confidence') not in ('visible', 'uncertain') or props.get('trainingEligible') is not False):
+            return False
+        try:
+            g = shape(geometry)
+            if g.is_empty or g.has_z or not g.is_valid or not g.is_simple or not all(0 <= v <= 1 for v in g.bounds):
+                return False
+        except (ValueError, KeyError, IndexError, TypeError, GEOSException):
+            return False
+        seen.add(uid)
+    return True
+
+
 def check_item(item, label_ids):
     """The Go adapter rules (adapters.go, addr_adapters.go, store.go) a create must pass, checked before any network."""
     problems = []
@@ -965,6 +1093,8 @@ def check_item(item, label_ids):
     if len(item['annotations']) > 5000:
         problems.append('over 5000 annotations')
     if item['adapter'] == 'addr-scene':
+        if item.get('metadata', {}).get('addr', {}).get('family') == RESIDENTIAL_ROOF_FAMILY and not _residential_roof_receipt(item):
+            problems.append('residential property or roof attribution')
         if item.get('crop') is not None:
             problems.append('crop on addr-scene')
         source = item['source']
@@ -989,13 +1119,35 @@ def check_item(item, label_ids):
                     problems.append(f"ring of {mark['id']}")
                 elif _ring_area(ring[:-1]) < 1e-15:
                     problems.append(f"zero-area ring of {mark['id']}")
+    elif item['adapter'] == 'image':
+        if not _roof_graph_receipt(item) or any(m.get('labelId') not in label_ids for m in item['annotations']):
+            problems.append('roof graph source or native image geometry')
     elif item['adapter'] == 'map':
-        if item['annotations']:
+        if item.get('metadata', {}).get('addr', {}).get('family') == ENTRANCE_MAP_FAMILY:
+            if not _entrance_map(item) or any(m.get('labelId') not in label_ids for m in item['annotations']):
+                problems.append('entrance map geometry or membership')
+        elif item['annotations']:
             problems.append('map annotations')
     else:
         problems.append('adapter')
     if problems:
         raise ReviewError(f"{item['id']}: {', '.join(sorted(set(problems)))}")
+
+
+def _residential_roof_receipt(item):
+    """Bind an address review to its photographed property and the originally proposed roofs."""
+    meta = item['metadata']['addr']
+    project = item['projectId']
+    marks = item.get('annotations') or []
+    targets = [m['id'] for m in marks if m.get('labelId') == f'{project}-proposed']
+    lots = [m['id'] for m in marks if m.get('labelId') == f'{project}-lot']
+    digest = meta.get('base', {}).get('imageSha256')
+    return (meta.get('kind') == 'review-proposal' and type(meta.get('pfi')) is int and meta['pfi'] > 0
+            and bool(meta.get('propertyId')) and isinstance(digest, str) and re.fullmatch('[0-9a-f]{64}', digest)
+            and meta.get('crop', {}).get('sourceImageSha256') == digest and lots and lots == meta.get('propertyIds')
+            and all(m.get('geometry', {}).get('type') == 'Polygon' for m in marks)
+            and targets == meta.get('targetIds') and meta.get('disposition') in ('match', 'draft', 'shared', 'hold', 'open')
+            and bool(targets) == (meta['disposition'] in ('match', 'draft')))
 
 
 def request_sha(item):
@@ -1028,6 +1180,12 @@ def stage(root='.', items=DEFAULT_ITEMS, context=DEFAULT_CONTEXT, out=None, proj
         holes = source_line.get('proposed_holes') or source_line.get('joined_holes')
         if ring_sha(expected, holes) != expected_sha:
             raise ReviewError(f"{item['id']}: proposal ring sha mismatch")
+    return write_bundle(stager, {'items': {'path': str(items), 'sha256': sha_file(stager.items_path)},
+                                 'answerContext': {'path': str(context), 'sha256': sha_file(stager.context_path)}}, out)
+
+
+def write_bundle(stager, inputs, out, labels=LABELS):
+    root, project, built = stager.root, stager.project, stager.out_items
     stage_key = sha256(canonical([[i['id'], request_sha(i)] for i in built]))[:12]
     out_root = _repo_path(root, out or DEFAULT_STAGE_ROOT)
     bundle = out_root / stage_key
@@ -1041,20 +1199,40 @@ def stage(root='.', items=DEFAULT_ITEMS, context=DEFAULT_CONTEXT, out=None, proj
         write_json(bundle / 'items' / f"{item['id']}.json", item)
     write_json(bundle / 'project.json', {'id': project, **PROJECT})
     write_json(bundle / 'labels.json', [{'id': f"{project}-{label['suffix']}", 'projectId': project, 'name': label['name'], 'color': label['color']}
-                                        for label in LABELS])
+                                        for label in labels])
     counts = {}
     for item in built:
         counts[item['metadata']['addr']['family']] = counts.get(item['metadata']['addr']['family'], 0) + 1
     blobs = {d: {'contentType': b['contentType'], 'path': b['path'], 'bytes': b['size'],
-                 **({'file': str(Path(b['file']).resolve().relative_to(Path(root).resolve()))} if 'file' in b else {})}
+                 **({'file': os.path.relpath(b['file'], root)} if 'file' in b else {})}
              for d, b in sorted(stager.blobs.items())}
     used = {}
     for item in built:
-        if item['adapter'] == 'addr-scene':
-            used[item['id']] = [item['source']['image']['sha256'], item['source']['model']['sha256']]
-    manifest = {'schemaVersion': 1, 'tool': TOOL, 'set': SET, 'projectId': project, 'stageSha': stage_key, 'stagedAt': now_iso(),
-                'inputs': {'items': {'path': str(items), 'sha256': sha_file(stager.items_path)},
-                           'answerContext': {'path': str(context), 'sha256': sha_file(stager.context_path)}},
+        if item['adapter'] in ('addr-scene', 'image'):
+            if item['adapter'] == 'image':
+                digest = item['metadata']['addr']['sourceCropSha256']
+                if digest not in blobs or item['source'].get('url') != f'/api/v1/assets/{digest}':
+                    raise ReviewError(f"{item['id']}: original image missing from bundle")
+                used[item['id']] = [digest]
+            else:
+                used[item['id']] = [item['source']['image']['sha256'], item['source']['model']['sha256']]
+            # The evidence viewer loads each named source separately. Include its bytes in partial pushes too.
+            for asset in item['source'].get('assets') or []:
+                ref = asset.get('ref', asset)
+                for part in ref.get('chunks') or [ref]:
+                    digest = part.get('sha256')
+                    if digest not in blobs or part.get('url', f'/api/v1/assets/{digest}') != f'/api/v1/assets/{digest}':
+                        raise ReviewError(f"{item['id']}: source evidence asset missing from bundle or invalid URL")
+                    if digest not in used[item['id']]:
+                        used[item['id']].append(digest)
+            metadata = item['metadata']['addr']
+            if metadata['family'] == OCCUPANCY_FAMILY and metadata.get('accessDiagram'):
+                digest = metadata['accessDiagram']['sha256']
+                if digest not in blobs or blobs[digest]['contentType'] != 'image/png':
+                    raise ReviewError(f"{item['id']}: access diagram missing from bundle")
+                used[item['id']].append(digest)
+    manifest = {'schemaVersion': 1, 'tool': TOOL, 'set': stager.set_id, 'projectId': project, 'stageSha': stage_key, 'stagedAt': now_iso(),
+                'inputs': inputs,
                 'counts': counts, 'items': [i['id'] for i in built], 'requestSha256': {i['id']: request_sha(i) for i in built},
                 'itemAssets': used, 'blobs': blobs, 'dropped': stager.dropped, 'excluded': stager.excluded,
                 'bytes': {'new': sum(b['size'] for b in stager.blobs.values() if 'bytes' in b),
@@ -1652,7 +1830,7 @@ def read_item(item, receipt, provenance):
     base_doc = receipt['document']
     if item['revision'] == base_doc['revision'] and same_document(item, base_doc):
         return []
-    meta = item['metadata']['addr']
+    meta = (item.get('metadata') or {}).get('addr') or {}
     fw = {'source': 'human:fieldwork', **provenance, 'itemId': item['id'], 'revision': item['revision']}
     actors = provenance.get('changeActors')
     if actors is not None:
@@ -1660,14 +1838,24 @@ def read_item(item, receipt, provenance):
         human.pop('agentReviews', None)
         base_human = copy.deepcopy(base_doc)
         base_human.pop('agentReviews', None)
-        if actors and all(a.startswith('agent:fieldwork:') for a in actors) and same_document(human, base_human):
-            return []
+        if actors and all(a.startswith('agent:fieldwork:') for a in actors):
+            if same_document(human, base_human):
+                return []
+            return [_unread(item, base_doc, meta, fw, 'The changed document has no human change actor')]
         others = [a for a in actors if a not in SHARED_ACTORS and not a.startswith('agent:fieldwork:')]
         if not actors:
             return [_unread(item, base_doc, meta, fw, 'no change record after the push says who changed it; not credited to the reviewer')]
         if others:
             return [_unread(item, base_doc, meta, fw, f"changed by {', '.join(others)}, not the shared workspace token the reviewer's "
                             'UI writes with; not credited to the reviewer')]
+    if base_doc['metadata']['addr'].get('family') in COMMERCIAL_FAMILIES:
+        frozen = base_doc['metadata']['addr']
+        if (not _same(base_doc.get('source'), item.get('source')) or any(
+                not _same(frozen.get(k), meta.get(k)) for k in
+                ('family', 'set', 'pfi', 'propertyId', 'scope', 'roofGroup', 'targetIds', 'proposalId',
+                 'baselineProposalId', 'parentItemId', 'parentRevision', 'sceneId', 'base', 'crop',
+                 'physicalItemId', 'physicalTargetId', 'physicalProposalId', 'unitPfis', 'trainingEligible'))):
+            return [_unread(item, base_doc, frozen, fw, 'Commercial source, property or proposal identity differs from its publication receipt')]
     return _read_family(item, base_doc, meta, fw) or [_unread(item, base_doc, meta, fw, UNREAD_WHY[meta['family']])]
 
 
@@ -1678,6 +1866,47 @@ def _read_family(item, base_doc, meta, fw):
     base_notes = _comment_free(base_doc.get('notes'))
     reviewer_notes = [line for line in notes_lines if line not in base_notes]
     out = []
+    if family in COMMERCIAL_FAMILIES:
+        targets = set(meta['targetIds'])
+        current = {m['id']: m for m in item.get('annotations', [])}
+        edits, context = {}, {}
+        for key in sorted(set(base_marks) | set(current)):
+            change = _mark_changes(base_marks.get(key), current[key]) if key in current else {'removed': True}
+            if change:
+                if key in targets and change.get('geometry'):
+                    geometry = current[key].get('geometry') or {}
+                    rings = geometry.get('coordinates') or []
+                    if (geometry.get('type', 'Polygon') == 'Polygon' and rings
+                            and all(isinstance(ring, list) and len(ring) >= 4 and ring[0] == ring[-1]
+                                    and all(isinstance(point, list) and len(point) == 2
+                                            and all(type(v) in (int, float) and math.isfinite(v) and 0 <= v <= 1 for v in point)
+                                            for point in ring) for ring in rings)):
+                        change['editedRingFrame'] = _edited_ring_frame(current[key], meta)
+                    else:
+                        change['geometryUnusable'] = True
+                (edits if key in targets else context)[key] = change
+        verdict = _item_verdict(item, base_doc)
+        word = ITEM_VERDICT[verdict][0] if verdict else None
+        conflicts = any(change.get('removed') or change.get('geometry') or
+                        change.get('status') not in (None, ITEM_VERDICT[verdict][1]) for change in edits.values()) if verdict else False
+        checked = []
+        for key, change in edits.items():
+            overrides = _overrides(current.get(key))
+            if (key in base_marks and not change.get('removed') and (change.get('status') or change.get('geometry_reviewed'))
+                    and overrides.get('status') == 'confirmed' and overrides.get('geometry_reviewed') is True
+                    and not overrides.get('review_issues') and not overrides.get('visibility')
+                    and not any(field in change for field in ('kind', 'labelId', 'label', 'geometryUnusable'))
+                    and current[key].get('labelId') == base_marks[key].get('labelId')):
+                checked.append(key)
+        all_checked = bool(targets) and set(checked) == targets and verdict != 'rejected' and not conflicts and not context
+        identity = {k: meta[k] for k in ('pfi', 'propertyId', 'unitPfis', 'physicalItemId', 'physicalTargetId') if k in meta}
+        return [{'family': family, 'line': None, 'itemId': item['id'], 'sceneId': meta['sceneId'],
+                 **identity, 'roofGroup': meta.get('roofGroup'),
+                 'proposalId': meta['proposalId'], 'scope': meta['scope'], 'word': None if conflicts else word,
+                 'itemStatus': item['status'], 'targetFeedback': edits, 'contextFeedback': context,
+                 'checkedTargetIds': sorted(checked), 'allTargetGeometryChecked': all_checked,
+                 'notes': '\n'.join(reviewer_notes), 'fieldwork': fw, 'trainingEligible': False,
+                 **({'conflict': 'The proposed outline and the item verdict need reconciliation.'} if conflicts else {})}]
     if family == 'round5':
         status = item.get('status')
         word = {'approved': meta['approved'], 'rejected': meta['rejected']}.get(status)
@@ -2132,6 +2361,26 @@ def read_agent_reviews(item, history):
     return out
 
 
+def _commercial_receipt(receipt, item, origin, family=COMMERCIAL_FAMILY):
+    """Commercial review batches have different set IDs. Only a local create receipt establishes membership."""
+    if family not in COMMERCIAL_FAMILIES or not receipt or receipt.get('origin') != origin or receipt.get('family') != family:
+        return False
+    base = receipt['document']
+    meta = base.get('metadata', {}).get('addr', {})
+    if family == COMMERCIAL_PHYSICAL_FAMILY:
+        members = meta.get('unitPfis')
+        membership = (isinstance(members, list) and bool(members)
+                      and all(type(p) is int and p > 0 for p in members) and len(set(members)) == len(members)
+                      and {'commercial-roof', 'physical-roof'}.issubset(base.get('tags', [])))
+    else:
+        membership = (meta.get('pfi') and meta.get('propertyId') and
+                      (meta.get('set') == COMMERCIAL_SET or {'commercial-roof', 'property-portion'}.issubset(base.get('tags', []))))
+    return bool(membership and receipt['itemId'] == item['id'] == base['id'] and receipt['projectId'] == item['projectId'] == base['projectId']
+            and base.get('adapter') == 'addr-scene' and meta.get('kind') == 'review-proposal'
+            and meta.get('family') == family and meta.get('trainingEligible') is False
+            and all(meta.get(k) for k in ('set', 'roofGroup', 'sceneId', 'proposalId', 'scope', 'targetIds')))
+
+
 def pull(root='.', url=None, directory=None, project=DEFAULT_PROJECT, out=None, token_file=None, context=DEFAULT_CONTEXT,
          client=None):
     _check_project(project)
@@ -2161,15 +2410,82 @@ def pull(root='.', url=None, directory=None, project=DEFAULT_PROJECT, out=None, 
             history.setdefault(change['id'], []).append(change)
     with _lock(directory / 'review' / 'pull.lock'):
         decisions, agent_reviews, unknown, missing = [], [], [], sorted(set(receipts) - {i['id'] for i in items})
+        commercial_items, physical_roofs, frontage_references, occupancy_estimates, entrance_maps = [], [], [], [], []
+        residential_roofs, roof_graphs = [], []
         for item in sorted(items, key=lambda i: i['id']):
             meta = (item.get('metadata') or {}).get('addr') or {}
-            if meta.get('kind') != 'review-proposal' or meta.get('set') != SET:
-                unknown.append(item['id'])
-                continue
             receipt = receipts.get(item['id'])
-            if not receipt:
+            family = (receipt or {}).get('family')
+            if family in (FRONTAGE_REFERENCE_FAMILY, OCCUPANCY_FAMILY, ENTRANCE_MAP_FAMILY, RESIDENTIAL_ROOF_FAMILY, ROOF_GRAPH_FAMILY):
+                base = receipt['document']
+                original = base['metadata']['addr']
+                adapter = 'addr-scene'
+                if family == ROOF_GRAPH_FAMILY:
+                    valid_scope = _roof_graph_receipt(base)
+                    output = roof_graphs
+                    adapter = 'image'
+                elif family == ENTRANCE_MAP_FAMILY:
+                    valid_scope = _entrance_map(base)
+                    output = entrance_maps
+                    adapter = 'map'
+                elif family == RESIDENTIAL_ROOF_FAMILY:
+                    valid_scope = _residential_roof_receipt(base)
+                    output = residential_roofs
+                elif family == OCCUPANCY_FAMILY:
+                    marks = base.get('annotations') or []
+                    valid_scope = (original.get('kind') == 'review-proposal' and type(original.get('pfi')) is int
+                                   and original['pfi'] > 0 and original.get('roofPortionItemId') and original.get('roomWayId')
+                                   and _documented_shop_access(original) and len(marks) == 1 and original.get('targetIds') == [marks[0]['id']]
+                                   and marks[0].get('labelId') == f'{project}-proposed'
+                                   and marks[0].get('geometry', {}).get('type') == 'Polygon')
+                    output = occupancy_estimates
+                else:
+                    valid_scope = (original.get('benchmarkSha256') and original.get('crop', {}).get('fullFrame')
+                                   and not base.get('annotations'))
+                    output = frontage_references
+                if not (receipt['origin'] == origin and receipt['itemId'] == base['id'] == item['id']
+                        and receipt['projectId'] == base['projectId'] == item['projectId'] == project
+                        and original.get('family') == family and original.get('trainingEligible') is False
+                        and base.get('adapter') == adapter and valid_scope):
+                    unknown.append(item['id'])
+                    continue
+                events = history.get(item['id'], [])
+                agent_reviews += read_agent_reviews(item, events)
+                after = [e for e in events if e.get('revision', 0) > receipt['revision']]
+                human = [e for e in after if not (e.get('actor') or '').startswith('agent:fieldwork:')]
+                last = human[-1] if human else {}
+                def without_assessments(doc):
+                    return {k: v for k, v in doc.items() if k != 'agentReviews'}
+                output.append({
+                    'itemId': item['id'], 'document': item, 'receiptRevision': receipt['revision'],
+                    **({'originalEstimate': base['annotations'][0]} if family == OCCUPANCY_FAMILY else {}),
+                    **({'originalGraph': base['annotations'], 'originalSource': base['source'],
+                        'originalGraphMetadata': original} if family == ROOF_GRAPH_FAMILY else {}),
+                    **({'originalRoofs': [m for m in base['annotations'] if m['id'] in original['targetIds']],
+                        'originalItemNotes': base.get('notes', '')}
+                       if family == RESIDENTIAL_ROOF_FAMILY else {}),
+                    'lastEventMatches': bool(last and same_document(without_assessments(last.get('document') or {}),
+                                                                    without_assessments(item))),
+                    'fieldwork': {'source': 'human:fieldwork', 'origin': origin, 'projectId': project, 'pullCursor': cursor,
+                                  'itemId': item['id'], 'revision': item['revision'], 'humanRevision': last.get('revision'),
+                                  'actor': last.get('actor'), 'changeActors': sorted({e.get('actor') or '(none)' for e in human}),
+                                  'cursor': last.get('cursor'), 'timestamp': last.get('timestamp')}})
+                continue
+            commercial = _commercial_receipt(receipt, item, origin, family)
+            if not receipt or (not commercial and (meta.get('set') != SET or meta.get('kind') != 'review-proposal'
+                                                    or family in COMMERCIAL_FAMILIES or meta.get('family') in COMMERCIAL_FAMILIES)):
                 unknown.append(item['id'])
                 continue
+            if commercial:
+                frozen = receipt['document']['metadata']['addr']
+                record = {'itemId': item['id'], 'revision': item['revision'], 'status': item['status'],
+                          'receiptRevision': receipt['revision'], 'roofGroup': frozen['roofGroup'], 'set': frozen['set'],
+                          'proposalId': frozen['proposalId'], 'parentItemId': frozen.get('parentItemId')}
+                if family == COMMERCIAL_PHYSICAL_FAMILY:
+                    physical_roofs.append({**record, 'unitPfis': frozen['unitPfis'], 'targetIds': frozen['targetIds']})
+                else:
+                    links = {k: frozen[k] for k in ('physicalItemId', 'physicalTargetId') if k in frozen}
+                    commercial_items.append({**record, 'pfi': frozen['pfi'], **links})
             agent_reviews += read_agent_reviews(item, history.get(item['id'], []))
             # Agent writes append only agentReviews. Exclude those events from
             # human provenance, even when the latest revision is an agent save.
@@ -2221,6 +2537,7 @@ def pull(root='.', url=None, directory=None, project=DEFAULT_PROJECT, out=None, 
             'veg': out / f'veg-type-decisions.fieldwork-{tag}.json',
             'joins': out / f'joins-decisions-{tag}.json',
             'agents': out / f'agent-reviews-{tag}.json',
+            'commercial': out / f'commercial-items-{tag}.json',
         }
         summary = _summary(decisions, resolution)
         listed = _listed(decisions)
@@ -2241,8 +2558,27 @@ def pull(root='.', url=None, directory=None, project=DEFAULT_PROJECT, out=None, 
                                        'requests': previews, 'retrim': resolution['shadows']['retrim']})
         write_json(files['veg'], {'source': 'human:fieldwork', 'decisions': veg_decisions})
         write_json(files['joins'], {'source': 'human:fieldwork', 'decisions': joins})
-        write_json(files['agents'], {'schemaVersion': 1, 'source': 'agent:fieldwork', 'humanApproval': False,
+        write_json(files['agents'], {'schemaVersion': 1, 'source': 'agent:fieldwork', 'origin': origin,
+                                    'projectId': project, 'humanApproval': False,
                                     'trainingEligible': False, 'cursor': cursor, 'reviews': agent_reviews})
+        write_json(files['commercial'], {'schemaVersion': 1, 'origin': origin, 'projectId': project,
+                                         'cursor': cursor, 'items': commercial_items, 'physicalRoofItems': physical_roofs})
+        if frontage_references:
+            files['frontages'] = out / f'frontage-references-{tag}.json'
+            write_json(files['frontages'], {'schemaVersion': 1, 'origin': origin, 'projectId': project,
+                                            'cursor': cursor, 'references': frontage_references})
+        if roof_graphs:
+            files['roofGraphs'] = out / f'roof-graphs-{tag}.json'
+            write_json(files['roofGraphs'], {'schemaVersion': 1, 'origin': origin, 'projectId': project,
+                                             'cursor': cursor, 'graphs': roof_graphs})
+        if residential_roofs:
+            files['residential'] = out / f'residential-roofs-{tag}.json'
+            write_json(files['residential'], {'schemaVersion': 1, 'origin': origin, 'projectId': project,
+                                              'cursor': cursor, 'roofs': residential_roofs})
+        if occupancy_estimates or entrance_maps:
+            files['occupancy'] = out / f'occupancy-estimates-{tag}.json'
+            write_json(files['occupancy'], {'schemaVersion': 1, 'origin': origin, 'projectId': project,
+                                            'cursor': cursor, 'estimates': occupancy_estimates, 'entranceMaps': entrance_maps})
     return {'cursor': cursor, 'items': len(items), 'decisions': len(decisions), 'summary': summary, 'answers': answers,
             'answerCheck': check, 'resolution': resolution, 'files': {k: str(v) for k, v in files.items()},
             'unknownItems': unknown, 'missingItems': missing, 'agentReviews': len(agent_reviews), **listed}

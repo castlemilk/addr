@@ -270,6 +270,28 @@ def audit_roof(parts: list[dict], footprint: Polygon, eave: float, *, pitched: b
             "overlap_m2": round(overlap, 4)}
 
 
+def _skeleton_for_outline(polygon, ring):
+    from py_straight_skeleton import StraightSkeletonAlgorithm, compute_skeleton
+
+    holes = [list(h.coords[:-1]) for h in polygon.interiors]
+    if not any(2 * Polygon(h).area <= 0.001 * h.length for h in polygon.interiors):
+        return compute_skeleton(exterior=ring, holes=holes)
+
+    # Tiny gaps between surveyed triangles can requeue the identical split
+    # forever. Keep the original geometry and use the same solver, limiting
+    # repeated work on this instance only. Ordinary convergent folds survive.
+    class BoundedSkeleton(StraightSkeletonAlgorithm):
+        remaining = max(256, 4 * (len(ring) + sum(map(len, holes))) ** 2)
+
+        def _queue_vertex_events(self, vi):
+            self.remaining -= 1
+            if self.remaining < 0:
+                raise RuntimeError("repeated split events around a survey sliver")
+            return super()._queue_vertex_events(vi)
+
+    return BoundedSkeleton().compute_skeleton(exterior=ring, holes=holes)
+
+
 def structural_prior(footprint: Polygon, eave: float, ridge: float, roof_type: str = "hipped", *, regularize_eaves: bool = True) -> list[dict]:
     """Construct planar faces with shared nodes and outward drainage.
 
@@ -277,8 +299,6 @@ def structural_prior(footprint: Polygon, eave: float, ridge: float, roof_type: s
     dormers, varying eaves, mansards and internal drains need separate evidence.
     Pitch bounds are modelling defaults, not building-code or material limits.
     """
-    from py_straight_skeleton import compute_skeleton
-
     if not footprint.is_valid or footprint.is_empty:
         raise ValueError("structural prior requires a valid footprint")
     if not math.isfinite(eave) or not math.isfinite(ridge) or eave < 0:
@@ -319,7 +339,7 @@ def structural_prior(footprint: Polygon, eave: float, ridge: float, roof_type: s
             faces = [(ring, [eave] * len(ring))]
     else:
         try:
-            skeleton = compute_skeleton(exterior=ring, holes=[list(h.coords[:-1]) for h in polygon.interiors])
+            skeleton = _skeleton_for_outline(polygon, ring)
             skeleton_faces = skeleton.get_faces()
         except RuntimeError as error:
             # The skeleton library can reject numerically degenerate but valid

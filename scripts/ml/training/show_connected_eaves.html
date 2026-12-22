@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mooroolbark | Connected eaves and roof levels</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f0;color:#142f2b;font:15px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main{max-width:1600px;margin:auto;padding:18px}h1,h2,p{margin:0}h1{font-size:clamp(23px,2.4vw,32px);letter-spacing:-.7px}h2{font-size:22px;line-height:1.2}
+header,nav,.choose,.bar,.key,section,.tools,label{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header,section{justify-content:space-between}header{border-bottom:1px solid #cbd6d1;padding:4px 0 16px}
+nav{justify-content:space-between;margin:15px 0}select,button{border:1px solid #adbfba;background:white;color:inherit;font:inherit;border-radius:7px;padding:8px 10px;min-height:38px;max-width:100%}
+button{cursor:pointer}button:hover{background:#e5f1ea}select:focus-visible,button:focus-visible{outline:3px solid #2a836b}
+article{border-radius:13px;background:white;border:1px solid #d5ded8;padding:18px;overflow:hidden}
+b{font-weight:640}.badge{border-radius:6px;color:#71420c;font-weight:600;background:#fff1d6;padding:6px 11px;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0}
+figure{margin:0;background:#f4f7f4;overflow:hidden;border:1px solid #dae2dc;border-radius:9px}
+figcaption{padding:10px;font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:5px;align-items:center}
+svg{width:100%;display:block;background:#182820}svg path{fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke-width:1.8}
+figcaption span{font-variant-numeric:tabular-nums;color:#355950}
+.key{gap:18px;font-size:13px;color:#305449}.key span:before{background:var(--c);content:'';display:inline-block;width:19px;height:4px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.bar{margin:13px 0 0;border-top:1px solid #d3dfd9;padding-top:12px}.bar p{max-width:99%}aside,.hint{color:#4b655c;font-size:13px}
+aside{padding:12px 0 0}label{gap:5px}input{accent-color:#195f50}#error{background:#fff0da;color:#773e12;padding:12px;margin-top:10px}
+@media(max-width:1050px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){main{padding:9px}article{padding:10px}.choose,.tools{gap:6px;max-width:100%}h2{font-size:19px}.grid{grid-template-columns:1fr}.key{gap:10px}select{max-width:100%}#pick{width:100%;order:-1}}
+</style>
+<main>
+<header><h1>Mooroolbark · Connected eaves</h1><div id="totals"></div></header>
+<nav><div class="choose"><button id="prev" aria-label="Previous roof">←</button><select aria-label="Roof" id="pick"></select><button id="next" aria-label="Next roof">→</button></div>
+<div class="tools"><select aria-label="Comparison" id="mode"><option value="review">Photo review</option><option value="truth">Saved reference</option><option value="cover">Full refit</option><option value="seam">Level proposal</option><option value="aligned">Shift diagnostic</option><option value="native">Image model</option><option value="joint">Registered fit</option></select>
+<label><input type="checkbox" id="human">Reference line</label>
+<label><input type="checkbox" id="hide">Hide lines</label>
+<label><input type="checkbox" id="wide">Wider view</label>
+<label><input type="checkbox" id="original">Original capture</label></div></nav>
+<article id="panel" aria-live="polite"></article><div id="error" role="alert" hidden>Image unavailable. Open this file on the review Mac with the aerial archive connected.</div>
+<aside>16 December 2026 · Local replay · The miss threshold is 0.35 m at the worst point. Percentages measure overlap with the saved reference. Only the turquoise result counts toward the trial. Orange shows the earlier outline. Switch captures to check camera displacement. The shift test uses the reference after scoring. Both the camera check and the level sketches are for review only.</aside></main>
+<script>
+const {rows,metrics}=__PACKET__
+const by=id=>document.getElementById(id), pick=by('pick')
+const pct=x=>(x*100).toFixed(2)+'%'
+const key=(c,n)=>'<span style="--c:'+c+'">'+n+'</span>'
+const labels={truth:'Saved reference',cover:'Full refit',seam:'Possible surface',aligned:'Shift test',native:'Image model',joint:'Registered fit',review:'Photo review'}
+const summary=(m,name)=>'<b>'+m.after.n+' '+name+'</b> · '+m.before.misses+' → '+m.after.misses+' misses · '+pct(m.before.iou)+' → '+pct(m.after.iou)
+by('totals').innerHTML=summary(metrics.edited,'edits')+'<br>'+summary(metrics.accepted,'controls')
+const colours={proposal:'#9cd1ff',test:'#ff94c6',old:'#ff9751',auto:'#24ffe3',truth:'#ffea5a',lower:'#ffbc52',main:'#3df9f6'}
+for(const r of rows)pick.add(new Option(r.n+'  ·  '+r.name,r.n))
+function draw(){
+ const r=rows[pick.selectedIndex],v=r.values, a=r.paths,n=r.note
+ let mode=by('mode').value
+ if(mode==='review'&&!n)mode='truth'
+ if(mode==='aligned'&&!r.fit)mode='truth'
+ const raw=by('original')
+ raw.disabled=!r.photo
+ const original=raw.checked&&r.photo
+ const view=original?r.photo:r
+ const [w,h]=view.size,m=original?view.matrix:[1,0,0,0,1,0]
+ const all=[...a.before[0],...a.truth[0],...a.after[0],...a.cover[0],...(a.aligned?a.aligned[0]:[]),...(n?[...n.main,...n.other.flat()]:[])]
+ let [x,y]=[0,1].map(i=>all.map(v=>v[i]))
+ let low=Math.min(...x),high=Math.max(...x),t=Math.min(...y),bottom=Math.max(...y)
+ let size=Math.max(high-low,bottom-t)*(by('wide').checked?2.15:1.3)
+ let box=[(low+high-size)/2,(t+bottom-size)/2,size,size].join(' ')
+ const line=(coords,c,dash='')=>'<path stroke="'+c+'" stroke-dasharray="'+dash+'" d="M'+coords.join('L')+'Z"/>'
+ const polygon=(d,c,dash='')=>[d[0],...d[1]].map(v=>line(v,c,dash)).join('')
+ const ref=polygon(a.truth,colours.truth,'5 3')
+ const photo='<image width="'+w+'" height="'+h+'" transform="matrix('+[m[0],m[3],m[1],m[4],m[2],m[5]].join(' ')+')" href="'+view.src+'" onerror="document.getElementById(\'error\').hidden=false"/>'
+ function pane(title,detail,paths='',show=false){
+   return '<figure><figcaption>'+title+'<span>'+detail+'</span></figcaption><svg role="img" aria-label="'+title+'" viewBox="'+box+'">'+photo+(by('hide').checked?'':paths+(show&&by('human').checked?ref:''))+'</svg></figure>'
+ }
+ const manual=mode==='review'
+ const seam=polygon(a.cover,colours.proposal)+(r.hasSeam?polygon(a.seam,'white','4 3'):'')
+ const alt=manual?line(n.main,colours.main)+n.other.map(c=>line(c,colours.lower)).join('')+(n.level.length?line(n.level,'#fff','5 4'):''):mode==='seam'?seam:polygon(a[mode],mode==='truth'?colours.truth:mode==='aligned'?colours.test:colours.proposal)
+ const changed=v.after.changed
+ const preview=manual&&!changed
+ const first=pane(original?'Original capture':'Vicmap aerial','')
+ const earlier=changed?pane('Earlier outline',pct(v.before.iou),polygon(a.before,colours.old),true):pane('Retained outline',pct(v.after.iou),polygon(a.after,colours.auto),true)
+ const middle=changed?pane('Connected fit',pct(v.after.iou),polygon(a.after,colours.auto),true):
+   preview?pane('Level proposal','Held',seam,true):pane('Earlier outline',pct(v.before.iou),polygon(a.before,colours.old),true)
+ const last=pane(labels[mode],manual?'Draft':mode==='truth'?'Saved':mode==='aligned'?pct(r.fit.iou):mode==='seam'?'Held':pct(v[mode].iou),alt,mode!=='truth')
+ const body=first+earlier+middle+last
+ const legend=(preview?'':key(colours.old,'Earlier'))+key(colours.auto,changed?'Trial outline':'No change')+
+   ((preview||(!manual&&mode!=='truth'&&mode!=='aligned'))?key(colours.proposal,'Unaccepted fit'):'')+
+   (manual?key(colours.main,'Photo review')+(n.other.length?key(colours.lower,'Lower cover'):''):'')+
+   (mode==='aligned'?key(colours.test,'Reference-assisted shift'):'')+
+   (mode==='truth'||by('human').checked?key(colours.truth,'Saved reference'):'')+
+   ((manual&&n.level.length)||(mode==='seam'&&r.hasSeam)?'White dashes mark a possible level change.':'')
+ const metric=(label,field,units)=>'<div>'+label+' <b>'+v.before[field].toFixed(field==='maxM'?3:2)+' → '+v.after[field].toFixed(field==='maxM'?3:2)+' '+units+'</b></div>'
+ const shift=mode==='aligned'?'This diagnostic uses the saved edit. A shift of '+Math.hypot(...r.fit.shiftM).toFixed(2)+' m leaves a worst gap of '+r.fit.maxM.toFixed(2)+' m. It earns no recovery credit.':''
+ const wording=r.text||(r.group==='accepted'?'This control checks whether the model leaves an accepted outline alone.':'No supported repair passed all checks.')
+ const more=manual?'The photo review is a rechecked AI estimate. It was excluded from training and scores.':mode==='truth'?'The saved reference stays in its original coordinates.':mode==='aligned'?shift:mode==='seam'?'A visible line can indicate a change in material or height. This proposal did not change the footprint.':'This candidate was evaluated separately and did not replace the trial outline.'
+ by('error').hidden=true
+ by('panel').innerHTML='<section><h2>'+r.n+' · '+r.name+'</h2><span class="badge">'+(v.after.maxM>.35?'Outside 35 cm':'Within 35 cm')+'</span></section><div class="grid">'+body+'</div><div class="key">'+legend+'</div><div class="bar">'+metric('Largest gap','maxM','m')+metric('Excess','extra','m²')+metric('Missing','missing','m²')+'</div><p style="margin-top:10px">'+wording+'</p><aside>'+more+'</aside>'
+ history.replaceState(null,'','#'+encodeURIComponent(r.n))
+}
+function setRow(i){pick.selectedIndex=(i+rows.length)%rows.length;draw()}
+by('prev').onclick=()=>setRow(pick.selectedIndex-1)
+by('next').onclick=()=>setRow(pick.selectedIndex+1)
+for(const x of document.querySelectorAll('select,input'))x.onchange=draw
+if(!rows.length){by('panel').textContent='No roofs in this comparison.'}
+else setRow(Math.max(0,rows.findIndex(x=>x.n===decodeURIComponent(location.hash.slice(1)))))
+</script></html>

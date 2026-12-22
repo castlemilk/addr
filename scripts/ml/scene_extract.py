@@ -1405,7 +1405,7 @@ def main():
     parser.add_argument('--prompt')
     parser.add_argument('--classes', default=','.join(PROMPTS))
     parser.add_argument('--bbox', nargs=4, type=float, metavar=('WEST', 'SOUTH', 'EAST', 'NORTH'))
-    parser.add_argument('--provider', choices=['google', 'esri'], default='google')
+    parser.add_argument('--provider', choices=['google', 'esri', 'apple'], default='google')
     parser.add_argument('--scene-id')
     parser.add_argument('--expand-context', action='store_true', help='Analyse surrounding imagery while retaining the original pixels and model proposals')
     parser.add_argument('--capture-only', action='store_true')

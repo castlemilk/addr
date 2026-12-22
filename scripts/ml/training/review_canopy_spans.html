@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Mooroolbark · Eaves under trees</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0 auto;
+      background: #f6f7f3;
+      color: #153832;
+      max-width: 1450px;
+      font:
+        15px/1.45 -apple-system,
+        BlinkMacSystemFont,
+        Arial,
+        sans-serif;
+      padding: 26px 3%;
+    }
+    header,
+    nav,
+    .line,
+    .tools,
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header,
+    nav,
+    .line {
+      justify-content: space-between;
+    }
+    header {
+      padding-bottom: 18px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(24px, 3vw, 36px);
+      letter-spacing: -1.1px;
+      line-height: 1.17;
+    }
+    h2 {
+      font-size: 23px;
+      letter-spacing: -0.6px;
+    }
+    small,
+    .dim {
+      font-size: 13px;
+      color: #49645c;
+    }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 1.6px;
+      font-weight: 750;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      color: #276653;
+    }
+    nav {
+      border-block: 1px solid #cbd9d1;
+      padding: 14px 0;
+      margin-bottom: 22px;
+    }
+    button,
+    select {
+      font: inherit;
+      border-radius: 7px;
+      background: white;
+      color: inherit;
+      border: 1px solid #a7bdb4;
+      min-height: 38px;
+      padding: 5px 11px;
+      max-width: 100%;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] {
+      background: #124b40;
+      color: white;
+    }
+    button:hover {
+      border-color: #006b54;
+    }
+    select {
+      max-width: min(100%, 350px);
+    }
+    .line {
+      margin: 0 0 12px;
+    }
+    #canvases {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    figure {
+      margin: 0;
+      overflow: hidden;
+      border-radius: 11px;
+      border: 1px solid #c5d6ce;
+      background: white;
+    }
+    figcaption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 13px;
+      font-weight: 650;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      background: #e2e6de;
+    }
+    figcaption b {
+      font-weight: 620;
+      font-feature-settings: "tnum";
+      color: #29634f;
+    }
+    figcaption small {
+      font-weight: 450;
+    }
+    .legend {
+      padding: 13px 0;
+      gap: 18px;
+      font-size: 13px;
+    }
+    .legend b:before {
+      content: "";
+      display: inline-block;
+      width: 18px;
+      height: 4px;
+      vertical-align: middle;
+      margin: 0 6px 2px 0;
+      background: var(--swatch);
+      border-bottom: 1px solid #748981;
+    }
+    .legend b {
+      font-weight: 500;
+    }
+    #desc {
+      max-width: 950px;
+      font-size: 16px;
+      margin-top: 6px;
+    }
+    .metric {
+      font-weight: 600;
+      background: #e2ede6;
+      border-radius: 16px;
+      padding: 6px 11px;
+      font-size: 13px;
+    }
+    .chip {
+      border-left: 4px solid var(--tone);
+      padding: 6px 12px;
+      background: #fff;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    #chips {
+      margin: 14px 0;
+      display: flex;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .note {
+      margin: 10px 0 12px;
+      color: #48675e;
+      font-size: 13px;
+    }
+    #error {
+      padding: 24px;
+      background: #fff1e0;
+      font-size: 16px;
+    }
+    summary {
+      cursor: pointer;
+      color: #285f52;
+      font-weight: 650;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+    }
+    td,
+    th {
+      text-align: left;
+      padding: 7px 2px;
+      border-bottom: 1px solid #d5e1d9;
+      font-size: 13px;
+    }
+    td b {
+      font-weight: 580;
+    }
+    details {
+      margin-top: 16px;
+    }
+    #footer {
+      padding-top: 9px;
+      color: #49645c;
+      font-size: 13px;
+    }
+    @media (max-width: 800px) {
+      #canvases {
+        grid-template-columns: 1fr;
+      }
+      .controls {
+        width: 100%;
+      }
+      body {
+        padding: 14px;
+      }
+      select {
+        width: 100%;
+      }
+      .tools {
+        gap: 6px;
+      }
+      nav {
+        margin-bottom: 14px;
+      }
+      .line {
+        gap: 7px;
+      }
+      .legend {
+        gap: 10px;
+      }
+    }
+  </style>
+
+  <style>
+    [hidden] {
+      display: none !important;
+    }
+    #desc {
+      max-width: 960px;
+    }
+    .note {
+      max-width: 980px;
+    }
+    #legend {
+      gap: 12px;
+    }
+    .review {
+      font-size: 14px;
+      color: #563f25;
+      background: #fff3d7;
+      padding: 3px 7px;
+      border-radius: 4px;
+    }
+    .sub {
+      padding: 10px 12px;
+      min-height: 40px;
+      font-size: 13px;
+      color: #456059;
+      border-top: 1px solid #dce6e2;
+    }
+    label {
+      display: grid;
+      gap: 3px;
+      font-size: 12px;
+      font-weight: 650;
+    }
+    select {
+      font-size: 14px;
+      font-weight: 460;
+    }
+    #summary {
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    #summary div {
+      background: white;
+      border: 1px solid #d5e1d9;
+      padding: 12px 14px;
+      border-radius: 8px;
+      flex: 1;
+      min-width: 235px;
+    }
+    #summary b {
+      font-size: 19px;
+      display: block;
+      letter-spacing: -0.3px;
+    }
+    #summary span {
+      font-size: 13px;
+      color: #49645c;
+    }
+    #tools {
+      margin-bottom: 14px;
+    }
+    #tools button {
+      font-size: 14px;
+    }
+    .badge {
+      color: #916131;
+      font-size: 14px;
+    }
+    #data {
+      font-weight: 600;
+    }
+    svg path {
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+      fill: none;
+    }
+    figure {
+      min-width: 0;
+    }
+    #error {
+      margin-bottom: 8px;
+    }
+    details {
+      padding: 10px 0;
+    }
+    a {
+      color: #176454;
+    }
+    @media (max-width: 800px) {
+      #summary {
+        gap: 6px;
+        margin: 8px 0 12px;
+      }
+      #summary div {
+        padding: 7px 10px;
+      }
+      #summary b {
+        font-size: 16px;
+        display: inline;
+        margin-right: 8px;
+      }
+      label {
+        width: 100%;
+      }
+      nav {
+        align-items: flex-start;
+      }
+      #controls {
+        width: 100%;
+      }
+      #select {
+        max-width: 100%;
+      }
+      .legend {
+        gap: 6px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <div class="eyebrow">Mooroolbark &nbsp; / &nbsp; Vicmap</div>
+      <h1>Where the eave disappears</h1>
+    </div>
+    <span class="review">Offline review · No live changes</span>
+  </header>
+  <section class="tools" id="summary">
+    <div>
+      <b>24 of 24 still miss</b
+      ><span>Multiple regions · 91.47% mean overlap</span>
+    </div>
+    <div>
+      <b>42 of 56 still miss</b><span>Human edits · 92.01% mean overlap</span>
+    </div>
+    <div>
+      <b>134 of 134 unchanged</b><span>Controls · No new false additions</span>
+    </div>
+  </section>
+  <nav>
+    <div class="tools" id="controls">
+      <label
+        >Group<select id="batch">
+          <option value="focus">Five requested roofs</option>
+          <option value="multiple">24 with multiple regions</option>
+          <option value="rejected">8 rejected changes</option>
+          <option value="edited">56 human edits</option>
+          <option value="accepted">134 controls</option>
+          <option value="extra">14 additional roofs</option>
+          <option value="checks">Simulations and recess checks</option>
+        </select></label
+      >
+      <label>Roof<select id="select"></select></label>
+    </div>
+    <div class="tools">
+      <button id="prev" aria-label="Previous case">←</button
+      ><span id="count"></span
+      ><button id="next" aria-label="Next case">→</button>
+    </div>
+  </nav>
+  <section class="tools" id="tools">
+    <button id="manual">Review draft</button
+    ><button id="model">Model comparison</button
+    ><button id="attempt">Rejected change</button
+    ><button id="withheld">Top proposal</button
+    ><button id="bare">Hide outlines</button
+    ><button id="wide">Wider view</button
+    ><button id="older">Earlier photo</button
+    ><button id="unshift">Map position</button>
+  </section>
+  <main>
+    <div class="line">
+      <h2 id="title"></h2>
+      <span id="status" class="metric"></span>
+    </div>
+    <div id="error" role="alert" hidden>
+      The local aerial could not be loaded. Restore the archived chip and reload
+      this page.
+    </div>
+    <div id="canvases" aria-live="polite">Loading the original aerial…</div>
+    <div id="legend" class="legend"></div>
+    <p id="desc"></p>
+    <p id="check" class="note"></p>
+    <div id="chips"></div>
+    <p id="footer"></p>
+  </main>
+  <details>
+    <summary>What the figures measure</summary>
+    <p class="note">
+      The starting point is the preceding offline trial with item 217 already
+      repaired. The active version missed 43 of 56. A miss means a maximum
+      boundary gap above 35 cm. A false addition means less than 65% of the
+      added area is inside the reference, excluding changes of 0.01 m² or less.
+      The overlap is intersection divided by union. Accepted controls check
+      preservation only. The 24 are part of the 56 edits. These local cases have
+      been seen before.
+    </p>
+    <p class="note">
+      Photo registration moves every map outline by the same amount for display.
+      Scores use the original coordinates. A reference shift test uses the saved
+      edit to estimate how much alignment could explain. It never affects the
+      predictions. Drafts were drawn on the photo with prior knowledge of the
+      edits. They are excluded from training and scoring. Older images are for
+      visual context only and may stop inside the crop. Blank areas are outside
+      the capture.
+    </p>
+    <p class="note">
+      In the separate checks, the reference is an AI trace. Simulations remove
+      corner geometry and withhold local image features. The photo here is
+      always the original. Repeats on the same roof are not new properties.
+    </p>
+    <a href="local.csv">190 local scores</a> &nbsp;
+    <a href="readings.json">Five review drafts</a> &nbsp;
+    <a href="results.json">All comparisons</a>
+  </details>
+  <script>
+    const { groups, items } = __CASES__;
+    const $ = (id) => document.getElementById(id),
+      esc = (t) =>
+        String(t)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll('"', "&quot;");
+    let view = "manual",
+      bare = false,
+      wide = false,
+      older = false,
+      unshift = false,
+      epoch = 0;
+    const col = {
+      previous: "#ff895e",
+      final: "#38f6d0",
+      combined: "#ff6c60",
+      routed: "#ff6c60",
+      truth: "#ffe974",
+      draft: "#36ffe0",
+      withheld: "#8ccfff",
+      hidden: "#ffbc50",
+      step: "#dfc2ff",
+    };
+    function option(s, v, t) {
+      s.add(new Option(t, v));
+    }
+    const shortNames = {
+      230: "Two short returns",
+      231: "Upper wing",
+      227: "White roof and panels",
+      233: "Right wing",
+      213: "Tan wing",
+      76: "Courtyard control",
+      247: "16 Greenville Street",
+    };
+    function nameFor(k) {
+      let t = items[k];
+      return shortNames[k]
+        ? k + " · " + shortNames[k]
+        : k.includes("/")
+          ? k
+          : t.name.includes("mooroolbark-") ||
+              t.name.includes("lot-") ||
+              t.name.includes("win-")
+            ? k + " · Local roof"
+            : t.name;
+    }
+    function fill(k) {
+      let s = $("select");
+      s.replaceChildren();
+      for (let key of groups[$("batch").value]) option(s, key, nameFor(key));
+      if (k && [...s.options].some((o) => o.value === k)) s.value = k;
+      choose();
+    }
+    function choose() {
+      const k = $("select").value,
+        r = items[k];
+      view =
+        r.draft && $("batch").value === "focus"
+          ? "manual"
+          : $("batch").value === "rejected"
+            ? "attempt"
+            : "model";
+      bare = false;
+      older = false;
+      unshift = false;
+      history.replaceState(null, "", "#" + $("batch").value + ":" + k);
+      draw();
+    }
+    function step(by) {
+      let s = $("select");
+      s.selectedIndex = (s.selectedIndex + by + s.length) % s.length;
+      choose();
+    }
+    function visible(id, on) {
+      $(id).hidden = !on;
+    }
+    function pressed(id, v) {
+      $(id).setAttribute("aria-pressed", String(v));
+    }
+    function path(pts, color, dash = "", width = 2.15) {
+      const d = "M" + pts.map((pt) => pt.join(",")).join(" L");
+      let stroke = dash ? ' stroke-dasharray="' + dash + '"' : "";
+      return (
+        '<path d="' +
+        d +
+        '" stroke="#0b252d" opacity=".64" stroke-width="' +
+        (width + 1.65) +
+        '"' +
+        stroke +
+        '/><path d="' +
+        d +
+        '" stroke="' +
+        color +
+        '" stroke-width="' +
+        width +
+        '"' +
+        stroke +
+        "/>"
+      );
+    }
+    const percent = (x) => (100 * x).toFixed(2) + "%",
+      metres = (x) => x.toFixed(2) + " m";
+    const legend = (kind, label) =>
+      '<b style="--swatch:' + col[kind] + '">' + esc(label) + "</b>";
+    function photo(src) {
+      return new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = res;
+        im.onerror = rej;
+        im.src = src;
+      });
+    }
+    async function draw() {
+      const n = ++epoch,
+        k = $("select").value,
+        r = items[k],
+        d = r.draft,
+        j = r.metrics.final,
+        m = r.metrics.previous;
+      const edit = r.group === "edited",
+        accepted = r.group === "accepted",
+        trial = edit || accepted,
+        synthetic = !trial && !k.endsWith("/raw");
+      const attempt = r.attempts[0] || "combined";
+      document.body.dataset.ready = "";
+      $("canvases").textContent = "Loading the original aerial…";
+      visible("error", false);
+      $("count").textContent =
+        $("select").selectedIndex + 1 + " / " + $("select").length;
+      $("title").textContent =
+        view === "manual" ? k + " · " + d.title : nameFor(k);
+      $("status").textContent =
+        view === "manual"
+          ? "Review draft · " + d.confidence + " confidence"
+          : view === "attempt"
+            ? "Rejected · false addition"
+            : view === "withheld"
+              ? "Proposal only"
+              : synthetic
+                ? "Controlled test"
+                : accepted
+                  ? "Preservation control"
+                  : j.maxM > 0.35
+                    ? "Still outside 35 cm"
+                    : "Within 35 cm";
+      for (const id of ["manual", "attempt", "model", "withheld"])
+        pressed(id, view === id);
+      visible("manual", !!d);
+      visible("attempt", !!r.attempts.length);
+      visible(
+        "withheld",
+        !!r.drawings.withheld && r.metrics.final.iou === r.metrics.previous.iou,
+      );
+      visible("older", !!r.older);
+      visible("unshift", !!r.shift.some(Boolean) && !older);
+      for (const [id, v] of Object.entries({ wide, bare, older, unshift }))
+        pressed(id, v);
+      $("bare").textContent = bare ? "Show outlines" : "Hide outlines";
+      let [dx, dy] = !unshift ? r.shift.map((a) => a / r.g) : [0, 0];
+      const offset = (a) => a.map(([x, y]) => [x + dx, y + dy]);
+      const points = [
+        "previous",
+        "truth",
+        "final",
+        ...(view === "withheld"
+          ? ["withheld"]
+          : view === "attempt"
+            ? [attempt]
+            : []),
+      ].flatMap((s) => offset(r.drawings[s][0]));
+      if (d) points.push(...d.outline);
+      let xs = points.map((a) => a[0]),
+        ys = points.map((a) => a[1]),
+        x = Math.min(...xs),
+        y = Math.min(...ys),
+        w = Math.max(...xs) - x,
+        h = Math.max(...ys) - y;
+      let size = Math.max(w, h, 40) * (wide ? 2.12 : 1.26);
+      const box = [x + (w - size) / 2, y + (h - size) / 2, size, size].join(
+        " ",
+      );
+      let im =
+        '<image href="' +
+        esc(r.source) +
+        '" width="' +
+        r.dims[0] +
+        '" height="' +
+        r.dims[1] +
+        '"/>';
+      let other;
+      if (older) {
+        const [src, [[s, , a], [, t, b]], [u, v]] = r.older;
+        other =
+          '<image href="' +
+          esc(src) +
+          '" transform="matrix(' +
+          [s, 0, 0, t, a, b].join(" ") +
+          ')" width="' +
+          u +
+          '" height="' +
+          v +
+          '"/>';
+      }
+      function layers(id) {
+        if (bare || id === "photo") return "";
+        if (id === "draft") {
+          let s = d.steps.map((a) => path(a, col.step, "5 5", 1.5)).join("");
+          return (
+            s +
+            d.outline
+              .map((pt, i) => {
+                let hide = d.hidden.includes(i);
+                return path(
+                  [pt, d.outline[(i + 1) % d.outline.length]],
+                  hide ? col.hidden : col.draft,
+                  hide ? "7 5" : "",
+                );
+              })
+              .join("")
+          );
+        }
+        let [outside, holes] = r.drawings[id];
+        let under =
+          id === attempt || id === "withheld"
+            ? path(offset(r.drawings.previous[0]), "#fff", "5 5", 1.5)
+            : "";
+        return (
+          under +
+          [outside, ...(holes || [])]
+            .map((a) => path(offset(a), col[id]))
+            .join("")
+        );
+      }
+      function card(id, label, v, caption) {
+        return (
+          "<figure><figcaption>" +
+          label +
+          "<b>" +
+          v +
+          '</b></figcaption><svg viewBox="' +
+          box +
+          '" role="img" aria-label="' +
+          esc(label) +
+          '">' +
+          (id === "photo" && older ? other : im) +
+          layers(id) +
+          "</svg><div class=sub>" +
+          caption +
+          "</div></figure>"
+        );
+      }
+      let cols = [],
+        keyLegend = "";
+      if (view === "manual") {
+        cols = [
+          card(
+            "photo",
+            older ? "Earlier photo" : "Native aerial",
+            older ? "Review" : "Vicmap",
+            older
+              ? "Earlier capture · visible area only"
+              : "Unmarked pixels · current review frame",
+          ),
+          card(
+            "draft",
+            "Review draft",
+            "Unscored",
+            "Dashed gold shows the inferred eave.",
+          ),
+          card("truth", "Human edit", "Reference", "Saved outline · unchanged"),
+        ];
+        keyLegend =
+          legend("draft", "Visible eave") +
+          legend("hidden", "Inferred through cover") +
+          legend("step", "Possible level change") +
+          legend("truth", "Human edit");
+        $("desc").textContent = d.note;
+        $("check").textContent = d.check;
+      } else {
+        const id =
+            view === "attempt"
+              ? attempt
+              : view === "withheld"
+                ? "withheld"
+                : "final",
+          b = r.metrics[id];
+        cols = [
+          card(
+            "previous",
+            "Earlier outline",
+            percent(m.iou),
+            "Largest gap " + metres(m.maxM),
+          ),
+          card(
+            id,
+            view === "attempt"
+              ? "Rejected trial"
+              : view === "withheld"
+                ? "Leading proposal"
+                : "Final model",
+            b ? percent(b.iou) : "Unscored",
+            b
+              ? "Largest gap " + metres(b.maxM)
+              : "Withheld from the model output",
+          ),
+          card(
+            "truth",
+            edit ? "Human edit" : accepted ? "Accepted outline" : "Agent trace",
+            "Reference",
+            trial ? "Saved geometry · unchanged" : "Independent of training",
+          ),
+        ];
+        if (older)
+          cols[0] = card(
+            "photo",
+            "Earlier photo",
+            "Review",
+            "Earlier capture · visible area only",
+          );
+        keyLegend =
+          legend("previous", "Earlier") +
+          legend(id, id === "final" ? "Final model" : "Proposal") +
+          legend("truth", "Reference");
+        $("desc").textContent =
+          view === "attempt"
+            ? "This discarded trial added " +
+              b.outsideM2.toFixed(2) +
+              " m² outside the reference. The final model kept the earlier outline."
+            : view === "withheld"
+              ? "This is the best remaining option under the tree. It did not clear the threshold chosen on separate roofs."
+              : synthetic
+                ? "Each trial keeps the original image. A clipped corner or a hidden return tests the model’s response."
+                : d
+                  ? d.note
+                  : k === "76"
+                    ? "The tree is inside a courtyard. The wings on either side should stay separate."
+                    : k === "247"
+                      ? "Five different repairs could pass the outline check. All five fell below the validation threshold."
+                      : j.iou === m.iou
+                        ? "The final outline stayed unchanged."
+                        : "The final model extended the lower eave. The upper edge and the missing left section still need work.";
+        $("check").textContent =
+          "Proposals " +
+          r.all +
+          " · With canopy evidence " +
+          r.obstructed +
+          " · Exterior candidates " +
+          r.eligible +
+          " · " +
+          r.reason;
+      }
+      $("legend").innerHTML = bare
+        ? "Outlines hidden · original imagery"
+        : keyLegend;
+      $("chips").innerHTML = [
+        "Model overlap " + percent(m.iou) + " → " + percent(j.iou),
+        "Missing " + j.missing.toFixed(2) + " m²",
+        "Excess " + j.extra.toFixed(2) + " m²",
+        "Largest gap " + metres(j.maxM),
+      ]
+        .map(
+          (t) => '<div class=chip style="--tone:#669585">' + esc(t) + "</div>",
+        )
+        .join("");
+      $("footer").textContent =
+        (view === "manual"
+          ? "The figures measure the automated outline only. "
+          : "") +
+        (dx || dy
+          ? "Display alignment " + metres(Math.hypot(dx, dy) * r.g) + ". "
+          : "Map position. ") +
+        (r.probe && r.probe.iou - m.iou > 0.001
+          ? "Moving the outline to fit the edit could reach " +
+            percent(r.probe.iou) +
+            " with a " +
+            metres(r.probe.gap) +
+            " gap. Diagnostic only."
+          : "");
+      try {
+        await Promise.all([
+          photo(r.source),
+          ...(older ? [photo(r.older[0])] : []),
+        ]);
+      } catch (e) {
+        if (n === epoch) {
+          visible("error", true);
+          $("canvases").replaceChildren();
+          document.body.dataset.ready = "error";
+        }
+        return;
+      }
+      if (n !== epoch) return;
+      $("canvases").innerHTML = cols.join("");
+      await new Promise((a) =>
+        requestAnimationFrame(() => requestAnimationFrame(a)),
+      );
+      if (n === epoch) document.body.dataset.ready = k;
+    }
+    $("batch").onchange = () => fill();
+    $("select").onchange = choose;
+    $("prev").onclick = () => step(-1);
+    $("next").onclick = () => step(1);
+    for (let v of ["manual", "model", "attempt", "withheld"])
+      $(v).onclick = () => {
+        view = v;
+        bare = false;
+        older = false;
+        draw();
+      };
+    $("bare").onclick = () => {
+      bare = !bare;
+      draw();
+    };
+    $("wide").onclick = () => {
+      wide = !wide;
+      draw();
+    };
+    $("unshift").onclick = () => {
+      unshift = !unshift;
+      draw();
+    };
+    $("older").onclick = () => {
+      older = !older;
+      draw();
+    };
+    let [group, item] = location.hash.slice(1).split(":");
+    if (Object.hasOwn(groups, group)) $("batch").value = group;
+    fill(item);
+  </script>
+</html>

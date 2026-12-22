@@ -206,6 +206,7 @@ class GenerationCoordinator:
             "y": y,
             "size": size,
             "metersPerWidth": round(window.tile_span_meters, 1),
+            "marginFraction": window.margin_px / window.out_px,
             "values": values,
         }
 
@@ -449,7 +450,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--prefetch", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--prefetch-workers", default=2, type=int)
     parser.add_argument("--persist-mbtiles", default=None, type=Path)
-    parser.add_argument("--provider", default="google", choices=["google", "google-hybrid", "esri"])
+    parser.add_argument("--provider", default="google", choices=["google", "google-hybrid", "esri", "apple"])
     parser.add_argument("--imagery-dir", default="data/imagery", type=Path)
     parser.add_argument("--imagery-offset", default=1, type=int)
     parser.add_argument("--out-px", default=512, type=int)

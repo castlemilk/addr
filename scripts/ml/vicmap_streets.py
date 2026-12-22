@@ -24,19 +24,66 @@ SOURCES = {
 CREDIT = "Vicmap Transport and Vicmap Property © State of Victoria, Department of Transport and Planning, CC BY 4.0"
 
 
-def query(layer: str, bounds=BOUNDS):
+def query(layer: str, bounds=BOUNDS, *, epsg=4326):
     west, south, east, north = bounds
     return "https://opendata.maps.vic.gov.au/geoserver/wfs?" + urlencode(
         {
             "service": "WFS",
             "request": "GetFeature",
             "version": "2.0.0",
-            "srsName": "EPSG:4326",
+            "srsName": f"EPSG:{epsg}",
             "outputFormat": "application/json",
             "typeNames": "open-data-platform:" + layer,
             "bbox": f"{south},{west},{north},{east},urn:ogc:def:crs:EPSG::4326",
         }
     )
+
+
+def feature_pages(layer, directory, download, bounds, page=4000, *, epsg=4326):
+    """GeoServer caps results at 5,000. Reject missing, repeated or reordered pages."""
+    rows, manifest = [], []
+    total = None
+    previous = -1
+    while total is None or len(rows) < total:
+        offset = len(rows)
+        url = query(layer, bounds, epsg=epsg) + f"&count={page}&startIndex={offset}&sortBy=ufi"
+        path = directory / f"{layer}-{offset}.json"
+        if download:
+            response = requests.get(url, timeout=120)
+            response.raise_for_status()
+            path.write_bytes(response.content)
+        raw = path.read_bytes()
+        payload = json.loads(raw)
+        features = payload.get("features", [])
+        count = payload.get("numberMatched")
+        if (
+            payload.get("type") != "FeatureCollection"
+            or payload.get("crs", {}).get("properties", {}).get("name")
+            != f"urn:ogc:def:crs:EPSG::{epsg}"
+            or not isinstance(count, int)
+            or not 0 < count <= 100_000
+            or (total is not None and count != total)
+            or not payload.get("timeStamp")
+            or len(features) != payload.get("numberReturned")
+            or len(features) != min(page, count - offset)
+        ):
+            raise ValueError(f"Incomplete Vicmap response for {layer} at {offset}")
+        total = count
+        for f in features:
+            current = f["properties"]["ufi"]
+            if current <= previous:
+                raise ValueError(f"Invalid or repeated {layer} feature {f.get('id')}")
+            previous = current
+        rows.extend(features)
+        manifest.append(
+            {
+                "url": url,
+                "count": len(features),
+                "fetched": payload["timeStamp"],
+                "sha256": hashlib.sha256(raw).hexdigest(),
+            }
+        )
+    return rows, manifest
 
 
 def check(layer, raw):

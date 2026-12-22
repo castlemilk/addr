@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roof alignment · Photo review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#153831;background:#f3f5f1;font:15px/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1430px;padding:22px;margin:auto}header,nav,.line,footer,.tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:-.8px}h2{font-size:21px;letter-spacing:-.45px}h2,h1{margin-right:auto}a{color:#116053}header a,footer{font-size:14px}
+nav{margin:16px 0 12px}button,input,select{font:inherit;color:inherit}button,input[type=search],select{border:1px solid #c3d0c9;background:white;border-radius:7px;padding:7px 10px;max-width:100%}
+button,select,label{cursor:pointer}button:hover{background:#e1efe7}input{accent-color:#19674f}input[type=search]{width:160px}label{white-space:nowrap;font-size:14px}
+#count{min-width:76px;text-align:center;font-size:14px}#view{margin-left:auto}article,.box{background:white;border:1px solid #cbd7ce;border-radius:12px;padding:16px}
+.tag{display:inline-block;font-size:13px;padding:6px 10px;font-weight:650;border-radius:7px;color:#23594d;background:#e8f3ee}.amber{background:#fff0da;color:#7e430d}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+figure{background:#f6f8f5;border:1px solid #d7dfd9;margin:0;border-radius:9px;overflow:hidden}figcaption{padding:10px 12px;font-size:15px;font-weight:650;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+figcaption span{color:#3d675d;font-size:14px}.foot{padding:9px 12px;font-size:14px;color:#43645d}svg{display:block;width:100%;background:#ebefea}
+polygon,line{fill:none;stroke-width:1.8;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.explain{display:grid;grid-template-columns:1fr 1fr;gap:26px;font-size:15px}.explain b{display:block;margin-bottom:4px}
+.tools{margin:14px 0;gap:18px}.box{margin-top:16px}.muted,footer,.note{font-size:14px;color:#506861}.muted{margin-right:auto}footer{gap:15px;margin-top:14px}.note{margin-top:6px}
+#failure,#empty{padding:24px;background:#fff7e5;border-radius:10px}#empty button{margin:12px 4px 0}.hidden,[hidden]{display:none!important}
+@media(max-width:950px){.grid{grid-template-columns:1fr 1fr}.grid figure:first-child{grid-column:span 2}#view{margin:0}}
+@media(max-width:620px){main{padding:9px}.grid,.explain{grid-template-columns:1fr;gap:10px}.grid figure:first-child{grid-column:auto}article,.box{padding:11px}h1{font-size:23px}.tools{gap:10px}h2{font-size:19px}.line{gap:6px}}
+</style>
+<main>
+<header><h1>Roof alignment review</h1><a href="../cover-spans/index.html">Garage and patio trial</a><a href="queue.csv">Download checks</a></header>
+<nav>
+<select id="filter" aria-label="Show cases">
+<option value="all">All checks</option><option value="exact">Perfect survey match with a proposed fix</option>
+<option value="offset">Whole-roof shifts</option><option value="edge_fit">Single-edge proposals</option>
+<option value="edge">Other edge warnings</option><option value="review">Uncertain evidence</option>
+<option value="supported">Supported outlines</option><option value="unavailable">Insufficient data</option>
+<option value="visual">Visual checks</option></select>
+<input id="query" type="search" placeholder="Roof ID or tile" aria-label="Search by roof ID or tile">
+<button id="prev" aria-label="Previous roof">←</button><span id="count" aria-live="polite"></span><button id="next" aria-label="Next roof">→</button>
+<select id="view" aria-label="Outline to assess">
+<option value="main">Main roof level</option>
+<option value="source">Full survey outline</option><option value="combined">Strict trial</option>
+<option value="before">Previous model</option><option value="gap">Garden check</option>
+<option value="review">Lower cutoff trial</option></select>
+</nav>
+<div id="empty" hidden>No matching roofs. Clear the search or change the filter.<br><button id="clear">Show all checks</button></div>
+<div id="loading" role="status">Loading the aerial…</div>
+<div id="failure" role="alert" hidden>The original aerial is missing or has different dimensions. Open this report inside the addr checkout with its local imagery archive. The overlay is hidden.</div>
+<article id="card" hidden>
+<div class="line"><h2 id="title"></h2><span id="kind" class="tag"></span><span id="status" class="tag amber"></span></div>
+<div class="grid" id="panels"></div>
+<div class="explain"><div id="decision"></div><div id="metric"></div></div>
+</article>
+<div class="tools" id="tools" hidden>
+<label><input id="old" type="checkbox"> Overlay original</label>
+<label><input id="edges" type="checkbox"> Highlight disputed edges</label>
+<label id="traceLabel"><input id="trace" type="checkbox"> Earlier visual trace</label>
+<label><input id="wide" type="checkbox"> Wider aerial</label>
+<span id="hold" class="muted"></span></div>
+<div class="box">
+<b>How to read this check</b>
+<p class="note">The survey score measures agreement between polygons. The photo check compares each side with colour changes along the eaves. A proposed shift requires support on opposite sides in two directions. A local fit moves just one side between two fixed returns. Trees, shadow, walls and nearby structures can still mislead it.</p>
+<p class="note" id="summary"></p><p class="note">Filters use the strict trial. Two of 13 unshifted visual traces received unnecessary suggestions. These previews never replace a saved outline, establish ownership or grant training approval. Review the smaller roof levels separately.</p>
+</div>
+<footer><span class="muted">© swisstopo · SWISSIMAGE and swissBUILDINGS3D · 12.5 cm working grid</span><a href="challenge.json">Controlled checks</a><a href="totals.json">Summary</a></footer>
+</main>
+<script>
+const cases=__CASES__;
+const el=s=>document.getElementById(s),pct=n=>(100*n).toFixed(1)+'%';
+const names={offset:'Whole-roof shift suggested',edge_fit:'Single edge needs review',edge:'Possible edge mismatch',review:'Uncertain evidence',unavailable:'Insufficient data',supported:'Image edges supported'};
+const exact=r=>r.m.combined.iou>1-1e-8;
+const matches=(r,f)=>f==='all'||(f==='visual'&&r.mark)||(f==='exact'&&exact(r)&&!!r.m.combined.fix)||r.m.combined.state===f;
+const pointList=p=>p.map(a=>a.join(',')).join(' ');
+const poly=(p,color,style='')=>'<polygon stroke="'+color+'" points="'+pointList(p)+'" '+style+'/>';
+let selected=[],i=0,token=0;
+function show(){
+ const r=selected[i],rev=++token;
+ el('failure').hidden=true;
+ el('empty').hidden=!!r; el('loading').hidden=!r;
+ el('card').hidden=el('tools').hidden=true;
+ el('prev').disabled=el('next').disabled=selected.length<2;
+ el('count').textContent=r?(i+1)+' / '+selected.length.toLocaleString('en-AU'):'0 / 0';
+ if(!r)return;
+ const v=el('view');
+ v.querySelector('[value=main]').disabled=!r.m.main;
+ if(!r.m[v.value])v.value='combined';
+ const m=r.m[v.value],main=v.value==='main';
+ history.replaceState(null,'','#'+r.key+'~'+v.value+'~'+el('filter').value);
+ el('title').textContent=r.id+' · '+r.site+' · '+r.tile;
+ el('kind').textContent=r.kind==='intact'?'Original input':'Simulated omission';
+ const comparison=r.visualCheck && JSON.stringify(m.p)===JSON.stringify(r.m.source.p) &&
+   JSON.stringify(m.fix)===JSON.stringify(r.m.source.fix) ? r.visualCheck : null;
+ const disputedMove=comparison && comparison.after.error>comparison.before.error;
+ el('status').textContent=names[m.state];
+ el('status').className=m.state==='supported'?'tag':'tag amber';
+ el('traceLabel').hidden=!r.mark?.points;
+ el('hold').textContent=r.hold?'Survey held for photo review':'No source warning from this check';
+ const [w,h]=r.dim;
+ const locations=[...m.p,...(m.fix||[]),...r.m.source.p];
+ const center=['x','y'].map((_,k)=>locations.map(a=>a[k]));
+ const mins=center.map(a=>Math.min(...a)),maxs=center.map(a=>Math.max(...a));
+ const extent=Math.min(w,h,Math.max(maxs[0]-mins[0],maxs[1]-mins[1])+40);
+ const box=mins.map((l,k)=>Math.min([w,h][k]-extent,Math.max(0,(l+maxs[k]-extent)/2))-.5).concat(extent,extent);
+ const frame=(el('wide').checked?[-.5,-.5,w,h]:box).join(' ');
+ const showMark=el('trace').checked&&r.mark?.points;
+ function panel(title,tag,layer,foot){
+  return '<figure><figcaption>'+title+'<span>'+tag+'</span></figcaption><svg role="img" aria-label="'+title+'" viewBox="'+frame+'"><image href="'+r.img+'" x="-.5" y="-.5" width="'+w+'" height="'+h+'"/>'+layer+'</svg><div class="foot">'+foot+'</div></figure>'
+ }
+ const mark=showMark?poly(r.mark.points,'#ff9afb','stroke-dasharray="4 4"'):'';
+ const mismatch=m.edges.map(([a,b])=>'<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="#ff7046" stroke-dasharray="5 4"/>').join('');
+ const previous=poly(m.p,'#ffe067');
+ const disputed=el('edges').checked||!m.fix?mismatch:'';
+ const proposal=m.fix?(el('old').checked?poly(m.p,'#ffe067','stroke-dasharray="4 4"'):'')+poly(m.fix,'#34ffdc'):poly(m.p,'#8be9dd')+mismatch;
+ const count=k=>m.total?m.supported[k]+' of '+m.total+' long sides supported':'Check unavailable';
+ const label=disputedMove?'Disputed change':m.fix?'Proposed alignment':m.state==='supported'?'Retained outline':'Review required';
+ const tag=m.state==='offset'?Math.hypot(...m.shift).toFixed(2)+' m shift':m.side?Math.abs(m.side.normalM).toFixed(2)+' m edge move':'';
+ el('panels').innerHTML=panel('Original aerial','',mark,showMark?'Pink dashes show the visual trace':'Unchanged photograph')+
+ panel(v.selectedOptions[0].textContent,'',previous+disputed+mark,count(0))+
+ panel(label,tag,proposal+mark,count(1));
+ const d=m.shift||[0,0];
+ const component=(a,x,y)=>a?Math.abs(a).toFixed(1)+' m '+(a<0?x:y):'';
+ let note=m.state==='offset'?'Move the outline '+[component(d[0],'left','right'),component(d[1],'up','down')].filter(Boolean).join(' and ')+' in this photo.':m.state==='edge_fit'?'The suggested edge moves between its two neighbouring corners. Check the eave for a second level or shadow.':m.state==='supported'?'The image supports the current position. This check does not validate the roof level.':'The photo check found '+m.why+'. The outline stays in place. Orange dashes mark edges to inspect.';
+ if(r.m.main)note+=main?' The small lower level is excluded from this preview.':' Check the main roof separately before moving a lower level.';
+ if(disputedMove)note='The proposed move increases the largest gap to the visual trace from '+comparison.before.error.toFixed(2)+' m to '+comparison.after.error.toFixed(2)+' m. Keep the original pending review.';
+ el('decision').innerHTML='<b>'+(disputedMove?'Visual check disagrees':m.fix?'Review suggestion only':'Photo assessment')+'</b>'+note;
+ let second='<b>Survey and photo evidence</b>The survey is a reference for geometry. Matching it alone cannot establish alignment with the aerial.';
+ if(m.iou!=null)second='<b>'+pct(m.iou)+' survey overlap · Original drawing</b>This score compares the recorded polygons. It is unchanged by the photo check.';
+ if(r.example&&main){
+  const [a,b]=r.example;
+  second='<b>Overlap with the earlier visual trace · '+pct(a.iou)+' → '+pct(b.iou)+'</b>The largest boundary gap falls from '+a.maxM.toFixed(2)+' m to '+b.maxM.toFixed(2)+' m. This is a visual estimate on the same aerial.';
+ }else if(r.mark)second+='<p class="note">'+r.mark.note+'</p>';
+ el('metric').innerHTML=second;
+ const check=new Image();
+ function ready(ok){
+  if(rev!==token)return;
+  el('loading').hidden=true; el('failure').hidden=ok;
+  el('card').hidden=el('tools').hidden=!ok;
+ }
+ check.onerror=()=>ready(false);
+ check.onload=()=>ready(check.naturalWidth===w && check.naturalHeight===h);
+ check.src=r.img;
+}
+function filter(key){
+ const q=el('query').value.trim().toLowerCase();
+ selected=cases.filter(r=>matches(r,el('filter').value)&&[r.id,r.tile,r.site].some(t=>t.toLowerCase().includes(q)));
+ i=Math.max(0,selected.findIndex(r=>r.key===key||r.id===key));show()
+}
+function step(n){if(selected.length){i=(i+n+selected.length)%selected.length;show()}}
+el('prev').onclick=()=>step(-1);el('next').onclick=()=>step(1);
+for(const id of ['view','wide','edges','trace','old'])el(id).onchange=show;
+el('filter').onchange=()=>{el('view').value='combined';filter()};
+el('query').oninput=()=>filter();el('clear').onclick=()=>{el('query').value='';el('filter').value='all';filter()};
+document.onkeydown=e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)};
+const [key,mode,group]=location.hash.slice(1).split('~');
+if(group&&Array.from(el('filter').options).some(o=>o.value===group))el('filter').value=group;
+el('view').value=Object.hasOwn(cases[0].m,mode)?mode:'main';
+const same=cases.filter(exact);
+el('summary').textContent=cases.length.toLocaleString('en-AU')+' drawings include '+same.length.toLocaleString('en-AU')+' exact survey matches. Within those matches, '+same.filter(r=>r.m.combined.state==='offset').length+' show a possible shift and '+same.filter(r=>r.m.combined.state==='edge_fit').length+' have a proposed single-edge adjustment.';
+filter(key);
+</script>
+</html>

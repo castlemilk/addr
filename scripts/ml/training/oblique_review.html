@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en-AU"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Garage eaves · roof review</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5ef;color:#15312e;margin:0;font-variant-numeric:tabular-nums}main{max-width:1172px;margin:auto;padding:20px 12px}h1,h2,p{margin:0}h1{font-size:30px;letter-spacing:-.8px}h2{font-size:21px;letter-spacing:-.4px}header p{color:#405752}nav,.bar,.row,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.bar,.row{justify-content:space-between}.bar{margin:18px 0 14px}nav{gap:6px}button{background:white;padding:8px 11px;font:inherit;font-size:14px;cursor:pointer;border:1px solid #b4c7c0;border-radius:7px;color:#15312e}button[aria-pressed=true]{color:white;background:#15493e;border-color:#15493e}button:hover{box-shadow:0 0 0 2px #afcfc2}article{padding:16px 17px;background:white;margin-bottom:18px;border:1px solid #c9d5ce;border-radius:13px}.row b{color:#166052;font-size:14px}.panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}.panel{border:1px solid #d4ddd7;border-radius:8px;overflow:hidden;background:#f5f8f5}.panel b{display:flex;justify-content:space-between;padding:8px 10px;font-size:14px}.panel span{color:#32584f}.view{position:relative;aspect-ratio:1;overflow:hidden;background:#e4e8e3;cursor:crosshair}.view svg{display:block;width:100%;height:100%;position:relative}.err{position:absolute;inset:20%;font-size:14px}.legend{font-size:13px;gap:18px;margin:0 0 8px;color:#364d45}.legend i{width:20px;height:3px;margin-right:6px;display:inline-block;vertical-align:middle}.survey{display:none}body.show .survey{display:inline}path{fill:none;stroke-linejoin:round;stroke-width:2.1;vector-effect:non-scaling-stroke}.survey path{stroke-dasharray:5 4;stroke-width:1.9}body.zoom svg{transform:scale(1.85);transform-origin:var(--x,50%) var(--y,60%)}.note{max-width:975px}small{font-size:13px}.stats{border-top:1px solid #e4e9e6;padding-top:9px;margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 24px;font-size:14px}footer{font-size:13px;padding:3px 0 24px}a{color:#146255}#error{color:#882c1c}#summary{margin-bottom:14px;color:#476359}label{cursor:pointer;font-size:14px;white-space:nowrap}input{accent-color:#165d4c}
+@media(max-width:760px){.panels{grid-template-columns:1fr}.bar{gap:12px}h1{font-size:25px}h2{font-size:19px}article{padding:12px}.legend{gap:12px}.view{max-height:90vw}}
+</style>
+<main>
+<header><h1>Where the garage meets the house</h1>
+<p>The model corrected two earlier outlines. All 1,575 new inputs kept the previous drawing.</p></header>
+<div class="bar"><nav aria-label="Review cases"></nav>
+<div class="legend" style="margin:0"><label><input id="reference" type="checkbox"> Show reference</label>
+<label><input id="zoom" type="checkbox"> Enlarge edges</label></div></div>
+<div id="summary"></div>
+<div id="cards" aria-live="polite">Opening the comparison…</div>
+<noscript>This comparison requires JavaScript. <a href="example.png">Open the garage comparison</a>.</noscript>
+<footer>Swiss aerials, height data and survey outlines © swisstopo. Mooroolbark imagery from the archived Vicmap crops. Lines are displayed in the original image coordinates. <a href="scores.csv">All Swiss scores</a> · <a href="fresh-audit.json">Fresh misses</a> · <a href="README.md">Method and results</a></footer>
+</main>
+<script>
+const cases=/*CASES*/[];
+const groups={changes:"Corrections",laser:"Laser proposals",drafts:"Matching drafts",false:"False additions",checks:"Protected cases"};
+const intro={changes:"Two known cases. These two earlier survey errors informed the changes. Use the new inputs to judge generalisation.",laser:"Review only. These are six matches identified by the survey after ranking. The automatic footprint is unchanged.",drafts:"These proposals match the withheld section. They still need review before attachment. Distances include the main roof and the proposal.",false:"These inputs already contained the full surveyed roof. The earlier and current automatic outlines both extend beyond it.",checks:"The earlier model and the current version agree. Local overlaps use the original human edits."};
+const $=id=>document.getElementById(id);
+const pct=n=>(100*n).toFixed(2)+'%';
+const area=n=>Math.max(0,n).toFixed(2);
+const colors=['#ff8155','#27f1cd','#ffe177'];
+const line=(ring,c,dash='')=>ring&&ring.length?'<path stroke="#173632" style="stroke-width:3.9;opacity:.53" d="M'+ring.join('L')+'Z"/><path stroke="'+c+'" d="M'+ring.join('L')+'Z" '+dash+'/>':'';
+function panel(r,k) {
+ const [w,h]=r.size;
+ const draft=r.category==='drafts' && k===1;
+ const title=['Original aerial',draft?'Held proposal':r.category==='laser'?'Automatic footprint':'Earlier model',r.category==='laser'?'Laser proposal':'Current footprint'][k];
+ const desc=k===0?(r.local?'Vicmap':'SWISSIMAGE'):draft?(r.surface?'Separate':'Draft'):pct((k===1?r.before:r.after).iou);
+ const shape=k===1?r.first:r.last, patch=k===1?r.oldPart:r.part;
+ const c=colors[k-1];
+ const overlay=k?line(shape,c)+(patch?'<path d="M'+patch[0]+'L'+patch[3]+'" stroke="#fff" style="stroke-width:1.5;stroke-dasharray:4 4"/>':'')+'<g class="survey">'+line(r.ref,colors[2])+'</g>':'';
+ return '<div class="panel"><b>'+title+'<span>'+desc+'</span></b><div class="view"><svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+r.id+' '+title+'"><image href="'+r.src+'" width="'+w+'" height="'+h+'" onerror="this.closest(\'.view\').innerHTML=\'<span class=err>Source image unavailable. Reopen this review with the aerial archive mounted.</span>\'"/>'+overlay+'</svg></div></div>';
+}
+function card(r){
+ const desc=r.category==='laser'?'Rank '+r.slot+' · '+(r.clear?'Clearance passed':'Close to neighbour'):r.category==='changes'?(r.id==='45022A07'?'Garage corrected':'Separate for review'):r.separation!=null?'Nearest mapped roof · '+r.separation.toFixed(2)+' m':'Unchanged';
+ const words=r.category==='drafts'?'Held proposal':r.category==='laser'?'Automatic footprint':'Earlier model';
+ return '<article id="'+r.id+'"><div class="row"><h2>'+r.id+' · '+r.title+'</h2><b>'+desc+'</b></div><div class="panels">'+[0,1,2].map(i=>panel(r,i)).join('')+'</div><div class="legend"><span><i style="background:#ff8155"></i>'+words+'</span><span><i style="background:#16cfaf"></i>'+(r.category==='laser'?'Laser proposal':'Current footprint')+'</span><span class="survey"><i style="border-top:3px dashed #e0ae26"></i>'+(r.local?'Human edit':'Survey')+'</span></div><p class="note">'+r.note+'</p><div class="stats"><span>Missing area &nbsp;<b>'+area(r.before.missingM2)+' → '+area(r.after.missingM2)+' m²</b></span><span>Outside reference &nbsp;<b>'+area(r.before.excessM2)+' → '+area(r.after.excessM2)+' m²</b></span><span>Overlap &nbsp;<b>'+pct(r.before.iou)+' → '+pct(r.after.iou)+'</b></span></div></article>';
+}
+const nav=document.querySelector('nav');
+for(const [k,name] of Object.entries(groups)){
+ const btn=document.createElement('button');btn.textContent=name+' · '+cases.filter(r=>r.category===k).length;
+ btn.dataset.cat=k;btn.onclick=()=>{location.hash=k;window.scrollTo(0,0)};nav.appendChild(btn);
+}
+function render(){
+ const hash=location.hash.slice(1);
+ const focus=cases.find(r=>r.id===hash);
+ const tab=focus?.category??(Object.hasOwn(groups,hash)?hash:'changes');
+ for(const btn of nav.children)btn.setAttribute('aria-pressed',String(btn.dataset.cat===tab));
+ $('summary').textContent=intro[tab];
+ const list=cases.filter(r=>r.category===tab);if(tab==='laser')list.sort((a,b)=>Number(b.clear)-Number(a.clear)||a.slot-b.slot);
+ $('cards').innerHTML=list.map(card).join('')||'No cases in this group.';
+ if(focus)$(focus.id).scrollIntoView();
+}
+$('reference').onchange=()=>document.body.classList.toggle('show',$('reference').checked);
+$('zoom').onchange=()=>document.body.classList.toggle('zoom',$('zoom').checked);
+$('cards').onpointermove=e=>{const v=e.target.closest('.view');if(!v)return;const r=v.getBoundingClientRect();const a=v.closest('article');a.style.setProperty('--x',100*(e.clientX-r.x)/r.width+'%');a.style.setProperty('--y',100*(e.clientY-r.y)/r.height+'%')};
+window.onhashchange=render;render();
+</script></html>

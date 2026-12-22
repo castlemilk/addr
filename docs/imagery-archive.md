@@ -5,6 +5,18 @@ Vicmap tiles, the Google review tiles, and the open-licence training COGs. Dated
 notes remain in `docs/open-imagery-archive-2026-10-19.md` and
 `docs/global-aerial-sources-2026-10-19.md`; this page is the stable contract.
 
+## Mooroolbark coverage verified on 4 December 2026
+
+The Vicmap and Google indexes on `gamma-systems-2` contain the same 35,960 tile coordinates across zooms 18–20. At zoom 20 both include all 14,018 tiles intersecting the saved Mooroolbark suburb boundary. All 135 residential review properties have complete parcel coverage in both archives. Their parcels and address pins touch 362 distinct zoom-20 coordinates. All 724 corresponding files matched the byte counts and SHA-256 hashes in the indexes. The address list links each pin to both source files and records the tile count for its parcel. Per-address tile coverage (local `docs/mooroolbark-residential/archived-tile-coverage.csv`)
+
+The separate imagery cache on `gamma-systems-1`, accessible through `data/imagery`, contains 1,551,659 Google image tiles across zooms 13–22, including 1,541,452 at zoom 17, plus 500 Esri images at zooms 19–20. These are file counts across the wider cache. The two stores can cover the same locations. There are also saved City of Melbourne and ACT aerial crops and 402 Christchurch source TIFFs across the 2020 and 2025 LINZ collections. Mooroolbark's map references include Vicmap address points, property polygons and the separate building and tree vector tile file. Google imagery carries the project's internal-review designation.
+
+The December terrace experiment fitted its weights on 1,853 Swiss survey buildings. Its reported 7,924 images count distinct roof crops across the full corpus. Replaying capture selection for the six signed Mooroolbark checks recovered the registered Google and Vicmap pair on 21A Sweetland Road. A second roof in the same scene accepted a finer Google crop for eave refinement. The terrace line detector used the original image on that roof and the four other single-view cases. Roof corpus and evaluation (local `docs/mooroolbark-residential/interior-terrace-rims/README.md`)
+
+The local training run used the archived Vicmap crops and human-confirmed Fieldwork outlines. On six held-out Mooroolbark roofs it removed one confirmed false valley. Marked length coverage remained at 25.5%. Local training and held-out comparison (local `docs/mooroolbark-residential/vicmap-local-lines/README.md`)
+
+The [Mooroolbark tree height study](design/tree-height-models.md) used the licensed z19 Vicmap archive for 32 m image windows. The separate open Tree Urban Point survey supplied historical heights. The local training inputs keep both sources and licences distinct.
+
 ## Inventory, 20 October 2026
 
 | Store | Contents | Tiles / assets | Size | Spatial index |
@@ -34,6 +46,10 @@ Storage root: `/Volumes/gamma-systems-2`. Live machine-readable state:
       satellite/<z>/<x>/<y>.jpg
       tiles.db            # tiles + tile_index R*Tree + archive_meta
       latest.json         # complete crawl summary
+    apple/
+      satellite/<z>/<x>/<y>.jpg
+      tiles.db            # tiles + crawls (apple_tiles.py; same layout as Google)
+      latest.json         # most recent crawl summary (live while a crawl runs)
   addr-imagery/
     open/
       <source>/<aoi>.tif  # COG per source and AOI
@@ -153,9 +169,37 @@ COG's overviews make a coarse read cheap.
 |---|---|---|
 | Vicmap `AERIAL_WM_256` | Last-Modified z18 2025-12-13, z19 2026-01-10, z20 2026-02-14; capture not published | Confirmed Vicmap Basemaps licence. Licensed imagery, not an open dataset. |
 | Google `mt1` | z18-20 2025-12-12; z21 2023-10-18 | Internal review archive only. Public tile endpoint is outside the Map Tiles API licence; not in the training corpus. |
+| Apple MapKit satellite (style 7) | Not exposed by the service (see below) | Internal review archive only. Tiles come from `sat-cdn.apple-mapkit.com` with a short-lived accessKey scraped from the public Apple Maps web client; bulk extraction is outside the MapKit terms. Not in the training corpus. |
 
 Vicmap Last-Modified is a publish time, not a flight date. Do not treat it as a capture
 date.
+
+### Apple Maps satellite archive (from 13 December 2026)
+
+`task imagery:apple-archive` (`scripts/ml/apple_tiles.py`) mirrors the Google crawler:
+paced one request at a time, resumable XYZ tree at
+`/Volumes/gamma-systems-2/addr-tiles/apple/satellite/<z>/<x>/<y>.jpg` (256 px tiles,
+style 7 at `size=1`), with sha256/bytes/ETag per tile in `tiles.db`. The first full
+Mooroolbark crawl (z18–20, the same 35,960-tile grid as Google/Vicmap) completed on
+14 December 2026: 35,960 tiles, 567 MB, 0 failures, verified 0 missing / 0 mismatches
+(`latest.json`). Zoom 21 is not archived (another ~109k tiles at the same pace); fetch
+it on demand through `ImageryFetcher(provider="apple")` instead. The accessKey and
+tile version come from `scripts/apple-session.mjs` (system Chrome via puppeteer-core)
+or the `APPLE_MAPS_ACCESS_KEY` / `APPLE_TILE_V` env vars, are refreshed on a 403, and
+are never written to the archive, manifests or logs.
+
+Currency and resolution, measured at 27 Cambridge Road on 13 December 2026: Apple
+exposes no capture date, but its capture is almost certainly *more recent* than the
+Google mosaic — a solar array on the L-shaped terracotta roof there is present in
+Apple and absent from both dated Google epochs at that point (z21 2023-10-18 and z20
+2025-12-12, epoch 367), and the new estate south of the north-east quarry is built
+out in Apple where the dated Google mosaic shows bare lots. It is not sharper at the
+same nominal zoom: edge 10–90% width
+0.24 m at z20 (Google 0.17 m), smallest resolvable bar 0.13 m at z20 and 0.097 m at z21
+(Google 0.13 m / 0.097 m). Treat Apple as a second, newer capture for review and
+cross-checking outlines, not as a resolution upgrade and not as training evidence.
+The same provider is selectable for scene capture (`provider="apple"`,
+`ImageryFetcher(provider="apple")`, max zoom 21).
 
 ### Open training COGs (13 high-resolution)
 

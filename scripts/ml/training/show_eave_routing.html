@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roof boundaries · Evidence review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:clamp(10px,2vw,26px);max-width:1310px;font:16px/1.47 system-ui;color:#163b34;background:#f6f6f1}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.04em}h2{font-size:clamp(20px,2.1vw,25px);letter-spacing:-.035em;line-height:1.25}
+header,nav,.top,.controls,footer{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header,.top{justify-content:space-between}header{margin-bottom:15px}
+.controls{margin-left:auto}nav{margin:15px 0}select,button{font:inherit;color:inherit;border:1px solid #9cb7ae;max-width:100%;background:white;border-radius:7px;padding:8px 12px;cursor:pointer}
+button:hover{background:#d5f2e6}input{accent-color:#007357}
+article{border:1px solid #c5d2cc;background:white;border-radius:14px;padding:16px}
+aside,.tag{color:#256150;font-size:14px;font-weight:600;background:#e4f2ea;padding:5px 10px;border-radius:7px}
+#views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0}
+figure{margin:0;background:#f3f6f4;border-radius:8px;border:1px solid #c5d2cc;overflow:hidden}
+figcaption{font-size:15px;font-weight:650;padding:9px 10px}svg{width:100%;display:block}
+footer{font-size:13px;gap:16px;color:#37534c;margin-top:14px}
+article p{max-width:100ch}small{color:#456359;font-size:14px}
+#fail{margin:18px 0;padding:10px;border:1px solid #bd5731;border-radius:4px}
+.line{width:21px;height:3px;display:inline-block;vertical-align:middle;margin:0 4px 3px 0}
+@media(max-width:800px){#views{grid-template-columns:1fr}select{width:100%}.controls{margin-left:0}article{padding:10px}}
+</style>
+<header><h1>Roof boundary review</h1><aside>Local comparison only</aside></header>
+<small>Each row uses one photograph. Compare the outline with both ends of the roof and the adjoining buildings.</small>
+<nav>
+<select aria-label="Roof" id="pick"></select><button id="back">Previous</button><button id="next">Next</button>
+<div class="controls"><label><input type="checkbox" id="ref"> Reference</label><label><input type="checkbox" id="wide"> Full frame</label></div>
+</nav>
+<article aria-live="polite"></article>
+<footer><span id="count"></span><span>Overlap measures area shared with the reference. The edge test allows 35 cm at the worst point.</span></footer>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id), pick=$('pick'), article=document.querySelector("article");
+const toPoints=arr=>arr.map(q=>q.join(",")).join(" ");
+for (const v of data) pick.add(new Option(v.name+" · "+v.title,v.name));
+if (data.some(v=>v.name===location.hash.slice(1))) pick.value=location.hash.slice(1);
+let seq=0;
+function show(){
+ const v=data[pick.selectedIndex], key=++seq;
+ if(!v){article.textContent="No comparison photos available.";return}
+ history.replaceState(null,"","#"+v.name);
+ $('count').textContent=(pick.selectedIndex+1)+" of "+data.length;
+ $('ref').disabled=!v.ref?.length;
+ const local=v.name.startsWith('M'), strip=v.name==="M232";
+ const ref=(strip||$('ref').checked)&&v.ref?.length;
+ const crop=$('wide').checked?[0,0,v.width,v.height]:v.crop;
+ const view=[crop[0]-.5,crop[1]-.5,crop[2],crop[3]].join(" ");
+ const header='<div class="top"><h2>'+v.name+' · '+v.title+'</h2><span class="tag">'+v.stage+'</span></div>';
+ article.innerHTML=header+"<p>Checking the original photo…</p>";
+ const im=new Image();
+ function fail(){if(seq===key)article.innerHTML=header+'<p id="fail">The original photo is unavailable or has a different size. This view needs the matching local archive. No outlines displayed.</p>'}
+ im.onerror=fail;
+ im.onload=()=>{
+ if(key!==seq)return;
+ if(im.naturalWidth!==v.width||im.naturalHeight!==v.height){fail();return}
+ const stroke=(pts,color,dash="",poly=true)=>!pts?.length?"":[["#0925239c",3.6],[color,1.8]].map(([c,n])=>'<'+(poly?"polygon":"polyline")+' points="'+toPoints(pts)+'" vector-effect="non-scaling-stroke" fill="none" stroke="'+c+'" stroke-width="'+n+'" stroke-dasharray="'+dash+'"/>').join("");
+ const panel=(name,marks)=>'<figure><figcaption>'+name+'</figcaption><svg role="img" aria-label="'+name+'" viewBox="'+view+'"><image width="'+v.width+'" height="'+v.height+'" x="-.5" y="-.5" href="'+v.src+'"/>'+marks+'</svg></figure>';
+ const source=local?"Vicmap":"SWISSIMAGE";
+ const previous=stroke(v.before,"#ff9e78");
+ const edge=v.window?stroke([[v.window,0],[v.window,v.height]],"#fff","5 5",false):"";
+ const compare=ref?stroke(v.ref,"#ffdf59","6 3"):"";
+ const right=(strip?previous:"")+stroke(v.after,"#24f2da")+stroke(v.seam,"#fff","5 5",false);
+ const legend=(color,label)=>'<span><i class="line" style="background:'+color+'"></i>'+label+'</span>';
+ article.innerHTML=header+'<div id="views">'+panel(source+" · Original","")+panel(v.left,previous+edge)+panel(v.right,right+compare)+'</div><p>'+v.note+'</p><footer>'+legend("#ff8b5f",v.left.split(" · ")[0])+legend("#00b5a7",v.right.split(" · ")[0])+(ref?legend("#e3be22",local?"Human reference":"Independent photo estimate"):"")+(v.seam?"<span>Dashed white · mapped division</span>":"")+"</footer>";
+ };
+ im.src=v.src;
+}
+function move(diff){pick.selectedIndex=(pick.selectedIndex+diff+data.length)%data.length;show()}
+$('back').onclick=()=>move(-1);$('next').onclick=()=>move(1);pick.onchange=show;$('ref').onchange=show;$('wide').onchange=show;show();
+</script></html>

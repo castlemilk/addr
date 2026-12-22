@@ -1,0 +1,135 @@
+#reader{grid-template-columns:1.15fr 1fr}#reader p{margin:4px 0 0}
+#profile svg{width:100%}
+#profile{font-variant-numeric:tabular-nums}
+nav label{margin-left:0;font-size:14px}#mode{margin-left:auto}
+.grid figure{display:flex;flex-direction:column}.foot{flex-grow:1}
+#aerialCheck{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:12px 0;padding:10px 13px;border-radius:7px;background:#fff2df;font-size:14px;color:#713b0d}
+#aerialCheck.ok{background:#e8f3ee;color:#194e43}
+a{color:#08624e}.muted{color:#586d62}
+@media(max-width:730px){#reader{grid-template-columns:1fr}#mode{margin:0}body{padding:8px}}
+</style>
+<header><h1>Garage and patio outlines</h1><span class="status">Trial on hold · Earlier model retained</span></header>
+<p id="desc">15 December 2026 · Swiss aerials and laser heights · 33 original problems, changed drawings and controls</p>
+<nav>
+<select id="filter" aria-label="Case group">
+<option value="all">Review set</option><option value="missing">23 missing proposals</option>
+<option value="wrong">10 wrong shapes</option><option value="possible">13 new matches</option>
+<option value="fresh">Fresh changes</option><option value="errors">Two fresh errors</option>
+<option value="gains">Lower cutoff recoveries</option><option value="control">Intact controls</option>
+</select>
+<button id="prev" aria-label="Previous">←</button><span id="count"></span><button id="next" aria-label="Next">→</button>
+<select id="case" aria-label="Roof"></select>
+<select id="mode" aria-label="Trial"><option value="combined">Strict trial</option><option value="gap">Garden check only</option><option value="review">Lower cutoff</option></select>
+<label><input id="ref" type="checkbox"> Overlay survey</label>
+<label><input id="top" type="checkbox"> First option</label>
+</nav>
+<article>
+<div class="row"><h2 id="id"></h2><span class="tag" id="kind"></span><span class="tag" id="status"></span></div>
+<div id="aerialCheck" aria-live="polite"></div>
+<div class="grid" id="panels"></div><div id="reader"></div><div id="profile"></div>
+</article>
+<section>
+<h2>Scores across all buildings</h2>
+<table><thead><tr><th>Drawings including drafts</th><th>Misses</th><th>False additions</th><th>Overlap</th><th>Mapped joins</th></tr></thead><tbody id="stats"></tbody></table>
+<p class="note">The 945 replay and 1,644 fresh buildings each have an intact check. We hid a surveyed lower section in 46 replay and 114 fresh footprints. The aerials stayed unchanged. Misses and mean overlap use only those omission trials. False additions include both groups of checks.</p>
+<p class="note">A recovery needs 65% precision and 65% recall of the missing area. Matching the survey does not establish garage or patio use. The two new strict errors were drafts. Automatic output alone on the fresh set stayed at 97 misses, 10 false additions and 80.65% overlap.</p>
+</section>
+<footer><span>© swisstopo · SWISSIMAGE and swissBUILDINGS3D</span><a href="scores.csv">All paired scores</a><a href="membership.json">Source building check</a><a href="results.json">Results</a></footer>
+<script>
+const data=__DATA__;
+const $=id=>document.getElementById(id), pct=x=>(x*100).toFixed(2)+'%';
+const notes={
+ DD972CD7:['Garden gap and displaced eaves','The garden check removed 60.52 m² outside the survey. The remaining outline copied the survey’s offset. Check the visible main roof separately from the uncertain lower section.'],
+ '274FF139':['Plausible lower cover · Survey excludes it','The lower tiled rectangle beside the car is raised. Only 0.54 m² of the 30.42 m² proposal overlaps this building in the full 3D source. Membership needs a human check.'],
+ '07FF9604':['Wrong side of the house','The lower section runs along the right edge. The survey includes the short returns above and below the main roof instead. This draft leaves 44.61 m² missing and adds 51.78 m² outside.'],
+ '1093F790':['Short cover behind the house','The lower cutoff finds the light panel and dark strip behind the house. The narrow return down the right side is still missing.'],
+ FE14C958:['Partial recovery beside the lawn','The lower cutoff recovers the larger section on the garden side. It stops short of the narrower return on the right.'],
+ A1888B90:['The far edge overshoots','The larger proposal crosses onto the next small strip at the bottom and leaves a separate return at upper left missing. A higher total overlap hides both errors.'],
+ A1D34843:['Missed wing at the right','The wing beside the driveway reaches beyond the main corner. The short first option stops far too early.'],
+ '5998C6E7':['Light cover next to a driveway','The white section along the right edge looks continuous. No survey match passed both the clearance and continuity checks.'],
+ '4A1D4A2B':['A supported side extension','The lower cutoff follows both returns to the edge by the car. A thin sliver and part of the lower return remain outside the draft.'],
+ 'E922FED9':['A clear rectangular return','The lower cutoff follows the dark roof left of the main building, stopping short of the bright surface below.'],
+ '0838FB58':['Partial match on a construction site','The left section passes the recovery threshold. Its upper edge still extends outside the survey.']
+};
+const filters={
+ all:r=>true,missing:r=>r.source==='missing',wrong:r=>r.source==='wrong',
+ possible:r=>['missing','wrong'].includes(r.source)&&r.matches>0,
+ fresh:r=>r.fresh&&r.views.review.action!=='keep',
+ errors:r=>r.fresh&&r.views.combined.action==='add'&&r.views.combined.false,
+ gains:r=>r.views.review.action==='add'&&r.views.review.recovered,control:r=>r.kind==='intact'
+};
+const modes={combined:'Strict trial',gap:'Garden check',review:'Lower cutoff'};
+let list=[],i=0;
+function profile(r){
+ if(!r.profile)return '';
+ const a=r.profile,lo=Math.floor(Math.min(-.1,...a.y)),hi=Math.ceil(Math.max(1,...a.y));
+ const x=v=>44+480*(v+1.1)/(a.length+2.45),y=v=>10+75*(hi-v)/(hi-lo);
+ const line=a.y.map((h,k)=>x(a.x[k])+','+y(h)).join(' ');
+ const label=(t,j,k)=>'<text x="'+j+'" y="'+k+'" font-size="12" fill="#315953">'+t+'</text>';
+ const source=r.views.combined.action==='gap'?'earlier join':r.views.combined.action==='add'?'strict draft':'lower cutoff proposal';
+ return '<svg viewBox="0 0 540 112" role="img" aria-label="Median height along the join"><rect x="'+x(0)+'" y="6" width="'+(x(a.length)-x(0))+'" height="84" fill="#d2e9df"/><path d="M42 '+y(0)+' H524" stroke="#afc5be"/><polyline fill="none" stroke="#096956" stroke-width="2.5" points="'+line+'"/>'+label(hi+' m',6,17)+label(lo+' m',6,86)+label('Wall',x(0)-13,105)+label(a.length.toFixed(2)+' m',x(a.length)-21,105)+'</svg>'+
+ '<div><b>Laser heights across the '+source+'</b><p>'+a.gap+' of 17 profiles show a low gap followed by a rise. '+(a.gap>=10?'The surface drops to near ground level for about five metres before the second roof.':'A raised surface can still belong to a different building.')+'</p><p class="note">Median height relative to the far side. The shaded band spans the proposed depth.</p></div>';
+}
+function draw(){
+ const r=list[i],mode=$('mode').value,v=r.views[mode];
+ const fit=v.photoCheck;
+ const statesFor=check=>({supported:'Strong edge evidence',offset:'Possible shift of '+Math.hypot(...(check.shift||[0,0])).toFixed(2)+' m',edge:'Possible edge mismatch',edge_fit:'One disputed edge',review:'Uncertain alignment',unavailable:'Insufficient image evidence'})[check.status];
+ const notice=$('aerialCheck');
+ notice.className=fit.status==='supported'&&!r.hold?'ok':'';
+ notice.innerHTML='<div><b>Photo check · '+statesFor(fit)+'</b> &nbsp; Percentages measure survey overlap only.'+(r.hold?' The reference needs review.':'')+'</div><a href="../photo-alignment/index.html#'+r.key+'~'+mode+'">Inspect eaves and proposed fixes →</a>';
+ $('case').value=i;$('count').textContent=(i+1)+' / '+list.length;
+ history.replaceState(null,'','#'+r.key+'~'+mode+'~'+$('filter').value);
+ $('id').textContent=r.uid+' · '+(r.fresh?'Fresh':'Replay')+' · '+r.tile;
+ $('kind').textContent=r.kind==='intact'?'Intact control':'Hidden lower roof';
+ $('status').textContent=v.action==='gap'?'Garden crossing withheld':v.false?'False addition':v.recovered?'Section recovered':r.kind==='level'?'Missed':'Unchanged';
+ $('status').className=v.false||(!v.recovered&&r.kind==='level')?'status':'tag';
+ const polygon=(pts,color,attrs='')=>'<polygon points="'+pts.map(p=>p.join(',')).join(' ')+'" stroke="'+color+'" '+attrs+'/>';
+ const panel=(key,title,c)=>{
+  const s=r.views[key],original=key==='aerial',ref=key==='survey';
+  let layer='',foot='Unchanged aerial · 12.5 cm grid';
+  if(ref){layer=polygon(r.survey,c);foot='Surveyed footprint · Use unknown<br>'+(r.hold?'Photo check required':'Edge evidence present')}
+  if(s){
+   if(s.part)layer+=polygon(s.part,c,'style="fill:'+c+';fill-opacity:.11;stroke-dasharray:4 4"');
+   layer+=polygon(s.outline,c);
+   if($('ref').checked)layer+=polygon(r.survey,'#ffe466','stroke-dasharray="5 4"');
+   foot='Missing '+s.miss.toFixed(2)+' m² · Excess '+s.extra.toFixed(2)+' m²<br>'+statesFor(s.photoCheck);
+  }
+  if(original&&$('top').checked){
+   if(r.top){layer=polygon(r.top,'#fd91eb','stroke-dasharray="5 3"');foot='Dashed option · Before the final checks'}
+   else foot='No eligible option';
+  }
+  return '<figure><figcaption>'+title+'<span>'+(s?pct(s.iou):'')+'</span></figcaption><svg viewBox="-0.5 -0.5 '+r.size.join(' ')+'" role="img" aria-label="'+title+' '+r.uid+'"><image x="-0.5" y="-0.5" href="data:image/png;base64,'+r.photo+'" width="'+r.size[0]+'" height="'+r.size[1]+'"/>'+layer+'</svg><div class="foot">'+foot+'</div></figure>'
+ };
+ $('panels').innerHTML=panel('aerial',$('top').checked?'First eligible option':'Aerial')+panel('before','Previous model','#ff9264')+panel(mode,modes[mode],'#31ffe2')+panel('survey','Survey','#ffe465');
+ const note=notes[r.uid]||['Check the outer corners',r.kind==='intact'?'This footprint started complete. Any extension needs separate evidence.':'Check how far the section runs along the wall and where each end meets the outer edge.'];
+ let outcome=v.action==='gap'?'The garden check sends the earlier extension to review.':v.action==='add'?'The model drew an unconfirmed draft.':mode==='gap'?'The garden check left the earlier drawing unchanged.':'The trial kept the earlier drawing.';
+ if(v.action==='keep'&&r.views.review.action==='add')outcome+=' Select Lower cutoff to inspect the proposed change.';
+ const description=r.kind==='intact'?'The survey did not require an addition.':r.matches+' of '+r.count+' options met the area thresholds.'+(r.rank?' The best eligible match ranked '+r.rank+'.':'');
+ $('reader').innerHTML='<div><b>'+note[0]+'</b>'+note[1]+'</div><div><b>'+modes[mode]+'</b>'+outcome+' '+description+'</div>';
+ $('profile').innerHTML=profile(r);
+}
+function fill(key){
+ list=data.cases.filter(filters[$('filter').value]);
+ $('case').innerHTML=list.map((r,n)=>'<option value="'+n+'">'+r.uid+' · '+(r.fresh?'Fresh':'Replay')+'</option>').join('');
+ i=Math.max(0,list.findIndex(r=>r.key===key||r.uid===key));draw()
+}
+$('filter').onchange=()=>{$('mode').value=['gains','fresh'].includes($('filter').value)?'review':'combined';fill()};
+$('case').onchange=e=>{i=+e.target.value;draw()};
+for(const k of ['mode','ref','top'])$(k).onchange=draw;
+function step(x){i=(i+x+list.length)%list.length;draw()}
+$('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1);
+document.onkeydown=e=>{if(e.target.tagName!=='SELECT'&&['ArrowLeft','ArrowRight'].includes(e.key))step(e.key==='ArrowRight'?1:-1)};
+let rows='';
+for(const group of ['coverSpans','coverContact']){
+ const m=data.groups[group];
+ for(const k of ['before','gap','combined','review']){
+  const s=m[k];rows+='<tr><td>'+(group==='coverSpans'?'Fresh':'Replay')+' · '+(modes[k]||'Previous model')+'</td><td>'+s.misses+' / '+m.omissions+'</td><td>'+s.false+'</td><td>'+pct(s.iou)+'</td><td>'+s.joins+'</td></tr>';
+ }
+}
+$('stats').innerHTML=rows;
+const [key,mode,filter]=location.hash.slice(1).split('~');
+if(Object.hasOwn(modes,mode))$('mode').value=mode;
+if(Object.hasOwn(filters,filter))$('filter').value=filter;
+fill(key);
+</script>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lower roof sections · Wall and shadow review</title>
+<style>
+:root{color:#183434;background:#f6f6f0;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body{margin:0 auto;padding:22px 14px;max-width:1270px}h1,h2,p{margin:0}h1{font-size:34px;letter-spacing:-1px}h2{font-size:21px;letter-spacing:-.4px}p{max-width:89ch;margin-top:6px}
+nav,header,footer,.label,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px}nav{padding:16px 0}button,select,a{font:inherit;color:inherit}button,select{border:1px solid #bac9c6;border-radius:7px;background:white;padding:6px 12px;cursor:pointer}button[aria-pressed=true]{background:#0c5252;color:white}nav a{margin-left:auto}
+article{padding:16px;border:1px solid #ccd9d1;background:white;border-radius:13px;margin:0 0 20px;scroll-margin-top:10px}article[hidden]{display:none}header,footer,.label{justify-content:space-between}.tag{font-size:13px;color:#155644;background:#e4f1e8;border-radius:14px;padding:4px 10px;font-weight:650}.bad{color:#953420;background:#ffede6}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}section{overflow:hidden;border:1px solid #d4ddd5;border-radius:8px;background:#f6f8f4}.label{padding:8px 11px;font-size:14px;font-weight:650}.map{position:relative;aspect-ratio:1;overflow:hidden;background:#e5e8df}
+svg{width:100%;height:100%;display:block}polygon{fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke:var(--line);stroke-width:2}polygon.halo{stroke:#0d1428;stroke-width:3.6;opacity:.9}.ref polygon{stroke-dasharray:6 5}.ref,.bare .shape{display:none}.survey .ref{display:inline}.legend{gap:18px;font-size:13px}.legend span:before{content:"";display:inline-block;width:20px;height:3px;background:var(--line);box-shadow:0 0 0 1px #26343544;vertical-align:middle;margin-right:6px}.foot{font-size:13px;color:#405c59}.note{font-size:15px;max-width:none}.missing{position:absolute;inset:35% 12%}.missing[hidden]{display:none}.measures{font-size:14px;margin:7px 0;display:flex;gap:24px;flex-wrap:wrap}
+@media(max-width:780px){body{padding:10px}article{padding:10px}.grid{grid-template-columns:1fr}h1{font-size:28px}h2{font-size:19px}nav a{margin-left:0}.measures{gap:7px}.label{font-size:15px}.legend{gap:9px}}
+</style>
+<h1>Where the lower roof ends</h1>
+<p>The extra test covered 525 buildings. Accepting every shortlisted outline would recover two of 44 missed sections and add one incorrect extension to a complete building. These outlines remain in review.</p>
+<nav><select aria-label="Filter examples"><option value="">All examples</option><option>Shortlisted</option><option>False additions</option><option>Calibration</option></select>
+<button id="survey" aria-pressed="false">Show survey</button><button id="bare" aria-pressed="false">Hide model lines</button>
+<span id="count"></span><a href="comparison.csv">Scores by building</a></nav>
+<main></main>
+<script>
+const all=__CASES__;
+const notes={
+"1C114425":["A shared wall at the other end","The dark lower section lies 8.06 m from the closest mapped neighbour. The wider height estimate agrees with the aerial on the join. Keeping the shorter aerial edge avoids adding another 14.29 m²."],
+"7FF7ADDB-detail":["The thin strip in shadow","A straight eave removes 7.00 m² of excess while retaining all 29.23 m² of surveyed roof. This alternative came after inspection and is excluded from the benchmark."],
+"B81B1318":["Two ends under shadow","The front pulls back 1.75 m at one end and 0.50 m at the other. This compares two height proposals for review. Neither was added to the automatic outline."],
+"E6AAB4D5-C":["A false addition by the driveway","The grey rectangle on the right looks distinct from the pitched roof. The survey stops at the house. Even with a height change and a colour edge, the model has insufficient evidence to include it."],
+"0762ED52":["Partial-width garage","The lower rectangle facing the road matches the survey, but the left return still stops short."],
+"ED65A404":["A useful fit the shortlist rejected","The lower section at the bottom is angled. The wider search found a useful rectangle but the colour and height proposals did not agree strongly enough."],
+"7FF7ADDB":["A match with an extra strip","The narrow step on the left extends into the shadow beyond the surveyed return. See the separate follow-up for a straighter option."],
+"A8C9FF1B":["A wider step to preserve","The two measured depths explain the return better than a single straight edge. The follow-up check left this proposal unchanged."],
+"E0CDFB84":["Rear structure in shadow","The two measurements agree about a structure behind the house. The surveyed building excludes it, so this is a false addition."],
+"F38CBD98":["Narrow structure beside a house","The pale strip on the left has a clear edge, but the surveyed footprint ends at the pitched roof. The attachment needs independent confirmation."]
+};
+const color=['#ff9569','#42ffe6','#fff077'],pct=x=>(100*x).toFixed(2)+'%',area=x=>Math.max(x,0).toFixed(2);
+function poly(q,c,cls){const pts=q.map(p=>p.join(',')).join(' ');return '<g class="'+cls+'" style="--line:'+c+'"><polygon class="halo" points="'+pts+'"/><polygon points="'+pts+'"/></g>'}
+function panel(r,i,title,metric){
+ const [w,h]=r.size, all=[...r.ref,...r.base,...r.outline],x=all.map(t=>t[0]),y=all.map(t=>t[1]),dx=Math.max(...x)-Math.min(...x),dy=Math.max(...y)-Math.min(...y);
+ const side=Math.min(Math.max(dx,dy)*1.35+24,w,h), left=Math.max(0,Math.min(w-side,Math.min(...x)+(dx-side)/2)),top=Math.max(0,Math.min(h-side,Math.min(...y)+(dy-side)/2));
+ return '<section><div class="label">'+title+'<span>'+(metric?pct(metric.iou):i?'':'SWISSIMAGE')+'</span></div><div class="map"><svg aria-label="'+title+'" viewBox="'+[left,top,side,side].join(' ')+'"><image width="'+w+'" height="'+h+'" href="'+r.path+'" onerror="this.closest(\'.map\').querySelector(\'.missing\').hidden=false"/>'+(i?poly(i===1?r.base:r.outline,color[i-1],'shape')+poly(r.ref,color[2],'ref'):'')+'</svg><div class="missing" hidden>Original image unavailable. Open this file from the project with the local photo archive.</div></div></section>'
+}
+const main=document.querySelector('main'),choose=document.querySelector('select');
+for(const r of all){
+ const article=document.createElement('article'),bad=r.after?.false||r.group==='validation',id=r.id.replace('-detail',''),note=notes[r.id]||[bad?'Survey disagreement':r.after.recovered?'Lower roof section':'Partial recovery',''];
+ const first=r.label==='Shadow test'?'Height proposal':r.label==='Follow-up'?'Stepped proposal':'Previous footprint';
+ const second=r.label==='Follow-up'?'Straight alternative':r.label==='Shadow test'?'Fitted eave':'Proposed footprint';
+ const stats=r.before?'<div class="measures"><span>Missing <b>'+area(r.before.missingM2)+' → '+area(r.after.missingM2)+' m²</b></span><span>Outside survey <b>'+area(r.before.excessM2)+' → '+area(r.after.excessM2)+' m²</b></span></div>':'';
+ article.id=r.id;article.dataset.tag=r.label;article.dataset.bad=bad?'yes':'no';
+ article.innerHTML='<header><h2>'+id+' · '+note[0]+'</h2><span class="tag '+(bad?'bad':'')+'">'+r.label+(bad?' · False addition':'')+'</span></header><div class="grid">'+panel(r,0,'Original aerial')+panel(r,1,first,r.before)+panel(r,2,second,r.after)+'</div><footer><div class="legend"><span style="--line:'+color[0]+'">Earlier</span><span style="--line:'+color[1]+'">Proposal</span><span style="--line:'+color[2]+'">Survey</span></div><span class="foot">© swisstopo · '+(r.tile||'Calibration site')+' · '+r.source+'</span></footer>'+stats+(note[1]?'<p class="note">'+note[1]+'</p>':'');
+ main.append(article)
+}
+choose.onchange=()=>{let n=0;for(const e of main.children){e.hidden=choose.value==='False additions'?e.dataset.bad==='no':!!choose.value&&e.dataset.tag!==choose.value;if(!e.hidden)n++}document.querySelector('#count').textContent=n+' comparisons'};
+choose.onchange();
+for(const id of ['survey','bare'])document.getElementById(id).onclick=function(){const on=main.classList.toggle(id);this.setAttribute('aria-pressed',on);this.innerText=id==='survey'?(on?'Hide survey':'Show survey'):(on?'Show model lines':'Hide model lines')};
+</script></html>

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Commercial roof and shop review"
+  short_description: "Review shared shop roofs and verify Fieldwork corrections"
+  default_prompt: "Use $addr-commercial-roof-review to reconcile shared shop roofs, check the source imagery, and measure verified corrections."

@@ -237,8 +237,8 @@ def surface_details(src, raw, surface, streets, survey):
     return {**values, **street}, ref, points
 
 
-def build(target, include_study, *, district=False, frontages=None):
-    register = DISTRICT if district else REGISTER
+def build(target, include_study, *, district=False, frontages=None, local_register=REGISTER):
+    register = DISTRICT if district else local_register
     frontages = frontages or register.with_name(FRONTAGES.name)
     register_sha = digest(register)
     roofs = {} if district else roof_records()
@@ -300,7 +300,8 @@ def build(target, include_study, *, district=False, frontages=None):
                 values.update(features(surface))
                 if complete:
                     values["buildings"] = n
-                elif not n:
+                else:
+                    # Partial candidates cannot establish coverage of the whole lot.
                     values.pop("built", None)
             values = {k: v for k, v in values.items() if v is not None}
             counts.update(values.keys())

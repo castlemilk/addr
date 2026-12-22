@@ -9,9 +9,7 @@ import math
 import tempfile
 from pathlib import Path
 
-import requests
-
-from .vicmap_streets import BOUNDS, query
+from .vicmap_streets import BOUNDS, feature_pages
 
 ROOT = Path("data/vicmap/elevation")
 REGIONS = {
@@ -27,58 +25,19 @@ PAGE = 4000
 
 
 def pages(layer, directory, download, bounds=BOUNDS):
-    """GeoServer caps results at 5,000. Reject missing, repeated or reordered pages."""
-    rows, manifest = [], []
-    total = None
-    previous = -1
-    while total is None or len(rows) < total:
-        offset = len(rows)
-        url = query(layer, bounds) + f"&count={PAGE}&startIndex={offset}&sortBy=ufi"
-        path = directory / f"{layer}-{offset}.json"
-        if download:
-            response = requests.get(url, timeout=120)
-            response.raise_for_status()
-            path.write_bytes(response.content)
-        raw = path.read_bytes()
-        payload = json.loads(raw)
-        features = payload.get("features", [])
-        count = payload.get("numberMatched")
+    rows, manifest = feature_pages(layer, directory, download, bounds, PAGE)
+    for f in rows:
+        p = f["properties"]
+        geom = f["geometry"]
+        xy = geom["coordinates"] if layer == CONTOURS else [geom["coordinates"]]
         if (
-            payload.get("type") != "FeatureCollection"
-            or payload.get("crs", {}).get("properties", {}).get("name")
-            != "urn:ogc:def:crs:EPSG::4326"
-            or not isinstance(count, int)
-            or not 0 < count <= 100_000
-            or (total is not None and count != total)
-            or not payload.get("timeStamp")
-            or len(features) != payload.get("numberReturned")
-            or len(features) != min(PAGE, count - offset)
+            geom["type"] != LAYERS[layer]
+            or not math.isfinite(p["altitude"])
+            or not 0 < p["altitude"] < 1000
+            or len(xy) < (2 if layer == CONTOURS else 1)
+            or any(not (144 < x < 147 and -39 < y < -36) for x, y in xy)
         ):
-            raise ValueError(f"Incomplete Vicmap response for {layer} at {offset}")
-        total = count
-        for f in features:
-            p = f["properties"]
-            geom = f["geometry"]
-            xy = geom["coordinates"] if layer == CONTOURS else [geom["coordinates"]]
-            if (
-                geom["type"] != LAYERS[layer]
-                or p["ufi"] <= previous
-                or not math.isfinite(p["altitude"])
-                or not 0 < p["altitude"] < 1000
-                or len(xy) < (2 if layer == CONTOURS else 1)
-                or any(not (144 < x < 147 and -39 < y < -36) for x, y in xy)
-            ):
-                raise ValueError(f"Invalid or repeated elevation feature {f.get('id')}")
-            previous = p["ufi"]
-        rows.extend(features)
-        manifest.append(
-            {
-                "url": url,
-                "count": len(features),
-                "fetched": payload["timeStamp"],
-                "sha256": hashlib.sha256(raw).hexdigest(),
-            }
-        )
+            raise ValueError(f"Invalid elevation feature {f.get('id')}")
     return rows, manifest
 
 

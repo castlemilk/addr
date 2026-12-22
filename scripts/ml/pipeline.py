@@ -150,7 +150,7 @@ class TileResult:
     quality: dict = field(default_factory=dict)
 
 
-def build_segmenter(cfg: PipelineConfig):
+def build_segmenter(cfg: PipelineConfig, *, providers: list[str] | None = None):
     if cfg.heuristic:
         LOGGER.info("using heuristic building segmenter (offline mode)")
         return HeuristicBuildingSegmenter()
@@ -184,6 +184,7 @@ def build_segmenter(cfg: PipelineConfig):
         layout=preset.layout,
         stride=cfg.seg_stride if cfg.seg_stride is not None else (preset.stride or None),
         close_iterations=cfg.seg_close_iterations,
+        providers=providers,
     )
 
 
@@ -337,7 +338,7 @@ def _refine_roofs_with_sam3(
     ratio are plausible. High-confidence unmatched proposals are added so SAM3
     can recover roofs the detector missed.
     """
-    if not polygons_px:
+    if not polygons_px and not cfg.sam3_add_detections:
         return polygons_px
     try:
         if features is None:
@@ -353,6 +354,8 @@ def _refine_roofs_with_sam3(
             max(0.0, cfg.simplify_px * window.scale),
         )
     except Exception as error:  # noqa: BLE001
+        if cfg.require_models:
+            raise
         LOGGER.warning("SAM3 refinement failed (%s); keeping segmenter outlines", error)
         return polygons_px
 
@@ -395,12 +398,12 @@ def _building_footprints(
     polygons_px = mask_to_polygons(
         mask, min_area_px=min_area_px, simplify_px=simplify_px
     )
-    if not polygons_px:
-        return [], None
     if sam3 is not None:
         polygons_px = _refine_roofs_with_sam3(
             cfg, window, polygons_px, sam3, sam3_features
         )
+    if not polygons_px:
+        return [], None
 
     if cfg.max_building_vegetation_ratio < 1.0 and polygons_px:
         veg_mask = vegetation_mask(window.image, cfg.exg_threshold)
@@ -1058,7 +1061,7 @@ def parse_args(argv: list[str] | None = None) -> PipelineConfig:
     parser.add_argument("--bbox", required=True, type=_parse_bbox, help="min_lon,min_lat,max_lon,max_lat")
     parser.add_argument("--zooms", default="16", type=_parse_zooms, help="comma separated output zooms, e.g. 15,16")
     parser.add_argument("--out", default="data/australia_tiles.mbtiles", type=Path)
-    parser.add_argument("--provider", default="google", choices=["google", "google-hybrid", "esri"])
+    parser.add_argument("--provider", default="google", choices=["google", "google-hybrid", "esri", "apple"])
     parser.add_argument("--imagery-dir", default="data/imagery", type=Path)
     parser.add_argument("--imagery-offset", default=2, type=int, help="imagery zoom = output zoom + offset")
     parser.add_argument("--out-px", default=512, type=int)

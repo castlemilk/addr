@@ -186,7 +186,7 @@ def build_cases(root='.', dest=None, *, decisions=None, agent_reviews=None, rece
                        'change': 'unchanged' if reference == current else 'edited', 'human_status': word,
                        # A 'right' answer confirms an agent's geometry, which carries that agent's style; an edit
                        # puts the reviewer's own geometry on the edited edges.
-                       'reference_origin': 'agent-drawn, human-confirmed' if word == 'right' else 'human-edited',
+                       'reference_origin': cases.FIELDWORK_OUTLINE_ORIGINS[word],
                        'reference_vertices': len(reference['ring']), 'boundary_reference': True}
             entries[case['case_id']] = (case, heldout, image)
     return _write(dest, entries, limit_per_domain, skipped)

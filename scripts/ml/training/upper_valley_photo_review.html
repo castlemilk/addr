@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en-AU">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>24 Cambridge Road · Upper roof return</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { color-scheme: light; --ink: #1d3533; --muted: #536760; --border: #c7cec5; }
+  body { margin: 0; background: #f6f5ef; color: var(--ink); font: 1rem/1.45 "Inter", -apple-system, BlinkMacSystemFont, sans-serif; }
+  main { max-width: 1160px; margin: auto; padding: clamp(1rem, 3vw, 2.6rem); }
+  h1 { font-size: clamp(1.95rem, 4.5vw, 3rem); margin: 0; font-weight: 630; letter-spacing: -.045em; }
+  h2 { font-size: 1.18rem; margin: 0 0 .35rem; }
+  .sub { margin: .1rem 0 1.3rem; color: var(--muted); }
+  .controls { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem 1.4rem; padding: 1rem 0; border-block: 1px solid var(--border); }
+  label, legend { font-size: .85rem; font-weight: 650; }
+  select, .choice span { color: var(--ink); background: #fffefa; border: 1px solid #a6b3aa; border-radius: .35rem; font: inherit; }
+  select { display: block; margin-top: .3rem; padding: .5rem 1.8rem .5rem .65rem; min-height: 2.45rem; }
+  fieldset { padding: 0; border: 0; margin: 0; }
+  legend { padding: 0 0 .3rem; }
+  .choices { display: flex; flex-wrap: wrap; gap: .25rem; }
+  .choice { position: relative; cursor: pointer; }
+  .choice input { position: absolute; opacity: 0; }
+  .choice span { display: inline-flex; align-items: center; padding: .5rem .65rem; min-height: 2.45rem; }
+  .choice input:checked + span { background: #244e47; border-color: #244e47; color: white; }
+  .choice input:focus-visible + span, select:focus-visible, input:focus-visible { outline: 3px solid #bb7209; outline-offset: 2px; }
+  .contrast { display: flex; align-items:center; gap: .35rem; min-height: 2.45rem; }
+  input[type=checkbox] { width: 1.1rem; height: 1.1rem; accent-color: #245349; }
+  .comparison { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1rem; margin: 1.1rem 0 .6rem; }
+  figure { margin: 0; }
+  figcaption { font-size: .95rem; font-weight: 620; padding-bottom: .38rem; }
+  .frame { position: relative; aspect-ratio: 42/34; overflow: hidden; background: #788186; border-radius: .25rem; }
+  .frame > img, .frame > svg { position: absolute; width: 100%; height: 100%; }
+  .bar { position: absolute; left: 4%; bottom: 6%; width: 18.75%; color: white; text-shadow: 0 1px 2px black; border-bottom: 3px solid white; font-size: .75rem; filter: drop-shadow(0 1px 1px #24332f); }
+  .status { color: var(--muted); margin: .55rem 0; font-size: .9rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: .9rem; font-size: .84rem; }
+  .legend span::before { content: ""; display: inline-block; width: 1.1rem; height: .22rem; background: var(--c); border: 1px solid #596560; vertical-align: middle; margin-right: .35rem; }
+  .context { display: grid; grid-template-columns: 9rem 1fr; gap: 1.2rem; align-items: start; margin-top: 1.25rem; padding-top: 1.15rem; border-top: 1px solid var(--border); }
+  .context img { width: 100%; border-radius: .25rem; }
+  .context p { margin: .35rem 0; max-width: 70ch; }
+  table { margin-top: .7rem; border-collapse: collapse; width: min(100%, 44rem); font-size: .87rem; }
+  th, td { text-align: left; border-top: 1px solid var(--border); padding: .4rem .3rem; }
+  footer { color: var(--muted); font-size: .78rem; margin-top: 1rem; }
+  @media(max-width: 650px) {
+    main { padding: 1rem; } .comparison { grid-template-columns: 1fr; } .context { grid-template-columns: 5.7rem 1fr; gap: .6rem; }
+    .controls { gap: .65rem; } .frame { max-width: 34rem; } table { font-size: .76rem; }
+  }
+</style>
+<main>
+  <h1>24 Cambridge Road</h1>
+  <p class="sub">The short diagonal between the two junctions on the upper roof return.</p>
+  <div class="controls">
+    <label for="photo">Aerial photograph
+      <select id="photo">
+        <option value="google">Archived Google · 5.9 cm/pixel</option>
+        <option value="saved">Saved scene · 12.7 cm/pixel</option>
+        <option value="vicmap">Vicmap · 11.8 cm/pixel</option>
+        <option value="esri">Esri · 11.8 cm/pixel</option>
+      </select>
+    </label>
+    <fieldset>
+      <legend>Drawing</legend>
+      <div class="choices">
+        <label class="choice"><input type="radio" name="drawing" value="corrected" checked><span>Corrected</span></label>
+        <label class="choice"><input type="radio" name="drawing" value="revised"><span>Previous pink line</span></label>
+        <label class="choice"><input type="radio" name="drawing" value="earlier"><span>Earlier drawing</span></label>
+        <label class="choice"><input type="radio" name="drawing" value="human"><span>Human edit</span></label>
+        <label class="choice"><input type="radio" name="drawing" value="none"><span>Lines off</span></label>
+      </div>
+    </fieldset>
+    <label class="contrast"><input id="contrast" type="checkbox" checked> Enhance local contrast</label>
+  </div>
+  <div class="comparison">
+    <figure><figcaption id="leftLabel"></figcaption><div class="frame"><img id="clean" alt="Unmarked aerial of the upper roof junction"><span class="bar">1 m</span></div></figure>
+    <figure><figcaption id="rightLabel"></figcaption><div class="frame"><img id="base" alt="Aerial beneath the selected roof drawing"><svg id="lines" aria-hidden="true"></svg></div></figure>
+  </div>
+  <p id="status" class="status" aria-live="polite"></p>
+  <div class="legend" aria-label="Roof drawing colours">
+    <span style="--c:#6eebf7">Hip</span><span style="--c:#f4a1ea">Valley</span><span style="--c:#81e8ae">Ridge</span>
+  </div>
+  <div class="context">
+    <img id="overview" alt="Whole roof with the enlarged area boxed in gold">
+    <div><h2>What the photographs show</h2>
+      <p id="rims"></p>
+      <p>The previous pink line joined opposite sides of the strip. The corrected line follows the strip between the earlier junctions. The human edit crosses it more steeply and still needs a check. The separate 18 cm hip is too small to identify confidently in these photographs.</p>
+      <table>
+        <thead><tr><th>Drawing</th><th>Direction¹</th><th>Larger endpoint error²</th></tr></thead>
+        <tbody id="measurements"></tbody>
+      </table>
+      <p class="status">¹ Angle above the image horizontal. ² Distance to the corresponding end of the human valley mark.</p>
+    </div>
+  </div>
+  <footer>Review imagery from Google, Vicmap Imagery © State of Victoria, and Esri World Imagery. Each view uses one archived photograph. Local contrast adjusts its lightness.</footer>
+  <noscript>Open the accompanying comparison PNG for all six views.</noscript>
+</main>
+<script id="review" type="application/json">{{DATA}}</script>
+<script>
+  const data = JSON.parse(document.getElementById("review").textContent);
+  const byId = id => document.getElementById(id);
+  const names = {earlier: "Earlier drawing", revised: "Previous pink line", corrected: "Corrected drawing", human: "Human edit", none: "Lines off"};
+  const ns = "http://www.w3.org/2000/svg";
+  const [x0,y0,x1,y1] = data.crop;
+  const svg = byId("lines");
+  svg.setAttribute("viewBox", [x0-.5, y0-.5, x1-x0, y1-y0].join(" "));
+  byId("overview").src = data.overview;
+  function angle(value) { return Math.round(value) + "°"; }
+  const bounds = [Math.min(...data.photoRims), Math.max(...data.photoRims)];
+  byId("rims").textContent = "The two visible edges of the strip run at " + bounds.map(angle).join("–") + " in the unfiltered, denser aerial.";
+  for (const [key, fit] of Object.entries(data.metrics)) {
+    const row = byId("measurements").insertRow();
+    [names[key], angle(fit.angleDeg), fit.worstHumanEndpointErrorM.toFixed(2) + " m"].forEach(v => row.insertCell().textContent = v);
+  }
+  function element(tag, attrs) {
+    const node = document.createElementNS(ns, tag);
+    for (const [k,v] of Object.entries(attrs)) node.setAttribute(k, v);
+    return node;
+  }
+  function show() {
+    const capture = data.photos[byId("photo").value];
+    const drawing = document.querySelector("[name=drawing]:checked").value;
+    const layer = byId("contrast").checked ? "detail" : "raw";
+    const registered = capture.overlay ? capture : data.photos.google;
+    byId("clean").src = capture[layer];
+    byId("base").src = registered[layer];
+    byId("leftLabel").textContent = capture.name + " · photo only";
+    byId("rightLabel").textContent = names[drawing] + " · " + registered.name;
+    byId("status").textContent = capture.overlay
+      ? (drawing === "none" ? "Both panels show the unmarked photograph." : "Both panels show the same pixels. The rings mark the ends of the selected connector.")
+      : "The left panel shows the same roof under different lighting. The right panel keeps the drawing on the registered Google aerial.";
+    svg.replaceChildren();
+    for (const line of [...(data.lines[drawing] || [])].sort((a,b) => Number(a.target)-Number(b.target))) {
+      const colour = data.colours[line.kind];
+      svg.append(element("polyline", {points: line.points.map(p => p.join(",")).join(" "), fill:"none", stroke:colour,
+        "stroke-width":line.target ? 2 : 1.15, opacity:line.target ? 1 : .72, "vector-effect":"non-scaling-stroke"}));
+      if (line.target) for (const [x,y] of line.points) {
+        svg.append(element("circle",{cx:x,cy:y,r:.28,fill:"none",stroke:colour,"stroke-width":1.2,"vector-effect":"non-scaling-stroke"}));
+      }
+    }
+  }
+  document.querySelector(".controls").addEventListener("change", show);
+  show();
+</script>
+</html>

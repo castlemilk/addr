@@ -1,0 +1,56 @@
+ .cover polygon,.part polygon{stroke-dasharray:6 4}.cover polygon:last-child{fill:#ffd05933}
+.part polygon{stroke-width:1.4;opacity:.9}.part polygon.halo{stroke-width:2.8}
+#summary strong{line-height:1.25} .tag{text-transform:none}.empty{margin:20px 0}select{max-width:100%}
+</style>
+<h1>Main roof or separate cover?</h1>
+<p>Compare the proposed footprint with the aerial and survey. Amber shows a possible cover awaiting review. It stays outside the footprint score. The saved outlines are unchanged.</p>
+<div id="summary"><div>New test · 52 missing sections<strong>44 → 44 misses</strong></div><div>New test · 1,061 intact roofs<strong>9 → 9 false additions</strong></div><div>Earlier test · 177 missing sections<strong>159 → 156 misses</strong></div></div>
+<nav><select aria-label="Select comparison group"><option value="all">All changes and suggestions</option><option value="shelter">New test</option><option value="covers">Development check</option><option value="veranda">Earlier test</option><option value="other">Archive</option><option value="separate">Separate covers only</option><option value="joined">Revised footprints only</option></select>
+<button aria-pressed="false" id="survey">Survey overlay</button><button id="trial" aria-pressed="false">Compare first trial</button><span id="count" aria-live="polite"></span><a href="detached.html">Detached roofs</a> <a style="margin-left:6px" href="scores.csv">All scores</a></nav>
+<main></main><footer class="foot">Aerials and reference geometry © swisstopo · Use labels are estimates. No changes to human edits.</footer>
+<script>
+const cases=__CASES__, main=document.querySelector('main'), select=document.querySelector('select');
+const names={shelter:'New test',veranda:'Earlier test',covers:'Development check',abut:'Archive',offset:'Archive'};
+const notes={
+ BAB4029F:'The shorter rear roof meets the side extension at nearly the same measured height. The two sections now stay visible within one proposed footprint.',
+ AE39111B:'The possible garage beside the drive covers only part of the missing section. Check the far end before joining it to the house.',
+ '364CA0F4-C':'The first trial joined this low cover to the house. The survey ends at the wall. The cover now stays separate for review.',
+ '03D8D2F2-C':'An existing proposal still extends past the surveyed edge. The first trial avoided this error. The current version preserves the earlier proposal.',
+ D516F2EF:'The step down at the outer eave supports an elevated extension. Check the ends where it extends beyond the survey.',
+ 'A5278000-C':'The first trial enlarged an intact footprint. The darker section now stays separate.'
+};
+const fmt=v=>v.toFixed(2), percent=v=>fmt(v*100)+'%', was='#ff895c', now='#3bffda', survey='#fff777', gold='#ffbc42', seam='#eafafa';
+function line(coords,color,type=''){
+ const pts=coords.map(q=>q.join(',')).join(' ');
+ return '<g class="shape '+type+'" style="--line:'+color+'"><polygon class="halo" points="'+pts+'"/><polygon points="'+pts+'"/></g>';
+}
+function card(r,trial){
+ const [w,h]=r.size, before=trial?r.roles:r.previous, a=r.layers,
+ points=[...r.ref,...before.outline,...a.outline,...r.extra.flat()],x=points.map(t=>t[0]),y=points.map(t=>t[1]),
+ dx=Math.max(...x)-Math.min(...x),dy=Math.max(...y)-Math.min(...y),
+ side=Math.min(Math.max(dx,dy)*1.34+24,w,h),left=Math.max(0,Math.min(w-side,Math.min(...x)+(dx-side)/2)),top=Math.max(0,Math.min(h-side,Math.min(...y)+(dy-side)/2));
+ function panel(label,score,lines){
+ return '<section><div class="label">'+label+'<span>'+score+'</span></div><div class="map"><svg role="img" aria-label="'+label+' '+r.id+'" viewBox="'+[left,top,side,side].join(' ')+'"><image width="'+w+'" height="'+h+'" href="'+r.path+'" onerror="this.closest(\'.map\').querySelector(\'.missing\').hidden=false"/>'+lines+line(r.ref,survey,'ref')+'</svg><div class="missing" hidden>Aerial unavailable. Open from the project folder with its archive.</div></div></section>';
+ }
+ const legend=(color,text)=>'<span style="--line:'+color+'">'+text+'</span>';
+ const extra=r.extra.length>0;
+ const status=extra?'Possible '+r.uses.join(' or '):a.false?'False addition':a.recovered?'Section recovered':'Partial recovery';
+ const kind=r.kind==='intact'?'Intact roof':'Withheld section';
+ return '<article id="'+r.id+'"><header><h2>'+r.id+' · '+names[r.group]+'</h2><span class="tag '+(a.false?'bad':extra?'muted':'')+'">'+status+'</span></header>'+
+ '<div class="grid">'+panel('Original aerial',r.tile,'')+panel(trial?'First trial':'Earlier footprint',percent(before.iou),line(before.outline,was))+
+ panel('Layered proposal',percent(a.iou),r.parts.map(q=>line(q,seam,'part')).join('')+line(a.outline,now)+r.extra.map(q=>line(q,gold,'cover')).join(''))+'</div>'+
+ '<div class="legend">'+legend(was,trial?'First trial':'Earlier footprint')+legend(now,'Proposed footprint')+(extra?legend(gold,'Separate cover'):r.parts.length?legend(seam,'Internal join'):'')+(main.classList.contains('survey')?legend(survey,'Survey'):'')+'</div>'+
+ '<div class="measures"><span>'+kind+'</span><span>Missing '+fmt(before.missingM2)+' → '+fmt(a.missingM2)+' m²</span><span>Outside survey '+fmt(before.excessM2)+' → '+fmt(a.excessM2)+' m²</span></div>'+
+ (notes[r.id]?'<p class="note">'+notes[r.id]+'</p>':'')+
+ (extra?'<p class="foot">Separate cover · '+fmt(r.inside)+' m² on missing survey area · '+fmt(r.outside)+' m² outside the survey</p>':'')+'</article>';
+}
+function draw(){
+ const g=select.value, trial=document.querySelector('#trial').getAttribute('aria-pressed')==='true';
+ const rows=cases.filter(r=>g==='all'||r.group===g||(g==='other'&&names[r.group]==='Archive')||(g==='separate'&&r.extra.length)||(g==='joined'&&r.layers.iou!==r.previous.iou));
+ document.querySelector('#count').textContent=rows.length+' examples';
+ main.innerHTML=rows.map(r=>card(r,trial)).join('')||'<p class="empty">No changed examples in this group.</p>';
+}
+select.onchange=draw;
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(on));if(b.id==='survey')main.classList.toggle('survey',on);draw()});
+draw();
+</script></html>

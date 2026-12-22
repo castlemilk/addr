@@ -457,6 +457,7 @@ def update_draft_roof_feedback(scene_id: str, object_id: str, expected_revision:
 @server.tool(title='Inspect a roof boundary or unchecked proposal', annotations=READ_ONLY, meta={'ui': {'visibility': ['app', 'model']}},
              description=(
                  'Inspect current saved/model roof boundaries before tracing: returns original RGB, source-pixel grid, and a separate indexed outline panel as a native image. '
+                 'Whole-roof inspection also lists eave_junctions where two visible image transitions continue through a stepped outline. Use the supplied edge_index to inspect the junction. '
                  'Optional preview_id inspects that immutable proposal instead, explicitly labelled proposed/unchecked; its complete current source/revision binding must match these scene/object IDs. '
                  'Numbered v indices label vertices; e indices label the outgoing edge, including last vertex back to first. '
                  'Optional edge_index selects one outer-ring edge and includes its neighbouring corners. Hole labels use hN:v/e indices. '

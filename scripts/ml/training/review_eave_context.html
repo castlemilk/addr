@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mooroolbark · Roof outlines and separate covers</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f3f5f0;
+        font:
+          15px/1.45 system-ui,
+          sans-serif;
+        color: #17352f;
+      }
+      main {
+        max-width: 1480px;
+        margin: auto;
+        padding: 22px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(23px, 3vw, 34px);
+        letter-spacing: -0.04em;
+      }
+      h2 {
+        font-size: 24px;
+        letter-spacing: -0.03em;
+      }
+      h3 {
+        font-size: 14px;
+      }
+      a {
+        color: #14564c;
+      }
+      small,
+      #detail {
+        font-size: 13px;
+        color: #496660;
+      }
+      small {
+        letter-spacing: 0.04em;
+      }
+      header,
+      .title,
+      nav,
+      .tools,
+      .legend {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+      header,
+      .title {
+        justify-content: space-between;
+      }
+      nav {
+        margin: 18px 0;
+      }
+      button,
+      select {
+        background: white;
+        border: 1px solid #b6c9bf;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 11px;
+        color: inherit;
+        border-radius: 6px;
+        cursor: pointer;
+        max-width: 100%;
+      }
+      button:hover,
+      button[aria-pressed="true"] {
+        color: #fff;
+        background: #075f54;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      #choice {
+        max-width: min(350px, 100%);
+      }
+      #card {
+        border: 1px solid #c8d7ce;
+        border-radius: 12px;
+        background: white;
+        padding: 16px;
+      }
+      .title span {
+        font-weight: 650;
+        font-size: 13px;
+        color: #775116;
+        background: #fff3d8;
+        padding: 6px 12px;
+        border-radius: 24px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        margin: 13px 0 12px;
+      }
+      article {
+        border-radius: 8px;
+        overflow: hidden;
+        border: 1px solid #d8ded6;
+        background: #f8f9f5;
+        min-width: 0;
+      }
+      article h3,
+      article footer {
+        padding: 10px 12px;
+        display: flex;
+        justify-content: space-between;
+        gap: 5px;
+        flex-wrap: wrap;
+      }
+      footer {
+        font-size: 13px;
+        color: #405c54;
+        font-variant-numeric: tabular-nums;
+      }
+      svg {
+        background: #d4dbd6;
+        display: block;
+        width: 100%;
+        aspect-ratio: 1;
+      }
+      h3 b {
+        color: #126351;
+        font-variant-numeric: tabular-nums;
+      }
+      .legend {
+        gap: 15px;
+        font-size: 13px;
+        font-weight: 550;
+        margin: 10px 0 12px;
+      }
+      .legend i {
+        display: inline-block;
+        width: 17px;
+        border-radius: 2px;
+        height: 4px;
+        margin: 0 6px 3px 0;
+      }
+      #note {
+        max-width: 1050px;
+      }
+      #detail {
+        margin-top: 7px;
+      }
+      #bad {
+        color: #972e1c;
+      }
+      #bad:empty {
+        display: none;
+      }
+      .tools {
+        margin: 12px 0 18px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+      }
+      td,
+      th {
+        text-align: right;
+        padding: 11px;
+        border-bottom: 1px solid #cfdbd3;
+        white-space: nowrap;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+      }
+      section {
+        overflow: auto;
+      }
+      section + p {
+        font-size: 14px;
+        color: #415e55;
+        margin-top: 14px;
+      }
+      select:focus-visible,
+      button:focus-visible {
+        outline: 3px solid #0e7579;
+      }
+      #loading {
+        color: #506b62;
+      }
+      @media (max-width: 1050px) {
+        .grid {
+          grid-template-columns: 1fr 1fr;
+        }
+        main {
+          padding: 14px;
+        }
+      }
+      @media (max-width: 620px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        main {
+          padding: 9px;
+        }
+        #card {
+          padding: 10px;
+        }
+        nav {
+          gap: 6px;
+        }
+        #choice {
+          width: 100%;
+        }
+        h2 {
+          font-size: 19px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <small>MOOROOLBARK / VICMAP / 190 ROOFS</small>
+          <h1>Roof outlines and separate covers</h1>
+        </div>
+        <a href="all-results.csv" download>Download case scores</a
+        ><a href="component-review.csv" download>Component checks</a>
+      </header>
+      <nav>
+        <select id="filter" aria-label="Cases">
+          <option value="all">All 190 roofs</option>
+          <option value="rank">7 missed with a match</option>
+          <option value="wrong">Automatic changes</option>
+          <option value="missing">No passing proposal</option>
+          <option value="edited">56 human edits</option>
+          <option value="accepted">134 accepted controls</option></select
+        ><select id="choice" aria-label="Roof"></select
+        ><button id="next">Next roof →</button
+        ><select id="mode" aria-label="Compare drawing"></select>
+      </nav>
+      <div class="tools">
+        <button id="offset">Photo alignment</button
+        ><button id="human">Show reference</button
+        ><button id="wide">Wider aerial</button
+        ><button id="model">Model components</button
+        ><button id="hide">Hide lines</button>
+      </div>
+      <div id="card">
+        <div class="title">
+          <h2 id="roof"></h2>
+          <span id="state"></span>
+        </div>
+        <div role="status" id="loading"></div>
+        <div id="bad" role="alert"></div>
+        <div class="grid" id="grid"></div>
+        <div class="legend" id="legend"></div>
+        <p id="note"></p>
+        <p id="detail"></p>
+      </div>
+      <section style="margin-top: 24px">
+        <h2>Automatic results</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Drawing</th>
+              <th>Misses</th>
+              <th>False additions</th>
+              <th>False cuts</th>
+              <th>Mean overlap</th>
+            </tr>
+          </thead>
+          <tbody id="table"></tbody>
+        </table>
+      </section>
+      <p>
+        A miss means the largest boundary gap exceeded 35 cm. An addition counts
+        as false when over 35% of the area added lies outside the reference. The
+        same test applies to cuts into the reference. Changes under 0.01 m² are
+        ignored for those counts. Control overlap measures how much of each
+        accepted outline was preserved. These views do not edit Fieldwork.
+      </p>
+    </main>
+    <script>
+      const cases = /*DATA*/ null;
+      const el = (id) => document.getElementById(id),
+        pct = (v) => (100 * v).toFixed(2) + "%",
+        esc = (v) =>
+          String(v)
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;");
+      const labels = {
+        review: "Review drawing",
+        matched: "Reference choice",
+        trial: "First trial",
+        typed: "Revised trial",
+        first: "First choice",
+      };
+      let state = {
+          offset: true,
+          human: false,
+          wide: false,
+          hide: false,
+          model: false,
+        },
+        token = 0;
+      const list = Object.keys(cases).sort(
+        (a, b) => priority(a) - priority(b) || +a - +b,
+      );
+      function priority(k) {
+        return k === "235"
+          ? -4
+          : k === "217"
+            ? -3
+            : cases[k].rank
+              ? -2
+              : cases[k].scores.typed.changed || cases[k].scores.trial.changed
+                ? -1
+                : 0;
+      }
+      function filter() {
+        const f = el("filter").value;
+        let keys = list.filter((k) => {
+          let c = cases[k];
+          return (
+            f === "all" ||
+            f === c.cohort ||
+            (f === "rank" && c.rank) ||
+            (f === "wrong" &&
+              (c.scores.trial.changed || c.scores.typed.changed)) ||
+            (f === "missing" && c.decision === "no passing shape")
+          );
+        });
+        el("choice").replaceChildren(
+          ...keys.map((k) => new Option(cases[k].label, k)),
+        );
+        if (keys.length === 0) {
+          el("bad").textContent = "No roofs match this filter.";
+          return;
+        }
+        choose();
+      }
+      function choose() {
+        let c = cases[el("choice").value];
+        el("mode").replaceChildren(
+          ...Object.keys(labels)
+            .filter((k) => c.shapes[k])
+            .map((k) => new Option(labels[k], k)),
+        );
+        state.model = false;
+        show();
+      }
+      function extent(c, all) {
+        if (all) return [0, 0, ...c.size];
+        let pts = c.shapes.before[0].concat(c.truth[0]),
+          x = pts.map((p) => p[0]),
+          y = pts.map((p) => p[1]),
+          l = Math.min(...x),
+          r = Math.max(...x),
+          t = Math.min(...y),
+          b = Math.max(...y),
+          d = Math.max(r - l, b - t) * 1.27 + 19;
+        return [(r + l - d) / 2, (t + b - d) / 2, d, d];
+      }
+      const col = {
+        earlier: "#ff9768",
+        new: "#19ffda",
+        human: "#ffdc46",
+        main: "#55d7ff",
+        secondary: "#ffb956",
+        cover: "#f896e0",
+        near: "#dae3e7",
+      };
+      function path(
+        shape,
+        tone,
+        delta = [0, 0],
+        dash = false,
+        tint = false,
+        edgeOnly = false,
+      ) {
+        if (!shape || state.hide) return "";
+        let data = (edgeOnly ? [shape[0].slice(0, 2)] : [shape[0], ...shape[1]])
+          .map(
+            (r) =>
+              "M" +
+              r
+                .map((q) => [q[0] + delta[0], q[1] + delta[1]].join(","))
+                .join("L") +
+              (edgeOnly ? "" : "Z"),
+          )
+          .join(" ");
+        let line = (colour, size) =>
+          '<path d="' +
+          data +
+          '" fill="' +
+          (tint ? tone : "none") +
+          '" fill-opacity=".08" fill-rule="evenodd" vector-effect="non-scaling-stroke" stroke="' +
+          colour +
+          '" stroke-width="' +
+          size +
+          '" stroke-linejoin="round" ' +
+          (dash ? 'stroke-dasharray="5 4"' : "") +
+          "/>";
+        return (
+          line("#10201f98", edgeOnly ? 4 : 3.2) +
+          line(tone, edgeOnly ? 2.7 : 1.75)
+        );
+      }
+      function show() {
+        let k = el("choice").value,
+          c = cases[k],
+          mode = el("mode").value,
+          m = c.review,
+          s = c.scores[mode],
+          b = c.scores.before;
+        for (let key in state)
+          el(key).setAttribute("aria-pressed", String(state[key]));
+        el("model").disabled = !m;
+        let box = extent(c, state.wide);
+        let photo = c.image,
+          local = k === "235" && state.offset && mode !== "first";
+        let delta = state.offset
+          ? (c.pose
+              ? c.pose.translationM
+              : local
+                ? m.registration
+                : c.camera.shiftM
+            ).map((v) => v / c.g)
+          : [0, 0];
+        function orient(p) {
+          if (!state.offset || !c.pose) return p;
+          const [u, v] = c.pose.pivot,
+            angle = c.pose.radians,
+            co = Math.cos(angle),
+            si = Math.sin(angle);
+          const rotate = (r) =>
+            r.map(([x, y]) => [
+              u + (x - u) * co - (y - v) * si,
+              v + (x - u) * si + (y - v) * co,
+            ]);
+          return [rotate(p[0]), p[1].map(rotate)];
+        }
+        const line = (p, colour, dash = false) =>
+          path(orient(p), colour, delta, dash, false, local);
+        const human = state.human ? line(c.truth, col.human, true) : "";
+        let layers = m && !state.model ? m.layers : c.layers;
+        let type = (name, i) =>
+          i === 0
+            ? col.main
+            : /Solar|second surface|brown/i.test(name)
+              ? col.secondary
+              : /nearby|Separate upper/i.test(name)
+                ? col.near
+                : col.cover;
+        let extra = layers
+          .map((a, i) => path(a.shape, type(a.role, i), [0, 0], false, true))
+          .join("");
+        let status = (v) =>
+          "Gap " +
+          v.maxM.toFixed(2) +
+          " m" +
+          (v.falseAdd ? " · False addition" : "") +
+          (v.falseCut ? " · False cut" : "");
+        function panel(title, value, lines, caption) {
+          return (
+            "<article><h3>" +
+            title +
+            "<b>" +
+            value +
+            '</b></h3><svg viewBox="' +
+            box.join(" ") +
+            '" role="img" aria-label="' +
+            title +
+            '"><image width="' +
+            c.size[0] +
+            '" height="' +
+            c.size[1] +
+            '" href="' +
+            photo +
+            '"/>' +
+            lines +
+            "</svg><footer>" +
+            caption +
+            "</footer></article>"
+          );
+        }
+        el("roof").textContent = m
+          ? "Roof " +
+            k +
+            " · " +
+            (k === "235"
+              ? "Eave beside the white cover"
+              : "Narrow roof under foliage")
+          : c.label;
+        el("state").textContent =
+          mode === "review"
+            ? "AI review after scoring"
+            : mode === "matched"
+              ? "Chosen using the reference"
+              : mode === "first"
+                ? "Before the safety check"
+                : "Rejected trial";
+        el("grid").innerHTML =
+          panel(
+            "Native aerial",
+            "",
+            "",
+            "Vicmap · " + (100 * c.g).toFixed(1) + " cm per pixel",
+          ) +
+          panel(
+            m && !state.model ? "Reviewed surfaces" : "Model surfaces",
+            "",
+            extra,
+            layers.length
+              ? layers.length + " separate regions"
+              : "No reliable instance",
+          ) +
+          panel(
+            "Earlier outline",
+            pct(b.iou),
+            line(c.shapes.before, col.earlier) + human,
+            status(b),
+          ) +
+          panel(
+            labels[mode],
+            pct(s.iou),
+            line(c.shapes[mode], col.new) + human,
+            status(s),
+          );
+        let legend = layers.map((a, i) => [a.role, type(a.role, i)]);
+        legend.push(["Earlier", col.earlier], [labels[mode], col.new]);
+        if (state.human)
+          legend.push([
+            c.cohort === "edited" ? "Human edit" : "Accepted outline",
+            col.human,
+          ]);
+        el("legend").innerHTML = state.hide
+          ? ""
+          : [...new Map(legend)]
+              .map(
+                ([name, colour]) =>
+                  '<span><i style="background:' +
+                  colour +
+                  '"></i>' +
+                  esc(name) +
+                  "</span>",
+              )
+              .join("");
+        let note =
+          mode === "review"
+            ? k === "235"
+              ? "The eave runs from the bin to the white cover. The solar section belongs to the footprint. The white cover remains separate. The upper-right edge is uncertain."
+              : m.reading
+            : mode === "matched"
+              ? "The human reference identified this option after scoring. It ranked " +
+                c.rank +
+                " in the first trial."
+              : mode === "first"
+                ? "The selector’s first choice is shown before its final check."
+                : s.changed
+                  ? "The trial changed this outline. The previous model remains in use."
+                  : "The trial retained the previous outline.";
+        el("note").textContent =
+          note + (c.reading && !m ? " " + c.reading[2] : "");
+        let move = state.offset
+          ? local
+            ? "Only the lower eave is shown with the earlier landmark adjustment. The other four corners stay fixed."
+            : "Photo offset " +
+              delta
+                .map(
+                  (d, i) =>
+                    Math.abs(d * c.g).toFixed(2) +
+                    " m " +
+                    (i ? (d > 0 ? "down" : "up") : d > 0 ? "right" : "left"),
+                )
+                .join(" and ") +
+              "."
+          : "Map coordinates without a photo shift.";
+        el("detail").textContent =
+          (c.pose && state.offset
+            ? "Review alignment uses two points on the visible left edge and a " +
+              ((c.pose.radians * 180) / Math.PI).toFixed(1) +
+              "° turn, with the same scale for both outlines."
+            : move) +
+          " Scores use the original map frame. " +
+          (c.rank ? "Original proposal rank " + c.rank + ". " : "") +
+          (m ? "Review only. " : "") +
+          "Cover use is unconfirmed.";
+        let now = ++token,
+          img = new Image();
+        el("loading").textContent = "Loading aerial…";
+        el("bad").textContent = "";
+        img.onload = () => {
+          if (now === token) el("loading").textContent = "";
+        };
+        img.onerror = () => {
+          if (now === token) {
+            el("bad").textContent =
+              "The original aerial is unavailable. Reconnect the local archive.";
+            el("loading").textContent = "";
+          }
+        };
+        img.src = photo;
+      }
+      for (const action in state)
+        el(action).onclick = () => {
+          state[action] = !state[action];
+          show();
+        };
+      el("next").onclick = () => {
+        let options = el("choice");
+        options.selectedIndex = (options.selectedIndex + 1) % options.length;
+        choose();
+      };
+      el("choice").onchange = choose;
+      el("mode").onchange = show;
+      el("filter").onchange = filter;
+      for (let cohort of ["edited", "accepted"])
+        for (let mode of ["before", "trial", "typed"]) {
+          let rows = Object.values(cases)
+            .filter((c) => c.cohort === cohort)
+            .map((c) => c.scores[mode]);
+          let count = (f) => rows.filter(f).length;
+          let values = [
+            (cohort === "edited" ? "56 edits" : "134 controls") +
+              " · " +
+              (labels[mode] || "Earlier"),
+            count((s) => s.maxM > 0.35),
+            count((s) => s.falseAdd),
+            count((s) => s.falseCut),
+            pct(rows.reduce((x, r) => x + r.iou, 0) / rows.length),
+          ];
+          el("table").innerHTML +=
+            "<tr>" + values.map((v) => "<td>" + v + "</td>").join("") + "</tr>";
+        }
+      filter();
+    </script>
+  </body>
+</html>

@@ -139,7 +139,7 @@ def lot_geometries(scene, parcels):
 
 
 def _geometry_key(geometry):
-    return json.dumps([[[round(v, 3) for v in p] for p in ring] for poly in rings(geometry) for ring in poly])
+    return json.dumps([[[round(v, 3) for v in p] for p in ring] for poly in rings(geometry.normalize()) for ring in poly])
 
 
 def stacked_groups(lots):
