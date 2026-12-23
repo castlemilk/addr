@@ -23,7 +23,7 @@ export const features:Group[]=[
   {name:"Sun and shade",features:[["Daylight through the year",report("light")],["Which roof faces see the sun, by hour",report("light")],["Sun on each roof face, January and July",report("roof")],
     ["Roof area over a chosen number of hours",report("roof")],["Shadows on the map",sample],["Tree shade on open ground",weather("heat")],["Test a new tree",weather("heat")],["Compare roof sun across many homes",sites+"&detail=roof&panel=results"]]},
   {name:"Rain and flood",features:[["Rain on the roof, by face",report("rain")],["Replay a recorded storm, hour by hour",design("storms")],["Compare rain gauges",design("storms")],["Creek levels and flow",design("storms")],
-    ["Water level what-if",weather("flood")],["Flood overlay on the lot",report("services")],["Drainage catchments",design("water")],["Creeks, ponds, dams and tanks",design("hydro")]]},
+    ["Water level what-if",weather("flood")],["Flood overlay on the lot",report("services")],["What a flood overlay doesn’t say",home+"/street#flood"],["Drainage catchments",design("water")],["Creeks, ponds, dams and tanks",design("hydro")]]},
   {name:"Heat and wind",features:[["Block heat and block trees",sites+"&theme=heat"],["Heat on one block by the hour",weather("heat")],["Open paths by wind direction",weather("wind")]]},
   {name:"Ground",features:[["A ground line you can slide along",report("ground")],["Slope, fall and height range",report("ground")],["Survey marks nearby",report("ground")],["Terrain on the map",sample]]},
   {name:"Street, services and rules",features:[["Nature strip, path and trail",report("trees")],["Who supplies water and power",report("services")],["Pipes and drains crossing a block",design("services")],

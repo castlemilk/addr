@@ -16,6 +16,7 @@ import { suburbUrl } from "@/lib/suburbs/links";
 import { ENOUGH_LOTS,isOwn,lotsOf,oddness,placeAmong,streetMeasures,verdict,type StreetKey } from "@/lib/suburbs/street";
 import { locationPath,type Properties,type Valuation } from "@/lib/suburbs/types";
 import Discuss from "../community/Discuss";
+import FloodMaps from "../sites/FloodMaps";
 import { Back,Failure,Loading,Shell } from "../suburbs/Common";
 import type { Property } from "../suburbs/ReportEvidence";
 import { Spread } from "../views/Charts";
@@ -138,6 +139,7 @@ export default function Beside({uuid}:{uuid:string}) {
     {street.data && <Street key={uuid} uuid={address!.uuid} name={name} properties={street.data} address={line}/>}
     {address && suburb?.salCode===SCANNED && <Square lat={address.lat} lon={address.lon}/>}
     {suburb?.salCode===SCANNED && /^CAMBRIDGE (?:RD|ROAD)$/i.test(selected?.street ?? "") && <Closeups uuid={address!.uuid}/>}
+    {address && suburb?.salCode===SCANNED && <FloodMaps key={"flood-"+address.uuid} uuid={address.uuid} street={selected?.street}/>}
     {suburb && selected && <section className={views.band}><h2>Ask the people who live there</h2>
       <div className="su-actions"><Discuss includeUpdates place={streetKey(suburb.salCode,selected.street)} label={"Discuss "+name}/></div></section>}
   </main></Shell>;

@@ -4,7 +4,7 @@ import { existsSync,readdirSync,readFileSync } from "node:fs";
 import { page } from "./render-page.mjs";
 
 const show=await page("src/components/everything/Everything.tsx"),html=show({});
-const source=["src/components/suburbs","src/components/landing"].flatMap(dir=>readdirSync(dir).filter(f=>f.endsWith(".tsx")).map(f=>readFileSync(dir+"/"+f,"utf8"))).join("");
+const source=["src/components/suburbs","src/components/landing","src/components/sites"].flatMap(dir=>readdirSync(dir).filter(f=>f.endsWith(".tsx")).map(f=>readFileSync(dir+"/"+f,"utf8"))).join("");
 const main=html.slice(html.indexOf("<main"),html.indexOf("</main>"));
 const links=[...main.matchAll(/href="(\/[^"]*)"/g)].map(([,href])=>new URL(href.replaceAll("&amp;","&"),"https://addr.example"));
 assert(links.length>75);
