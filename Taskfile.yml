@@ -210,6 +210,7 @@ tasks:
       - node scripts/test-processing-poll.mjs
       - node scripts/test-workbench-nav.mjs
       - node scripts/test-fieldwork-admin.mjs
+      - node scripts/test-fieldwork-night.mjs
       - node scripts/test-shell-adoption.mjs
       - node scripts/test-shell-pages.mjs
       - node scripts/test-sidebar-copy.mjs
