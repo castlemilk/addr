@@ -510,6 +510,8 @@
 .map-feature-info strong { font-size: 15px; }
 .map-feature-info .map-ground-reading { color: #1c1a45; margin: 4px 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .map-feature-info p:first-of-type { color: #1c1a45; margin: 3px 0 7px; }
+.map-stage .map-home-pin { min-height: 32px; padding: 5px 11px; border-radius: 0 12px 12px 12px; background: #ffd21f; color: #1c1a45; border: 2px solid #1c1a45; font: 600 13px/1.2 var(--font-funnel-sans), system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.map-stage .map-home-pin:focus-visible { outline: 3px solid #1c1a45; outline-offset: 2px; }
 .map-stage .map-survey-point {
   width: 36px;
   height: 36px;

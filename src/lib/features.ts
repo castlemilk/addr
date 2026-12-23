@@ -41,3 +41,6 @@ export const features:Group[]=[
   {name:"The workbench",features:[["Map with every layer","/map"],["Mooroolbark register","/mooroolbark"],["Scene review and labels","/scenes"],["Review queues","/queues"],["Processing map and queue","/scenes/processing"],
     ["A second look at small roofs","/queues/small-roofs"],["Scan a new area","/scenes/new"],["Training coverage","/scenes/training"],["Roof reviews","/reviews"],["Fieldwork, for drawing on photos",FIELDWORK_URL]]},
 ];
+
+/** Listed only while there are homes to show. */
+export const forSale:Group={name:"Homes for sale",features:[["Homes in order of their sun, hour by hour","/homes"],["Homes on gentle ground, big blocks or outside flood controls","/homes"],["What an ad says, checked","/homes"]]};

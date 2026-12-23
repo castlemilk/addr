@@ -137,6 +137,16 @@ words where it doesn't. Every answer links to the part of the report that shows 
 measured roof under the sun's real position (`src/lib/sun.ts`). Its background is the light of that hour, so its text
 sets its own colours. It says that trees and neighbours are left out.
 
+### Homes for sale
+
+The list follows the sun. Its order, its bars and its words all use the hour at the top of the page. The
+[format and the rules](docs/design/homes-for-sale.md) are in their own guide.
+
+- addr ships with no homes and never invents one. With none to show, `/homes` says so and every link to it stays hidden.
+- "Sun" is the share of the block's open ground in direct sun, trees counted. It is addr's own model, not the seller's words.
+- A home with no reading is never ranked or filtered as if it had one. The page counts those apart.
+- "What the ad says, checked" only holds lines that addr can measure. No reading ever agrees that a home won't flood.
+
 ### Reading many places at once
 
 `src/components/views` holds the shared views: `SquareMap`, `Scatter`, `Spread`, `Flow`, `Counts`, `Columns`,

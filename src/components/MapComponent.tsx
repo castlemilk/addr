@@ -13,6 +13,7 @@ import GroundLayer, { pickGround } from "./ground/GroundLayer";
 import type { GroundControl } from "./ground/useGround";
 import { useMeasurementView } from "./property/useMeasurementView";
 import { useMapTerrain } from "./property/useMapTerrain";
+import HomePins from "./property/HomePins";
 import NearbyMarkers from "./property/NearbyMarkers";
 import { outlinePopup } from "./property/outlinePopup";
 import { modelPopup } from "./property/modelPopup";
@@ -92,6 +93,7 @@ interface MapComponentProps {
   nearbyAddresses: Address[];
   showPois: boolean;
   showAddresses: boolean;
+  showHomes?: boolean;
   isDarkMode?: boolean;
   onToggleTheme?: () => void;
   onQuickFilter?: (category: string) => void;
@@ -300,6 +302,7 @@ export default function MapComponent({
   nearbyAddresses,
   showPois,
   showAddresses,
+  showHomes,
   isDarkMode: externalDarkMode,
   onToggleTheme: externalToggleTheme,
   onQuickFilter,
@@ -1285,6 +1288,7 @@ export default function MapComponent({
         {sceneMap && <NearbyMarkers map={sceneMap} addresses={showAddresses ? nearbyAddresses : undefined}
           unitAddress={showAddresses ? unitAddress : undefined}
           places={showPois ? nearbyPlaces : undefined} origin={selectedLocation} selectedUuid={selectedAddress?.uuid} onSelect={onLocationSelect} />}
+        {sceneMap && showHomes && <HomePins map={sceneMap}/>}
         <div className="map-toolbar" role="group" aria-label="Map view">
           <div className="map-segment">
             <button type="button" aria-pressed={layerMode !== "satellite"} onClick={() => setBasemap(externalDarkMode ? "dark" : "streets")}>Map</button>

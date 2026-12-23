@@ -11,6 +11,7 @@ import { returnToSearch,suburbUrl } from "@/lib/suburbs/links";
 import { SCANNED } from "@/lib/scan/ladder";
 import { locationPath,stateNames,type Boundary,type Profile as ProfileData,type Suburb } from "@/lib/suburbs/types";
 import FromAbove from "../above/FromAbove";
+import { ForSale } from "../homes/Parts";
 import Reel from "../shell/Reel";
 import { Facts,Failure,Loading,Section,Shell,Sources,useQuery } from "./Common";
 import Compare,{codesFrom,toggleCode} from "./Comparison";
@@ -253,6 +254,7 @@ function Body({data}:{data:ProfileData}) {
     {s.salCode===SCANNED && <FromAbove/>}
     <Planning data={data}/>
     <Properties profile={data} boundary={detail}/>
+    <ForSale title={"For sale in "+s.name} choose={homes=>homes.filter(h=>h.place?.sal===s.salCode)}/>
     <Section id="compare" title="Compare suburbs">
       <Compare codes={codes} change={setCodes} base={s.salCode} version={version} from={from}/>
       <div className={ui.places}>

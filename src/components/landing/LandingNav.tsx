@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, ChevronDown, Map, MapPinned, Newspaper } from "lucide-react";
 import { FIELDWORK_URL } from "@/lib/fieldwork-url";
+import { useHomeCount } from "@/lib/homes/client";
 import type { NearbyExample } from "@/lib/nearby-examples";
 import { FieldworkPreview } from "./FieldworkShowcase";
 import { PlanLayers } from "./NearbyShowcase";
@@ -18,6 +19,8 @@ const products: Item[] = [
     image: "aerial.webp", caption: "Explore a property" },
   { title: "Property reports", detail: "Check land, buildings and sales evidence", href: "/?open=report#search",
     image: "property.webp", caption: "Find a report" },
+  { title: "Homes for sale", detail: "See the sun at the hour you’d be home", href: "/homes",
+    image: "property.webp", caption: "Browse the homes" },
   { title: "Photo history", detail: "Compare two dates at the same address", href: "/?open=history#search",
     image: "aerial.webp", caption: "Find dated photos" },
   { title: "3D Studio", detail: "Rotate a building and trace shadows", href: "#studio",
@@ -61,6 +64,7 @@ export default function LandingNav({ children, example }: { children: ReactNode;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [open, setOpen] = useState("");
   const [preview, setPreview] = useState(0);
+  const homes = useHomeCount();
 
   function show(id: string, hover = false) {
     hoverOpened.current = hover;
@@ -107,7 +111,7 @@ export default function LandingNav({ children, example }: { children: ReactNode;
       <div id="platform-links" className={styles.links} data-open={mobileOpen}>
         {groups.map(group => {
           const expanded = open === group.id;
-          const items = example ? group.items : group.items.filter(item => item.href !== "#nearby");
+          const items = group.items.filter(item => item.href === "#nearby" ? example : item.href !== "/homes" || homes > 0);
           const selected = items[preview] ?? items[0];
           return <div key={group.id}
             onBlur={event => { if (!mobileOpen && expanded && !event.currentTarget.contains(event.relatedTarget)) show(""); }}>

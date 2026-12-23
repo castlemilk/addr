@@ -105,6 +105,9 @@ interface SidebarProps {
   showPois: boolean;
   setShowPois: (val: boolean) => void;
   showAddresses: boolean;
+  homeCount?: number;
+  showHomes?: boolean;
+  setShowHomes?: (show: boolean) => void;
   setShowAddresses: (val: boolean) => void;
   isDarkMode?: boolean;
   onToggleTheme?: () => void;
@@ -229,6 +232,9 @@ export default function Sidebar({
   showPois,
   setShowPois,
   showAddresses,
+  homeCount = 0,
+  showHomes,
+  setShowHomes,
   setShowAddresses,
   isDarkMode = false,
   onToggleTheme,
@@ -836,6 +842,11 @@ export default function Sidebar({
               <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
               Address points
             </label>
+            {homeCount > 0 && setShowHomes && <label className={layerToggle}>
+              <input type="checkbox" checked={!!showHomes} onChange={(e) => setShowHomes(e.target.checked)} />
+              <span className="w-2.5 h-2.5 rounded-sm bg-orange-600" aria-hidden="true" />
+              Homes for sale
+            </label>}
           </div>
           <details className={`mt-3 border-t pt-1 text-sm ${isDark ? "border-slate-700" : "border-slate-200"}`}>
             <summary className="cursor-pointer rounded-sm py-1 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">

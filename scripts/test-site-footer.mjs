@@ -26,6 +26,7 @@ const { default: SiteFooter } = load('src/components/shell/SiteFooter.tsx', {
   'lucide-react': { Pause: Icon, Play: Icon },
   '@/lib/fieldwork-url': { FIELDWORK_URL: 'https://fieldwork.example' },
   '@/lib/daylight-fonts': { daylightFonts: 'fonts' },
+  '@/lib/homes/client': { useHomeCount: () => 1 },
   './AddrMark': load('src/components/shell/AddrMark.tsx'),
 });
 

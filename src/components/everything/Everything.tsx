@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { features } from "@/lib/features";
+import { features as listed,forSale } from "@/lib/features";
+import { useHomeCount } from "@/lib/homes/client";
 import { count,number } from "@/lib/suburbs/format";
 import { Shell } from "../suburbs/Common";
 import views from "../views/views.module.css";
 import ui from "./everything.module.css";
 
-const all=features.reduce((sum,g)=>sum+g.features.length,0);
-
 export default function Everything() {
   const [term,find]=useState("");
+  const homes=useHomeCount(),features=homes ? [...listed,forSale] : listed,all=features.reduce((sum,g)=>sum+g.features.length,0);
   const words=term.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const groups=features.map(g=>({...g,features:g.features.filter(([name])=>words.every(w=>(g.name+" "+name).toLowerCase().includes(w)))})).filter(g=>g.features.length);
   const found=groups.reduce((sum,g)=>sum+g.features.length,0);
