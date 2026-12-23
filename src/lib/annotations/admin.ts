@@ -2,21 +2,7 @@ import { localDay, tagValue } from "../records/checks";
 import type { FieldCheck } from "../records/types";
 import type { TeamList, TeamRole } from "./api";
 
-/** Fieldwork's pages. Each has its own address, so a link or a reload returns to it. */
-export const ADMIN_VIEWS = ["today", "readings", "photos", "corrections", "people", "exports"] as const;
-export type AdminView = typeof ADMIN_VIEWS[number];
-
-/** The page a query string asks for. Older links keep their meaning: ?properties opens Readings, and a
- *  queue link (?project=&item=&q=&tag=) opens Photos. Nothing at all opens Today. */
-export function adminView(search: string): AdminView {
-  const params = new URLSearchParams(search);
-  if (params.has("properties")) return "readings";
-  const view = params.get("view");
-  if ((ADMIN_VIEWS as readonly (string | null)[]).includes(view)) return view as AdminView;
-  return ["project", "item", "q", "tag"].some(key => params.get(key)) ? "photos" : "today";
-}
-/** Relative, because Fieldwork opens at /annotations in addr and at / on its own. */
-export const adminHref = (view: AdminView) => view === "readings" ? "?properties=1" : "?view=" + view;
+export { ADMIN_VIEWS, RUNNING_VIEWS, adminHref, adminView, type AdminView } from "./admin-views";
 
 export type Reader = { role?: TeamRole; name?: string; review: boolean };
 /** The name a member's checks are handed to. A personal workspace has none, and everything in it is theirs. */

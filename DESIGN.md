@@ -333,19 +333,27 @@ interior-gap workflow.
 
 ## App shell
 
-The addr wordmark links to the public page at `/`. The Map link opens `/map`.
-`src/components/shell/WorkbenchNav.tsx` and `WorkbenchHeader.tsx` share a
-60 px navigation row for Map, Scene review, Review queues, Processing and
-Training. Roof review, model candidates and training coverage share the
-Training workspace. The current workspace carries `aria-current="page"` and
-a filled pill. The address, scene, suburb or plan supplies the page
-heading. Pages with drafts pass their guard through `onNavigate`, including
-the link home. A `hrefs.map` override returns to the captured location.
+The addr wordmark links to the public page at `/`. There are two menus.
 
-The shell styles in `src/components/shell/shell.css` read the public
-palette on every page, so the row is navy inside a night section. On narrow screens the Map button opens the workspace menu.
-Escape closes it and returns focus. Run `node scripts/test-workbench-nav.mjs`
-and `task verify:map-shell` to check both layouts.
+The public map keeps `src/components/shell/WorkbenchNav.tsx`, a 60 px row for
+Map, Scene review, Review queues, Processing and Training. On narrow screens
+the Map button opens it.
+
+Every workbench page has `WorkbenchHeader.tsx`, which carries Fieldwork's
+menu (`src/components/annotations/admin/menu.ts`), so running addr and
+checking its data are one place. From 961 pixels it is a rail beside the page,
+icons with hidden names until 1,501. Below that, one button opens it over the
+page. Roof review, model candidates and training coverage share the Training
+entry. The row over the page holds only the page's own actions and goes when
+there are none.
+
+In both, the current page carries `aria-current="page"`, Escape closes an open
+menu and returns focus, and the address, scene, suburb or plan supplies the
+page heading. Pages with drafts pass their guard through `onNavigate`. It
+covers every link, Fieldwork's and home included. A `hrefs.map` override
+returns to the captured location. Styles are in `shell.css` and read the public
+palette. Run `node scripts/test-workbench-nav.mjs`, `node scripts/verify-shell.mjs`
+and `task verify:map-shell` to check them.
 
 ## Home search, property reports and dated photos
 
@@ -399,6 +407,14 @@ on the person signed in. The current page is sun in the menu. Readings and Photo
 961 and 1,500 pixels their menu is icons with the names kept for screen readers. A phone gets the workspace
 name on top, five tabs below and the full menu under More. An open reading keeps its list on the left and
 its history on the right, and draws addr's number and the recorded one from zero on one scale.
+
+Inside addr the menu has a third group, addr, for the scans, roofs and training
+that live on the computer running it. Fieldwork on its own never lists it.
+**Where addr stands** repeats counts from the workbench's own routes
+(`src/lib/annotations/standing.ts`). Each part loads and fails by itself, a
+missing count is left out and never shown as zero, and the training count waits
+for a press because it reads every saved review. **Data gaps** puts the address,
+suburb and model accuracy pages behind three tabs. Their links are unchanged.
 
 Fieldwork pairs a dark image canvas with light queue and inspector panels.
 Its shared styles live in `src/components/annotations/annotations.css`. They write the Daylight

@@ -1,20 +1,15 @@
 "use client";
 
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
-import { ArrowLeftRight, CalendarCheck, Download, Images, Map as MapIcon, Menu, Ruler, Users, WifiOff, X, type LucideIcon } from "lucide-react";
+import { Map as MapIcon, Menu, WifiOff, X } from "lucide-react";
 import { AddrMark } from "../../shell/AddrMark";
 import { adminHref, type AdminView } from "../../../lib/annotations/admin";
 import type { Account } from "../Teams";
+import { adminMenu, type Entry } from "./menu";
 import "./admin.css";
 
-type Entry = { view: AdminView; label: string; Icon: LucideIcon };
-export const MENU: { title?: string; entries: Entry[] }[] = [
-  { entries: [{ view: "today", label: "Today", Icon: CalendarCheck }] },
-  { title: "Check", entries: [{ view: "readings", label: "Readings", Icon: Ruler }, { view: "photos", label: "Photos", Icon: Images },
-    { view: "corrections", label: "Corrections", Icon: ArrowLeftRight }] },
-  { title: "Workspace", entries: [{ view: "people", label: "People", Icon: Users }, { view: "exports", label: "Exports and connections", Icon: Download }] },
-];
-const TABS: AdminView[] = ["today", "readings", "photos", "people"];
+/** The four pages a thumb reaches first. Inside addr, how addr is running comes before who is in the team. */
+const tabs = (inside: boolean): AdminView[] => ["today", "readings", "photos", inside ? "addr" : "people"];
 
 export type AdminNav = {
   view: AdminView; account?: Account; mapHref?: string; counts?: Partial<Record<AdminView, number>>;
@@ -52,18 +47,25 @@ export default function AdminFrame({ view, account, mapHref, counts, go, leave =
     event.preventDefault();
     leave(() => { setMenu(false); go(target); }, "open " + label);
   };
-  const link = ({ view: target, label, Icon }: Entry, short = false) => {
-    const count = counts?.[target] ?? 0;
-    return <a key={target} href={adminHref(target)} title={label} aria-current={view === target && !(short && menu) ? "page" : undefined} onClick={open(target, label)}>
-      <Icon size={short ? 21 : 18} aria-hidden="true" /><span>{label}</span>
-      {count > 0 && !short && <b aria-label={`${count} to decide`}>{count > 99 ? "99+" : count}</b>}</a>;
-  };
-  const map = mapHref && <a className="fa-map" href={mapHref} title="Open the map" onClick={event => {
+  const groups = adminMenu(!!mapHref);
+  const away = (href: string, label: string) => (event: MouseEvent) => {
     if (!plain(event)) return;
     event.preventDefault();
-    leave(() => window.location.assign(mapHref), "return to the map");
-  }}><MapIcon size={18} aria-hidden="true" /><span>Open the map</span></a>;
-  const list = <>{MENU.map((group, index) => <div key={index}>{group.title && <h2>{group.title}</h2>}{group.entries.map(entry => link(entry))}</div>)}{map}</>;
+    leave(() => window.location.assign(href), label);
+  };
+  const link = (entry: Entry, short = false) => {
+    const { label, Icon } = entry;
+    if (!("view" in entry)) return <a key={entry.space} href={entry.href} title={label} onClick={away(entry.href, "open " + label)}>
+      <Icon size={18} aria-hidden="true" /><span>{label}</span></a>;
+    const target = entry.view;
+    const count = counts?.[target] ?? 0;
+    return <a key={target} href={adminHref(target)} title={label} aria-current={view === target && !(short && menu) ? "page" : undefined} onClick={open(target, label)}>
+      <Icon size={short ? 21 : 18} aria-hidden="true" /><span>{short && target === "addr" ? "addr" : label}</span>
+      {count > 0 && !short && <b aria-label={`${count} to decide`}>{count > 99 ? "99+" : count}</b>}</a>;
+  };
+  const map = mapHref && <a className="fa-map" href={mapHref} title="Open the map" onClick={away(mapHref, "return to the map")}>
+    <MapIcon size={18} aria-hidden="true" /><span>Open the map</span></a>;
+  const list = <>{groups.map((group, index) => <div key={index}>{group.title && <h2>{group.title}</h2>}{group.entries.map(entry => link(entry))}</div>)}{map}</>;
   const card = <button type="button" className="fa-card" aria-label={`${name}, ${standing}. Open people and spaces`} title={`${name}. ${standing}`}
     onClick={() => leave(() => { setMenu(false); go("people"); }, "open People")}><small>Fieldwork</small><strong>{name}</strong><span>{standing}</span></button>;
   const offline = !online && <p className="fa-offline" role="status"><WifiOff size={15} aria-hidden="true" /><span>Offline</span></p>;
@@ -75,7 +77,7 @@ export default function AdminFrame({ view, account, mapHref, counts, go, leave =
     <div className="fa-main" hidden={menu}>{children}</div>
     {menu && <nav className="fa-menu" id="fa-menu" aria-label="All Fieldwork pages">{list}</nav>}
     <nav className="fa-tabs" aria-label="Fieldwork pages, short">
-      {TABS.map(target => link(MENU.flatMap(group => group.entries).find(entry => entry.view === target)!, true))}
+      {tabs(!!mapHref).map(target => link(groups.flatMap(group => group.entries).find(entry => "view" in entry && entry.view === target)!, true))}
       <button type="button" aria-expanded={menu} aria-controls="fa-menu" onClick={() => setMenu(!menu)}>
         {menu ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}<span>More</span></button>
     </nav>

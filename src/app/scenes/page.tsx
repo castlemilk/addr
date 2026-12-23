@@ -1204,7 +1204,6 @@ export default function SceneReviewPage() {
       <Suspense fallback={null}><SceneUrlSync onChange={applyUrl} /></Suspense>
       <WorkbenchHeader
         onNavigate={guard}
-        mobileMenu={propertyReview}
         hrefs={{ map: returnToMap }}
         actions={
           <details className="scene-action-menu"><summary>Scene actions</summary><div>

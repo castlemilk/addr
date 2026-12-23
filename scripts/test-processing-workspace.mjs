@@ -46,7 +46,7 @@ let html = renderToStaticMarkup(React.createElement(workspace.default, { initial
 assert.equal((html.match(/<h1/g) || []).length, 1, 'the suburb is the only h1');
 assert(/<h1>Mooroolbark<\/h1>/.test(html));
 assert(html.startsWith('<div class="processing-shell daylight-tool fonts"><header class="review-header workbench-header">'), 'the page builds on the shell header');
-assert(/aria-current="page"[^>]*>Processing<\/a>/.test(html) || /<a[^>]*aria-current="page"[^>]*>Processing</.test(html), 'Processing is the current workspace');
+assert(/<a[^>]*aria-current="page"[^>]*>(?:<svg[^>]*>.*?<\/svg>)?<span>Processing<\/span><\/a>/.test(html), 'Processing is the current workspace');
 assert(html.includes('Reading suburb progress'), 'the loading state names what is being read');
 for (const banned of ['SUBURB WORKSPACE', 'Follow the scan', 'ROOF INSPECTOR', 'MODEL EVIDENCE', 'processing-topbar', 'processing-eyebrow', ' · ', '→', '…']) {
   assert(!html.includes(banned), `initial render must not contain ${JSON.stringify(banned)}`);

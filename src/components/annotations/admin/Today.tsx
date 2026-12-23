@@ -8,6 +8,7 @@ import { dueLabel, handedOut, today, type Reader, type TodayGroup } from "../../
 import { listDrafts } from "../../../lib/annotations/drafts";
 import type { Project } from "../../../lib/annotations/model";
 import { statusLabel, tagValue } from "../../../lib/records/checks";
+import { StandingBrief } from "./Standing";
 import { recordQuery } from "../../../lib/records/client";
 import { factAdapter, factProject, formatReading, type FieldCheck } from "../../../lib/records/types";
 
@@ -91,6 +92,7 @@ export default function Today({ checks, error, reader, projects, live, retry, op
       {reader.role === "viewer" && <section className="fa-group"><h2><Lock size={17} aria-hidden="true" />To record or decide something</h2>
         <p>An owner has to change your role. Nothing you press here changes a check.</p></section>}
     </div><aside>
+      {live && <StandingBrief />}
       {!!lately.length && <section><h2>Changed lately</h2><ol className="fa-log">{lately.map(item => <li key={item.id}>
         <a href={checkHref(item)}><b>{item.source.label}</b>, {place(item)}<small>{statusLabel(item.status, item.tags)}{tagValue(item, "owner") && ", " + tagValue(item, "owner")}</small></a>
         {item.updatedAt && <time dateTime={item.updatedAt}>{new Date(item.updatedAt).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}</time>}</li>)}</ol></section>}

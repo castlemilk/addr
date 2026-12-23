@@ -42,7 +42,7 @@ try {
   // Shell contract: one nav row, the suburb is the only h1, the frozen scan line sits under it.
   assert.equal(await page.$$eval("h1", hs => hs.length), 1, "exactly one h1");
   assert.equal(await page.$eval("h1", e => e.textContent.trim()), "Mooroolbark");
-  assert.equal(await page.$eval('.workbench-header .workbench-link[aria-current="page"]', e => e.textContent.trim()), "Processing");
+  assert.equal(await page.$eval('.workbench-menu a[aria-current="page"]', e => e.textContent.trim()), "Processing");
   assert.match(await page.$eval(".processing-title-line", e => e.textContent.trim()), /^Frozen scan [a-f0-9]{16}, [\d,]+ tiles$/);
   assert.match(await page.$eval(".processing-progress-numbers", e => e.textContent), /of [\d,]+ tiles/, "tile progress carries its denominator");
 
