@@ -11,7 +11,7 @@ import styles from "./SiteFooter.module.css";
 
 const groups:[string,[string,string][]][]=[
   ["Look up",[["Find an address","/#search"],["Property reports","/?open=report#search"],
-    ["Photo history","/?open=history#search"],["Property map","/map"],["Saved places","/reports"]]],
+    ["How a roof is measured","/measured"],["Photo history","/?open=history#search"],["Property map","/map"],["Saved places","/reports"]]],
   ["Suburbs",[["Suburb profiles","/suburbs"],["Mooroolbark from above","/suburbs/vic/mooroolbark/above"],["Mooroolbark register","/mooroolbark"],["Local brief","/brief"],
     ["Weekly digest","/brief/weekly"],["Community","/community"]]],
   ["Plan",[["Site explorer","/explore?view=sites"],["Compare properties","/explore?view=area"],

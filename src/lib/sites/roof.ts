@@ -48,6 +48,46 @@ export function facetLoops(model:Mesh):number[][][] {
   });
 }
 
+export type FoldKind="ridge"|"hip"|"valley"|"eave"|"edge";
+export type MeshFold={kind:FoldKind;a:number[];b:number[];length:number};
+
+/** Every line where a roof turns or ends, read from the faces. Two faces meet at a ridge or hip when the
+ * crease stands above them, and at a valley when it lies below. A line with one face is a gutter or a gable end. */
+export function meshFolds(model:Mesh):MeshFold[] {
+  const {points,catchment}=model;
+  const sides=new Map<string,{a:number;b:number;faces:number[]}>();
+  const spot=(i:number)=>points[i].map(v=>v.toFixed(2)).join(",");
+  facetLoops(model).forEach((loops,face)=>loops.forEach(loop=>loop.forEach((a,i)=>{
+    const b=loop[(i+1)%loop.length],key=[spot(a),spot(b)].sort().join("/");
+    const side=sides.get(key)??{a,b,faces:[]};
+    side.faces.push(face);
+    sides.set(key,side);
+  })));
+  // Each face as the direction it leans and how steeply, from its own pitch and bearing.
+  const slope=catchment.facets.map(({pitchDegrees,bearing})=>{
+    const fall=Math.tan(pitchDegrees*Math.PI/180),way=(bearing??0)*Math.PI/180;
+    return [-Math.sin(way)*fall,-Math.cos(way)*fall];
+  });
+  const low=Math.min(...points.filter((_,i)=>model.groups.roof.includes(i)).map(p=>p[2]));
+  const folds:MeshFold[]=[];
+  for (const {a:from,b:to,faces} of sides.values()) {
+    const a=points[from],b=points[to],length=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+    if (length<.05 || (faces.length>1 && faces[0]===faces[1])) continue;
+    const level=Math.abs(a[2]-b[2])<Math.max(.12,length*.03);
+    if (faces.length===1) {
+      folds.push({kind:level && Math.min(a[2],b[2])<low+.6 ? "eave" : "edge",a,b,length});
+      continue;
+    }
+    // The loop runs anticlockwise around its own face, so that face is on the left of a to b.
+    const left=[a[1]-b[1],b[0]-a[0]],[one,two]=[slope[faces[0]],slope[faces[1]]];
+    const size=Math.hypot(...left) || 1;
+    const bend=((one[0]-two[0])*left[0]+(one[1]-two[1])*left[1])/size;
+    if (Math.abs(bend)<.02) continue;
+    folds.push({kind:bend>0 ? "valley" : level ? "ridge" : "hip",a,b,length});
+  }
+  return folds;
+}
+
 // Project the mesh once and index it for both the inspector and the map.
 export function roofPaths(model:RoofModel,project:(point:XY)=>XY,outline=false) {
   const projected=model.points.map(([east,north])=>project([east,north]).join(","));

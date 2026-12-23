@@ -1,0 +1,23 @@
+.roof { display:block;width:100%;height:auto;max-height:540px;overflow:visible }
+.roof [role=button] { cursor:pointer;outline:none }
+.roof text { fill:var(--addr-ink);font-weight:600;pointer-events:none }
+.ring,.rough,.fold path,.seen,.mark path { fill:none;stroke-linecap:round;stroke-linejoin:round }
+.ring { stroke:var(--addr-ink);stroke-width:calc(var(--unit)*1.1px) }
+.rough { stroke:var(--addr-roof);stroke-width:calc(var(--unit)*.8px);stroke-dasharray:calc(var(--unit)*1.6px) calc(var(--unit)*1.4px) }
+.face { fill:var(--addr-building);stroke:var(--addr-page);stroke-width:calc(var(--unit)*.5px) }
+.face[data-lit=false] { fill:var(--addr-tint);stroke:var(--addr-edge) }
+.face[data-lit=true],.face[data-on=true] { fill:var(--addr-sun) }
+.face[data-on=true] { stroke:var(--addr-ink);stroke-width:calc(var(--unit)*1.2px) }
+.face[role=button]:is(:hover,:focus-visible) { stroke:var(--addr-ink);stroke-width:calc(var(--unit)*1.2px) }
+.fold path { stroke:var(--addr-ink);stroke-width:calc(var(--unit)*1.2px) }
+.fold[data-kind=ridge] path { stroke-width:calc(var(--unit)*2px) }
+.fold[data-kind=valley] path { stroke:var(--addr-water);stroke-dasharray:calc(var(--unit)*3px) calc(var(--unit)*2.2px) }
+.fold[data-faint=true] path { opacity:.35 }
+.fold[data-on=true] path:first-child { stroke:var(--addr-roof);stroke-width:calc(var(--unit)*2.8px);opacity:1 }
+.fold[role=button]:is(:hover,:focus-visible) path:first-child { stroke:var(--addr-roof-text);opacity:1 }
+.fold .reach { stroke:transparent;stroke-width:calc(var(--unit)*6px);stroke-dasharray:none;opacity:1 }
+.seen { stroke:var(--addr-leaf);stroke-width:calc(var(--unit)*1.4px) }
+.mark path { stroke:var(--addr-leaf);stroke-width:calc(var(--unit)*2px) }
+.mark circle { fill:var(--addr-page);stroke:var(--addr-leaf);stroke-width:calc(var(--unit)*.7px) }
+.mark[data-kind=before] path { stroke:var(--addr-roof);stroke-dasharray:calc(var(--unit)*2.4px) calc(var(--unit)*2.2px) }
+.mark[data-kind=before] circle { stroke:var(--addr-roof) }
