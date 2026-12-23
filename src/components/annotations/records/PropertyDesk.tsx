@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronRight, Download, FileUp, ListFilter, MapPin, RotateCw, Search, X } from "lucide-react";
 import { api, apiError } from "../../../lib/annotations/api";
 import { STATUSES } from "../../../lib/annotations/model";
@@ -22,6 +22,7 @@ import { recordWorkspace } from "../../../lib/records/device";
 import CopyRecovery from "./CopyRecovery";
 import { evaluationUrl } from "../../../lib/records/evaluation";
 import AddressBook from "./AddressBook";
+import { boardQuery, BoardList, CheckPanel } from "./CheckBoard";
 import "./records.css";
 
 type Place = {uuid:string; name:string; sharedBoundary?:boolean};
@@ -89,7 +90,10 @@ function followUp(item:FieldCheck) {
   return item.tags.includes("closed") ? "" : tagValue(item,"due");
 }
 
-function Queue({checks,live,onRefresh,openSaved}:{checks:FieldCheck[];live:boolean;onRefresh:()=>void;openSaved:(item:FieldCheck,draft?:boolean)=>void}) {
+type QueueProps={checks:FieldCheck[];live:boolean;onRefresh:()=>void;openSaved:(item:FieldCheck,draft?:boolean)=>void;
+  /** The check open beside the list. Without one the queue is a table across the page. */
+  chosen?:string; choose:(id?:string)=>void; panel:(check:FieldCheck,previous?:string,next?:string)=>ReactNode};
+function Queue({checks,live,onRefresh,openSaved,chosen,choose,panel}:QueueProps) {
   const [scope]=useState(recordWorkspace);
   const [copies,setCopies]=useState(inspectPropertyDrafts);
   const drafts=copies?.drafts ?? [];
@@ -118,7 +122,24 @@ function Queue({checks,live,onRefresh,openSaved}:{checks:FieldCheck[];live:boole
   if (order === "due") matches.sort((a,b)=>(followUp(a) || "z").localeCompare(followUp(b) || "z"));
   const rows = queueRows(matches,grouped);
   const count = new Set(checks.map(c => c.source.uuid)).size;
-  return <section className="pr-home" aria-label="Property review queue">
+  const picked = chosen && checks.find(c=>c.id===chosen);
+  if (picked) {
+    // Keep the open check in sight when it no longer matches, for example just after it was approved.
+    const order = matches.some(c=>c.id===chosen) ? matches : [picked,...matches];
+    const at = order.indexOf(picked);
+    return <div className="rb">
+      <BoardList rows={order.slice(Math.max(0,at-60),Math.max(0,at-60)+120)} total={order.length} chosen={picked.id} choose={choose}>
+        <label className="pr-input"><Search size={16}/><input type="search" placeholder="Address, field, owner or tag" aria-label="Filter saved checks"
+          value={query} onChange={e => setQuery(e.target.value)}/></label>
+        <select aria-label="Check status" value={filter} onChange={e => setFilter(e.target.value)}>
+          {stats.map(([value,title,n])=><option key={value} value={value}>{title} ({n})</option>)}
+          {!stats.some(([value])=>value===filter) && <option value={filter}>Filtered in the table</option>}
+        </select>
+      </BoardList>
+      {panel(picked,order[at-1]?.id,order[at+1]?.id)}
+    </div>;
+  }
+  return <div className="pr-home-scroll"><section className="pr-home" aria-label="Property review queue">
     <div className="pr-home-title">
       <div><h1>Readings</h1><p>{count ? `${count} ${count === 1 ? "address" : "addresses"} · ${order === "due" ? "Earliest due first" : "Latest changes first"}` :
         live ? "Find an address to check a reading or record a site visit." : "Open a property record downloaded from addr to start checking."}</p></div>
@@ -199,7 +220,7 @@ function Queue({checks,live,onRefresh,openSaved}:{checks:FieldCheck[];live:boole
             const latest = group.reduce((a,b)=>(a.updatedAt || "")>(b.updatedAt || "") ? a : b);
             const changed = group.filter(i=>progress?.results[i.id]==="Source changed").length;
             const due = group.filter(overdue).length;
-            return <button key={c.source.uuid} className="pr-queue-row" onClick={() => openSaved(next || c)}>
+            return <button key={c.source.uuid} className="pr-queue-row" onClick={() => choose((next || c).id)}>
               <span><strong>{c.source.address.split(",")[0]}</strong><small>{c.source.address.split(",").slice(1).join(",")}</small></span>
               <span>{group.length} {group.length===1 ? "check" : "checks"}<small>{[...new Set(group.map(i=>i.source.dimension))].join(", ")}</small></span>
               <span>{next ? tagValue(next,"owner") || "Unassigned" : "No date set"}<small className={due ? "pr-due" : ""}>{next && followUp(next)}</small></span>
@@ -207,7 +228,7 @@ function Queue({checks,live,onRefresh,openSaved}:{checks:FieldCheck[];live:boole
               <span>{latest.updatedAt && new Date(latest.updatedAt).toLocaleDateString("en-AU")}</span><ChevronRight size={16}/>
             </button>;
           }
-          return <button key={c.id} className="pr-queue-row" onClick={() => openSaved(c)}>
+          return <button key={c.id} className="pr-queue-row" onClick={() => choose(c.id)}>
           <span><strong>{c.source.address.split(",")[0]}</strong><small>{c.source.address.split(",").slice(1).join(",")}</small></span>
           <span>{c.source.label}<small>{c.source.subject} · {c.source.dimension}</small></span>
           <span>{tagValue(c,"owner") || "Unassigned"}<small className={overdue(c) ? "pr-due" : ""}>{followUp(c) || "No date set"}</small></span>
@@ -218,7 +239,7 @@ function Queue({checks,live,onRefresh,openSaved}:{checks:FieldCheck[];live:boole
         })}
         {rows.length>limit && <button className="fw-button" onClick={() => setLimit(n => n+40)}>Show more ({rows.length-limit})</button>}
       </div>}
-  </section>;
+  </section></div>;
 }
 
 export default function PropertyDesk({live,enabled,suburbEnabled,nav,reconnect}:{live:boolean;enabled:boolean;suburbEnabled:boolean;nav:AdminNav;reconnect:()=>void}) {
@@ -226,6 +247,7 @@ export default function PropertyDesk({live,enabled,suburbEnabled,nav,reconnect}:
   const [params,setParams] = useState(() => new URLSearchParams(window.location.search));
   const suburbs=live && (params.get("suburbs")==="1" || params.get("project")===suburbProject);
   const [snapshot,setSnapshot] = useState<PropertyRecord>();
+  const [chosen,setChosen] = useState(() => params.get("check") || undefined);
   const [selected,setSelected] = useState<FieldCheck>();
   const [loaded,setLoaded] = useState<Loaded>();
   const [refresh,setRefresh] = useState(0);
@@ -271,12 +293,20 @@ export default function PropertyDesk({live,enabled,suburbEnabled,nav,reconnect}:
   const quality=live && params.get("quality")==="1" && !record;
   const benchmark=live && params.get("benchmark")==="1" && !record;
   const blocked = !(suburbs ? suburbEnabled : enabled) || !!loaded?.connectionIssue;
-  const inside=!!record || quality || benchmark || suburbs;
+  const board=!record && !suburbs && !quality && !benchmark && !blocked && !!chosen && !!loaded?.checks.some(c=>c.id===chosen);
+  const inside=!!record || quality || benchmark || suburbs || board;
+  function choose(id?:string) {
+    if (!protect()) return;
+    const href=id ? boardQuery(id) : recordQuery();
+    // Back returns to the table, not through every check that was opened.
+    if (id && !chosen) window.history.pushState(null,"",href); else window.history.replaceState(null,"",href);
+    setChosen(id);
+  }
   // Only the whole queue can say how many checks wait for a decision. One address can't.
   const counts=loaded && !record && !suburbs && !blocked ? {...nav.counts,readings:decisions(loaded.checks,access)} : nav.counts;
-  return <AdminFrame {...nav} counts={counts} tight={inside} leave={run=>{if (protect()) run();}}><main className="fw-app pr-desk">
+  return <AdminFrame {...nav} counts={counts} tight={inside} leave={run=>{if (protect()) run();}}><main className="fw-app pr-desk" data-board={board || undefined}>
     <header className="fw-topbar">
-      {inside && <a className="fw-button fw-quiet pr-back" href={recordQuery()}><ArrowLeft size={15}/>All readings</a>}
+      {inside && !board && <a className="fw-button fw-quiet pr-back" href={recordQuery()}><ArrowLeft size={15}/>All readings</a>}
       {live && !benchmark && <Lookup/>}
       <div className="fw-topbar-actions">
         {!live && <><input ref={file} hidden type="file" accept=".json,application/json" onChange={async e => {
@@ -307,12 +337,16 @@ export default function PropertyDesk({live,enabled,suburbEnabled,nav,reconnect}:
       blocked ? <div className="pr-empty"><h2>Review queue unavailable</h2>
         <p>{live ? "Look up an address to inspect its source readings, or reconnect to see saved work." :
           "Reconnect to see your saved checks."}</p></div> :
-      <div className="pr-home-scroll">{!live && (selected || params.has("addressUuid") || params.has("item")) &&
+      <>{!live && !board && (selected || params.has("addressUuid") || params.has("item")) &&
         <p className="pr-warning">Open the full addr JSON record for {selected?.source.address || "this address"} to compare the saved check with current source data.</p>}
-        <Queue checks={loaded.checks} live={live} onRefresh={reload} openSaved={(check,draft) => {
+        <Queue checks={loaded.checks} live={live} onRefresh={reload} chosen={board ? chosen : undefined} choose={choose}
+          panel={(check,previous,next)=><CheckPanel key={check.source.uuid} {...{check,live,previous,next}} blocked={blocked} choose={choose} back={()=>choose()}
+            leave={href=>{if (protect()) window.location.assign(href);}} onDirty={setDirty} onBusy={setBusy}
+            onSaved={item=>setLoaded(now=>now && {...now,checks:now.checks.map(old=>old.id===item.id ? item : old)})}/>}
+          openSaved={(check,draft) => {
           if (live) window.location.assign(recordQuery(check.source.uuid,check.source.key)+"&item="+encodeURIComponent(check.id)+
             (!draft && check.status==="unreviewed" && !check.tags.includes("closed") ? "&planned=1" : ""));
           else setSelected(check);
-        }}/></div>}
+        }}/></>}
   </main></AdminFrame>;
 }

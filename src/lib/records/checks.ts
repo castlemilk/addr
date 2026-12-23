@@ -106,6 +106,22 @@ async function readChecks(signal:AbortSignal,project:string,adapter:string,uuid?
   return checks.sort((a,b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
 }
 
+/** Whole approved checks. The queue's summaries leave out what was recorded and whether it was applied. */
+export async function loadApproved(signal:AbortSignal) {
+  const generation=getConnectionGeneration();
+  const checks:FieldCheck[]=[],seen=new Set<string>();
+  let cursor="";
+  do {
+    if (seen.has(cursor)) throw new Error("The approved checks could not be loaded completely. Try again.");
+    seen.add(cursor);
+    const page=await api.items(factProject,cursor,"",75,{adapter:factAdapter,status:"approved"});
+    assertCurrent(generation,signal);
+    checks.push(...page.items.filter(item=>item.adapter===factAdapter && item.projectId===factProject).map(item=>normaliseItem(item) as FieldCheck));
+    cursor=page.nextCursor || "";
+  } while (cursor);
+  return checks.sort((a,b)=>(b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+}
+
 async function ensureProject(generation:number,project=factProject) {
   const {projects} = await api.projects();
   assertCurrent(generation);

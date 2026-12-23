@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
-import { CalendarCheck, Download, Images, Map as MapIcon, Menu, Ruler, Users, WifiOff, X, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CalendarCheck, Download, Images, Map as MapIcon, Menu, Ruler, Users, WifiOff, X, type LucideIcon } from "lucide-react";
 import { AddrMark } from "../../shell/AddrMark";
 import { adminHref, type AdminView } from "../../../lib/annotations/admin";
 import type { Account } from "../Teams";
@@ -10,7 +10,8 @@ import "./admin.css";
 type Entry = { view: AdminView; label: string; Icon: LucideIcon };
 export const MENU: { title?: string; entries: Entry[] }[] = [
   { entries: [{ view: "today", label: "Today", Icon: CalendarCheck }] },
-  { title: "Check", entries: [{ view: "readings", label: "Readings", Icon: Ruler }, { view: "photos", label: "Photos", Icon: Images }] },
+  { title: "Check", entries: [{ view: "readings", label: "Readings", Icon: Ruler }, { view: "photos", label: "Photos", Icon: Images },
+    { view: "corrections", label: "Corrections", Icon: ArrowLeftRight }] },
   { title: "Workspace", entries: [{ view: "people", label: "People", Icon: Users }, { view: "exports", label: "Exports and connections", Icon: Download }] },
 ];
 const TABS: AdminView[] = ["today", "readings", "photos", "people"];

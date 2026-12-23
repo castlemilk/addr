@@ -17,6 +17,7 @@ import EvidenceLink from "./EvidenceLink";
 import AgentReviews from "../AgentReviews";
 import CheckHistory from "./CheckHistory";
 import CheckPlan from "./CheckPlan";
+import Compare, { comparison } from "./Compare";
 import ReviewStudio from "./ReviewStudio";
 import { useAccess } from "../Teams";
 
@@ -184,11 +185,11 @@ export default function CheckEditor({record,field,saved,previous,dimension,live,
       </div>}
       {!!previous.length && <div className="pr-warning"><p>The source has changed. Check the new value before using an earlier observation.</p>
         {previous.map(old=><button className="fw-text-button" key={old.id} onClick={()=>onArchive(old)}>View {old.metadata.action === "plan" ? "earlier plan" : "check from "+old.metadata.observedOn}</button>)}</div>}
-      <div className="pr-evidence">
+      {!planned && m.action==="correct" && comparison(field,m.value) ? <Compare field={field} value={m.value} draft={dirty}/> : <div className="pr-evidence">
         <div><span>Source</span><strong title={field.original}>{formatReading(field)}</strong></div>
         {!planned && (saved || m.action==="correct") && <div><span>{dirty ? "Draft" : "Observation"}</span><strong>{m.action === "flag" ? "Flagged" :
           m.value ? formatReading(field,m.value) : "—"}</strong></div>}
-      </div>
+      </div>}
       <p className="pr-source">{field.source}</p>
       {canCompare && <a className="pr-reading-link" href={recordQuery()+"&"+new URLSearchParams({
         quality:"1",suburb:record.address.suburb,metric,focus:record.address.uuid,

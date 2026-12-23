@@ -70,6 +70,14 @@
 .fa-group em { color:var(--fa-soft); font-size:14px; font-style:normal; white-space:nowrap; }
 .fa-group em[data-now] { padding:2px 9px; border-radius:12px; background:var(--fa-sun); color:var(--fa-ink); font-weight:600; }
 .fa-group li strong { display:flex; align-items:center; justify-content:flex-end; gap:4px; font-weight:600; }
+.fa-group li > button { display:grid; grid-template-columns:minmax(0,1fr) auto 16px; align-items:center; gap:3px 18px; width:100%; min-height:60px; padding:9px 8px; border:0; background:none; color:inherit; text-align:left; }
+.fa-group li > button:hover { background:var(--fa-tint); }
+.fa-group li > button[aria-current] { background:#fff0b3; box-shadow:inset 4px 0 var(--fa-sun); }
+.fa-change { display:flex; align-items:center; gap:18px; margin:11px 0 4px; padding:13px 16px; border-radius:0 16px 16px 16px; background:var(--fa-tint); }
+.fa-change :is(small,b) { display:block; } .fa-change b { font:600 23px/1.2 var(--fa-display); overflow-wrap:anywhere; }
+.fa-change > div:last-child b { text-decoration:underline; text-decoration-color:var(--fa-sun); text-decoration-thickness:6px; text-underline-offset:5px; }
+.fa-two aside h3 { margin-top:14px; font-weight:600; } .fa-two aside h3 + p { padding-top:2px; } .fa-two aside p + .fa-button { margin-top:16px; }
+.fa-two aside .fa-lock { display:flex; align-items:center; gap:8px; }
 .fa-more { display:inline-flex; align-items:center; min-height:44px; padding:0 8px; border:0; background:none; color:var(--fa-ink); font-weight:600; text-decoration:underline; text-underline-offset:4px; }
 .fa a.fa-more { text-decoration:underline; }
 .fa-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 20px; padding:12px 0; }

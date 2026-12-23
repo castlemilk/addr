@@ -25,6 +25,7 @@ import { AccountContext, enterWorkspace, People, permissions, type Account } fro
 import AdminFrame, { type AdminNav } from "./admin/AdminFrame";
 import Today from "./admin/Today";
 import Exports from "./admin/Exports";
+import Corrections from "./admin/Corrections";
 import { adminHref, adminView, decisions, readerFor, type AdminView } from "../../lib/annotations/admin";
 import { loadChecks } from "../../lib/records/checks";
 import type { FieldCheck } from "../../lib/records/types";
@@ -505,6 +506,7 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
   if (view !== "photos") return <AdminFrame {...nav}>
     {view === "people" ? account ? <People account={account} update={setAccount} /> : <main className="fa-page"><header className="fa-head"><div><h1>Only you</h1>
       <p>This Fieldwork service has no teams. Everyone who can sign in to it shares what’s here.</p></div></header></main>
+      : view === "corrections" ? <Corrections enabled={checksEnabled} review={access.review} team={!!account?.workspace.role} live={!!mapHref} />
       : view === "exports" ? <Exports projects={[...recordProjects, ...projects]} account={account} live={!!mapHref} connect={() => setModal("connection")} />
       : <Today checks={checks} error={checksError} reader={reader} projects={projects} live={!!mapHref} retry={() => setCheckReads(value => value + 1)}
         openProject={id => { show("photos"); navigate(() => void openProject(id), "switch projects"); }} />}
