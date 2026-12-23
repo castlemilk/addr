@@ -34,7 +34,7 @@ const Studio=dynamic(()=>import("../Deep3DStudio"),{ssr:false,loading:()=> <Load
 function exportReport(root:HTMLElement,uuid:string) {
   const doc=document.implementation.createHTMLDocument("addr property report");
   const style=doc.createElement("style");
-  style.textContent="body{font:16px/1.5 system-ui;color:#163234;margin:4% auto;padding:0 4%;max-width:900px}h1,h2{letter-spacing:-.03em}h2{color:#00695b;border-top:1px solid #cad9d5;padding-top:20px}dt{color:#415e58}dd{font-weight:600;margin:0;text-align:right}dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #e5ece7}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:8px;border-bottom:1px solid #cad9d5}small{display:block}section{overflow:auto}p{overflow-wrap:anywhere}@media print{section{overflow:visible}tr,dl{break-inside:avoid}}";
+  style.textContent="body{font:16px/1.5 system-ui;color:#1c1a45;margin:4% auto;padding:0 4%;max-width:900px}h1,h2{letter-spacing:-.03em}h2{color:#1c1a45;border-top:1px solid #dcdcec;padding-top:20px}dt{color:#5b5a82}dd{font-weight:600;margin:0;text-align:right}dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #e9e8f3}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:8px;border-bottom:1px solid #dcdcec}small{display:block}section{overflow:auto}p{overflow-wrap:anywhere}@media print{section{overflow:visible}tr,dl{break-inside:avoid}}";
   const meta=doc.createElement("meta");
   meta.setAttribute("charset","utf-8");
   doc.head.prepend(meta);

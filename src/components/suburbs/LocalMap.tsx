@@ -22,7 +22,7 @@ function Outline({frame:{L,map},s,version,boundary:{data:boundary},neighbours}:P
       for (const [code,geometry] of data) {
         const n=neighbours.find(v=>v.salCode===code);
         if (!n) continue;
-        const shape=L.geoJSON(geometry,{style:{color:"#9eb8b1",weight:1.2,fillColor:"#eef1e4",fillOpacity:1}})
+        const shape=L.geoJSON(geometry,{style:{color:"#b9b6dc",weight:1.2,fillColor:"#ffffff",fillOpacity:1}})
           .on("click",()=>router.push(locationPath(n))).addTo(layers);
         const label=document.createElement("span");
         label.textContent=n.name;
@@ -31,7 +31,7 @@ function Outline({frame:{L,map},s,version,boundary:{data:boundary},neighbours}:P
     }
     if (boundary) {
       const outline=L.geoJSON(boundary.geometry,{interactive:!!neighbours,
-        style:{color:"#00675b",weight:neighbours?2.35:1.5,fillColor:neighbours?"#70c6a3":"#d3e7d8",fillOpacity:neighbours?.length ? .8 : .65}})
+        style:{color:"#1c1a45",weight:neighbours?2.35:1.5,fillColor:neighbours?"#ffd21f":"#e9e7f7",fillOpacity:neighbours?.length ? .8 : .65}})
         .addTo(layers);
       if (neighbours) {
         outline.on("click",()=>document.getElementById("properties")?.scrollIntoView({block:"start"}));
@@ -92,7 +92,7 @@ function Pins({frame:{map,L},pins,onPin,onParcel,filter,s,version}:Props & {fram
       ctx.scale(dpr,dpr);
       paths=[];
       if (lots && viewport===currentView(map).bounds) {
-        ctx.strokeStyle="#70998f";ctx.lineWidth=1;
+        ctx.strokeStyle="#8f8bc9";ctx.lineWidth=1;
         for (const lot of lots) {
           const path=parcelPath(map,lot.geometry);
           ctx.stroke(path);
@@ -106,7 +106,7 @@ function Pins({frame:{map,L},pins,onPin,onParcel,filter,s,version}:Props & {fram
         if (x<0 || x>w || y<0 || y>h) continue;
         const shared=p[3]>1;
         ctx.beginPath();ctx.arc(x,y,radius+(shared?1:0),0,Math.PI*2);
-        ctx.fillStyle=shared?"#a64e22":"#116d65";ctx.fill();
+        ctx.fillStyle=shared?"#e2583a":"#1c1a45";ctx.fill();
         if (radius>=3) {ctx.strokeStyle="#fff";ctx.lineWidth=1;ctx.stroke();}
         points.push([p,x,y]);
       }
@@ -156,8 +156,8 @@ function Focus({frame:{L,map},s,pins,selected,parcel,view,filter}:Props & {frame
     const layers=L.layerGroup().addTo(map);
     const restore=!!view && !last.current.restored;
     if (selected) {
-      const lot=parcel && L.geoJSON(parcel,{interactive:false,style:{color:"#142f36",weight:3,fillColor:"#ffc85b",fillOpacity:.65}}).addTo(layers);
-      const pin=L.circleMarker([selected.lat,selected.lon],{radius:8,color:"white",weight:3,fillColor:"#122f36",fillOpacity:1,interactive:false}).addTo(layers);
+      const lot=parcel && L.geoJSON(parcel,{interactive:false,style:{color:"#1c1a45",weight:3,fillColor:"#ffd21f",fillOpacity:.65}}).addTo(layers);
+      const pin=L.circleMarker([selected.lat,selected.lon],{radius:8,color:"white",weight:3,fillColor:"#1c1a45",fillOpacity:1,interactive:false}).addTo(layers);
       if (!restore && last.current.uuid!==selected.uuid) {
         if (lot) map.fitBounds(lot.getBounds().extend(pin.getLatLng()),{padding:[34,34],animate:false,maxZoom:20});
         else map.setView(pin.getLatLng(),18,{animate:false});

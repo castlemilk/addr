@@ -26,13 +26,13 @@ function Chart({market}:{market:Profile["market"]}) {
     <svg viewBox="-48 -4 712 222" role="img" aria-label="Official house median in Australian dollars by period"
       onPointerLeave={()=>inspect(undefined)}>
       {[0,.25,.5,.75,1].map(v=><g key={v}>
-        <line x1="64" x2="618" y1={177-152*v} y2={177-152*v} stroke="#d6e4dc"/>
+        <line x1="64" x2="618" y1={177-152*v} y2={177-152*v} stroke="#dcdcec"/>
         <text x="55" y={182-152*v} textAnchor="end">{"$"+number((floor+range*v)/1000,1)+"k"}</text>
       </g>)}
-      <path d={path} fill="none" stroke="#00695b" strokeWidth="3.2" strokeLinejoin="round"/>
-      <line x1={selectedX} x2={selectedX} y1="17" y2="177" stroke="#68938a" strokeDasharray="4 4"/>
+      <path d={path} fill="none" stroke="#1c1a45" strokeWidth="3.2" strokeLinejoin="round"/>
+      <line x1={selectedX} x2={selectedX} y1="17" y2="177" stroke="#8f8bc9" strokeDasharray="4 4"/>
       {market.map((r,i)=><g key={r.period} onPointerEnter={()=>inspect(i)} onClick={()=>inspect(i)}>
-        <circle cx={x(i)} cy={y(i)} r={(focus??latest)===i?6:3.5} fill="#00695b" stroke="white" strokeWidth={1.5}/>
+        <circle cx={x(i)} cy={y(i)} r={(focus??latest)===i?6:3.5} fill="#1c1a45" stroke="white" strokeWidth={1.5}/>
         {(i===latest || x(latest)-x(i)>56 && (i%Math.ceil(market.length/7)===0)) &&
           <text x={x(i)} y="202" textAnchor="middle">{r.period.slice(0,4)}</text>}
         <rect x={x(i)-Math.min(16,270/market.length)} y="10" width={Math.min(32,540/market.length)} height="172" fill="transparent"/>

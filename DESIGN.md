@@ -76,13 +76,16 @@ Runtime ownership: `src/app/reviews/reviews.css`, `--review-*` variables, consum
 ### Daylight, the public palette
 
 `src/app/daylight.css` owns the public colours as `--addr-*` variables. The home
-page, the public header and the footer use them now. The other public pages keep
-their greens below the header until they move over. Workbench screens keep the navy and cyan review palette.
+page, suburbs, briefs, community, saved places and property reports use them. The
+site explorer and the map keep their own colours until they move over. Workbench screens keep the navy and cyan review palette.
 
 - Ink writes the text and fills the main button. Soft ink is for supporting text.
 - Sun marks what is selected. Put ink on it, never white, and never write in it on a light page.
 - Roof is for one large phrase, a mapped roof or a pin. Small red text uses `--addr-roof-text`.
 - Leaf and water mean trees and water. They never decorate a control.
+- Sky sits behind the suburb illustrations, and each picture fades into it.
+- The suburb map runs from cream to indigo, always darker as the value rises. Grey means no data.
+- Topic and update labels keep one colour each, so people can tell them apart.
 - `data-daylight="night"` darkens one section. The same variables then hold the night values.
 
 ### Public header and footer

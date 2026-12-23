@@ -5,14 +5,14 @@
 .page .bar { min-height:46px;justify-content:space-between;margin-bottom:8px }
 .page .bar :global(.su-text) { padding-block:10px }
 .caution svg { flex-shrink:0 }
-.cover { position:relative;overflow:hidden;isolation:isolate;background:#d7efe4;border-radius:22px }
+.cover { position:relative;overflow:hidden;isolation:isolate;background:var(--addr-sky);border-radius:22px }
 .cover :global(.co-landscape) { position:absolute;inset:0 0 0 auto;display:block;width:67%;height:100%;z-index:-1 }
-.cover :global(.co-landscape)::after { position:absolute;content:"";inset:0;background:linear-gradient(to right,#d7efe4 0%,#d7efe4ee 10%,#d7efe400 53%) }
+.cover :global(.co-landscape)::after { position:absolute;content:"";inset:0;background:linear-gradient(to right,var(--addr-sky) 0%,color-mix(in srgb,var(--addr-sky) 93%,transparent) 10%,transparent 53%) }
 .cover img { object-fit:cover;object-position:65% 58% }
 .intro { width:55%;padding:39px 36px }
-.intro span { color:#245a51;font-weight:580 }
-.page .intro h1 { font-size:clamp(40px,4.5vw,60px);line-height:1.04;letter-spacing:-.055em;margin-block:12px }
-.page .intro p { color:#264e49;font-size:17px }
+.intro span { color:var(--addr-soft);font-weight:580 }
+.page .intro h1 { font-size:clamp(40px,4.5vw,60px);line-height:1.04;letter-spacing:-.03em;margin-block:12px }
+.page .intro p { color:var(--addr-ink);font-size:17px }
 .columns { display:grid;grid-template-columns:minmax(0,1.64fr) minmax(306px,1fr);gap:clamp(30px,5vw,70px);margin-top:32px }
 .stream,.side { min-width:0 }
 .filter { display:flex;align-items:stretch;flex-wrap:wrap;gap:0 19px;border-bottom:1px solid var(--edge) }
@@ -27,9 +27,9 @@
 .meta { color:var(--accent);font-size:14px;font-weight:580;justify-content:space-between }
 .meta span:nth-child(2) { font-size:13px;font-weight:500;color:var(--muted) }
 .meta span.important:nth-child(2) { font-weight:620;color:#865407 }
-.page .story h3 { letter-spacing:-.035em;font-weight:630;line-height:1.2;font-size:clamp(21px,2vw,25px);margin:9px 0 }
+.page .story h3 { letter-spacing:-.03em;font-weight:630;line-height:1.2;font-size:clamp(21px,2vw,25px);margin:9px 0 }
 .story h3 svg { display:inline;vertical-align:-.05em;color:var(--accent) }
-.story .summary { font-size:15px;line-height:1.55;margin-bottom:12px;color:#355753 }
+.story .summary { font-size:15px;line-height:1.55;margin-bottom:12px;color:var(--addr-soft) }
 .story a:hover,.place:hover { text-decoration:underline;text-underline-offset:4px;color:var(--accent) }
 .byline,.story details,.note,.panel small { color:var(--muted);font-size:13px;line-height:1.55 }
 .byline span+span { border-left:1px solid var(--edge);padding-left:12px }
@@ -37,9 +37,9 @@
 .story summary { width:fit-content }
 .choices summary { color:var(--accent);font-weight:570;line-height:1.45;font-size:14px;cursor:pointer }
 .story details p { margin-top:5px }
-.topic { display:flex;gap:10px;align-items:center;margin-top:14px;padding:12px 15px;border-radius:13px;background:#e6f3ec;color:var(--accent);font-size:15px;font-weight:600;line-height:1.4 }
+.topic { display:flex;gap:10px;align-items:center;margin-top:14px;padding:12px 15px;border-radius:13px;background:var(--addr-tint);color:var(--accent);font-size:15px;font-weight:600;line-height:1.4 }
 .topic>svg { flex-shrink:0 }
-.topic small { display:block;font-size:13px;font-weight:500;color:#386559;margin-bottom:2px }
+.topic small { display:block;font-size:13px;font-weight:500;color:var(--addr-soft);margin-bottom:2px }
 .topic span svg { display:inline;vertical-align:middle }
 .topic span>span { display:block;font-size:13px;margin-top:4px }
 .stream>:global(.su-button) { margin-top:18px }
@@ -65,7 +65,7 @@
 .pilot :global(.su-text) { min-height:38px }
 .form label { min-height:36px;cursor:pointer;flex-wrap:wrap }
 .form label:first-child { display:block;font-weight:560 }
-.form select { display:block;width:100%;padding:9px;margin-top:7px;border-radius:8px;border:1px solid #b6ceca;background:white }
+.form select { display:block;width:100%;padding:9px;margin-top:7px;border-radius:8px;border:1px solid var(--addr-edge);background:white }
 .form fieldset { margin-block:18px 6px;padding-bottom:8px;border-bottom:1px solid var(--edge) }
 .form legend { margin-bottom:5px;font-weight:580 }
 .form input { width:17px;height:17px;accent-color:var(--accent) }
@@ -111,7 +111,7 @@
   .intro { width:100%;padding:20px 18px 106px }
   .cover { border-radius:17px }
   .cover :global(.co-landscape) { inset:auto 0 0 0;width:100%;height:122px }
-  .cover :global(.co-landscape)::after { background:linear-gradient(#d7efe4 14%,#d7efe400 51%) }
+  .cover :global(.co-landscape)::after { background:linear-gradient(var(--addr-sky) 14%,transparent 51%) }
   .page .intro h1 { font-size:clamp(32px,9.7vw,42px);margin-block:8px }
   .intro span,.meta { font-size:13px }
   .columns { gap:16px;margin-top:16px }

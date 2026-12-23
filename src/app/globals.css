@@ -5,9 +5,9 @@
 @import "maplibre-gl/dist/maplibre-gl.css";
 
 /* Shared by the landing page and the application header. */
-.addr-weekly-alert { background:#005f53;color:white;font:550 14px/1.4 var(--font-geist-sans),system-ui,sans-serif }
+.addr-weekly-alert { background:var(--addr-sun);color:var(--addr-on-sun);font:550 14px/1.4 var(--font-funnel-sans),system-ui,sans-serif }
 .addr-weekly-alert a { display:flex;align-items:center;justify-content:center;padding:11px 16px;gap:12px;color:inherit;text-decoration:none }
-.addr-weekly-alert a:focus-visible { outline:2px solid white;outline-offset:-4px }
+.addr-weekly-alert a:focus-visible { outline:2px solid var(--addr-on-sun);outline-offset:-4px }
 .addr-weekly-alert a:hover strong { text-decoration:underline;text-underline-offset:3px }
 .addr-weekly-alert svg { flex-shrink:0 }
 

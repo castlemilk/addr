@@ -11,7 +11,7 @@
 .co-feed>.up-alert { border-radius:9px }
 .co-feed>.up-alert a { text-decoration:underline }
 .co-question { padding:21px var(--gutter) 12px;border-top:1px solid var(--edge) }
-.co-question[aria-current] { box-shadow:inset 4px 0 var(--accent);background:#f5fcf8 }
+.co-question[aria-current] { box-shadow:inset 4px 0 var(--accent);background:var(--addr-tint) }
 .co-prompt-label { font-size:13px;font-weight:630;color:var(--accent);gap:14px;flex-wrap:wrap }
 .co-prompt-label strong { font-weight:550;color:#8e4c06 }
 .co .co-question h2 { font-size:clamp(19px,1.7vw,23px);line-height:1.27;letter-spacing:-.028em;
@@ -22,19 +22,19 @@
 .co-prompt-actions span { color:var(--ink);font-weight:570 }
 .co .co-prompt-actions .co-action,.co .co-attach { justify-self:start;color:var(--accent);font-size:14px;
   font-weight:600;min-height:38px }
-.co .co-prompt-actions .co-action:hover,.co .co-attach:hover { color:#065c50 }
+.co .co-prompt-actions .co-action:hover,.co .co-attach:hover { color:var(--addr-ink) }
 .co-prompt-actions .co-action { margin-left:auto }
 .co-references { min-width:0;overflow-wrap:anywhere }
 .co-original>.co-references { margin-top:18px }
 .co-references h3 { font-size:13px;font-weight:560;color:var(--muted);margin-bottom:8px }
-.co-reference { align-items:flex-start;padding:10px 14px 11px;border-left:3px solid #92c3b5;
-  border-radius:0 7px 7px 0;background:#f3f8f5;line-height:1.4 }
+.co-reference { align-items:flex-start;padding:10px 14px 11px;border-left:3px solid var(--addr-building-edge);
+  border-radius:0 7px 7px 0;background:var(--addr-tint);line-height:1.4 }
 .co-reference+.co-reference { margin-top:6px }
 .co-reference>div { flex:1;min-width:0 }
 .co-reference>.su-icon { flex:none;width:28px;height:28px;margin:1px -5px 0 0 }
-.co-reference small,.co-cite-meta { display:block;color:#506964;font-size:12px;font-weight:480 }
+.co-reference small,.co-cite-meta { display:block;color:var(--addr-soft);font-size:12px;font-weight:480 }
 .co-reference a { font-size:15px;font-weight:580;line-height:1.35;display:inline-block;
-  color:#193f41;margin-block:3px;text-wrap:pretty }
+  color:var(--addr-ink);margin-block:3px;text-wrap:pretty }
 .co-reference a svg { display:inline;vertical-align:-2px;color:var(--accent) }
 .co .co-reference p,.co .co-references>p { font-size:13px;color:var(--muted);line-height:1.45;margin:3px 0 0 }
 .co .co-references>p { margin-top:9px }
