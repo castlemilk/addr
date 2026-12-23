@@ -12,19 +12,8 @@
 .words p strong { color:var(--ink) }
 .words a { display:inline-flex;gap:8px;align-items:center;min-height:32px;font-weight:600;text-decoration:underline;text-underline-offset:5px;color:var(--ink) }
 .top svg:not(a svg) { width:100%;height:auto }
-.ground { fill:#d4ecab }
-.shade { fill:#6fa583 }
-.walls { fill:#fff8ea;stroke:#c9b9a4;stroke-linejoin:round }
-.roof { fill:#6f6fb4;stroke:#7a2d1b66;stroke-linejoin:round }
-.ridge { fill:none;stroke:#fff4d6;stroke-width:3;stroke-linecap:round;stroke-linejoin:round }
-.sun[data-light=golden] .ground { fill:#ecd884 }
-.sun[data-light=golden] .shade { fill:#a98f78 }
-.sun[data-light=golden] .walls { fill:#ffe9c8 }
-.sun[data-light=dawn] .ground { fill:#dfe6a6 }
-.sun[data-light=night] .ground { fill:#33427a }
-.sun[data-light=night] .walls { fill:#8f8fd0;stroke:#54497f }
-.sun[data-light=night] .roof { stroke:#54497f }
-.sun[data-light=night] .ridge { stroke:#a9a9e0 }
+.words .main { min-height:48px;padding:12px 22px;border-radius:99px;background:var(--ink);color:var(--sky);text-decoration:none }
+.words .main:hover { text-decoration:underline }
 .sun small { color:var(--quiet);font-size:14px }
 @media(max-width:760px) { .top { grid-template-columns:minmax(0,1fr) } .words p { min-height:0 } }
 @media(prefers-reduced-motion:reduce) { .sun { transition:none } }

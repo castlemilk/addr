@@ -13,7 +13,7 @@ const render=(query="",props={})=>{
 };
 
 const plain=render();
-for (const id of ["search","questions","sun","layers","studio","suburbs","community","knows","scenarios","neighbourhood","fieldwork","workflows"])
+for (const id of ["search","questions","sun","layers","studio","suburbs","read","community","knows","scenarios","neighbourhood","fieldwork","workflows"])
   assert(plain.includes('id="'+id+'"'),id+" is on the page");
 for (const text of ["What’s it like in Mooroolbark?","Illustration, not a photo of Mooroolbark.","Property report","Photo history","Ask one address anything","Look under the picture",
   "A page for every suburb","Find your community","Try 27 Cambridge Road","Start with a question"]) assert(plain.includes(text),"Keeps "+text);
@@ -31,6 +31,13 @@ for (const [,src] of plain.matchAll(/<img src="(\/addr\/[^"]+)"/g)) assert(exist
 const counted=render("",{coverage:{localities:1500,installed:12,addresses:3400,priced:0}});
 for (const text of ["A page for each of 1,500 suburbs","with addresses to browse","3,400"]) assert(counted.includes(text),"Shows "+text);
 assert(!counted.includes("with official house prices"),"A missing count is left out");
+
+
+// The block stands in real sunlight, and the suburb band needs the snapshot for its Census lines.
+assert(plain.includes("45% of the open ground") && plain.includes("at 16 Cambridge Road") && plain.includes("heights are assumed"));
+assert(plain.includes("7,874 trees") && !plain.includes("being paid off"),"No Census lines without the snapshot");
+const read=render("",{homes:{houses:95.4,mortgage:46.2,outright:31.8,rented:20.4}});
+for (const text of ["nearly all homes are separate houses","nearly half are still being paid off","2021 Census","owned outright"]) assert(read.includes(text),"Reads "+text);
 
 assert(render("open=report").includes("Read up on any address") && render("open=report").includes("Read the report for"));
 const photos=render("open=history");
