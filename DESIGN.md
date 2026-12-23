@@ -127,10 +127,15 @@ the Studio, suburbs, community and the tools for closer work.
 
 ### Suburb page
 
-The suburb's own print leads, and fades into sky blue behind the name. Links to
-each section stay at the top of the window, with sun on the one in view. People,
-homes and prices come before land, planning and addresses.
+The suburb's own print runs edge to edge, with its name and main actions on sun yellow over the top corner.
+`Masthead` draws it, and Community, the local brief, the weekly digest and the suburb list share it. A pill on the
+picture says it is an AI illustration and opens the whole of it, with its source. Links to each section stay at the
+top of the window. People, homes and prices come before land, planning and addresses.
 
+- Give a `Section` a `tone` to colour the full width of the page behind it. Pale and white take turns, and sky is for the one that shows the scan.
+- A heading says what the figures show, like "Most are separate houses". `portion` in `format.ts` picks the words, and gives the plain figure when no words are close enough.
+- `Towers` stands a count on each square of the scan. It uses the light of half past three on 15 January, like the mark.
+- House medians are bars from zero. A dashed line keeps the place of a missing period.
 - One large figure per idea. Its label says what it means, and a small line says when.
 - A missing reading says "Not available" in an outlined tile. It is never a zero or a sample.
 - `Share` splits one bar between parts of a whole. What the source leaves out stays pale and is named in the key.

@@ -2,7 +2,7 @@
    same measure, so switching between them doesn't move the reading column. */
 .su-community {
   --ink:var(--addr-ink);--muted:var(--addr-soft);--edge:var(--addr-line);--accent:var(--addr-action);--paper:var(--addr-page);--mint:var(--addr-tint);
-  --line:var(--addr-line);--soft:var(--addr-tint);--pane:17px;--wide:1176px;
+  --line:var(--addr-line);--soft:var(--addr-tint);--pane:17px;--wide:1360px;
 }
 .su-community .su-width { max-width:var(--wide) }
 .su-community main.co { padding-top:24px;--indent:36px;--pad:26px }
@@ -13,7 +13,7 @@
 .co-account-switch,.co-options,.co-wear,.co-pager,.co-interest,.co-interest a,.co-parent,.co-filters,.co-write,
 .co-thread-tools,.co-score { display:flex;align-items:center;gap:8px }
 /* Finding a community, and your own part of it, sit on their own line under the menu. */
-.co-bar { padding-top:8px }
+.co-bar { padding-block:4px 12px }
 .co-tools { gap:12px;min-width:0 }
 .co-tools .co-locate { flex:1;max-width:460px;min-width:0;min-height:42px;color:var(--muted);font-size:14px;
   background:var(--soft);border:1px solid var(--edge);border-radius:40px;padding:9px 16px;gap:10px;text-align:left }
@@ -43,30 +43,23 @@
 .co-trail a { gap:5px;font-weight:550 }
 .co-trail a:last-child { color:var(--accent) }
 /* The masthead is shared with the suburb pages. Only the parts below differ. */
-.su-community .co-hero { margin:0 0 26px }
-.co-hero.co-skeleton { min-height:clamp(300px,36vw,480px);border-radius:28px;background:var(--addr-sky) }
-.co-hero .co-trail { min-height:0;font-size:14px;color:var(--addr-ink) }
+.co-hero.co-skeleton { width:100vw;min-height:clamp(420px,36vw,560px);margin:0 calc(50% - 50vw) 26px;background:var(--addr-sky) }
+.su-community main.co:has(>.co-unavailable>.co-skeleton) { padding-top:0 }
+.co-hero .co-trail { min-height:0;font-size:15px;color:inherit }
 .co-hero .co-trail a:last-child { color:inherit }
 .co-hero .co-buttons { margin-top:22px }
 .co-place-thumb img { object-fit:cover;object-position:70% center }
-.co .co-view-print {
-  position:absolute;top:14px;right:14px;width:38px;height:38px;border:1px solid #fff9;
-  display:grid;place-items:center;color:var(--addr-ink);background:#ffffffdc;backdrop-filter:blur(8px);
-  border-radius:50%;box-shadow:0 1px 5px #1c1a452b;cursor:pointer;
-}
-.co .co-view-print:is(:hover,:focus-visible) { background:white;color:var(--addr-ink) }
-.co .co-modal:has(.co-print) { width:min(1280px,calc(100vw - 28px)) }
-.co .co-print { margin:0 }
-.co-print img { display:block;width:100%;height:auto;border-radius:10px }
-.co .co-print figcaption { margin-top:12px }
-.co-print figcaption a { white-space:nowrap;text-decoration:underline;text-underline-offset:3px }
 .co-buttons { gap:10px;flex-wrap:wrap }
-.co-hero .su-button { border-color:transparent;min-height:41px }
-.co-hero .su-primary { background:var(--addr-action) }
-.co-hero .su-button[aria-pressed=true] { background:white;color:var(--addr-action);border-color:var(--accent) }
 .co-thread-tools { justify-content:space-between;flex-wrap:wrap;gap:6px }
 .co-thread-tools .co-trail { font-size:13px }
 .co-layout { display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:clamp(30px,5vw,68px);align-items:start }
+/* Lists of posts sit on the pale colour, right down to the footer, so each post reads as a white card. */
+.co-layout[data-tone] { margin-inline:calc(50% - 50vw);padding:clamp(36px,4.5vw,64px) calc(50vw - 50%);background:var(--band);
+  --addr-tint:var(--addr-page);--soft:var(--addr-page);--mint:var(--addr-page) }
+.co-layout[data-tone] :is(.co-starter,.co-summary,.co-original) { box-shadow:none;--addr-tint:var(--band);--soft:var(--band);--mint:var(--band) }
+.su .su-print+.co-layout[data-tone] { margin-top:0 }
+.su-community main.co:has(>.co-layout[data-tone]) { padding-bottom:0 }
+.su-community .co-heading { margin-bottom:20px;font-size:clamp(28px,3vw,42px);letter-spacing:-.025em }
 .co-main>.su-back { margin-top:8px }
 .co-feed { scroll-margin-top:25px }
 /* A post is a speech bubble: the square corner points at whoever wrote it. */
@@ -88,7 +81,7 @@
 .co-yours strong { padding:1px 9px;border-radius:99px;background:var(--addr-action);color:var(--addr-on-action);font-size:13px }
 .co-tabs { padding:3px;gap:2px;border-radius:30px;background:var(--addr-tint) }
 .co .co-tabs button { padding:6px 13px;border-radius:25px;font-size:13px;color:var(--addr-soft);font-weight:560 }
-.co .co-tabs button[aria-pressed=true] { background:white;box-shadow:0 1px 2px #1c1a4518;color:var(--accent);font-weight:640 }
+.co .co-tabs button[aria-pressed=true] { background:var(--addr-sun);color:var(--addr-on-sun);font-weight:640 }
 .co-sort select,.co-replies-head select { margin-left:auto;font-size:14px;font-weight:550;background:none;min-height:38px }
 .co-sort button:is([aria-expanded=true],[data-active=true]) { background:var(--mint) }
 .co-filters { padding:0 0 14px;flex-wrap:wrap;gap:10px }
@@ -308,7 +301,6 @@ html:has(.co-modal[open]) { overflow:hidden }
   .su-community .co-tools .su-button { min-height:36px }
   .co-tools .co-account>svg:first-child { width:34px;height:34px }
   .co-tools:has(.co-account) .co-locate { font-size:13px;gap:6px }
-  .co .co-view-print { top:10px;right:10px;width:36px;height:36px }
   .co-buttons .su-button { font-size:13px;min-height:36px;padding-inline:12px }
   .co-actions .co-action[aria-label="Copy link"] span { display:none }
   .co-summary,.co-starter { padding-block:16px 11px }

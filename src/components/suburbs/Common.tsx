@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Children, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
@@ -83,8 +83,11 @@ export function Facts({rows}:{rows:[string,ReactNode][]}) {
   return <dl className="su-facts">{rows.map(([text,v])=><div key={text}><dt>{text}</dt><dd>{v??"—"}</dd></div>)}</dl>;
 }
 
-export function Section({title,id,children,action}:{title:string;id?:string;children:ReactNode;action?:ReactNode}) {
-  return <section className="su-section" id={id}><div className="su-section-title"><h2>{title}</h2>{action}</div>{children}</section>;
+/** One part of a page. A tone fills the width of the page behind it. A split puts its first child under the heading and the next beside both. */
+export function Section({title,id,children,action,tone,split}:{title:string;id?:string;children:ReactNode;action?:ReactNode;tone?:"tint"|"sky";split?:boolean}) {
+  const heading=<div className="su-section-title"><h2>{title}</h2>{action}</div>;
+  const [first,...rest]=split ? Children.toArray(children) : [];
+  return <section className="su-section" id={id} data-tone={tone} data-split={split}>{split ? <><div>{heading}{first}</div>{rest}</> : <>{heading}{children}</>}</section>;
 }
 
 export function Sources({release}:{release:Release}) {

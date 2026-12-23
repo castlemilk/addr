@@ -36,12 +36,14 @@ const full=render({...gaps,suburb:place("29998","Filltown",{population:5000,medi
   planning:{zoneSharesPct:{res_low:70,open_space:12,infrastructure:8,industrial:4,rural:2},heritageItemCount:7,heritageSharePct:1,nswHeightMedianM:9,nswMinLotMedianM2:450,nswFsrMedian:.5},
   council:{displayName:"Fill Council",share:.8,lga:"x",website:"https://council.example"},listings:{snapshot_date:"2026-01-01",observed_listings:5}});
 for (const text of ["$600,000 is the median house price","+1.5% in one year","2 observations","is the median age","Work and study","Bachelor’s degree or higher",
-  "Labour force participation","Unemployment","Advantage and disadvantage","2,000 dwellings","Paying off a mortgage is the most common","other or not stated",
+  "Labour force participation","Unemployment","Advantage and disadvantage","2,000 dwellings","41% are paying it off","Most are separate houses","other or not stated",
   "Separate houses","Flats and apartments","One-person households","Couples with children","Median monthly mortgage","Observed listings",
   "2 government, 1 Catholic","GP clinics","Pharmacies","Libraries","Parks","Supermarkets","Train station","Secondary school","Hospital","Coast","NBN technology","FTTP",
   "Connectivity score","Amenity density","lowest","highest","Tree cover","Vegetation cover","Surface heat excess","Flood planning","Bushfire prone","Permanent water",
   "All 5 zones","Heritage area","Mapped heritage items","Council area share","Median height control","Median minimum lot","Median floor space ratio","Fill Council",
-  "Browse 12 addresses","Save suburb","Local brief","Discuss suburb","Compare suburbs","Nextby","Likely","ABS locality 29998"]) assert(full.includes(text),"Keeps "+text);
+  "Partial property register","Save suburb","Local brief","Discuss suburb","See the whole picture","AI illustration","Beside its neighbours","Nextby","Likely","ABS locality 29998"]) assert(full.includes(text),"Keeps "+text);
+for (const [n,words] of [[96,"Nearly all"],[80,"Most"],[53,"More than half"],[50,"About half"],[46,"Nearly half"],[41,"41%"],[33,"About a third"],[25,"About a quarter"],[10,"10%"]])
+  assert(render({...gaps,suburb:place("29995","Shareton"),census:{pct_rented:n}}).includes(words+" rent"),n+" reads as "+words);
 assert(full.includes('aria-label="Compare Nextby"'),"Each neighbour can join the comparison");
 assert(/41%<\/strong> with a mortgage/.test(full) && /4%<\/strong> other or not stated/.test(full),"Shares add up to the whole");
 console.log("Verified the suburb page: every section, every measure, and gaps that read as gaps.");
