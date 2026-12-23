@@ -1,37 +1,37 @@
 .fw-app .ft-switch span { display:block; max-width:180px; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
-.ft-dialog { margin:auto; padding:0; background:#fff; color:#163940; border:none; border-radius:13px; width:min(94vw,585px);
-  max-height:91dvh; box-shadow:0 13px 75px #001c2852; font-size:13px; overflow:hidden }
+.ft-dialog { margin:auto; padding:0; background:#fff; color:#1b1942; border:none; border-radius:13px; width:min(94vw,585px);
+  max-height:91dvh; box-shadow:0 13px 75px #12102d52; font-size:13px; overflow:hidden }
 .ft-dialog[open] { display:flex; flex-direction:column }
-.ft-dialog::backdrop { background:#072833a1 }
+.ft-dialog::backdrop { background:#151334a1 }
 .ft-dialog header,.ft-dialog footer,.ft-account { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:15px 21px }
-.ft-dialog header { border-bottom:1px solid #dde7e7 }
-.ft-dialog footer { border-top:1px solid #dde7e7; color:#086456; font-size:12px; background:#fbfdfd }
-.ft-dialog footer [role=alert] { color:#9b3524 }
+.ft-dialog header { border-bottom:1px solid #dad9eb }
+.ft-dialog footer { border-top:1px solid #dad9eb; color:#242152; font-size:12px; background:#fafafe }
+.ft-dialog footer [role=alert] { color:#a3341c }
 .ft-dialog h2 { font-size:20px; font-weight:640; letter-spacing:-.5px }
 .ft-dialog h3 { font-size:16px; font-weight:630; margin:22px 0 6px }
 .ft-body { overflow:auto; overscroll-behavior:contain; padding:16px 21px 10px }
-.ft-body p { color:#536b72; font-size:13px; line-height:1.5; margin:8px 0 }
-.ft-account { background:#f1f7f7; padding:11px 13px; font-size:12px; border-radius:7px; color:#446168 }
-.ft-account strong { display:block; color:#17373d; margin-top:4px; font-family:monospace; font-size:12px }
+.ft-body p { color:#575580; font-size:13px; line-height:1.5; margin:8px 0 }
+.ft-account { background:#eeedf8; padding:11px 13px; font-size:12px; border-radius:7px; color:#474578 }
+.ft-account strong { display:block; color:#1a1841; margin-top:4px; font-family:monospace; font-size:12px }
 .ft-body :where(span,strong,small,h3) { min-width:0; overflow-wrap:anywhere }
-.ft-body small { display:block; font-size:11px; color:#536b72; margin-top:2px }
+.ft-body small { display:block; font-size:11px; color:#575580; margin-top:2px }
 .ft-body nav { margin:14px 0 }
-.ft-row { display:flex; align-items:center; width:100%; padding:10px; gap:9px; border-block-start:1px solid #e0e9e9; text-align:left }
+.ft-row { display:flex; align-items:center; width:100%; padding:10px; gap:9px; border-block-start:1px solid #dbdbec; text-align:left }
 .ft-row span:first-child { margin-right:auto }
-.ft-body nav button:hover { background:#f1f8f7 }
-.ft-body nav button[aria-current=true] { color:#056155; background:#e5f5ee; opacity:1 }
-.ft-body details { padding:14px 0; border-top:1px solid #dde7e7 }
-.ft-body summary { font-size:13px; font-weight:580; cursor:pointer; color:#11665e }
+.ft-body nav button:hover { background:#efeef8 }
+.ft-body nav button[aria-current=true] { color:#211f4d; background:#fff0b3; opacity:1 }
+.ft-body details { padding:14px 0; border-top:1px solid #dad9eb }
+.ft-body summary { font-size:13px; font-weight:580; cursor:pointer; color:#29265b }
 .ft-body fieldset { display:grid; gap:12px; margin:14px 0 0; padding:0; border:0; min-width:0 }
-.ft-body label { display:grid; gap:5px; color:#3a5c61; min-width:0; font-size:12px }
-.ft-body :is(select,input) { border:1px solid #c8dadc; color:#153237; border-radius:6px; padding:7px 9px; font-size:13px;
+.ft-body label { display:grid; gap:5px; color:#3c3973; min-width:0; font-size:12px }
+.ft-body :is(select,input) { border:1px solid #cdcbe6; color:#19173d; border-radius:6px; padding:7px 9px; font-size:13px;
   min-width:0; background:white; width:100%; min-height:36px }
 .ft-body .ft-row select { width:138px; flex:none }
 .ft-body fieldset p { margin:0 }
 .ft-body fieldset button { justify-self:start }
 .ft-pair { display:grid; grid-template-columns:1fr 1fr; gap:12px }
 .ft-history div { padding:10px 0; line-height:1.5; font-size:12px }
-.ft-denied { margin:18vh auto; width:min(92vw,460px); padding:22px; background:white; color:#17373d; border:1px solid #d9e5e6; border-radius:9px }
+.ft-denied { margin:18vh auto; width:min(92vw,460px); padding:22px; background:white; color:#1a1841; border:1px solid #d8d7ea; border-radius:9px }
 .ft-denied p { margin:14px 0; line-height:1.55 }
 @media (max-width:1000px) { .fw-app .ft-switch span { max-width:112px } }
 @media (max-width:780px) {
@@ -42,5 +42,5 @@
   .ft-pair { grid-template-columns:1fr }
 }
 .ft-strip { display:flex; align-items:center; flex-wrap:wrap; gap:4px 14px; font-size:12px; flex:none; padding:7px 18px;
-  color:#1d6659; background:#e7f6f2; border-bottom:1px solid #c6e8df }
+  color:#2e2c65; background:#e7e7f3; border-bottom:1px solid #d3d1e8 }
 .ft-strip strong { overflow-wrap:anywhere }
