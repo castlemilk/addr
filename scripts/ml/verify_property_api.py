@@ -16,7 +16,7 @@ from jsonschema import Draft202012Validator
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from . import property_mcp
+from . import property_mcp, study_expected
 
 CAMBRIDGE = "32db808e-1bd3-454c-a020-8512ee05b6e5"
 DISTRICT = "vicmap-addr-50998190"
@@ -1198,10 +1198,10 @@ async def check(client):
     assert site["site"]["groundCoverage"] == "lotOnly" and site["site"]["groundSamples"] == 873
     version = site["release"]["version"]
     study = bool(site["release"]["study"])
+    # Study readings are private, so their expected values come from a local file.
+    reviewed = study_expected.load(site["release"]["study"]) if study else None
     if study:
-        assert round(site["site"]["studyM2"], 1) == 207.3
-        assert round(site["site"]["commonM2"], 1) == 202.6
-        assert site["site"]["studyBuildingM2"] == 0
+        assert study_expected.rounded("site", site["site"]) == reviewed["site"]
     else:
         assert site["site"]["studyM2"] is site["site"]["studyBuildingM2"] is None
         assert not site["release"]["studyUrl"] and not site["site"]["studies"]
@@ -1258,7 +1258,7 @@ async def check(client):
         else:
             assert row["groundSamples"] >= 4 and row["groundStepM"] in (1, 2, 3)
     if study:
-        assert get("/sites?ground=lotOnly&flood=either&limit=1")["totals"]["sites"] == 174
+        assert get("/sites?ground=lotOnly&flood=either&limit=1")["totals"]["sites"] == reviewed["selections"]["lotOnly"]
     await call("query_sites", ground="lot", cursor=district["nextCursor"], error=True)
     wide = await call("query_sites", min_strip_width=26.5, limit=40)
     assert wide["totals"]["sites"] == 36 and all(r["stripWidthM"] >= 26.5 for r in wide["results"])
@@ -1269,7 +1269,7 @@ async def check(client):
     query = dict(flood=flood, min_grade=10, canopy_below=10, strip="estimated", limit=7, snapshot=version)
     page = await call("query_sites", **query)
     all_rows = get(f"/sites?minGrade=10&canopyBelow=10&flood={flood}&strip=estimated&limit=100")
-    assert all_rows["totals"]["sites"] == (26 if study else 16)
+    assert all_rows["totals"]["sites"] == (reviewed["selections"]["worked"] if study else 16)
     rows = list(page["results"])
     while page.get("nextCursor"):
         page = await call("query_sites", **query, cursor=page["nextCursor"])
@@ -1277,9 +1277,8 @@ async def check(client):
         rows.extend(page["results"])
     assert rows == all_rows["results"]
     if study:
-        assert totals["studyHits"] == 963 and totals["both"] == 679 and round(totals["eitherM2"]) == 714998
-        assert (totals["studyBuildingHits"], totals["studyBuildingUnknown"]) == (305, 419)
-        assert get("/sites?review=boundary&limit=1")["totals"]["sites"] == 17
+        assert study_expected.rounded("totals", totals) == reviewed["totals"]
+        assert get("/sites?review=boundary&limit=1")["totals"]["sites"] == reviewed["selections"]["boundary"]
     bounds = await call("query_sites", bbox="145.31,-37.79,145.32,-37.78", limit=1)
     poly = [[145.31, -37.79], [145.32, -37.79], [145.32, -37.78], [145.31, -37.78]]
     polygon = await call("query_sites", polygon=poly, limit=1)
@@ -1414,6 +1413,10 @@ async def check(client):
 
 
 async def main():
+    # Stop before the long run if the private study is installed without its expected values.
+    study = get(study_expected.SITE)["release"]["study"]
+    if study:
+        study_expected.load(study)
     config = StdioServerParameters(command=sys.executable, args=["-m", "scripts.ml.property_mcp"],
                                    env={"ADDR_PROPERTY_API_URL": os.environ.get("ADDR_PROPERTY_API_URL", "http://127.0.0.1:3008")})
     async with stdio_client(config) as streams:

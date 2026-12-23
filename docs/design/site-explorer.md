@@ -210,7 +210,15 @@ task property:analysis -- --study-dir "$STUDY_DIR"
 ADDR_LOCAL_FLOOD_STUDY=1 task serve:properties SERVER_PORT=18091
 ```
 
-This produces `analysis-local.sqlite`. The flag selects it explicitly. The service refuses a non-loopback bind with this flag. Keep the Next.js proxy on loopback too. The service has no authentication. Redistribution rights for this study are unconfirmed. Keep the snapshot, its derivatives and study-enabled downloads local. Areas and counts measured from it are derivatives too, so leave them out of these docs.
+This produces `analysis-local.sqlite`. The flag selects it explicitly. The service refuses a non-loopback bind with this flag. Keep the Next.js proxy on loopback too. The service has no authentication. Redistribution rights for this study are unconfirmed. Keep the snapshot, its derivatives and study-enabled downloads local. Areas and counts measured from it are derivatives too, so leave them out of these docs and out of the check scripts.
+
+The checks compare this build with values in `data/property-register/flood-study-expected.json`, which Git ignores. They fail if the study is installed and the file is missing, incomplete or from another study release. With the private build and the app running, record it once:
+
+```sh
+ADDR_PROPERTY_API_URL=http://127.0.0.1:3008 scripts/ml/.venv/bin/python -m scripts.ml.study_expected --record
+```
+
+This copies what the build reports now, so compare it with a reviewed source before you rely on it. Add `--replace` after reviewing a new study release.
 
 Set `ADDR_PROPERTY_PORT=18091` when building or starting the development app with that separate property service. With a matching browser app running, `task verify:sites WEB_PORT=3008` checks site measurements and dissolved totals against GEOS, compares proposal overlaps and water balances on 80 varied sites, then exercises Chrome. `task verify:properties WEB_PORT=3008` also checks Protobuf, Connect, JSON, read-only MCP and the scenarios. Run against each installed release in turn.
 

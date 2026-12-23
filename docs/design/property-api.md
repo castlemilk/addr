@@ -1097,7 +1097,8 @@ node scripts/test-scenarios.mjs
 node scripts/test-history.mjs
 node scripts/test-sites.mjs
 node scripts/test-design.mjs
-scripts/ml/.venv/bin/python -m pytest -q scripts/ml/tests/test_{flood_planning,site_analysis,site_constraints,property_mcp}.py
+node scripts/test-study-expected.mjs
+scripts/ml/.venv/bin/python -m pytest -q scripts/ml/tests/test_{flood_planning,site_analysis,site_constraints,property_mcp,study_expected}.py
 # Check both Connect encodings, HTTP, MCP and Chrome against the running app
 task verify:properties WEB_PORT=3008
 # Regenerate the three miniature diagrams if the examples change
