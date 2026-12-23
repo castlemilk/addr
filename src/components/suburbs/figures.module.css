@@ -1,0 +1,40 @@
+.pair { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,76px);align-items:start }
+.pair h3 { margin-bottom:14px;font-size:21px }
+.pair :global(.su-note),.pair details { margin-top:16px }
+.pair summary { min-height:40px;padding-block:9px;font-size:14px;font-weight:600 }
+
+.figures { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;margin-bottom:clamp(32px,4vw,52px) }
+.figure { display:flex;flex-direction:column;padding-top:16px;border-top:3px solid var(--addr-ink) }
+.figure strong { font:600 clamp(40px,5.2vw,74px)/1 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.035em;white-space:nowrap }
+.figure span { margin-top:8px;font-size:17px;font-weight:600 }
+.figure small { color:var(--addr-soft);font-size:14px }
+.figure[data-missing=true] strong { font-size:26px;line-height:1.5;letter-spacing:-.01em;color:var(--addr-soft) }
+
+/* The first four parts always take these colours, in this order. Ink outlines keep the pale ones apart. */
+.share { --part:var(--addr-ink) }
+.share>div { display:flex;height:68px;overflow:hidden;border-radius:14px;background:var(--addr-tint) }
+.share i { flex:0 1 0;min-width:3px;background:var(--part) }
+.share i+i { border-left:2px solid var(--addr-page) }
+.share ul { display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:15px }
+.share li { display:flex;align-items:center;gap:7px }
+.share li::before { content:"";width:13px;height:13px;border-radius:4px;background:var(--part);box-shadow:inset 0 0 0 1px #1c1a4540 }
+.share [data-part="1"] { --part:var(--addr-sun) }
+.share [data-part="2"] { --part:#8583cd }
+.share [data-part="3"] { --part:var(--addr-sky) }
+.share [data-part=rest] { --part:var(--addr-tint) }
+
+@media (max-width:760px) {
+  .pair { grid-template-columns:minmax(0,1fr) }
+  .figures { gap:16px }
+  .figure span { font-size:15px }
+  .figure small { font-size:13px }
+}
+@media (max-width:560px) {
+  .figures { grid-template-columns:minmax(0,1fr) }
+  .share>div { height:52px }
+}
+@media print {
+  .figures { gap:12px;margin-bottom:12px }
+  .figure strong { font-size:24px }
+  .pair { display:block }
+}

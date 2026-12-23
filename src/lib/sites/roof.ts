@@ -9,20 +9,19 @@ export type RoofModel={
   measurements:PlainMessage<Measurements>; eaveHeightM:GetPropertyModelResponse["eaveHeightM"];
   catchment:Json<PlainMessage<RoofCatchment>>;
   sunlight?:Json<PlainMessage<RoofSunlight>> | null; terrain?:string|null;
-  points:[number,number,number][];groups:{roof:number[]};profile:string;source:string;
+  points:[number,number,number][];groups:{roof:number[];walls?:number[]};profile:string;source:string;
 };
 
 // Each catchment facet refers to the shared model's zero-based roof triangles.
-// Project the mesh once and index it for both the inspector and the map.
-export function roofPaths(model:RoofModel,project:(point:XY)=>XY,outline=false) {
-  const {groups,points,catchment}=model;
-  const projected=points.map(([east,north])=>project([east,north]).join(","));
+type Mesh=Pick<RoofModel,"points"|"catchment"> & {groups:Pick<RoofModel["groups"],"roof">};
+const trianglesOf=({groups}:Mesh,triangles:number[])=>triangles.map(t=>groups.roof.slice(3*t,3*t+3));
+
+/** The edge of each coplanar face as loops of point indices. Shared, opposite edges
+ * cancel. A face whose edges don't close comes back as its own triangles. */
+export function facetLoops(model:Mesh):number[][][] {
+  const {points,catchment}=model;
   return catchment.facets.map(({triangles})=>{
-    const faces=triangles.map(t=>groups.roof.slice(3*t,3*t+3));
-    const path=(loop:number[])=>"M"+loop.map(k=>projected[k]).join("L")+"Z";
-    if (!outline) return faces.map(path).join("");
-    // Keep the triangle seams for catchment inspection, but contour the whole
-    // coplanar face for the sunlight map. Cancel only shared, opposite edges.
+    const faces=trianglesOf(model,triangles);
     const edges=new Map<number,number[]>();
     for (const face of faces) face.forEach((a,j)=>{
       const b=face[(j+1)%3],reverse=b*points.length+a;
@@ -34,7 +33,7 @@ export function roofPaths(model:RoofModel,project:(point:XY)=>XY,outline=false) 
       ends.push(b);
       next.set(a,ends);
     }
-    let d="";
+    const loops:number[][]=[];
     for (const [start,ends] of next) while (ends.length) {
       const loop=[start];
       let at=ends.pop();
@@ -42,11 +41,21 @@ export function roofPaths(model:RoofModel,project:(point:XY)=>XY,outline=false) 
         loop.push(at);
         at=next.get(at)?.pop();
       }
-      if (at==null) return faces.map(path).join("");
-      d+=path(loop);
+      if (at==null) return faces;
+      loops.push(loop);
     }
-    return d;
+    return loops;
   });
+}
+
+// Project the mesh once and index it for both the inspector and the map.
+export function roofPaths(model:RoofModel,project:(point:XY)=>XY,outline=false) {
+  const projected=model.points.map(([east,north])=>project([east,north]).join(","));
+  const path=(loop:number[])=>"M"+loop.map(k=>projected[k]).join("L")+"Z";
+  // Keep the triangle seams for catchment inspection, but contour the whole
+  // coplanar face for the sunlight map.
+  const loops=outline ? facetLoops(model) : model.catchment.facets.map(f=>trianglesOf(model,f.triangles));
+  return loops.map(face=>face.map(path).join(""));
 }
 
 export function roofLonLat({lon,lat}:RoofModel["origin"]) {
@@ -90,13 +99,14 @@ export function studyLink({sun,season,trees,min}:ReturnType<typeof roofStudy>,fa
 // The colour encodes the mean over the whole face. The area at the threshold
 // comes from the histogram so a partly shaded facet can qualify in part.
 export const sunStops=["#294774","#317b92","#55b2a5","#e4c776","#ffa638"];
-export function sunColour(hours:number) {
-  const position=Math.max(0,Math.min(1,hours/9))*(sunStops.length-1);
-  const step=Math.min(sunStops.length-2,Math.floor(position));
-  const channels=(i:number)=>[1,3,5].map(k=>parseInt(sunStops[i].slice(k,k+2),16));
+export function ramp(stops:string[],share:number) {
+  const position=Math.max(0,Math.min(1,share))*(stops.length-1);
+  const step=Math.min(stops.length-2,Math.floor(position));
+  const channels=(i:number)=>[1,3,5].map(k=>parseInt(stops[i].slice(k,k+2),16));
   const to=channels(step+1);
   return "rgb("+channels(step).map((v,i)=>Math.round(v+(to[i]-v)*(position-step))).join(" ")+")";
 }
+export const sunColour=(hours:number)=>ramp(sunStops,hours/9);
 
 export function sunAssessment(model:RoofModel|undefined,{season,trees,min}:ReturnType<typeof roofStudy>) {
   const light=model?.sunlight;

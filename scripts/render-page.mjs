@@ -1,0 +1,36 @@
+// Renders a page component to HTML with made-up evidence, for the page tests. Nothing is
+// fetched: `evidence(url)` answers every read, and an undefined answer is a read that found nothing.
+import { createRequire } from "node:module";
+import path from "node:path";
+import { build } from "esbuild";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+const shims={
+  "next/link":`import React from "react";export default ({prefetch,...p})=>React.createElement("a",p)`,
+  "next/image":`import React from "react";export default ({src,alt})=>React.createElement("img",{src,alt})`,
+  "next/dynamic":`export default ()=>()=>null`,
+  "next/navigation":`export const useSearchParams=()=>new URLSearchParams();export const useRouter=()=>({});export const usePathname=()=>"/"`,
+  "next/font/google":`const font=()=>({variable:"font"});export const Funnel_Display=font,Funnel_Sans=font`,
+  evidence:`export class EvidenceRequestError extends Error {};export const requestEvidence=async()=>({});
+    export const useEvidence=url=>({data:url && globalThis.pageEvidence(url),pending:false,error:null,retry(){}})`,
+};
+
+export async function page(file) {
+  const {outputFiles}=await build({entryPoints:[file],bundle:true,write:false,platform:"node",format:"cjs",
+    packages:"external",jsx:"automatic",alias:{"@":path.resolve("src")},outfile:"page.cjs",
+    loader:{".module.css":"local-css",".css":"empty"},plugins:[{name:"shims",setup(b) {
+      b.onResolve({filter:/^next\//},({path:id})=>({path:id,namespace:"shim"}));
+      b.onResolve({filter:/evidence-client$/},()=>({path:"evidence",namespace:"shim"}));
+      b.onLoad({filter:/.*/,namespace:"shim"},({path:id})=>({contents:shims[id],loader:"js",resolveDir:process.cwd()}));
+    }}]});
+  const out={exports:{}};
+  new Function("module","exports","require",outputFiles.find(f=>f.path.endsWith(".cjs")).text)(out,out.exports,createRequire(import.meta.url));
+  return (props,evidence)=>{
+    globalThis.pageEvidence=evidence;
+    const html=renderToStaticMarkup(createElement(out.exports.default,props));
+    const broken=/.{0,60}(?:NaN|undefined|Infinity|\[object).{0,40}/.exec(html);
+    if (broken) throw Error("A broken figure reached the page: "+broken[0]);
+    return html;
+  };
+}

@@ -1,17 +1,10 @@
 import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
-import {ArrowUpRight,ChartNoAxesCombined,House,Images,LandPlot,NotebookTabs,Scan,Sun,TreePine} from "lucide-react";
+import {ArrowUpRight,Images} from "lucide-react";
 import ui from "./report.module.css";
 
-const sections=[
-  {id:"overview",name:"Overview",icon:House},
-  {id:"land",name:"Land",icon:LandPlot},
-  {id:"value",name:"Value",icon:ChartNoAxesCombined},
-  {id:"benchmarks",name:"Nearby",icon:TreePine},
-  {id:"roof",name:"Roof & sun",icon:Sun},
-  {id:"services",name:"Planning",icon:Scan},
-  {id:"observations",name:"Records",icon:NotebookTabs},
-];
+const sections=[["overview","Overview"],["land","Land"],["ground","Ground"],["roof","Roof and sun"],["rain","Rain"],["trees","Trees and street"],
+  ["services","Planning"],["value","Value"],["benchmarks","Nearby"],["observations","Records"]] as const;
 
 export default function ReportNav({photos,hasValue,hasBenchmarks,ready}:{
   photos?:string;hasValue:boolean;hasBenchmarks:boolean;ready:boolean;
@@ -25,7 +18,7 @@ export default function ReportNav({photos,hasValue,hasBenchmarks,ready}:{
     if (!ready || restored.current) return;
     restored.current=true;
     const hash=window.location.hash.slice(1);
-    if (window.scrollY===0 && (hash==="history" || sections.some(s=>s.id===hash))) {
+    if (window.scrollY===0 && (hash==="history" || sections.some(([id])=>id===hash))) {
       document.getElementById(hash)?.scrollIntoView({block:"start",behavior:"instant"});
     }
   },[ready]);
@@ -61,11 +54,9 @@ export default function ReportNav({photos,hasValue,hasBenchmarks,ready}:{
     if (item.offsetLeft<nav.scrollLeft+12 || item.offsetLeft+item.offsetWidth>nav.scrollLeft+nav.clientWidth-16)
       nav.scrollLeft=item.offsetLeft-(nav.clientWidth-item.offsetWidth)/2;
   },[active,photos]);
-  return <nav className={ui.nav} aria-label="Report sections" data-combined={!photos} ref={bar}>
-    {sections.filter(({id})=>(id!=="value" || hasValue) && (id!=="benchmarks" || hasBenchmarks))
-      .map(({id,name,icon:Icon})=><a key={id} href={"#"+id} aria-current={active===id ? "location" : undefined}>
-        <Icon size={16} aria-hidden/>{name}
-      </a>)}
+  return <nav className={ui.nav} aria-label="Report sections" ref={bar}>
+    {sections.filter(([id])=>(id!=="value" || hasValue) && (id!=="benchmarks" || hasBenchmarks))
+      .map(([id,name])=><a key={id} href={"#"+id} aria-current={active===id ? "location" : undefined}>{name}</a>)}
     {photos && <Link className={ui.shortcut} href={photos} prefetch={false}>
       <Images size={16} aria-hidden/>Photo history<ArrowUpRight size={15} aria-hidden/>
     </Link>}

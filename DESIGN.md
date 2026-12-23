@@ -114,6 +114,19 @@ homes and prices come before land, planning and addresses.
 - `Share` splits one bar between parts of a whole. What the source leaves out stays pale and is named in the key.
 - `Reel` in `src/components/shell/Reel.tsx` holds a row of places. It moves by drag, swipe, wheel, buttons or arrow keys.
 
+### Property report
+
+The home's own roof leads, drawn from its mesh against the same sky as a suburb's
+print. Below it comes the map with the two photo dates, then one line per part of
+the report. Each line links to the part with the figures behind it.
+
+- `RoofDrawing` draws the roof from the side or from above. The masthead roof turns by drag or by its two buttons.
+- A roof with a measured height has faces, sun and pitch. One without is drawn as a plain shape that says so, and reports none of them.
+- Sun runs from night blue to sun yellow. Rain runs from pale to deep water blue. Neither scale is used for anything else.
+- Solar counts always read "mostly unchecked".
+- Anything with `su-screen` stays out of print and the downloaded report. The lists beside it carry the same figures.
+- `Share`, `Bars` and `Figure` live in `src/components/suburbs/Figures.tsx` for every suburb and property page.
+
 ## Typography
 
 Public pages in Daylight use Funnel Display for headings and figures, and Funnel
