@@ -52,9 +52,9 @@ export default function PropertyScan({ onLayer }: { onLayer: (id: Callout) => vo
   const [split, setSplit] = useState(67);
   return <div className={styles.model} style={{ "--split": split + "%" } as CSSProperties}>
     <Image src="/addr/property.webp" width={1448} height={1086} sizes="(max-width: 860px) 84vw, 48vw"
-      alt="Illustrated cutaway of an Australian home with a tiled roof, rooftop solar, mature trees and a planted garden" preload />
+      alt="Illustrated cutaway of an Australian home with a tiled roof, rooftop solar, mature trees and a planted garden" />
     <div className={styles.blueprint}>
-      <Image src="/addr/property.webp" width={1448} height={1086} sizes="(max-width: 860px) 84vw, 48vw" alt="" loading="eager" />
+      <Image src="/addr/property.webp" width={1448} height={1086} sizes="(max-width: 860px) 84vw, 48vw" alt="" />
       <SurveyDrawing />
     </div>
     <div className={styles.splitLine} aria-hidden><ChevronsLeftRight size={20}/></div>
@@ -69,7 +69,7 @@ export default function PropertyScan({ onLayer }: { onLayer: (id: Callout) => vo
         <circle cx={c.x} cy={c.y} r="15" fill="#e2583a" stroke="white" strokeWidth="6" />
       </g>)}
     </svg>
-    {callouts.map(c => <a key={c.id} className={styles.callout} href="#layers" data-layer={c.id}
+    {callouts.map(c => <a key={c.id} className={styles.callout} href="#layer-inspection" data-layer={c.id}
       onClick={() => onLayer(c.id)}>{c.label}<ArrowDownRight size={14} aria-hidden /></a>)}
   </div>;
 }

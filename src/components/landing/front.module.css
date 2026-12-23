@@ -1,0 +1,90 @@
+/* A place's print fills the first screen. The words and the search sit on sun yellow over its corner. */
+.hero { position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr);margin-top:calc(-1 * var(--nav-height));background:var(--addr-page) }
+.view { grid-area:1/1;position:relative;height:clamp(600px,calc(100dvh - 150px),900px);overflow:hidden;background:var(--addr-sky) }
+.view img { object-fit:cover;object-position:62% 50%;animation:arrive .5s ease both }
+@keyframes arrive { from { opacity:0 } }
+.view p { position:absolute;right:20px;bottom:16px;max-width:calc(100% - 40px);padding:6px 14px;border-radius:99px;background:#1c1a45;color:#fff;font-size:13px }
+.view p a { text-decoration:underline;text-underline-offset:3px }
+.say {
+  grid-area:1/1;align-self:end;justify-self:start;position:relative;z-index:9;width:min(740px,60vw);
+  padding:clamp(24px,2.8vw,42px) clamp(24px,3.4vw,52px) clamp(24px,2.6vw,38px) max(24px,calc((100vw - 1376px)/2),var(--margin));
+  border-radius:0 48px 0 0;background:var(--addr-sun);color:var(--addr-on-sun);
+  --body:var(--addr-on-sun);
+}
+.say h1 { font-size:clamp(38px,4.5vw,70px);font-weight:600;line-height:1.02;letter-spacing:-.035em;text-wrap:balance }
+.say>p { max-width:48ch;margin-block:14px 22px;font-size:clamp(16px,1.25vw,19px);line-height:1.45 }
+.say aside { display:inline-block;max-width:100%;margin-bottom:16px;border-radius:22px;background:var(--addr-on-sun);color:#fff;font-family:inherit }
+.say aside a { padding:10px 15px;gap:8px;font-size:14px }
+.say [role=radiogroup] { --gamma-surface-2:#ffffff70;--gamma-surface:#ffffff }
+.say>a { color:var(--addr-on-sun) }
+.hero[data-mode=history] { grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;padding-top:var(--nav-height);background:var(--addr-sky) }
+.hero[data-mode=history] .say { grid-area:auto;align-self:stretch;justify-self:stretch;width:auto;border-radius:0 48px 48px 0;margin-block:32px }
+.archive { min-width:0;padding:32px var(--margin) 32px clamp(24px,3vw,48px) }
+
+.track { display:grid;grid-template-columns:repeat(8,minmax(0,1fr));padding:16px var(--margin) 0;touch-action:pan-y;user-select:none }
+.track button { min-width:0;padding:0 5px;color:var(--addr-soft);font-size:14px;font-weight:600;text-align:left }
+.track button>span { position:relative;display:block;height:64px;margin-bottom:9px;overflow:hidden;border-radius:12px;background:var(--addr-sky);transition:box-shadow .2s }
+.track img { object-fit:cover;object-position:62% center;pointer-events:none }
+.track button:hover { color:var(--addr-ink) }
+.track button[aria-checked=true] { color:var(--addr-ink) }
+.track button[aria-checked=true]>span { box-shadow:0 0 0 4px var(--addr-sun) }
+
+.questions,.suburbs { width:min(1376px,100% - 2 * var(--margin));margin-inline:auto;padding-block:clamp(64px,6vw,104px) }
+.questions>p,.heading p,.scan p { max-width:56ch;margin-top:14px;color:var(--addr-soft);font-size:clamp(16px,1.25vw,19px) }
+.questions ul { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:clamp(28px,3vw,44px) }
+.questions li { min-width:0 }
+.questions li a { display:flex;flex-direction:column;align-items:flex-start;gap:8px;height:100%;padding:24px 22px 20px;border-radius:22px;background:var(--addr-tint);transition:background-color .16s }
+.questions li a:hover { background:var(--addr-sun);color:var(--addr-on-sun);text-decoration:none }
+.questions strong { margin-top:16px;font:600 22px/1.18 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.015em }
+.questions li span { color:var(--addr-soft);font-size:15px;line-height:1.45 }
+.questions li a:hover span { color:inherit }
+.questions li a>svg:last-child { margin-top:auto }
+
+.scan { display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);align-items:center;gap:clamp(28px,5vw,80px);margin-bottom:clamp(40px,5vw,72px) }
+
+.heading { display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:20px;margin-bottom:26px }
+.heading>a { min-height:48px;padding:12px 22px;border-radius:99px;background:var(--addr-action);color:var(--addr-on-action);font-weight:600 }
+.heading>a:hover { background:var(--addr-action-hover);text-decoration:none }
+.suburb.suburb { display:block }
+.suburb>span,.mini>span { position:relative;display:block;overflow:hidden;background:var(--addr-sky) }
+.suburb>span { aspect-ratio:3/2;margin-bottom:12px;border-radius:18px }
+.mini { display:block }
+.mini>span { height:100% }
+.suburb img,.mini img { object-fit:cover;object-position:62% center;transition:scale .4s }
+.suburb:hover img { scale:1.05 }
+.suburb strong { display:block;font:600 20px/1.2 var(--font-funnel-display),system-ui,sans-serif }
+.suburb small { color:var(--addr-soft);font-size:14px }
+.reach { display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:26px;margin-top:clamp(36px,4vw,60px) }
+.reach>div { display:flex;flex-direction:column-reverse;justify-content:flex-end;padding-top:14px;border-top:3px solid var(--addr-ink) }
+.reach dd { font:600 clamp(36px,4.2vw,62px)/1 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.035em }
+.reach dt { margin-top:8px;font-size:16px;font-weight:600 }
+
+@media (max-width:1050px) {
+  .say { width:min(700px,76vw) }
+  .questions ul { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .hero[data-mode=history] { grid-template-columns:minmax(0,1fr) }
+  .hero[data-mode=history] .say { margin-bottom:0 }
+  .archive { padding-inline:var(--margin) }
+}
+@media (max-width:760px) {
+  .view { grid-area:auto;height:clamp(250px,44dvh,360px) }
+  .view p { bottom:12px;right:12px;font-size:12px }
+  .say { grid-area:auto;justify-self:stretch;width:auto;padding:24px var(--margin) 28px;border-radius:0 }
+  .hero[data-mode=history] .say { border-radius:0;margin-top:12px }
+  .say h1 { font-size:clamp(34px,10vw,52px) }
+  .track { display:flex;gap:8px;overflow-x:auto;padding-top:20px;touch-action:auto;scrollbar-width:none }
+  .track button { flex:0 0 108px;padding:0 }
+  .scan { grid-template-columns:minmax(0,1fr) }
+}
+@media (max-width:560px) {
+  .questions ul { grid-template-columns:minmax(0,1fr) }
+  .questions li a { display:grid;grid-template-columns:28px minmax(0,1fr) 20px;gap:4px 12px;padding:18px }
+  .questions strong { margin:0;font-size:19px }
+  .questions li span { grid-column:2 }
+  .questions li a>svg:last-child { grid-area:1/3/3 }
+  .reach { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media (prefers-reduced-motion:reduce) {
+  .view img { animation:none }
+  .track button>span,.suburb img { transition:none }
+}

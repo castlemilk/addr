@@ -103,6 +103,18 @@ A canvas under its links shows a Mooroolbark street that follows the sun of 15 J
 - With reduced motion the street stands still. It also stops while the footer is out of view.
 - The drawing code and its outlines load when the footer is close, not with the page.
 
+### Landing page
+
+A place's print fills the first screen. The question and the search sit on sun
+yellow over its corner, and a row of small prints underneath changes the place.
+Then come questions about one address, the house you can see through, the layers,
+the Studio, suburbs, community and the tools for closer work.
+
+- `PlaceTrack` is a set of radio buttons. Press one, slide across them with a mouse, or use the arrow keys. Nothing on the page says it can be dragged.
+- The places in `src/lib/landing-places.ts` all ship with their prints, so the page never waits on the image host. The print says it is an illustration.
+- `Questions` links to the part of a real report that answers each one. It repeats no readings.
+- Counts of suburbs and addresses come from the installed snapshot. Without it they are left out.
+
 ### Suburb page
 
 The suburb's own print leads, and fades into sky blue behind the name. Links to

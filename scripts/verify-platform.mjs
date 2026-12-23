@@ -26,7 +26,7 @@ try {
   const centre = selector => page.$eval(selector, el => el.scrollIntoView({ block: "center", behavior: "instant" }));
   const text = selector => page.$eval(selector, el => el.innerText);
   const fingerprint = () => page.$eval("#studio svg[role=img]", svg => svg.innerHTML);
-  const scan = '#search input[type="range"]', sun = '#studio input[type="range"]';
+  const scan = '[data-scan] input[type="range"]', sun = '#studio input[type="range"]';
   const read = selector => page.$eval(selector, el => el.value);
   const active = name => page.$eval(name, el => el.getAttribute("aria-pressed") === "true");
   const waitForFrame = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
