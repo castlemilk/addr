@@ -1,0 +1,43 @@
+import {HOMES,NOTES,POSTS,NOTICES} from './data.js';
+import {AD} from '../parts/light.js';
+import {useState,useEffect,useMemo,useRef,createContext,useContext} from 'react';
+import {Logo,Icon,Button,IconButton,Segmented,Tabs,SectionNav,SiteHeader,WorkbenchBar,PlaceTrail,PlaceSearch,SunDial,HourBars,Source,Reading,FactList,Figure,ShareBar,Bars,ClaimCheck,BlockModel,Pin,PlacePrint,HomeCard,Person,PostCard,HourNote,Field,Select,Check,Range,Notice,Status,QueueItem,SaveBar,EmptyState,Sky,SceneFooter,clock,phase} from '../parts/index.jsx';
+export const n=x=>x.toLocaleString('en-AU'),near=h=>NOTES.reduce((a,b)=>Math.abs(b.h-h)<Math.abs(a.h-h)?b:a);
+export const share=(g,s,h)=>AD.share(g,s,Math.round(h*2)/2),dark=(h,s)=>AD.sun(s,h).alt<2;
+export const T=AD.tiles,tot=T.reduce((a,t)=>[a[0]+t[2],a[1]+t[3],a[2]+t[4]],[0,0,0]);
+export const go=k=>{location.hash=k};
+export const Light=createContext(null),useLight=()=>useContext(Light);
+export const HOURS=Array.from({length:15},(_,i)=>6+i);
+export const Head=({title,sub,children,id})=><div className="hd" id={id}><div><h2>{title}</h2>{sub&&<p>{sub}</p>}</div>{children}</div>;
+export const lit=(home,h,s)=>dark(h,s)?`After sunset at ${clock(h)}`:`${share(home.geo,s,h)}% of the block in sun`;
+export const Card=({home})=>{const {h,s}=useLight();return <HomeCard img={`img/${home.img[0]}.webp`} alt={`Sample home, ${home.kind.toLowerCase()}`} price={home.price} street={home.street} beds={home.beds} baths={home.baths} cars={home.cars} light={lit(home,h,s)} why={home.why} open={home.open} href={'#home/'+home.id} sample/>};
+const MAPF=[['Look up',[['Map','map'],['A property report','report'],['A home and its street','beside'],['3D Studio','studio'],['Homes for sale','homes'],['Saved','saved']]],['Suburbs',[['Browse Australia','suburbs'],['Mooroolbark','suburb'],['Mooroolbark from above','above'],['Local brief','brief'],['A street page','street'],['Your places','following']]],['Plan',[['Find sites','sites'],['Try a change','extend'],['A report to print','sitereport'],['Get the data','report/data']]],['addr',[['Everything addr does','everything'],['Workbench','bench'],['How a home is measured','made'],['How sure addr is','report/data']]]];
+const LINKED=MAPF.map(([t,l])=>[t,l.map(([a,b])=>[a,'#'+b])]);
+export function Foot({children}){const {h,s,seek}=useLight();return <SceneFooter hour={h} season={s} onHour={seek} logo="#front" tagline="See the light, the ground and the street before you move." groups={LINKED} note={<>{children||'Figures for 27 Cambridge Road, Mooroolbark and its district come from the addr repo and the 2021 Census. Homes for sale, their streets, neighbours and notes are samples. Outlines, roofs and trees are real mapped shapes, over Vicmap © State of Victoria (DTP), CC BY 4.0. Sun shares marked as a sketch assume flat ground.'} The picture repeats the roofs and trees of two real Mooroolbark blocks.</>}/>}
+
+/* the real roof of 27 Cambridge Road: how squarely the sun meets each of its 11 faces */
+export const FACES=(()=>{const {points:p,faces}=AD.roof3d;return faces.map(f=>{let x=0,y=0,z=0;for(let i=0;i<f.length;i++){const a=p[f[i]],b=p[f[(i+1)%f.length]];x+=(a[1]-b[1])*(a[2]+b[2]);y+=(a[2]-b[2])*(a[0]+b[0]);z+=(a[0]-b[0])*(a[1]+b[1])}const l=Math.hypot(x,y,z)||1,k=z<0?-1:1;return {n:[k*x/l,k*y/l,k*z/l],a:l/2}})})();
+export const vec=(s,h)=>{const q=AD.sun(s,h),r=Math.PI/180;return q.alt<1?null:[Math.sin(q.az*r)*Math.cos(q.alt*r),Math.cos(q.az*r)*Math.cos(q.alt*r),Math.sin(q.alt*r)]};
+export const roofSun=(s,h)=>{const v=vec(s,h);if(!v)return 0;const A=FACES.reduce((a,f)=>a+f.a,0);return Math.round(100*FACES.reduce((a,f)=>a+f.a*Math.max(0,f.n[0]*v[0]+f.n[1]*v[1]+f.n[2]*v[2]),0)/A)};
+export function Roof({turn=30,on,pick,night,sunAt}){const r=Math.PI/180,tilt=.6,{points:p,faces,walls,ridges}=AD.roof3d,co=Math.cos(turn*r),si=Math.sin(turn*r),P=i=>[p[i][0]*co-p[i][1]*si,-(p[i][0]*si+p[i][1]*co)*tilt-p[i][2]*.9],dep=f=>f.reduce((a,i)=>a+p[i][0]*si+p[i][1]*co,0)/f.length,v=sunAt&&vec(sunAt.s,sunAt.h);
+ const lum=i=>{const m=FACES[i].n;return v?Math.max(0,m[0]*v[0]+m[1]*v[1]+m[2]*v[2]):sunAt?.12:Math.max(.15,-m[0]*.5+m[1]*.35+m[2]*.6)};
+ const pts=p.map((_,i)=>P(i)),X=pts.map(q=>q[0]),Y=pts.map(q=>q[1]),x0=Math.min(...X)-2,y0=Math.min(...Y)-2;
+ return <svg className="roof" viewBox={`${x0} ${y0} ${Math.max(...X)-x0+2} ${Math.max(...Y)-y0+2}`} role="img" aria-label="3D roof of 27 Cambridge Road with 11 faces">
+  {walls.slice().sort((a,b)=>dep(b)-dep(a)).map((f,i)=><path key={'w'+i} d={AD.D(f.map(P))} fill={night?'#6d69b4':'#dedcf0'} stroke={night?'#131130':'#fff'} strokeWidth=".08"/>)}
+  {faces.map((f,i)=>({f,i})).sort((a,b)=>dep(b.f)-dep(a.f)).map(({f,i})=><path key={i} className={pick?'face':undefined} d={AD.D(f.map(P))} fill={on===i?'#ffd21f':AD.mix('#7a2a24','#f0694a',lum(i)*1.1)} stroke={night?'#131130':'#fff'} strokeWidth=".12" strokeLinejoin="round" onClick={pick&&(()=>pick(i))}><title>{`Face ${i+1}, ${Math.round(FACES[i].a)} m²`}</title></path>)}
+  {ridges.map(([a,b],i)=><path key={'r'+i} d={`M${P(a)}L${P(b)}`} stroke="#ffd21f" strokeWidth={night?.3:.16} strokeLinecap="round"/>)}</svg>}
+
+export function Towers({k}){const {h,s}=useLight(),mx={4:31,3:70,2:73}[k],q=AD.sun(s,h),ph=phase(h,s),G={night:['#33427a','#2a3668','#2b2868'],golden:['#ecd884','#a98fa0','#ffbe5c'],dawn:['#dfe6a6','#9aa7ab','#ffd0bd'],day:['#d4ecab','#82b79b','#bfe4ff']}[ph],hi={4:'#ffd21f',3:'#3c9460',2:'#e2583a'}[k];
+ const P=(x,y,z)=>[(x-y)*.9,(x+y)*.46-z],d=p=>AD.D(p.map(v=>v.map(m=>m*10)));const up=q.alt>2,l=up?Math.min(3.2,.9/Math.tan(Math.max(9,q.alt)*Math.PI/180)):0,dx=-Math.sin(q.az*Math.PI/180)*l,dy=Math.cos(q.az*Math.PI/180)*l;
+ const svg=useMemo(()=>{let o=T.map(t=>`<path d="${d([P(t[0],t[1],0),P(t[0]+1,t[1],0),P(t[0]+1,t[1]+1,0),P(t[0],t[1]+1,0)])}" fill="${G[0]}" stroke="${G[2]}" stroke-width=".7"/>`).join('');
+  if(up)o+=`<path fill="${G[1]}" d="${T.filter(t=>t[k]/mx>.06).map(t=>{const z=t[k]/mx*4.6,b=[[t[0]+.14,t[1]+.14],[t[0]+.86,t[1]+.14],[t[0]+.86,t[1]+.86],[t[0]+.14,t[1]+.86]];return d(AD.hull([...b,...b.map(p=>[p[0]+dx*z*.42,p[1]+dy*z*.42])]).map(p=>P(p[0],p[1],0)))}).join('')}"/>`;
+  for(const t of [...T].sort((a,b)=>a[0]+a[1]-b[0]-b[1])){const z=t[k]/mx*4.6;if(z<.1)continue;const x=t[0]+.14,y=t[1]+.14,e=.72,f=b=>AD.mix(hi,'#26236b',b),w=up?0:.35;o+=`<path d="${d([P(x,y+e,0),P(x+e,y+e,0),P(x+e,y+e,z),P(x,y+e,z)])}" fill="${f(.42+w*.5)}"/><path d="${d([P(x+e,y,0),P(x+e,y+e,0),P(x+e,y+e,z),P(x+e,y,z)])}" fill="${f(.22+w)}"/><path d="${d([P(x,y,z),P(x+e,y,z),P(x+e,y+e,z),P(x,y+e,z)])}" fill="${f(w)}"/>`}return o},[k,ph,Math.round(h*2),s]);
+ return <svg className="tw" viewBox="-160 -30 345 226" role="img" aria-label="Mooroolbark drawn as 257 tiles with a bar on each" dangerouslySetInnerHTML={{__html:svg}}/>}
+
+export const SolarMap=()=><svg className="sol" viewBox="0 0 21 21" role="img" aria-label="Map of trees for each roof across Mooroolbark, one square at a time">{T.map((t,i)=>{const v=Math.min(1,Math.sqrt(t[3]/Math.max(14,t[2])/1.7)),e=.12+.82*v;return <rect key={i} x={t[0]+.5-e/2} y={t[1]+.5-e/2} width={e} height={e}/>})}</svg>;
+export const Notices=({k})=><ol className="ntc">{NOTICES.filter(x=>!k||k==='All'||x.k===k).map(x=><li key={x.t}><b className="wn">{x.when}</b><div><h3>{x.t}</h3><p>{x.b}</p></div><p className="soft">{x.where}<br/><Source>Yarra Ranges Council, read 22 Dec</Source></p></li>)}</ol>;
+
+export const land=H=>[{label:'Land',value:n(H.lot),unit:'m²',source:'record',from:'Vicmap property outline'},{label:'Roofs on the lot',value:H.roof,unit:'m²',source:'estimate',from:'Measured from aerial photos'},{label:'Trees on the lot',value:H.trees,unit:H.trees?'':'found',source:'estimate',from:'addr tree scan'},H.over?{label:'Under a flood planning control',value:H.over,unit:'%',source:'record',from:'Vicmap Planning'}:{label:'Flood planning control',state:'unmapped',reason:'None mapped on this lot'},{label:'Year built',state:'missing'}];
+
+export function useSpy(ids){const [on,set]=useState(ids[0]);useEffect(()=>{if(!window.IntersectionObserver)return;const o=new IntersectionObserver(e=>e.forEach(x=>x.isIntersecting&&set(x.target.id)),{rootMargin:'-30% 0px -60%'});ids.forEach(i=>{const e=document.getElementById(i);e&&o.observe(e)});return()=>o.disconnect()},[]);return on}
+export const Jump=({label,links})=>{const on=useSpy(links.map(l=>l[0]));return <div className="jump"><div className="w" onClick={e=>{const a=e.target.closest('a');if(a){e.preventDefault();document.getElementById(a.getAttribute('href').slice(1))?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}}}><SectionNav label={label} current={'#'+on} links={links.map(([a,b])=>['#'+a,b])}/></div></div>};

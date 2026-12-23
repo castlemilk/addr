@@ -79,6 +79,9 @@ Runtime ownership: `src/app/reviews/reviews.css`, `--review-*` variables, consum
 page, suburbs, briefs, community, saved places, property reports, every `/explore`
 view, the property map, the Studio and the workbench use them. Fieldwork keeps its own colours.
 
+The design behind it is in [docs/design/daylight](docs/design/daylight/README.md): a guide, every part with an
+example, and the main screens. It reads the shared colours from `daylight.css`.
+
 - Ink writes the text and fills the main button. Soft ink is for supporting text.
 - Sun marks what is selected. Put ink on it, never white, and never write in it on a light page.
 - Roof is for one large phrase, a mapped roof or a pin. Small red text uses `--addr-roof-text`.

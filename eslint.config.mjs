@@ -35,6 +35,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Generated MapLibre worker assets copied by scripts/copy-maplibre-worker.mjs
     "public/maplibre/**",
+    // The design prototype. scripts/test-daylight-design.mjs renders all of it.
+    "docs/design/daylight/**",
   ]),
 ]);
 

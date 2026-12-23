@@ -62,6 +62,9 @@ data/previews/
 .run/
 .task/
 
+# design pages built by docs/design/daylight/build.mjs
+/docs/design/daylight/out/
+
 # generated maplibre worker assets
 public/maplibre/
 
