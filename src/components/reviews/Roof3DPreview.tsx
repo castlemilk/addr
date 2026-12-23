@@ -301,7 +301,7 @@ export default function Roof3DPreview({
   };
 
   return (
-    <div className="relative w-full h-full min-h-[300px] bg-slate-950 rounded-lg overflow-hidden border border-slate-800 flex flex-col">
+    <div data-daylight="night" className="relative w-full h-full min-h-[300px] bg-slate-950 rounded-lg overflow-hidden border border-slate-800 flex flex-col">
       <div ref={containerRef} className="w-full flex-1 min-h-0" aria-label="Interactive estimated roof model" />
       {(renderError || !parts.length) && <p role="status" className="absolute inset-x-6 top-20 text-center text-sm text-slate-300">{renderError ? "3D preview unavailable on this device. Use aerial evidence to review the boundary." : "No roof planes have been extracted for this address yet."}</p>}
       <div className="absolute bottom-3 left-3 flex gap-1 bg-slate-900 rounded p-1">

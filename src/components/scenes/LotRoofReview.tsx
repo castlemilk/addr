@@ -33,7 +33,7 @@ export default function LotRoofReview({ review, scene, imageUrl, enhanced }: { r
     </div>
     <p className="lot-roof-legend"><span>Orange: cadastral lot</span><span>Cyan: detected roof edge</span><span>Purple dashed: allocation cut</span></p>
     {!hasFrame && <p role="status">This lot has no usable registered boundary. Its roof allocation is withheld.</p>}
-    <div className="self-review-comparison">{[false, true].map(overlay => <div key={String(overlay)}>
+    <div data-daylight="night" className="self-review-comparison">{[false, true].map(overlay => <div key={String(overlay)}>
       <h4>{overlay ? "Roof allocation · not applied" : "Original imagery + lot"}</h4>
       <svg viewBox={viewBox} role="img" aria-label={(overlay ? "Roof allocation" : "Source image") + " for " + (selected === "all" ? "all lots" : "lot " + lots[0]?.lot)}>
         <image href={imageUrl+(enhanced ? "&view=roof-detail-v1" : "")} width={scene.image_width} height={scene.image_height}/>

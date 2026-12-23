@@ -1,4 +1,5 @@
 "use client";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -76,7 +77,7 @@ export default function TemporalWorkspace({ scene, initialRun }: {scene: string;
   // A report is read straight from disk; a partial or interrupted write must not take the page down with it.
   const captures = report?.captures ?? [], rows = report?.rows ?? [];
   // Imagery dates is a view of scene review: the scene stays the h1 and the Map link returns to its location once the frame is known.
-  return <div className="review-shell temporal-workspace">
+  return <div className={`review-shell temporal-workspace daylight-tool ${daylightFonts}`}>
     <WorkbenchHeader current="scenes" hrefs={{ map: location ? `/map?lat=${location.lat}&lon=${location.lon}` : "/map" }}
       actions={<Link className="review-button" href="/scenes/processing?view=self-review">Self-review queue</Link>} />
     <main className="temporal-content">
@@ -99,7 +100,7 @@ export default function TemporalWorkspace({ scene, initialRun }: {scene: string;
       {complete && !!report.summary?.roof_surfaces_fitted && <button aria-pressed={view === "candidate"} onClick={()=>setView("candidate")}>Roof proposals<small>{report.summary.roof_surfaces_fitted} fitted, {report.summary.roof_surfaces_queued} queued, not applied</small></button>}
       <p>Esri World Imagery Wayback. Dates above are photo acquisition dates; archive publication dates are separate.</p>
       <a href="https://livingatlas.arcgis.com/wayback/" target="_blank" rel="noreferrer">Imagery attribution and archive <ArrowUpRight size={13} aria-hidden="true" /></a>
-    </aside><section className="temporal-canvas"><div className="temporal-tools">
+    </aside><section className="temporal-canvas" data-daylight="night"><div className="temporal-tools">
       <label>Objects <select value={kind} onChange={e=>setKind(e.target.value)}><option value="building">Roofs</option><option value="tree">Trees</option><option value="solar_panel">Solar arrays</option><option value="all">All</option></select></label>
       <label><input type="checkbox" checked={showOutlines} onChange={e=>setShowOutlines(e.target.checked)}/> Outlines</label>
       {selected && <button onClick={()=>setSelected(null)}>Whole image</button>}

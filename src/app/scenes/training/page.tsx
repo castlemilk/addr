@@ -1,4 +1,5 @@
 "use client";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Download, RefreshCw } from "lucide-react";
@@ -82,7 +83,7 @@ export default function SceneTrainingPage() {
   const masks = coverage?.classes?.reduce((total, c) => total + TRAINING_SPLITS.reduce((n, s) => n + c.splits[s].masks, 0), 0) || 0;
   const readyLayers = coverage?.classes?.reduce((total, c) => total + TRAINING_SPLITS.reduce((n, s) => n + c.splits[s].images, 0), 0) || 0;
   // The shell header (a nav landmark) sits beside <main>, not inside it, as on the other workspaces.
-  return <div className="review-shell scene-shell training-shell">
+  return <div className={`review-shell scene-shell training-shell daylight-tool ${daylightFonts}`}>
     {/* Shell header: the nav owns Map/Scene review/Processing; only training-workspace pages and the refresh stay here. */}
     <WorkbenchHeader actions={<>
       <Link className="review-button" href="/scenes/candidates">Model candidates</Link>

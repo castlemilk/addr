@@ -1,4 +1,5 @@
 "use client";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -108,7 +109,7 @@ export default function CandidatePage() {
     }
   }
   // The shell header (a nav landmark) sits beside <main>, not inside it, as on the other workspaces.
-  return <div className="review-shell scene-shell training-shell candidate-shell">
+  return <div className={`review-shell scene-shell training-shell candidate-shell daylight-tool ${daylightFonts}`}>
     {/* Shell header: Training and Scene review live in the nav; navigation stays blocked while a draft is being added. */}
     <WorkbenchHeader onNavigate={e => { if (saving) e.preventDefault(); }} />
     <main className="training-content">
@@ -140,7 +141,7 @@ export default function CandidatePage() {
               <Link className="review-button" href={candidateReviewURL(sceneId, candidate.kind)} onClick={e => { if (saving) e.preventDefault(); }}>Review whole image <ArrowUpRight size={14}/></Link></div>
             {(!scene.compatible || scene.stale) && <p className="review-notice" role="alert">{!scene.compatible ? "The current scene uses a different image or coordinate frame." : "The saved review belongs to an earlier model."} This shows the original experiment image. Open scene review to reconcile it before adding drafts.</p>}
             <div className="candidate-workspace">
-              <section className="candidate-image-panel" aria-label="Candidate imagery">
+              <section data-daylight="night" className="candidate-image-panel" aria-label="Candidate imagery">
                 <div className="candidate-image-controls"><button className="review-button" aria-pressed={focused} disabled={!current || saving} onClick={() => focus(!focused)}>{focused ? "Whole image" : "Focus selected"}</button>
                   <label><input type="checkbox" checked={outlines} disabled={saving} onChange={e => showOutlines(e.target.checked)}/> Proposal outlines</label>
                   <label><input type="checkbox" checked={annotations} disabled={saving || !scene.compatible || scene.stale} onChange={e => showAnnotations(e.target.checked)}/> Current review layer</label></div>

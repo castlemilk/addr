@@ -1,4 +1,5 @@
 "use client";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { WorkbenchHeader } from "@/components/shell/WorkbenchHeader";
@@ -262,7 +263,7 @@ export default function QueuesPage() {
     setAttempts(current => ({ ...current, [part]: current[part] + 1 }));
   };
 
-  return <main className="review-shell queues-shell">
+  return <main className={`review-shell queues-shell daylight-tool ${daylightFonts}`}>
     <WorkbenchHeader current="queues" />
     <div className="queues-content">
       <div className="queues-title">

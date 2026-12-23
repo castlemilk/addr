@@ -1,4 +1,5 @@
 "use client";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -39,6 +40,7 @@ import { type DirectModel, isDirectModel, supportsCrestReview, useSceneRoofNetwo
 import SceneVisibilityControls from "@/components/scenes/SceneVisibilityControls";
 import SceneIssueControls from "@/components/scenes/SceneIssueControls";
 import { hasOutlineIssue, REVIEW_ISSUE_LABELS } from "@/lib/scene-review-issues";
+import HowMeasured, { objectSteps } from "@/components/scenes/HowMeasured";
 import SceneReviewProgress from "@/components/scenes/SceneReviewProgress";
 import SceneAddressControls from "@/components/scenes/SceneAddressControls";
 import SceneQueueNavigator from "@/components/scenes/SceneQueueNavigator";
@@ -1198,7 +1200,7 @@ export default function SceneReviewPage() {
     {detailError && <span role="alert">{detailError}</span>}
   </div>;
   return (
-    <div className={`review-shell scene-shell ${lineWorkspaceOpen?"is-line-editing":""}${propertyReview ? " property-review" : ""}`}>
+    <div className={`review-shell scene-shell daylight-tool ${daylightFonts} ${lineWorkspaceOpen?"is-line-editing":""}${propertyReview ? " property-review" : ""}`}>
       <Suspense fallback={null}><SceneUrlSync onChange={applyUrl} /></Suspense>
       <WorkbenchHeader
         onNavigate={guard}
@@ -1713,7 +1715,7 @@ export default function SceneReviewPage() {
                   {outlineDiffers&&<div className="scene-outline-version" role="status" aria-label="Roof outline versions">
                     <strong>{layer==="model"?"Showing current prediction":layer==="overlay"?"Comparing roof outlines":propertyReview?"Saved outline":"Showing saved feedback"}</strong>
                     <span>{layer==="model"?"The saved outline and apex edits are preserved in Your edits.":
-                      layer==="overlay"?"Cyan: saved outline. Dashed amber: current prediction. Roof lines show saved feedback.":
+                      layer==="overlay"?"Yellow: saved outline. White dots: current prediction. Roof lines show saved feedback.":
                       propertyReview?"Prediction differs. Apex edits stay on the saved outline.":
                       "The current prediction has a different outline. Saved apex edits keep the outline they were drawn on."}</span>
                   </div>}
@@ -1867,6 +1869,10 @@ export default function SceneReviewPage() {
                 </div>
                 <aside className="scene-inspector" aria-label="Object details">
                   <SceneReviewProgress progress={progress} dirty={dirty}/>
+                  {inspected && <HowMeasured steps={objectSteps(inspected, data.model)}>
+                    {hasConventionalRoof(inspected) && <Link className="review-button" onClick={guard}
+                      href={`/scenes/processing?${new URLSearchParams({ view: "map", roof: `${id}/${inspected.id}` })}`}>Find it in the whole scan</Link>}
+                  </HowMeasured>}
                   {effective?.kind==="building"&&effective.status!=="superseded"&&effective.status!=="rejected"&&<SceneAddressControls
                     key={`${id}:${effective.id}:${draft.revision}`} sceneId={id} signature={data.model.model_signature} revision={draft.revision}
                     object={effective} title={selectedAddress} disabled={busy||dirty||layer==="model"||data.stale}

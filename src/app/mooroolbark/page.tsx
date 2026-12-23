@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import { WorkbenchNav } from "@/components/shell/WorkbenchNav";
 import { districtView, roofDescription } from "@/lib/mooroolbark";
 import { districtIdentity, DISTRICT, explorerLink } from "@/lib/explorer/street";
@@ -58,7 +59,7 @@ export default async function Mooroolbark({
     Math.max(1, Math.min(100000, Number.parseInt(String(p.page), 10) || 1)),
   );
   return (
-    <main className="mb-work">
+    <main className={`mb-work daylight-tool ${daylightFonts}`}>
       <header className="mb-nav">
         <WorkbenchNav />
       </header>

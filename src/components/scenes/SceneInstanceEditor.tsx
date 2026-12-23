@@ -63,7 +63,7 @@ export default function SceneInstanceEditor({data,review,object,onApply,onClose,
     } catch(e) {if(!controller.signal.aborted)setError(e instanceof Error?e.message:"Could not replace these outlines.");}
     finally{if(request.current===controller){request.current=null;setPending(false);onPending(false);}}
   };
-  return <section className="scene-instance-editor roof-editor" ref={host} aria-label="Correct object outlines">
+  return <section data-daylight="night" className="scene-instance-editor roof-editor" ref={host} aria-label="Correct object outlines">
     <div className="roof-editor-toolbar"><strong>Correct outlines</strong>
       <button className="review-button" disabled={locked||outline.length>0} aria-pressed={operation==="split"} onClick={()=>switchOperation("split")}>Split</button>
       <button className="review-button" disabled={locked||outline.length>0} aria-pressed={operation==="merge"} onClick={()=>switchOperation("merge")}>Merge</button>

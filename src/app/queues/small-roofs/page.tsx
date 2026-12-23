@@ -1,4 +1,5 @@
 "use client";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, RefreshCw } from "lucide-react";
@@ -229,7 +230,7 @@ export default function SmallRoofsPage() {
   }, [refresh]);
 
   const progress = read.progress;
-  return <main className="review-shell queues-shell">
+  return <main className={`review-shell queues-shell daylight-tool ${daylightFonts}`}>
     <WorkbenchHeader current="queues" />
     <div className="queues-content">
       <div className="queues-title">

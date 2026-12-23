@@ -58,8 +58,8 @@ components:
 
 # addr design system
 
-The processing workspace at `/scenes/processing` uses the same navy, cyan and
-Geist palette. A single progress strip leads into inventory, coverage map and
+The processing workspace at `/scenes/processing` uses the workbench
+palette below. A single progress strip leads into inventory, coverage map and
 queue views. Roof imagery anchors the table; a right-hand inspector opens only
 when a roof or tile is selected. Keep tile completion, discovered roof counts,
 model evidence and human review status distinct. On narrow screens, the
@@ -67,17 +67,17 @@ inspector moves above the results and wide tables scroll within their panel.
 
 ## Overview
 
-An inspection workbench for Australian address and roof data. Preserve the existing dark navy studio and light map. The imagery and roof geometry carry the visual identity; surrounding controls stay quiet. The review queue, side-by-side aerial and 3D surfaces, and source labels organise an iterative correction workflow. Desktop is the primary inspection surface; smaller screens stack the same tools and retain all actions. English (Australia), metric measurements.
+An inspection workbench for Australian address and roof data. The imagery and roof geometry carry the visual identity; surrounding controls stay quiet. The review queue, side-by-side aerial and 3D surfaces, and source labels organise an iterative correction workflow. Desktop is the primary inspection surface; smaller screens stack the same tools and retain all actions. English (Australia), metric measurements.
 
 ## Colors
 
-Runtime ownership: `src/app/reviews/reviews.css`, `--review-*` variables, consumed by the review page. Global scrollbars and focus indicators live in `src/app/globals.css`. Cyan identifies captured boundaries and primary actions; amber marks correction work, green marks approval, rose marks rejection. Always pair colour with a text label. The map retains its established theme.
+Runtime ownership: `src/app/reviews/reviews.css`, `--review-*` variables, consumed by the review page. Global scrollbars and focus indicators live in `src/app/globals.css`. Every state pairs its colour with a mark and a text label. See Workbench below.
 
 ### Daylight, the public palette
 
 `src/app/daylight.css` owns the public colours as `--addr-*` variables. The home
 page, suburbs, briefs, community, saved places, property reports, every `/explore`
-view and the property map use them. Workbench screens keep the navy and cyan review palette.
+view, the property map, the Studio and the workbench use them. Fieldwork keeps its own colours.
 
 - Ink writes the text and fills the main button. Soft ink is for supporting text.
 - Sun marks what is selected. Put ink on it, never white, and never write in it on a light page.
@@ -218,6 +218,23 @@ Run `node scripts/test-studio-page.mjs` after changing the panel. It can't draw 
 values, so older markup changes colour without a rewrite. Use it on the root of a tool that already has
 Tailwind classes. New markup uses the `--addr-*` variables.
 
+### Workbench
+
+Scene review, review queues, processing, training, imagery dates and the Mooroolbark register.
+
+- Day around the work, night on every photograph and 3D view. Put `data-daylight="night"` on the element that
+  holds the picture. `src/app/reviews/reviews.css` owns the `--review-*` names and points them at the palette.
+- A review state is a mark as well as a colour: an empty dashed ring for unreviewed, `!` for needs an edit, a
+  tick for confirmed, a cross for rejected. On a photo only a confirmed outline is solid. Unreviewed is
+  dashed, and needs an edit is dash and dot.
+- Yellow is the outline in hand. White dots are the model's own outline when you compare.
+- Roof lines: a ridge is thick, a hip thin and a valley dashed, on the photo and in the key.
+- Evidence is a full, half or empty disc in a list, and a solid, dashed or dotted line on the coverage map.
+  A tile that needs another try has a dashed edge.
+- From photo to figures (`HowMeasured.tsx`) lists what each step read for one object: photo, shape, outline,
+  roof lines or faces, height, and whether a person has checked it. A step with no reading stays in the list
+  and says Not available. A score is described as an order, never as a chance of being right.
+
 ### Property report
 
 The home's own roof leads, drawn from its mesh against the same sky as a suburb's
@@ -258,7 +275,7 @@ Review controls share `.review-button`; labels, input, select and textarea style
 
 Show provenance next to geometry. Call colour-mask overlap an image check, never surveyed accuracy. Label monocular heights as estimates. Never fabricate property boundaries, neighbouring addresses, or verification status. Preserve focus rings, operable scrollbars, error recovery and reduced motion. Preserve incumbent map styling when improving the studio.
 
-The review palette also includes semantic and interaction variants: success `#8ce2ba`, warning `#f4cc89` on `#2e281e`, danger `#fba5a9`, selected row `#1d3548`, hover border `#53718d`, cyan hover `#92e6f0`, cyan foreground `#092532`, quiet divider `#223046`, warning border `#756041`. Roof facet and roofline colours retain the existing diagram palette; they are data encodings, separate from control colours.
+Roof facet and roofline colours retain the existing diagram palette; they are data encodings, separate from control colours.
 
 Manual outline replacement reuses the existing correction panel, native
 checkboxes and numeric controls. Two inline steps separate fragment selection
@@ -271,16 +288,15 @@ interior-gap workflow.
 
 The addr wordmark links to the public page at `/`. The Map link opens `/map`.
 `src/components/shell/WorkbenchNav.tsx` and `WorkbenchHeader.tsx` share a
-52 px navigation row for Map, Scene review, Review queues, Processing and
+60 px navigation row for Map, Scene review, Review queues, Processing and
 Training. Roof review, model candidates and training coverage share the
 Training workspace. The current workspace carries `aria-current="page"` and
-a 2 px cyan inset rule. The address, scene, suburb or plan supplies the page
+a filled pill. The address, scene, suburb or plan supplies the page
 heading. Pages with drafts pass their guard through `onNavigate`, including
 the link home. A `hrefs.map` override returns to the captured location.
 
-The shell styles in `src/components/shell/shell.css` use the review theme
-in dark workspaces. The map uses a light navigation row above the property
-panel and canvas. On narrow screens the Map button opens the workspace menu.
+The shell styles in `src/components/shell/shell.css` read the public
+palette on every page, so the row is navy inside a night section. On narrow screens the Map button opens the workspace menu.
 Escape closes it and returns focus. Run `node scripts/test-workbench-nav.mjs`
 and `task verify:map-shell` to check both layouts.
 
@@ -337,14 +353,14 @@ model predictions, source history and agent assessments have distinct labels.
 
 ## Scene review deck
 
-The scene route extends the existing navy/cyan inspection workspace. The
+The scene route follows the Workbench rules above. The
 signature interaction is the aerial review card: an object stays registered to
 its real image while a directional stamp previews a swipe decision. This is a
 review-specific variant, with explicit buttons and keyboard equivalents. A left
 swipe requests an edit; a right swipe confirms only the visible outline/class.
 Keep the surrounding layer list and measurement inspector quiet. Reuse
-`review-*` CSS tokens, native selects and inline save/error feedback. Geist is
-the interface face; tabular/monospace measurements support the object inspector.
+`review-*` CSS tokens, native selects and inline save/error feedback. Funnel
+Sans is the interface face; tabular/monospace measurements support the object inspector.
 The 3D preview is a separate view of the same selection and visibility state.
 Scene lighting uses a Z-up sky fill and an oblique key light so adjacent roof
 slopes remain distinguishable. Selection tint stays subdued; it must not flatten
@@ -374,7 +390,7 @@ arrow supplements the numeric bearing. Fit notices reuse the existing inline
 correction treatment; estimated vehicle styles never use approval styling.
 Vehicle, road/surface and tilted solar direction arrows end in a small white
 and class-colour handle. Its transparent 40-pixel hit area includes the centre,
-and keyboard focus uses the existing cyan accent. Dragging previews direction;
+and keyboard focus uses the shared focus colour. Dragging previews direction;
 the hint distinguishes turning the handle from swiping the rest of the card.
 No extra toolbar row is added. Prediction arrows retain their read-only display.
 In the 3D view, the selected object's height uses a white dashed measurement
@@ -389,7 +405,7 @@ Replacement provenance appears as an inline notice with links to the new objects
 
 Groups use the same registered imagery beside a bounded membership list.
 Class colours identify outlines; stronger opacity and checked controls identify
-members. Prediction comparison retains amber dashed outlines. Create/rename,
+members. Prediction comparison retains its dotted white outlines. Create/rename,
 cross-layer selection and removal use existing native fields and review buttons;
 all changes remain ordinary scene drafts. The layout stacks at smaller desktop
 widths and on mobile. Group 3D reuses the existing scene camera toolbar, with

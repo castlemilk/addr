@@ -1,5 +1,6 @@
 "use client";
 
+import { daylightFonts } from "@/lib/daylight-fonts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Download, Loader2, MapPin, Search, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
@@ -152,7 +153,7 @@ export default function RoofReviewStudioPage() {
   const index = filtered.findIndex(e => e.address_id === id);
   const move = (offset: number) => { const target = filtered[index + offset]; if (target) { select(target); setPage(Math.floor((index + offset) / PAGE_SIZE)); } };
 
-  return <div className="review-shell">
+  return <div className={`review-shell daylight-tool ${daylightFonts}`}>
     {/* Shell header: workspace nav plus this page's actions. "Roof review" is the quiet workspace label
         (verify-reviews.mjs pins that body text); the address below remains the page's only h1. */}
     <WorkbenchHeader onNavigate={guardExit} hrefs={{ map: "/map" }} actions={<>

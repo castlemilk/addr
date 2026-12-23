@@ -228,7 +228,7 @@ export default function RoofReviewCanvas({
   };
 
   return (
-    <div className="relative w-full h-full min-h-[420px] bg-slate-950 rounded-lg overflow-hidden border border-slate-800 flex flex-col">
+    <div data-daylight="night" className="relative w-full h-full min-h-[420px] bg-slate-950 rounded-lg overflow-hidden border border-slate-800 flex flex-col">
       {/* Top Toolbar: Five Layer Hierarchy */}
       <div className="review-canvas-toolbar bg-slate-900/95 border-b border-slate-800 px-3 py-2 flex items-center justify-between z-10">
         <div className="flex items-center space-x-1.5 text-xs">

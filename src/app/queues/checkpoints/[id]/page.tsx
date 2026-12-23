@@ -1,4 +1,5 @@
 "use client";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -34,7 +35,7 @@ export default function CheckpointPage() {
     return () => controller.abort();
   }, [id, attempt]);
 
-  return <main className="review-shell queues-shell">
+  return <main className={`review-shell queues-shell daylight-tool ${daylightFonts}`}>
     <WorkbenchHeader current="queues" />
     <div className="queues-content">
       {state.state === "ready" ? <CheckpointReport id={id} entry={state.entry} markdown={state.markdown} address={state.entry?.address_text ? displayAddress(state.entry.address_text) : null} /> : <article className="queues-report">

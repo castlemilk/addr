@@ -63,7 +63,7 @@ try {
     assert.equal(caps.length, 0, `${spec.path}: no ALL-CAPS text inside header/main: ${JSON.stringify(caps)}`);
     const known = state.uppercase.filter(u => u.known);
     if (known.length) console.log(`${spec.path}: known uppercase labels inside the review canvas owners (outside this workstream): ${JSON.stringify(known.map(k => k.text))}`);
-    assert(state.fonts.every(f => /Geist|__geist/i.test(f)), `${spec.path}: header and main render in Geist (found ${JSON.stringify(state.fonts)})`);
+    assert(state.fonts.every(f => /Funnel/i.test(f)), `${spec.path}: header and main render in Funnel (found ${JSON.stringify(state.fonts)})`);
 
     // Tablet: the ~510px nav plus page actions must wrap into a second row rather than overlap or overflow.
     await page.setViewport({ width: 900, height: 700 });

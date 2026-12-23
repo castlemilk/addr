@@ -445,7 +445,7 @@ export default function Sidebar({
     <aside aria-label="Map sidebar" className="address-sidebar" inert={drawing}>
       <header className="address-header">
           <div className="map-shell-nav min-w-0 flex-1">
-            <WorkbenchNav tone="page" current="map" />
+            <WorkbenchNav current="map" />
           </div>
           <div className="flex flex-none items-center gap-1.5">
             <a href={FIELDWORK_URL+recordQuery(verifiedAddress ? address?.uuid : undefined)} className="address-fieldwork" aria-label="Fieldwork" title="Open Fieldwork">

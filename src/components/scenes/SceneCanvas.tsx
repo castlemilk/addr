@@ -60,6 +60,9 @@ interface Props {
 }
 /** localStorage key of the squared-candidate overlay toggle; default off (Step 6 of the CP20 spec: default-on is decided by numbers later). */
 export const SQUARED_CANDIDATE_KEY = "scene.showSquaredCandidate";
+/** Only a confirmed outline is solid. Dashes mean nobody has checked it, dash and dot that it needs an edit. */
+const OUTLINE_DASH: Record<SceneObject["status"], string | undefined> = { confirmed: undefined, candidate: "6 3", needs_adjustment: "8 3 1.5 3", rejected: "2 4", superseded: "2 4" };
+
 export default function SceneCanvas({
   foldNetwork,
   imageFirst = false,
@@ -293,9 +296,9 @@ export default function SceneCanvas({
                 ? `${CLASS_COLORS[o.kind]}38`
                 : `${CLASS_COLORS[o.kind]}09`
           }
-          stroke={baseline ? "#f4cc89" : CLASS_COLORS[o.kind]}
+          stroke={baseline ? "#fff" : CLASS_COLORS[o.kind]}
           strokeWidth={o.id === selected ? 2.7 : 1.2}
-          strokeDasharray={baseline ? "5 4" : undefined}
+          strokeDasharray={baseline ? "2 4" : OUTLINE_DASH[o.status]}
           opacity={baseline ? 0.7 : o.id === selected ? 1 : 0.6}
           vectorEffect="non-scaling-stroke"
           role="button"
@@ -392,7 +395,7 @@ export default function SceneCanvas({
     </>
   );
   return (
-    <div className={`scene-canvas-panel${contextUrl ? " has-map-context" : ""}${parcelQuery ? " has-parcel-context" : ""}`}>
+    <div data-daylight="night" className={`scene-canvas-panel${contextUrl ? " has-map-context" : ""}${parcelQuery ? " has-parcel-context" : ""}`}>
       <div className="scene-canvas-tools">
         <span>
           {drawing
@@ -548,9 +551,9 @@ export default function SceneCanvas({
             {render(layer === "model" ? original : previewRing && current ? objects.map(o => o.id === current.id ? withRing(o, previewRing) : o) : objects)}
             {/* The selected outline again on top of the stack: an echo that never takes a click (no data-object-id, pointer-events none),
                 so a selected road reads above the cars and trees painted over it while they stay clickable. */}
-            {selectedEcho && <path className="scene-selected-echo" transform={roofTransform} d={scenePathData(selectedEcho)} fill="none" stroke={CLASS_COLORS[selectedEcho.kind]}
-              strokeWidth={2.7} vectorEffect="non-scaling-stroke" pointerEvents="none" aria-hidden="true" />}
-            {candidateVisible&&candidateRing&&<path className="scene-squared-candidate" data-testid="scene-squared-candidate" pointerEvents="none" fill="none" stroke="#67d7e7" strokeWidth={2} strokeDasharray="7 4" vectorEffect="non-scaling-stroke"
+            {selectedEcho && <path className="scene-selected-echo" transform={roofTransform} d={scenePathData(selectedEcho)} fill="none" stroke="#ffd21f" strokeDasharray={OUTLINE_DASH[selectedEcho.status]}
+              strokeWidth={3} vectorEffect="non-scaling-stroke" pointerEvents="none" aria-hidden="true" />}
+            {candidateVisible&&candidateRing&&<path className="scene-squared-candidate" data-testid="scene-squared-candidate" pointerEvents="none" fill="none" stroke="#8fd0ff" strokeWidth={2} strokeDasharray="7 4" vectorEffect="non-scaling-stroke"
               d={`M${candidateRing.map(p=>p.join(",")).join("L")}Z`}>
               <title>{`Squared candidate · model estimate, not applied${squaredCandidate?.iou!=null?` · IoU ${squaredCandidate.iou.toFixed(2)} with the stored outline`:""}${squaredCandidate?.hausdorff_m!=null?` · largest offset ${squaredCandidate.hausdorff_m.toFixed(1)} m`:""}`}</title>
             </path>}
@@ -680,14 +683,14 @@ export default function SceneCanvas({
             {draw.length > 0 && (
               <polyline
                 points={draw.map((p) => p.join(",")).join(" ")}
-                fill="rgba(103,215,231,.15)"
-                stroke="#67d7e7"
+                fill="rgba(255,210,31,.15)"
+                stroke="#ffd21f"
                 strokeWidth="2"
               />
             )}
             {drawing && draw.length > 0 && drawCursor && <g pointerEvents="none" aria-hidden="true">
-              <line x1={draw[draw.length-1][0]} y1={draw[draw.length-1][1]} x2={drawCursor[0]} y2={drawCursor[1]} stroke="#67d7e7" strokeWidth="2" strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
-              {draw.length >= 2 && <line x1={drawCursor[0]} y1={drawCursor[1]} x2={draw[0][0]} y2={draw[0][1]} stroke="#67d7e7" strokeOpacity={.5} strokeWidth="1.5" strokeDasharray="3 5" vectorEffect="non-scaling-stroke" />}
+              <line x1={draw[draw.length-1][0]} y1={draw[draw.length-1][1]} x2={drawCursor[0]} y2={drawCursor[1]} stroke="#ffd21f" strokeWidth="2" strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
+              {draw.length >= 2 && <line x1={drawCursor[0]} y1={drawCursor[1]} x2={draw[0][0]} y2={draw[0][1]} stroke="#ffd21f" strokeOpacity={.5} strokeWidth="1.5" strokeDasharray="3 5" vectorEffect="non-scaling-stroke" />}
             </g>}
           </svg>
         </div>

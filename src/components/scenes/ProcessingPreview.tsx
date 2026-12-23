@@ -35,7 +35,7 @@ export default function ProcessingPreview({ roof, detail = false }: { roof: Proc
   const left = Math.min(...xs), top = Math.min(...ys), width = Math.max(...xs) - left, height = Math.max(...ys) - top;
   const span = Math.max(width, height) * 1.25;
   const viewBox = `${left + width/2 - span/2} ${top + height/2 - span/2} ${span} ${span}`;
-  return <div className={`processing-preview ${detail ? "is-detail" : ""}`}>
+  return <div data-daylight="night" className={`processing-preview ${detail ? "is-detail" : ""}`}>
     {detail && <div className="processing-preview-tabs" aria-label="Roof preview mode">
       {[["aerial", "Aerial", ImageIcon], ["lines", "Roof lines", Layers], ["3d", "3D", Box]].map(([id, label, Icon]) => {
         const Glyph = Icon as typeof Box;

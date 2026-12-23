@@ -8,6 +8,7 @@ export default function SceneReviewProgress({progress,dirty}:{progress:SceneProg
         <dt>{REVIEW_STATUS_LABELS[status]}</dt><dd>{progress[status]}</dd>
       </div>)}
     </dl>
+    <p className="review-muted">On the photo, solid outlines are confirmed and dashes are unreviewed. Dash and dot needs an edit.</p>
     {progress.superseded>0&&<p className="review-muted">{progress.superseded} replaced outlines retained in history.</p>}
   </div>;
 }

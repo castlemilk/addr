@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { WorkbenchNav, type WorkbenchNavProps } from "./WorkbenchNav";
 
 /**
- * Header row for the navy workspaces: the workspace nav at the left and the page's own
+ * Header row for the workbench pages: the workspace nav at the left and the page's own
  * actions at the right. There is deliberately no title row: the object of work (address,
  * scene, suburb) stays the page's only h1, rendered by the page itself.
  */

@@ -2,7 +2,7 @@
 // The pages import heavy client modules, so this checks their source rather than rendering:
 // every page renders <WorkbenchHeader>, no ad-hoc brand block or back link remains, the page
 // CSS has no ALL-CAPS eyebrows, tracking or sub-11 px type, and JSX text carries no glyph
-// arrows or ' · ' joins (DESIGN.md). imagery.css must consume the review tokens and Geist.
+// arrows or ' · ' joins (DESIGN.md). imagery.css must consume the review tokens and set no typeface.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
@@ -60,8 +60,7 @@ for (const file of styles) {
   for (const [, size] of css.matchAll(/clamp\(\s*(\d+)px/g)) assert(Number(size) >= 11, `${file} clamp floor is at least 11px`);
 }
 const imagery = read('src/app/scenes/imagery/imagery.css');
-for (const [, value] of imagery.matchAll(/\bfont(?:-family)?:\s*([^;]+);/g)) if (value.includes('system-ui')) assert(value.trim().startsWith('var(--font-geist-sans)'), `imagery.css uses Geist via var(--font-geist-sans), with system-ui only as its fallback (found "${value.trim()}")`);
-assert(imagery.includes('var(--font-geist-sans)'), 'imagery.css sets the Geist face');
+assert(!/\bfont(?:-family)?:[^;]*system-ui/.test(imagery), 'imagery.css leaves the typeface to .daylight-tool');
 assert(!/#[0-9a-fA-F]{3,8}\b/.test(imagery.replace(/var\([^)]*\)/g, '')), 'imagery.css colours come from --review-* tokens (hex only as var() fallbacks)');
 assert(imagery.includes('var(--review-'), 'imagery.css consumes the review tokens');
 

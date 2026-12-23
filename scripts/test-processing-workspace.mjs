@@ -22,6 +22,7 @@ function load(file) {
   }).outputText;
   new Function('exports', 'require', code)(exports, id => {
     if (id.endsWith('.css')) return {};
+    if (id === '@/lib/daylight-fonts') return { daylightFonts: 'fonts' };
     if (id === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) };
     if (id === 'next/navigation') return { usePathname: () => '/scenes/processing' };
     if (id === 'next/dynamic') return { __esModule: true, default: () => Null };
@@ -44,7 +45,7 @@ const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 let html = renderToStaticMarkup(React.createElement(workspace.default, { initial: {} }));
 assert.equal((html.match(/<h1/g) || []).length, 1, 'the suburb is the only h1');
 assert(/<h1>Mooroolbark<\/h1>/.test(html));
-assert(html.startsWith('<div class="processing-shell"><header class="review-header workbench-header">'), 'the page builds on the shell header');
+assert(html.startsWith('<div class="processing-shell daylight-tool fonts"><header class="review-header workbench-header">'), 'the page builds on the shell header');
 assert(/aria-current="page"[^>]*>Processing<\/a>/.test(html) || /<a[^>]*aria-current="page"[^>]*>Processing</.test(html), 'Processing is the current workspace');
 assert(html.includes('Reading suburb progress'), 'the loading state names what is being read');
 for (const banned of ['SUBURB WORKSPACE', 'Follow the scan', 'ROOF INSPECTOR', 'MODEL EVIDENCE', 'processing-topbar', 'processing-eyebrow', ' · ', '→', '…']) {
@@ -110,4 +111,28 @@ html = renderToStaticMarkup(React.createElement(workspace.RoofTable, { data: nul
 assert(html.includes('Reading the roof inventory'), 'the empty state names what is being read');
 html = renderToStaticMarkup(React.createElement(workspace.RoofTable, { data: { ...page, total: 0, rows: [] }, loading: false, error: '', sort: 'evidence', onSort() {}, onPage() {}, selected: null, onSelect() {}, clearFilters() {}, filtered: true }));
 assert(html.includes('No matching roofs') && html.includes('Clear filters'));
-console.log('Processing workspace: shell header with one h1, three open eyes groups with summaries, and server-paged table copy passed.');
+
+// From photo to figures: every step keeps its place, a gap reads as a gap, and only a person's yes counts as checked.
+const measured = load('src/components/scenes/HowMeasured.tsx');
+const steps = list => renderToStaticMarkup(React.createElement(measured.default, { steps: list }));
+html = steps(measured.roofSteps(roof));
+assert.deepEqual([...html.matchAll(/<span>([^<]+)<\/span><strong>([^<]+)<\/strong>/g)].map(m => m.slice(1)), [
+  ['Photo', '27 Cambridge Road'], ['Shape found', 'Scored 0.58'], ['Outline', '212 m²'], ['Roof lines', '4 lines seen in the photo'],
+  ['How much backs it up', 'Low evidence'], ['Checked by a person', 'Not yet']]);
+assert(html.includes('1.35 m from the lines in the photo.') && html.includes('data-state="open"') && !html.includes('data-state="checked"'));
+html = steps(measured.roofSteps({ properties: { ...roof.properties, detector_score: null, observed_segments: undefined, image_line_mismatch_display: null, review_status: 'confirmed' } }));
+assert.equal(html.match(/data-state="missing"><span>[^<]+<\/span><strong>Not available</g).length, 2, 'a missing score or line count is never a zero');
+assert(html.includes('data-state="checked"') && !html.includes(' m from the lines'));
+const object = { id: 'a', kind: 'building', label: 'Building 12', ring: [[0, 0], [9, 0], [9, 9], [0, 9]], status: 'needs_adjustment', geometry_reviewed: false, source: 'model', score: .7,
+  model: { area_m2: 81, height_m: 4.6 }, roof_parts: [{}, {}], roof_lines: [{ kind: 'ridge' }, { kind: 'hip' }, { kind: 'hip' }] };
+html = text(steps(measured.objectSteps(object, { image_width: 640, image_height: 640 })));
+for (const part of ['640 × 640 pixels', '4 corners, 81.0 m²', '2 faces', '1 ridge, 2 hips', '4.6 m An estimate, not a measurement.', 'Checked by a person Needs edit']) assert(html.includes(part), part);
+assert(!text(steps(measured.objectSteps({ ...object, kind: 'tree' }, { image_width: 640, image_height: 640 }))).includes('Roof faces'), 'only a roof has roof faces');
+
+// States and evidence bands differ by mark or line as well as colour, and every colour has one owner.
+const css = file => readFileSync(file, 'utf8');
+for (const mark of ['✓', '!', '×']) assert(css('src/app/reviews/reviews.css').includes(`content: "${mark}"`));
+assert(/confirmed: undefined, candidate: "6 3"/.test(css('src/components/scenes/SceneCanvas.tsx')), 'an unreviewed outline is dashed');
+assert(/\["high", undefined\], \["medium", \[/.test(css('src/components/scenes/ProcessingMap.tsx')));
+assert(!/--review-(bg|text|line|accent): #/.test(css('src/app/reviews/reviews.css') + css('src/app/scenes/processing/processing.css')), 'the review tokens read the shared palette');
+console.log('Processing workspace: shell header with one h1, three open eyes groups with summaries, server-paged table copy, and photo-to-figures steps passed.');
