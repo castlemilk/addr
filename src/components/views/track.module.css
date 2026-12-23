@@ -8,6 +8,7 @@
 .pictures>span { --near:0;flex:1;min-width:0;display:grid;place-items:end center;position:relative;z-index:calc(var(--near)*9);
   transform:translateY(calc(var(--near)*-6px)) scale(calc(1 + var(--near)*var(--grow)));transform-origin:50% 100%;opacity:calc(.62 + var(--near)*.38) }
 .pictures>span>* { width:min(var(--size),calc(100% - 6px));aspect-ratio:1 }
+.track[data-many=true] .pictures>span>* { width:calc(100% - 3px);aspect-ratio:auto }
 .pictures>span[data-gap=true]>* { border:2px dashed var(--addr-edge);border-radius:50% }
 .line { position:relative;display:flex;height:16px }
 .line::before,.line::after { content:"";position:absolute;left:0;border-radius:4px }
@@ -29,5 +30,5 @@
   .track { --size:46px }
   .track[data-tight=true] .labels small { visibility:hidden }
   .track[data-many=true] { --grow:1.5 }
-  .track[data-many=true] .pictures>span>* { width:calc(100% - 2px) }
+  .track[data-many=true] .pictures>span>* { width:calc(100% - 1px) }
 }

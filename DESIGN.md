@@ -141,6 +141,14 @@ homes and prices come before land, planning and addresses.
 - `python3 scripts/scan_views.py` builds `src/lib/scan/*.json` from records already in the repo.
   `node scripts/test-above-page.mjs` checks the counts against them.
 
+- "From photos to roofs" (`/suburbs/vic/mooroolbark/scan`) narrows every address down to a settled roof. Totals come
+  from the installed register, or from the dated record in `src/lib/scan/record.ts`. The page says which.
+
+### A home beside its street
+
+`/reports/[uuid]/street` sets one home against every lot the address list has for its street. Units on a shared lot
+count once. A street needs five measured lots before anything is called unusual, and a home near the middle says so.
+
 ### How a roof is measured
 
 `/measured` walks one roof from the photo to the figures. `Track` is the shared sideways control: each stop has

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight,Download } from "lucide-react";
 import { csv,download } from "@/lib/explorer/display";
 import { SAMPLE_ADDRESS } from "@/lib/explorer/street";
-import { ABOVE,SCANNED,ladder,rung } from "@/lib/scan/ladder";
+import { ABOVE,SCAN,SCANNED,ladder,rung } from "@/lib/scan/ladder";
 import { ENOUGH,full,measures,parts,quarters,rate,squareName,squares,strips,total,type Measure,type Part,type Square } from "@/lib/scan/squares";
 import { number } from "@/lib/suburbs/format";
 import { Facts,Shell } from "../suburbs/Common";
@@ -43,8 +43,8 @@ export default function Above({home,depth,localities}:{home:number;depth:Depth[]
   return <Shell briefPlace={SCANNED}><main className="su-width">
     <header className={ui.title}>
       <h1>Mooroolbark from above</h1>
-      <p>addr read {number(squares.length)} squares of aerial photo and marked {number(total(squares,"roofs"))} roofs, {number(total(squares,"trees"))} trees
-        and {number(total(squares,"solar"))} possible solar arrays. People have checked very few of them. Trust the pattern more than any one square, and don’t trust the solar yet.</p>
+      <p>addr read {number(squares.length)} squares of aerial photo and marked {number(total(squares,"roofs"))} roofs and {number(total(squares,"trees"))} trees.
+        People have checked very few of them, so trust the pattern more than any one square.</p>
     </header>
     <Rungs steps={ladder} at={rung(ABOVE)}/>
 
@@ -123,7 +123,7 @@ export default function Above({home,depth,localities}:{home:number;depth:Depth[]
       <div className={ui.onward}>
         {([["/reports/"+SAMPLE_ADDRESS.uuid,"27 Cambridge Road","The home in the ringed square, measured roof to fence."],
           ["/explore?view=sites","Find a block that fits","Search Mooroolbark by slope, trees, land and planning."],
-          ["/suburbs/vic/mooroolbark","Mooroolbark on paper","People, homes, prices and what the council is up to."]]).map(([href,name,text])=>
+          [SCAN,"From photos to roofs","How far the scan got, and how sure it is."]]).map(([href,name,text])=>
           <Link key={href} href={href} prefetch={false}><h3>{name}</h3><p>{text}</p><ArrowRight size={20} aria-hidden/></Link>)}
       </div>
     </section>
