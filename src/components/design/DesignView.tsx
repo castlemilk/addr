@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "../suburbs/MapNotice";
 import { useMemo, useRef, useState, type ReactElement } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -36,9 +37,9 @@ import GroundSection from "./GroundSection";
 import SiteViewer from "./SiteViewer";
 import styles from "./design.module.css";
 
-const StormView=dynamic(()=>import("./StormView"),{loading:()=> <p className="ex-message" role="status">Opening recorded rain…</p>});
+const StormView=dynamic(()=>import("./StormView"),{loading:()=> <div className="ex-message"><Loading text="Opening recorded rain…"/></div>});
 const closeStorm={rainDate:null,gauge:null,through:null,rainVersion:null,creek:null};
-const WaterView=dynamic(()=>import("./WaterView"),{loading:()=> <p className="ex-message" role="status">Opening drainage map…</p>});
+const WaterView=dynamic(()=>import("./WaterView"),{loading:()=> <div className="ex-message"><Loading text="Opening drainage map…"/></div>});
 
 const examples = [
   {id:28374,uuid:"0c468866-98ef-44ed-b2d5-8a5efc4e425b",label:"34 Kipling Avenue · Crossings"},

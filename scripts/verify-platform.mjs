@@ -48,44 +48,14 @@ try {
     });
     await shot(width+"-hero");
     assert.equal(await page.$(".maplibregl-canvas"), null);
-    const products = 'button[aria-controls="products"]', features = 'button[aria-controls="features"]';
-    const find = '#products a[href="#community"]', community = '#community [role=combobox]';
-    await page.waitForSelector('header nav a[href="/community"]', { visible: true });
-    if (mobile) {
-      const menu = 'button[aria-controls="platform-links"]';
-      await click(menu);
-      await page.waitForSelector("#platform-links", { visible:true });
-      await page.waitForSelector('header nav a[href="/brief"]', { visible:true });
-      await click(products);
-      await page.waitForSelector(find, { visible: true });
-      await click(features);
-      await page.waitForSelector('#features a[href="#layers"]', { visible: true });
-      await page.waitForSelector(find, { hidden: true });
-      await shot(width+"-menu");
-      await page.keyboard.press("Escape");
-      await page.waitForSelector("#platform-links", { hidden:true });
-      assert.equal(await page.$eval(menu, el => el === document.activeElement), true);
-      await click(menu);
-    } else {
-      await page.waitForSelector('header nav a[href="/brief"]', { visible:true });
-      await page.hover(products);
-      await page.waitForSelector(find, { visible: true });
-      await page.hover('#products a[href="#studio"]');
-      await page.waitForFunction(() => document.querySelectorAll('#products a[href="#studio"]').length===2);
-      await shot(width+"-menu");
-      await page.keyboard.press("Escape");
-      await page.waitForSelector(find, { hidden: true });
-      assert.equal(await page.$eval(products, el => el === document.activeElement), true);
-      await page.keyboard.press("Enter");
-    }
-    if (mobile) await click(products);
-    await page.waitForSelector(find, { visible: true });
-    await click(find);
-    await page.waitForFunction(() => location.hash==="#community");
-    await page.waitForSelector(find, { hidden: true });
+    const community = '#community [role=combobox]';
+    // One menu, the same on every page. On a phone it slides sideways, so nothing drops out of it.
+    for (const href of ["/map", "/suburbs", "/explore?view=sites", "/community", "/brief"])
+      assert(await page.$(`header nav a[href="${href}"]`), `The menu links to ${href}`);
+    const menu = await page.$eval("header nav", el => ({ width: el.clientWidth, content: el.scrollWidth }));
+    assert(mobile ? menu.content > menu.width : menu.content <= menu.width, `The menu ${mobile ? "slides" : "fits"} at ${width}`);
+    await page.$eval("#community", el => el.scrollIntoView({ block: "start", behavior: "instant" }));
     await waitForFrame();
-    assert(await page.evaluate(() => document.querySelector("#community-title").getBoundingClientRect().top >=
-      document.querySelector("header").getBoundingClientRect().bottom));
     await shot(width+"-community");
     await click(community);
     await page.waitForSelector('#community [role=option][href="/community?place=VIC"]', { visible:true });

@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "../suburbs/MapNotice";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -18,10 +19,10 @@ import type { HistoryPacket } from "@/lib/history/types";
 import ScenarioView from "./ScenarioView";
 import AreaView from "./AreaView";
 
-const DesignView=dynamic(()=>import("../design/DesignView"),{loading:()=> <p className="ex-message" role="status">Opening site design…</p>});
-const SitesView=dynamic(()=>import("../sites/SitesView"),{loading:()=> <p className="ex-bounds ex-message" role="status">Opening the district…</p>});
+const DesignView=dynamic(()=>import("../design/DesignView"),{loading:()=> <div className="ex-message"><Loading text="Opening site design…"/></div>});
+const SitesView=dynamic(()=>import("../sites/SitesView"),{loading:()=> <div className="ex-bounds ex-message"><Loading text="Opening the district…"/></div>});
 
-const PhotoHistory=dynamic(()=>import("./PhotoHistory"),{loading:()=> <p className="ex-message" role="status">Opening photo history…</p>});
+const PhotoHistory=dynamic(()=>import("./PhotoHistory"),{loading:()=> <div className="ex-message"><Loading text="Opening photo history…"/></div>});
 
 type ViewData=PropertyData & {scenarios?:Packet;dates?:HistoryPacket};
 

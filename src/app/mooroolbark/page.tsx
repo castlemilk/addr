@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { daylightFonts } from "@/lib/daylight-fonts";
+import PageNote from "@/components/shell/PageNote";
 import { WorkbenchNav } from "@/components/shell/WorkbenchNav";
 import { districtView, roofDescription } from "@/lib/mooroolbark";
 import { districtIdentity, DISTRICT, explorerLink } from "@/lib/explorer/street";
@@ -72,7 +73,8 @@ export default async function Mooroolbark({
           <span>Victoria 3138</span>
         </header>
         {!d ? (
-          <p>The Mooroolbark register is unavailable.</p>
+          <PageNote art="map-and-compass" heading="h2" title="The register isn’t installed" links={[["Open the property map","/map"],["How a roof is measured","/measured"]]}>
+            <p>This copy of addr doesn’t have the Mooroolbark property register, so there are no lots or roofs to show here.</p></PageNote>
         ) : (
           <>
             <div className="mb-map-link">

@@ -6,36 +6,31 @@
 }
 .su-community .su-width { max-width:var(--wide) }
 .su-community main.co { padding-top:24px;--indent:36px;--pad:26px }
-.su-community .su-head>div { gap:clamp(14px,2vw,30px);min-height:72px }
-.su-community .su-head nav { gap:clamp(13px,1.65vw,24px);white-space:nowrap }
-.su-community .su-head .su-brand { margin-right:6px }
-.su-community .su-head .su-saved span { display:none }
-.su-community .su-head .su-saved svg { width:19px;height:19px }
-.su-community .su-head .su-saved { margin-left:auto;min-width:20px }
 .su-community .su-button { border-radius:30px;min-height:40px;padding-inline:18px;font-weight:620 }
 .co-tools,.co-tools nav,.co-tools nav a,.co-guest,.co-account,.co-locate,.co-title,.co-buttons,.co-sort,.co-tabs,
 .co-trail,.co-trail a,.co-byline,.co-actions,.co-action,.co-vote,.co-post-place,.co-post-place a,.co-replies-head,
 .co-places a,.co-side h3,.co-form-end,.co-modal-title,.co-identity,.co-preview,
 .co-account-switch,.co-options,.co-wear,.co-pager,.co-interest,.co-interest a,.co-parent,.co-filters,.co-write,
 .co-thread-tools,.co-score { display:flex;align-items:center;gap:8px }
-.co-tools { flex:1;max-width:550px;gap:12px;min-width:0 }
-.co-tools .co-locate { flex:1;min-width:0;min-height:42px;color:var(--muted);font-size:14px;
+/* Finding a community, and your own part of it, sit on their own line under the menu. */
+.co-bar { padding-top:8px }
+.co-tools { gap:12px;min-width:0 }
+.co-tools .co-locate { flex:1;max-width:460px;min-width:0;min-height:42px;color:var(--muted);font-size:14px;
   background:var(--soft);border:1px solid var(--edge);border-radius:40px;padding:9px 16px;gap:10px;text-align:left }
 .co-tools .co-locate span,.co-account span { white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
 .co-tools .co-locate svg { color:var(--accent) }
 .co-tools .co-locate:hover { border-color:var(--accent) }
-.co-guest { gap:22px;margin-left:10px }
+.co-guest { gap:22px;margin-left:auto }
 .co-tools .su-icon { color:var(--muted) }
 .co-tools .su-text { color:var(--ink) }
 .co-tools .su-button { min-width:76px }
 .su-community .co-tools nav { margin-left:auto;gap:10px }
 .co-tools nav a,.co-tools .co-account { color:var(--muted);font-size:14px;font-weight:560;min-height:40px;gap:6px }
 .co-tools nav a { min-width:28px;justify-content:center }
-.co-tools nav a span { position:absolute;inline-size:1px;block-size:1px;overflow:hidden }
 .co-tools nav a:hover,.co-tools nav [aria-current],.co-account:hover,.co-trail a:hover,.co-summary h2 a:hover {
   color:var(--accent);text-decoration:underline;text-underline-offset:4px }
 .co-tools nav strong { background:var(--accent);color:white;font-size:11px;border-radius:20px;padding:1px 6px }
-@media (max-width:680px), (min-width:921px) {
+@media (max-width:680px) {
   .co-tools nav a { position:relative }
   .co-tools nav strong { position:absolute;right:-4px;top:0;line-height:16px;min-width:16px;
     padding-inline:4px;text-align:center;outline:2px solid white;font-size:10px }
@@ -272,21 +267,14 @@ html:has(.co-modal[open]) { overflow:hidden }
   .co-guest { gap:15px }
   .co-tools .co-account { margin-left:0 }
   .su-community main.co { --indent:26px;--pad:20px }
-  .su-community .su-head>div { gap:15px }
-  .su-community .su-head nav a { font-size:13px }
   .su-community .co-tools .su-button { min-width:64px;padding-inline:13px }
   .co-post-place { width:100%;margin:4px 0 0 0 }
   .co-thread-tools { flex-direction:column-reverse;align-items:start }
 }
 @media (max-width:920px) {
-  .su-community .su-head>div { flex-wrap:wrap;gap:0 22px }
-  .su-community .su-head nav { gap:18px }
-  .su-community .su-head>div>nav { min-height:56px }
-  .su-community .su-head .co-tools { flex-basis:100%;max-width:none;gap:10px;padding:8px 0 12px }
+  .su-community .co-tools { gap:10px }
   .co-tools .co-locate { max-width:350px }
-  .co-guest { margin-left:auto }
   .su-community .co-tools nav { gap:12px }
-  .co-tools nav a span { position:static;inline-size:auto;block-size:auto }
   .co-tools nav a { padding:0;border:0 }
   .co-tools .co-account { margin-left:8px }
 }
@@ -299,7 +287,7 @@ html:has(.co-modal[open]) { overflow:hidden }
 }
 @media (max-width:680px) {
   .co-side { grid-template-columns:1fr }
-  .su-community .co-tools nav a span { position:absolute;inline-size:1px;block-size:1px }
+  .su-community .co-tools nav a span { position:absolute;inline-size:1px;block-size:1px;overflow:hidden }
   .su-community .co-tools nav { gap:5px }
   .co-tools .co-locate { max-width:none;font-size:14px;gap:8px;padding:9px 11px }
   .co-tools .co-account { margin:0 }
@@ -313,9 +301,7 @@ html:has(.co-modal[open]) { overflow:hidden }
 }
 @media (max-width:540px) {
   .su-community  .co { --pad:16px;--indent:12px;padding-top:13px }
-  .su-community .su-head>div { gap:0 15px }
-  .su-community .su-head .co-tools { gap:6px;padding-block:6px 10px }
-  .su-community .su-head>div>nav { min-height:52px;gap:14px }
+  .su-community .co-tools { gap:6px }
   .co-guest { gap:12px }
   .co-tools .su-icon { width:29px }
   .co-tools .co-locate { min-height:38px;font-size:13px }
@@ -361,9 +347,6 @@ html:has(.co-modal[open]) { overflow:hidden }
 @media (max-width:400px) {
   .co-tools .co-locate { font-size:13px;padding-inline:8px;gap:5px }
   .co-guest { gap:10px }
-  .su-community .su-head>div { gap:0 9px }
-  .su-community .su-head .su-brand { margin-right:0 }
-  .su-community .su-head>div>nav { gap:10px }
   .co-tools .co-locate span { font-size:0 }
   .co-tools .co-locate span::after { content:"Find a place";font-size:13px }
   .co .co-buttons .su-button { padding-inline:11px;font-size:13px }
