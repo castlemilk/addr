@@ -147,6 +147,15 @@ you are, with sun on the current step.
 - In updates, sun marks a consultation, because the reader can still answer it. Everything else sits on sky.
 - Personas keep their label. The member who posts is always named.
 
+### Local brief and weekly digest
+
+Both open on the place's masthead. Every story then leads with the one date it
+turns on: when it closes, or when it was published, updated or first seen.
+
+- `When` draws that date. Sun means the reader can still act before it. A closed or past date sits on tint.
+- "New" and "Updated" labels compare against the last review saved in this browser. Nothing is sent.
+- Housing figures sit beside the stories. Each pair of bars shares one scale, and a missing series says so.
+
 ### Property report
 
 The home's own roof leads, drawn from its mesh against the same sky as a suburb's

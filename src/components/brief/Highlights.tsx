@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, CalendarDays, MessageCircleQuestion, MessagesSquare, MapPin } from "lucide-react";
+import { ArrowRight, ArrowUpRight, MessageCircleQuestion, MessagesSquare, MapPin } from "lucide-react";
 import { current, placeUrl, threadUrl, updatesUrl } from "@/lib/community/model";
 import { questionUrl, type Brief, type Highlight, type Review } from "@/lib/brief/model";
 import { count, money, number } from "@/lib/suburbs/format";
@@ -9,6 +9,7 @@ import Avatar, { Handle } from "../community/Avatar";
 import { useRead } from "../community/client";
 import { deadline } from "../community/Sources";
 import { recordVisit } from "./Pilot";
+import When from "./When";
 import styles from "./brief.module.css";
 
 const calendar=new Intl.DateTimeFormat("en-AU",{day:"numeric",month:"short",year:"numeric",timeZone:"Australia/Sydney"});
@@ -51,14 +52,28 @@ function openChanged(label?:string,review?:Review) {
   return {onClick:opened,onAuxClick:(e:{button:number})=>{if (e.button===1) opened();}};
 }
 
-function Source({item,review,label}:{item:Highlight;review?:Review;label?:string}) {
+const stamp=(item:Highlight)=>item.updatedOn ? "Updated" : item.registeredOn && !item.publishedOn ? "Registered" :
+  item.issuedOn && !item.publishedOn ? "Issued" : "Published";
+
+// A closing date matters most. Otherwise, show the date that the publisher gave.
+function Timing({item}:{item:Highlight}) {
+  const day=eventDay(item);
+  if (item.closesOn) {
+    const [verb]=deadline(item).split(" ");
+    return <When day={item.closesOn} label={verb} act={verb==="Closes"}/>;
+  }
+  return day ? <When day={day} label={stamp(item)}/> : item.reviewedOn ? <When day={item.reviewedOn} label="Reviewed"/> :
+    <When day={item.firstSeen} label="First seen"/>;
+}
+
+function Source({item,review,label,dated=true}:{item:Highlight;review?:Review;label?:string;dated?:boolean}) {
   const day=eventDay(item);
   const previous=Number(review?.versions[item.id]);
-  const stamp=item.updatedOn?"Updated ":item.registeredOn && !item.publishedOn?"Registered ":item.issuedOn && !item.publishedOn?"Issued ":"";
+  const verb=stamp(item);
   return <>
     <div className={styles.source}>
       <a href={item.url} target="_blank" rel="noreferrer" {...openChanged(label,review)}>{item.publisher}<ArrowUpRight size={14} aria-hidden/></a>
-      {day ? <span>{stamp+date(day)}</span> : !item.reviewedOn && <span>First seen {date(item.firstSeen)}</span>}
+      {!dated ? null : day ? <span>{(verb==="Published" ? "" : verb+" ")+date(day)}</span> : !item.reviewedOn && <span>First seen {date(item.firstSeen)}</span>}
       {item.reviewedOn && <span>Reviewed by addr {date(item.reviewedOn)}</span>}
     </div>
     {Number.isInteger(previous) && previous>0 && previous<(item.contentRevision??item.revision) && <Previous id={item.id} revision={previous}/>}
@@ -86,6 +101,8 @@ function Notices({brief,labels,review}:Props) {
       const scope=item.scopes[0];
       const label=scope.level==="council" ? scope.label+" council area" : scope.label;
       return <article key={item.id} data-level={scope.level}>
+        <Timing item={item}/>
+        <div>
         <div className={styles.meta}>
           <Badge label={labels[item.id]}/>
           <span><MapPin size={15} aria-hidden/>{label}</span>
@@ -96,10 +113,10 @@ function Notices({brief,labels,review}:Props) {
         {item.match==="permit" && <p>Check the permit reference{item.reference && " "+item.reference} for the site and issue date.</p>}
         {item.match==="headline" && <p>The headline mentions this suburb. Check the notice for the affected area.</p>}
         {item.match==="project" && <p>The council lists this project for {scope.label}. See the project page for the exact site.</p>}
-        {item.closesOn && <strong className={styles.deadline}><CalendarDays size={15}/>{deadline(item)}</strong>}
         {!item.closesOn && item.stage && <span className={styles.stage}>{stages[item.stage]}</span>}
-        <Source item={item} review={review} label={labels[item.id]}/>
+        <Source item={item} review={review} label={labels[item.id]} dated={!!item.closesOn}/>
         {brief.question?.source===item.id && <Question brief={brief}/>}
+        </div>
       </article>;
     })}
   </section>;

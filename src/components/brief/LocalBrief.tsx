@@ -10,9 +10,9 @@ import { current, placeLabel } from "@/lib/community/model";
 import { SAMPLE_ADDRESS } from "@/lib/explorer/street";
 import { count } from "@/lib/suburbs/format";
 import { useRead } from "../community/client";
-import Landscape from "../community/Landscape";
 import AddressSearch from "../property/AddressSearch";
 import { Failure, Loading, Shell } from "../suburbs/Common";
+import Masthead from "../suburbs/Masthead";
 import { isPlace, useShortlist, type SavedItem } from "../suburbs/Saved";
 import { date, Highlights } from "./Highlights";
 import { recordVisit } from "./Pilot";
@@ -40,25 +40,23 @@ function Edition({data,list,example,reload,pending}:{
   const lastImport=Math.max(0,...records.map(r=>r.checked??0));
   const scope=kind==="address" ? "property" : kind;
   return <>
-    <section className={styles.cover} aria-labelledby="brief-title">
-      <Landscape key={location.landscape} scene={location.landscape} sal={suburb.key}/>
-      <div className={styles.identity}>
-        <div className={styles.locality}>
-          {example && !saved && <span>Example</span>}
-          {place.level!=="suburb" && <Link href={briefUrl(suburb.key)} prefetch={false}>{suburb.label}, </Link>}
-          {trail[1].key}
-        </div>
-        <h1 id="brief-title">{place.label}</h1>
-        <div className={styles.actions}>
-          <button type="button" className="su-button su-primary" aria-pressed={!!saved}
-            title={saved ? "Remove from Saved" : "Save in this browser"} disabled={pending}
-            onClick={()=>list.toggle(item,available ? items : undefined)}>
-            {saved ? <BookmarkCheck size={17}/> : <Bookmark size={17}/>}{saved ? "Saved" : "Save "+scope}
-          </button>
-          <Link href={location.evidence} prefetch={false}>{location.description} <ArrowRight size={15}/></Link>
-        </div>
+    <Masthead id="brief-title" scene={location.landscape} sal={suburb.key}
+      title={"What’s changing "+(kind==="address" ? "at " : kind==="street" ? "on " : "in ")+place.label}
+      text="Local notices, housing figures and what neighbours are asking, each with its source and date."
+      path={<div className={styles.locality}>
+        {example && !saved && <span>Example</span>}
+        {place.level!=="suburb" && <Link href={briefUrl(suburb.key)} prefetch={false}>{suburb.label}, </Link>}
+        {trail[1].key}
+      </div>}>
+      <div className={styles.actions}>
+        <button type="button" className="su-button su-primary" aria-pressed={!!saved}
+          title={saved ? "Remove from Saved" : "Save in this browser"} disabled={pending}
+          onClick={()=>list.toggle(item,available ? items : undefined)}>
+          {saved ? <BookmarkCheck size={17}/> : <Bookmark size={17}/>}{saved ? "Saved" : "Save "+scope}
+        </button>
+        <Link href={location.evidence} prefetch={false}>{location.description} <ArrowRight size={15}/></Link>
       </div>
-    </section>
+    </Masthead>
     <div className={styles.review}>
       <div role="status">
         {!saved ? "Save in this browser to see what changes next time." :

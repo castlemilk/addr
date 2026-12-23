@@ -12,18 +12,19 @@ import { reminder } from "@/lib/brief/calendar";
 import { australian, categories } from "@/lib/updates/model";
 import { count } from "@/lib/suburbs/format";
 import { Loading, Shell } from "../suburbs/Common";
-import Landscape from "../community/Landscape";
+import Masthead from "../suburbs/Masthead";
 import Avatar, { Handle } from "../community/Avatar";
 import AddressSearch from "../property/AddressSearch";
 import { useSchedule, useWeek } from "./useWeek";
 import { Participation, recordVisit } from "./Pilot";
+import When from "./When";
 import styles from "./weekly.module.css";
 
 const day=new Intl.DateTimeFormat("en-AU",{day:"numeric",month:"short",timeZone:"Australia/Sydney"});
 const stamp=(iso:string)=>day.format(new Date(iso));
 const reasons={firstSeen:"First seen",published:"Published",revised:"Revised",closing:"Closes",
   issued:"Issued",registered:"Registered",updated:"Updated",
-  question:"New discussion",response:"Member reply"};
+  question:"Started",response:"New reply"};
 
 function download(today:string,weekday:number) {
   const data=reminder(location.origin,today,weekday,new Date());
@@ -113,14 +114,12 @@ function Discuss({question}:{question:Question}) {
 function Story({item,baseline,questions}:{item:Bulletin;baseline?:number;questions:Question[]}) {
   const {scope,discussion}=item;
   const area=scope.label+(scope.level==="council"?" council area":"");
-  const selected=item.kind==="closing" || item.kind==="revised";
   const open=()=>recordVisit(baseline,"opened");
   const events={onClick:open,onAuxClick:(e:{button:number})=>{if (e.button===1) open();}};
   return <article className={styles.story} data-week-kind={item.kind}>
-    <div className={styles.meta}>
-      <span><MapPin size={14}/>{area}</span>
-      <span className={selected?styles.important:undefined}>{reasons[item.kind]} {stamp(item.day)}</span>
-    </div>
+    <When day={item.day} label={reasons[item.kind]} act={item.kind==="closing"}/>
+    <div>
+    <div className={styles.meta}><span><MapPin size={14}/>{area}</span></div>
     <h3>{discussion ? <Link prefetch={false} href={item.url} {...events}>{item.title} <ArrowRight size={18}/></Link> :
       <a href={item.url} target="_blank" rel="noreferrer" {...events}>{item.title} <ArrowUpRight size={18} aria-label="Open original"/></a>}</h3>
     {item.summary && <p className={styles.summary}>{item.summary}</p>}
@@ -144,6 +143,7 @@ function Story({item,baseline,questions}:{item:Bulletin;baseline?:number;questio
       <summary>Choose a suburb to discuss this update</summary>
       {questions.map(q=><Discuss key={q.suburb.key} question={q}/>)}
     </details>}
+    </div>
   </article>;
 }
 
@@ -203,18 +203,13 @@ export default function WeeklyDigest() {
       {!!places.length && <button className="su-text" disabled={pending} type="button" onClick={reload}>
         <RefreshCw size={15}/>Check again</button>}
     </nav>
-    <section className={styles.cover} aria-labelledby="digest-title">
-      <Landscape key={scene} scene={scene??"21755"} sal={weeks[0]?.sal??"21755"}/>
-      <div className={styles.intro}>
-        <span><CalendarDays size={16}/>{today ? stamp(shift(today,-6))+" – "+stamp(today)+" "+today.slice(0,4) : "Past seven days"}</span>
-        <h1 id="digest-title">Weekly digest</h1>
-        <p>{pending ? "Checking your saved places…" : !places.length ? "A week of local news, in one place." :
-          !weeks.length ? "Your saved places couldn’t be checked." :
-            broader===stories.length && broader ? count(broader,"council-wide update")+"." :
-              broader ? count(stories.length-broader,"local update")+" · "+broader+" council-wide." :
-                count(stories.length,"update")+(weeks.length===1 ? " for " : " across ")+count(weeks.length,"saved place")+"."}</p>
-      </div>
-    </section>
+    <Masthead key={scene} id="digest-title" scene={scene??"21755"} sal={weeks[0]?.sal??"21755"} title="Weekly digest"
+      path={<div className={styles.range}><CalendarDays size={16}/>{today ? stamp(shift(today,-6))+" – "+stamp(today)+" "+today.slice(0,4) : "Past seven days"}</div>}
+      text={pending ? "Checking your saved places…" : !places.length ? "A week of local news, in one place." :
+        !weeks.length ? "Your saved places couldn’t be checked." :
+          broader===stories.length && broader ? count(broader,"council-wide update")+"." :
+            broader ? count(stories.length-broader,"local update")+" · "+broader+" council-wide." :
+              count(stories.length,"update")+(weeks.length===1 ? " for " : " across ")+count(weeks.length,"saved place")+"."}/>
     {pending ? <div className={styles.pending}><Loading text="Checking saved places…"/></div> :
       !places.length ? <div className={styles.columns}><Empty/><aside className={styles.side}>
         {state.schedule && <Alerts state={state}/>}

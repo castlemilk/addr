@@ -12,6 +12,16 @@
   width: 100%;
   z-index: 8;
 }
+:global(.su) .search {
+  --paper: var(--addr-page);
+  --ink: var(--addr-ink);
+  --accent: var(--addr-action);
+  --accent-hover: var(--addr-action-hover);
+  --secondary: var(--addr-soft);
+  --border: var(--addr-edge);
+  --hover: var(--addr-tint);
+  --lot: var(--addr-sky);
+}
 .dark {
   --paper: #172538;
   --ink: #f3f7fa;
