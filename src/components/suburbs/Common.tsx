@@ -3,9 +3,10 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronLeft, ChevronRight, House, MapPinned, MessagesSquare, Newspaper, Scan, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronLeft, ChevronRight, House, MapPinned, MessagesSquare, Newspaper, Scan, Search, Tag, X } from "lucide-react";
 import { briefUrl } from "@/lib/brief/model";
 import { daylightFonts } from "@/lib/daylight-fonts";
+import { useHomeCount } from "@/lib/homes/client";
 import WeeklyAlert from "../brief/WeeklyAlert";
 import { AddrMark } from "../shell/AddrMark";
 import SiteFooter from "../shell/SiteFooter";
@@ -33,10 +34,11 @@ export function Shell({children,active="Suburbs",tools,briefPlace}:{
   children:ReactNode;active?:string;tools?:ReactNode;briefPlace?:string;
 }) {
   const brief=briefPlace ? briefUrl(briefPlace) : "/brief";
-  const report=active==="Property";
+  const report=active==="Property",homes=useHomeCount();
   const links=[
     ["Suburbs","/suburbs",MapPinned],["Site explorer","/explore?view=sites",Scan],
     ["Property",report && briefPlace ? "#overview" : "/?open=report#search",House],
+    ...(homes || active==="Homes" ? [["Homes","/homes",Tag] as const] : []),
     ["Local brief",brief,Newspaper],["Community","/community",MessagesSquare],
   ] as const;
   return <><div className={(active==="Community"?"su su-community ":report?"su su-property ":"su ")+daylightFonts}>

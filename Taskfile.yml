@@ -172,6 +172,7 @@ tasks:
       - node scripts/test-suburbs.mjs
       - node scripts/test-community.mjs
       - node scripts/test-reports-service.mjs
+      - node scripts/test-homes.mjs
       - task: test:updates
       - node scripts/test-address-lookup.mjs
       - node scripts/test-elevation.mjs
@@ -820,6 +821,11 @@ tasks:
     desc: Turn on the reported posts page in Fieldwork, for this computer only, until you stop it
     cmds:
       - node scripts/serve-reports.mjs {{.CLI_ARGS | default .WEB_PORT}}
+
+  homes:check:
+    desc: Check a file of homes for sale before addr shows it. Pass a path after --, or use data/listings/homes.json
+    cmds:
+      - node --no-warnings scripts/check-listings.mjs {{.CLI_ARGS}}
 
   verify:community:
     desc: Verify place identities and community discussions in a fresh temporary database

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from "react";
 import { Pause, Play } from "lucide-react";
 import { FIELDWORK_URL } from "@/lib/fieldwork-url";
+import { useHomeCount } from "@/lib/homes/client";
 import { daylightFonts } from "@/lib/daylight-fonts";
 import type { StreetPicture } from "@/lib/footer/picture";
 import { AddrMark } from "./AddrMark";
@@ -41,6 +42,7 @@ export default function SiteFooter({ onFindAddress }:{ onFindAddress?:(event:Mou
   const box=useRef<HTMLElement>(null),text=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null);
   const picture=useRef<StreetPicture>(undefined);
   const drag=useRef<{ x:number;y:number;hour:number;active:boolean }>(undefined);
+  const homes=useHomeCount();
   const [hour,setHour]=useState(START);
   const [night,setNight]=useState(false);
   const [paused,setPaused]=useState(false);
@@ -108,7 +110,7 @@ export default function SiteFooter({ onFindAddress }:{ onFindAddress?:(event:Mou
         </div>
         {groups.map(([name,links])=><nav key={name} aria-label={name}>
           <strong>{name}</strong>
-          {links.map(([label,href])=>href==="/#search" && onFindAddress
+          {(homes && name==="Look up" ? [...links,["Homes for sale","/homes"]] : links).map(([label,href])=>href==="/#search" && onFindAddress
             ? <a key={href} href="#search" onClick={onFindAddress}>{label}</a>
             : <Link key={href} href={href} prefetch={false}>{label}</Link>)}
         </nav>)}

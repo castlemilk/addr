@@ -8,6 +8,8 @@ import Discuss from "../community/Discuss";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight,Box,ChartNoAxesCombined,CloudRain,Download,Images,LandPlot,MapPin,Mountain,Plug,Printer,ScanSearch,Search,Scan,Sun,TreePine,Ruler,type LucideIcon } from "lucide-react";
 import AddressSearch from "../property/AddressSearch";
+import { ForSale } from "../homes/Parts";
+import { near } from "@/lib/homes/client";
 import { historyLink } from "@/lib/history/links";
 import type { HistoryPacket } from "@/lib/history/types";
 import PhotoPreview from "../explorer/PhotoPreview";
@@ -229,6 +231,8 @@ function Body({p}:{p:Property}) {
     {value.pending && <Loading text="Checking sales evidence…"/>}
     {value.data ? <ValueEvidence value={value.data} profile={profile.data}/> : value.error && <p className="su-note">Valuation evidence unavailable.</p>}
     {profile.data && <Benchmarks property={p} profile={profile.data} nearby={sites.data?.nearby}/>}
+    <ForSale title="This home is for sale" choose={homes=>homes.filter(h=>h.property===uuid || h.property===p.identity?.peer?.uuid)}/>
+    <ForSale title="For sale nearby" limit={3} choose={homes=>homes.filter(h=>h.property!==uuid && h.property!==p.identity?.peer?.uuid && near(address,h.at)<=2000).sort((a,b)=>near(address,a.at)-near(address,b.at))}><p className="su-meta">Within 2 km, nearest first.</p></ForSale>
     <Section title="Recorded observations" id="observations" action={<Link prefetch={false} className="su-text su-screen" href="/reports">Saved comparisons</Link>}>
       {p.saved.length ? <Facts rows={p.saved.map(f=>[f.name,typeof f.value==="number" ? unit(f.value,f.unit?" "+f.unit:"",2) : String(f.value)])}/> :
         <p>No dated property observations are installed.</p>}
