@@ -21,7 +21,7 @@ import { designLink,explorerLink } from "@/lib/explorer/street";
 import { addressParts,download,mapLink } from "@/lib/explorer/display";
 import type { PropertyData } from "@/lib/explorer/types";
 import type { Design } from "@/lib/design/types";
-import type { Profile,Properties,Valuation } from "@/lib/suburbs/types";
+import { locationPath,type Profile,type Properties,type Valuation } from "@/lib/suburbs/types";
 import { count,date,money,number,percent,streetLabel,unit } from "@/lib/suburbs/format";
 import { profileKeys,returnToSuburb,suburbUrl,subset } from "@/lib/suburbs/links";
 import Plan from "../explorer/Plan";
@@ -30,7 +30,9 @@ import { SaveButton } from "./Saved";
 import { Figure,Share } from "./Figures";
 import { Benchmarks,GreenEvidence,RainEvidence,RoofEvidence,SiteEvidence,ValueEvidence,useReportRoof,type Property } from "./ReportEvidence";
 import GroundEvidence from "./ReportGround";
+import Daylight from "./Daylight";
 import { TurningRoof } from "./RoofDrawing";
+import Rungs,{type Rung} from "../views/Rungs";
 import shared from "./figures.module.css";
 
 const Studio=dynamic(()=>import("../Deep3DStudio"),{ssr:false,loading:()=> <Loading text="Opening 3D Studio…"/>});
@@ -167,6 +169,9 @@ function Body({p}:{p:Property}) {
       </div>
       {mesh && <TurningRoof model={mesh} name={street}/>}
     </header>
+    <div className={"su-screen "+ui.rungs}><Rungs at={s ? 3 : 0} steps={[...(s ? [["/suburbs","Australia","Every suburb"],[locationPath(s),s.name,"One suburb"],
+      ["/reports/"+address.uuid+"/street","Its street","Beside the neighbours"]] as Rung[] : []),["/reports/"+address.uuid,street,"One home"],
+      ["/measured","A roof up close","How one gets measured"]]}/></div>
     <ReportNav ready={!pending} photos={packet?.panel ? photos : undefined} hasValue={!!value.data} hasBenchmarks={!!profile.data}/>
     {expired?.error ? <Failure message={expired.error}/> :
       !!unavailable.length && <p className="su-note" role="alert">Some evidence is unavailable. Only the sections that loaded are included.
@@ -217,6 +222,7 @@ function Body({p}:{p:Property}) {
     </Section>
     <GroundEvidence property={p} href={target+"&layer=elevation"}/>
     <RoofEvidence property={p} model={model} href={target+"&layer=roofs"} span={roof?.width && roof.length ? [["Roof model span",unit(roof.width," m")+" × "+unit(roof.length," m")]] : []}/>
+    <Daylight property={p} model={estimated}/>
     <RainEvidence model={model} design={design.data} storms={p.links?.rainfall && p.links.design ? designLink(address)+"&tool=storms" : undefined}/>
     <GreenEvidence property={p}/>
     <SiteEvidence property={p} profile={profile.data} design={design.data}/>

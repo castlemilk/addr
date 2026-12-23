@@ -15,7 +15,8 @@
 .year { display:grid;gap:18px }
 .year>p { min-height:34px }
 .year>p strong { font:600 26px/1.1 var(--font-funnel-display),system-ui,sans-serif;color:var(--addr-ink);margin-right:8px }
-.months { position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:280px;border-radius:14px;overflow:hidden;background:#2b2868;padding-left:46px }
+.months { position:relative;height:280px;border-radius:14px;overflow:hidden;background:#2b2868;padding-left:46px }
+.months>div { display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:100% }
 .months button { position:relative;height:100% }
 .months button i { position:absolute;left:0;right:0;background:#bfe4ff;border-radius:6px;box-shadow:inset 0 9px 0 #ffd0bd,inset 0 -9px 0 #ffbe5c }
 .months button:hover i { background:#d9efff }
@@ -24,7 +25,8 @@
 .names { display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;padding-left:46px;text-align:center;font-size:13px;font-weight:600;color:var(--addr-soft) }
 .names [data-on=true] { color:var(--addr-ink) }
 @media(max-width:760px) {
-  .months { height:220px;gap:2px;padding-left:40px }
+  .months { height:220px;padding-left:40px }
+  .months>div { gap:2px }
   .names { padding-left:40px;gap:2px }
   .names span:nth-child(even) { visibility:hidden }
 }
