@@ -21,8 +21,8 @@ const steps:Record<Measure,number[]>={
   rent:[150,250,350,450,600],growth:[-10,0,5,10,20],amenities:[10,25,50,75,90],elevation:[10,50,150,300,600],
   flood:[.01,1,5,20,50],bushfire:[1,20,50,80,99],planning:[10,25,50,80,99],properties:[1,100,500,1000,3000],
 };
-const colours=["#f5ebca","#cbdca6","#86c4a0","#40a695","#087c75","#11494e"];
-const missing="#c1cbca";
+const colours=["#fbe9b5","#e6cdbf","#b9b0dc","#8583cd","#54509f","#2b2868"];
+const missing="#d3d3df";
 
 type Feature={sal:string;path:Path2D;coarse:Path2D;left:number;top:number;right:number;bottom:number};
 const latY=(lat:number)=>128-128*Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI;
@@ -101,7 +101,7 @@ function legendLabel(value:number,measure:Measure) {
 }
 
 export const coverageBands=[
-  ["Unavailable","#c1cbca"],["Measured","#368dba"],["Estimated","#e9ae44"],["Verified","#0e6a52"],
+  ["Unavailable","#d3d3df"],["Measured","#368dba"],["Estimated","#e9ae44"],["Verified","#0e6a52"],
 ] as const;
 type Coverage={estimated:boolean;verified:ReadonlySet<string>};
 function band(row:MapRow,coverage:Coverage) {
@@ -160,7 +160,7 @@ function Plot({frame,items,rows,onPick,measure,highlight,state,selection,view,co
       selected=undefined;
       for (const item of visible) {
         const row=rows.get(item.sal);
-        ctx.fillStyle=row ? (coverage ? band(row,coverage)[1] : colour(row[3],measure)) : "#e4ebe6";
+        ctx.fillStyle=row ? (coverage ? band(row,coverage)[1] : colour(row[3],measure)) : "#e9e8f3";
         const small=map.getZoom()<6;
         const shape=small ? item.coarse??item.path : item.path;
         if (small && (item.right-item.left)*scale<1.2 && (item.bottom-item.top)*scale<1.2) {
@@ -172,7 +172,7 @@ function Plot({frame,items,rows,onPick,measure,highlight,state,selection,view,co
         if (item.sal===highlight) selected=item;
       }
       if (selected) {
-        ctx.strokeStyle="#153d45";ctx.lineWidth=2.5/scale;ctx.stroke(selected.path);
+        ctx.strokeStyle="#1c1a45";ctx.lineWidth=2.5/scale;ctx.stroke(selected.path);
       }
       ctx.setTransform(dpr,0,0,dpr,0,0);
       const placed:number[][]=[];
@@ -183,7 +183,7 @@ function Plot({frame,items,rows,onPick,measure,highlight,state,selection,view,co
         if (start<1 || (y<53 && start<160)) return;
         if (placed.some(([a,b,c])=>Math.abs(b-y)<18 && start<c+8 && start+width>a-8)) return;
         placed.push([start,y,start+width]);
-        ctx.lineWidth=3;ctx.strokeStyle="rgba(255,255,255,.92)";ctx.fillStyle="#15383a";ctx.lineJoin="round";
+        ctx.lineWidth=3;ctx.strokeStyle="rgba(255,255,255,.92)";ctx.fillStyle="#1c1a45";ctx.lineJoin="round";
         if (point) {ctx.beginPath();ctx.arc(x,y,2.4,0,2*Math.PI);ctx.stroke();ctx.fill();}
         ctx.strokeText(name,start,y+4);ctx.fillText(name,start,y+4);
       };

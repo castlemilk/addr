@@ -1,7 +1,7 @@
 /* The faces are parts of one small sprite. They never fetch an account photo. */
 .co-portrait { flex-shrink:0;display:inline-block;width:var(--face-size,var(--face));aspect-ratio:1;align-self:center;
   border-radius:50%;background:#f1dfbe url(/addr/community/portraits.webp) no-repeat;
-  background-size:300% 200%;box-shadow:inset 0 0 0 1px #293e3614;vertical-align:middle }
+  background-size:300% 200%;box-shadow:inset 0 0 0 1px #1c1a4514;vertical-align:middle }
 .co-voices { padding:21px 22px }
 .co-voices h2,.co-roster,.co-stack,.co-starter-tools,.co-expand,.co-more-topics,
 .co-select-voice,.co-turn-head,.co-draft-buttons,.co-draft-turn .co-target { display:flex;align-items:center;gap:9px }
@@ -18,21 +18,21 @@
 .co-stack .co-portrait { margin-left:-6px;outline:2px solid white }
 .co .co-operator,.co-draft-label,.co-to { font-weight:480;font-size:13px;color:var(--muted) }
 .co-starter .co-category { margin-left:auto }
-.co-draft-label::before { content:"";display:inline-block;vertical-align:3px;margin-right:9px;height:3px;width:3px;border-radius:50%;background:#839892 }
+.co-draft-label::before { content:"";display:inline-block;vertical-align:3px;margin-right:9px;height:3px;width:3px;border-radius:50%;background:var(--addr-edge) }
 .co-answer { display:flex;gap:11px;align-items:flex-start;margin:17px 0 0 calc(26px + var(--level,0)*var(--indent));position:relative }
-.co-answer::before { content:"";position:absolute;left:-24px;top:-4px;border:solid #bfd3cb;border-width:0 0 2px 2px;
+.co-answer::before { content:"";position:absolute;left:-24px;top:-4px;border:solid var(--addr-edge);border-width:0 0 2px 2px;
   height:24px;width:17px;border-bottom-left-radius:12px }
 .co-answer>div { flex:1;min-width:0 }
 .co-answer>.co-portrait { align-self:flex-start }
 .co-answer .co-operator { margin-left:7px }
-.co .co-answer p,.co-answer-link { margin-top:2px;line-height:1.55;font-size:15px;color:#354d4a }
+.co .co-answer p,.co-answer-link { margin-top:2px;line-height:1.55;font-size:15px;color:var(--addr-soft) }
 .co-answer-link:hover { color:var(--accent) }
 .co-starter>.co-references { margin:14px 0 }
 .co-starter-tools,.co-summary>.co-actions { flex-wrap:wrap;gap:6px 20px;color:var(--muted);padding-top:12px;border-top:1px solid var(--line);margin-top:18px }
 .co .co-expand,.co .co-more-topics { font-size:14px;gap:9px;font-weight:590;color:var(--accent);min-height:36px }
 .co-expand[aria-expanded=true]>svg { transform:rotate(180deg) }
 .co .co-expand:hover,.co .co-more-topics:hover { color:var(--ink);text-decoration:underline;text-underline-offset:3px }
-.co .co-starter-tools .co-use { margin-left:auto;color:var(--accent);border-radius:26px;background:#e7f5ee;
+.co .co-starter-tools .co-use { margin-left:auto;color:var(--accent);border-radius:26px;background:var(--addr-tint);
   padding:8px 14px;font-size:14px;font-weight:620 }
 .co .co-starter-tools .co-use:hover { background:var(--accent);color:white }
 .co .co-more-topics { justify-content:center }
@@ -58,7 +58,7 @@
 .co-draft-tree { padding-top:13px;border-top:1px solid var(--edge) }
 .co-draft-tree h3 { font-size:18px;letter-spacing:-.02em }
 .co-draft-tree h3+.co-fine { margin-top:5px }
-.co-draft-turn { padding:12px 0 8px 15px;border-left:2px solid #b9d8ca;margin-top:12px }
+.co-draft-turn { padding:12px 0 8px 15px;border-left:2px solid var(--addr-line);margin-top:12px }
 .co-draft-turn[data-child=true] { margin-left:24px }
 .co-turn-head { justify-content:space-between }
 .co-draft-turn .co-target { flex-wrap:wrap;font-size:13px;color:var(--muted);margin:6px 0 7px }
