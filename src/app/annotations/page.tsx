@@ -1,5 +1,6 @@
 import { daylightFonts } from "../../lib/daylight-fonts";
 import AnnotationWorkspace from "../../components/annotations/AnnotationWorkspace";
+import Reports from "../../components/annotations/admin/Reports";
 
 export const metadata = {
   title: "Fieldwork | Run addr and check its data",
@@ -7,5 +8,6 @@ export const metadata = {
 };
 
 export default function AnnotationsPage() {
-  return <div className={daylightFonts}><AnnotationWorkspace mapHref="/map" localPort={process.env.NEXT_PUBLIC_FIELDWORK_PORT} /></div>;
+  // Passed in from here, so Fieldwork built on its own never contains the reported posts page.
+  return <div className={daylightFonts}><AnnotationWorkspace mapHref="/map" localPort={process.env.NEXT_PUBLIC_FIELDWORK_PORT} reports={<Reports />} /></div>;
 }

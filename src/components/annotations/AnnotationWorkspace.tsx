@@ -28,6 +28,7 @@ import Standing from "./admin/Standing";
 import Exports from "./admin/Exports";
 import Corrections from "./admin/Corrections";
 import { adminHref, adminView, decisions, readerFor, RUNNING_VIEWS, type AdminView } from "../../lib/annotations/admin";
+import { onThisComputer, takeReports } from "../../lib/annotations/reports";
 import { loadChecks } from "../../lib/records/checks";
 import type { FieldCheck } from "../../lib/records/types";
 
@@ -54,11 +55,13 @@ function ImageThumbnail({ source }: { source: Item["source"] }) {
   return <img ref={element} src={image.url} alt="" loading="lazy" />;
 }
 
-export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: string; localPort?: string } = {}) {
+export default function AnnotationWorkspace({ mapHref, localPort, reports }: { mapHref?: string; localPort?: string; reports?: ReactNode } = {}) {
   const [view, setView] = useState<AdminView>("today");
   // Readings and Data gaps are one part of Fieldwork, with one guard for unsaved work.
   const desk = view === "readings" || view === "gaps";
   // PropertyDesk reads its address once, so a press of Readings in the menu starts it again.
+  // The reports link carries its key after the #. Take it out of the address bar before anything else runs.
+  useEffect(() => { if (mapHref) takeReports(); }, [mapHref]);
   const [visit, setVisit] = useState(0);
   const [checks, setChecks] = useState<FieldCheck[]>();
   const [checksError, setChecksError] = useState("");
@@ -512,6 +515,7 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
       : view === "corrections" ? <Corrections enabled={checksEnabled} review={access.review} team={!!account?.workspace.role} live={!!mapHref} />
       : view === "exports" ? <Exports projects={[...recordProjects, ...projects]} account={account} live={!!mapHref} connect={() => setModal("connection")} />
       : view === "addr" && mapHref ? <Standing />
+      : view === "reports" && mapHref && reports && onThisComputer(window.location.hostname) ? reports
       : <Today checks={checks} error={checksError} reader={reader} projects={projects} live={!!mapHref} retry={() => setCheckReads(value => value + 1)}
         openProject={id => { show("photos"); navigate(() => void openProject(id), "switch projects"); }} />}
     {connection}

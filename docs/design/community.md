@@ -81,7 +81,7 @@ Before offering public access, use HTTPS, configure the proxy to forward the cor
 
 ## Report and review
 
-Use **Message options → Report** to flag personal information, harassment, spam or another issue. Reports enter a private local queue. There is no automatic publication or external escalation of a report. An operator with filesystem access can inspect the queue and act on a message ID. Use the same `ADDR_COMMUNITY_DIR` as the web process.
+Use **Message options → Report** to flag personal information, harassment, spam or another issue. Reports enter a private local queue. There is no automatic publication or external escalation of a report. An operator with filesystem access can inspect the queue and act on a message ID. The web app has no route for this. Use the same `ADDR_COMMUNITY_DIR` as the web process.
 
 ```sh
 node scripts/moderate-community.mjs list
@@ -91,6 +91,26 @@ node scripts/moderate-community.mjs dismiss 42
 ```
 
 Replace `42` with the message ID. Hiding a root removes the thread from views and direct links. Hiding a reply suppresses its text and author while keeping the branch usable. Restoring reverses moderation only. Dismissing leaves the message visible. Each operation marks open reports for that message reviewed. Review output contains potentially sensitive text. Keep it private.
+
+### The reported posts page
+
+The same actions have an optional page in Fieldwork. It is off unless you run this on the computer that runs addr, in addr's folder:
+
+```sh
+task community:reports
+```
+
+Open the link it prints on that computer. If addr runs on another port, add it: `task community:reports -- 3094`. Stop it with Ctrl-C. It also stops after an hour without use. Each start makes a new link and the old one stops working. Anyone with the link on that computer can hide and restore messages, so don't share it.
+
+This is the one way moderation is reached over HTTP, and it isn't part of the web app. `next start` listens on every network interface and can't reliably tell who is calling, so the app, hosted Fieldwork and the Go services have no moderation route. `scripts/community/reports-service.mjs` is a separate process that listens on `127.0.0.1` only. Before it reads anything it refuses a request that:
+
+- comes from any address but this computer's own
+- carries a header that a proxy or tunnel adds, such as `Forwarded`, `Via` or `X-Forwarded-For`
+- names any host but `127.0.0.1` or `localhost` with its own port
+- comes from any page but addr on this computer, or from no page
+- lacks this run's key, which the link carries after the `#` so that no server or log receives it
+
+It offers hide, restore and dismiss through the same code as the command (`scripts/community/moderation.mjs`), so both keep one record. The page lists hidden messages so each can be put back. Nothing deletes a message, and the page shows no reporter or author. Don't put a proxy or tunnel in front of it. `node scripts/test-reports-service.mjs` tests each refusal.
 
 ## Verify safely
 

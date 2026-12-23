@@ -10,7 +10,7 @@ const { correctionGroups, adminView, adminHref, ADMIN_VIEWS, decisions, dueLabel
 // Links people already have keep their meaning.
 for (const [search, view] of [["", "today"], ["?view=today", "today"], ["?properties=1&addressUuid=a", "readings"], ["?properties=1&view=people", "readings"],
   ["?project=p&item=i", "photos"], ["?tag=x", "photos"], ["?view=photos", "photos"], ["?view=people", "people"], ["?view=exports", "exports"], ["?view=nope", "today"],
-  ["?view=addr", "addr"], ["?properties=1&quality=1&suburb=KILSYTH", "gaps"], ["?properties=1&suburbs=1", "gaps"], ["?properties=1&benchmark=1", "gaps"]]) {
+  ["?view=addr", "addr"], ["?view=reports", "reports"], ["?properties=1&quality=1&suburb=KILSYTH", "gaps"], ["?properties=1&suburbs=1", "gaps"], ["?properties=1&benchmark=1", "gaps"]]) {
   assert.equal(adminView(search), view, search || "no query");
 }
 for (const view of ADMIN_VIEWS) assert.equal(adminView(adminHref(view)), view, "every menu link opens its own page");
@@ -20,6 +20,39 @@ const { adminMenu } = load("src/components/annotations/admin/menu.ts");
 const labels = inside => adminMenu(inside).flatMap(group => group.entries.map(entry => entry.label));
 assert.deepEqual(labels(false), ["Today", "Readings", "Photos", "Corrections", "People", "Exports and connections"]);
 assert.deepEqual(labels(true).filter(label => !labels(false).includes(label)), ["Where addr stands", "Review queues", "Scene review", "Processing", "Data gaps", "Training"]);
+
+assert.deepEqual(labels(true).includes("Reported posts"), false, "reported posts isn't in the menu until its own link opens it");
+assert.equal(adminMenu(true, true).flatMap(group => group.entries).filter(entry => entry.label === "Reported posts").length, 1);
+assert.deepEqual(adminMenu(false, true), adminMenu(false), "and never in Fieldwork on its own");
+
+// The reports link: only this computer's names, only a whole link, and never left in the address bar.
+const { onThisComputer, reports, reportsLink, reportsOn, takeReports } = load("src/lib/annotations/reports.ts");
+for (const host of ["127.0.0.1", "localhost"]) assert(onThisComputer(host));
+for (const host of ["addr.example.test", "localhost.example.test", "192.168.1.20", "0.0.0.0", ""]) assert(!onThisComputer(host), host);
+const link = "49152." + "k".repeat(43);
+assert.equal(reportsLink("#reports=" + link), link);
+for (const hash of ["", "#reports=", "#reports=49152.short", "#reports=" + link + "x", "#reports=example.test/" + link, "#other=" + link]) assert.equal(reportsLink(hash), undefined, hash);
+const tab = hostname => {
+  const kept = new Map(), shown = [];
+  globalThis.window = { location: { hostname, hash: "#reports=" + link, pathname: "/annotations", search: "?view=reports" }, history: { replaceState: (...args) => shown.push(args[2]) },
+    sessionStorage: { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) } };
+  takeReports();
+  return { kept, shown };
+};
+const away = tab("addr.example.test");
+assert.deepEqual([[...away.kept], away.shown, reportsOn()], [[], ["/annotations?view=reports"], false], "the public site drops the key");
+await assert.rejects(reports(), { off: true });
+assert.deepEqual([tab("localhost").shown, reportsOn()], [["/annotations?view=reports"], true]);
+const sent = [];
+globalThis.fetch = async (url, options) => { sent.push([url, options]); return { ok: true, status: 200, json: async () => ({ pending: [], hidden: [] }) }; };
+await reports(undefined, { action: "hide", id: 4 });
+assert.equal(sent[0][0], "http://localhost:49152/reports", "it asks this computer and nothing else, with no key in the address");
+assert.deepEqual([sent[0][1].method, sent[0][1].credentials, sent[0][1].redirect, sent[0][1].headers.Authorization, sent[0][1].body], ["POST", "omit", "error", "Bearer " + "k".repeat(43), '{"action":"hide","id":4}']);
+globalThis.fetch = async () => { throw new TypeError("refused"); };
+await assert.rejects(reports(), { off: true }, "a stopped service reads as off");
+globalThis.fetch = async () => ({ ok: false, status: 409, json: async () => ({ error: "Message missing or deleted by its author." }) });
+await assert.rejects(reports(), { off: false, message: "Message missing or deleted by its author." });
+delete globalThis.window; delete globalThis.fetch;
 
 // Where addr stands repeats addr's own counts. An absent count is left out, never shown as nothing.
 const { missing, scan, training, waiting } = load("src/lib/annotations/standing.ts");
@@ -95,4 +128,4 @@ assert.equal($(".fa-tabs > *").length, 5); assert.equal($(".fa-menu").length, 0)
 $ = draw({});
 assert.match($(".fa-rail .fa-card").text(), /My own space.*Only you/);
 assert.equal($(".fa-map").length, 0, "standalone Fieldwork has no map to open");
-console.log("PASS Fieldwork links, Today by role, due dates and the menu");
+console.log("PASS Fieldwork links, Today by role, due dates, addr's own counts, the reports link and the menu");

@@ -1,9 +1,9 @@
 /** Fieldwork's pages. Each has its own address, so a link or a reload returns to it. */
-export const ADMIN_VIEWS = ["today", "readings", "photos", "corrections", "people", "exports", "addr", "gaps"] as const;
+export const ADMIN_VIEWS = ["today", "readings", "photos", "corrections", "people", "exports", "addr", "gaps", "reports"] as const;
 export type AdminView = typeof ADMIN_VIEWS[number];
 
-/** Pages about addr itself. They read the computer addr runs on, so Fieldwork on its own has neither. */
-export const RUNNING_VIEWS: readonly AdminView[] = ["addr", "gaps"];
+/** Pages about addr itself. They read the computer addr runs on, so Fieldwork on its own has none. */
+export const RUNNING_VIEWS: readonly AdminView[] = ["addr", "gaps", "reports"];
 const GAPS = ["quality", "suburbs", "benchmark"];
 
 /** The page a query string asks for. Older links keep their meaning: ?properties opens Readings, and a
