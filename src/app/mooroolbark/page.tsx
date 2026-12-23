@@ -81,6 +81,8 @@ export default async function Mooroolbark({
               </Link>
               {" · "}
               <Link href={`/explore?view=area&suburb=${DISTRICT}&metric=strip`}>Compare nature strips</Link>
+              {" · "}
+              <Link href="/suburbs/vic/mooroolbark/scan">How sure the scan is</Link>
             </div>
             <dl className="mb-stats">
               <div>

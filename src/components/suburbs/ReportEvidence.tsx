@@ -3,6 +3,7 @@
 import type { PlainMessage } from "@bufbuild/protobuf";
 import { useState } from "react";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import type { GetPropertyResponse,Roof } from "@/gen/property/v1/evidence_pb";
 import type { Fact } from "@/lib/explorer/types";
 import type { Json } from "@/lib/sites/types";
@@ -67,7 +68,8 @@ export function Benchmarks({property:p,profile,nearby}:{property:Property;profil
     ["Slope","grade",p.metrics?.grade,"%"],["Canopy","canopy",p.metrics?.canopy,"%"],["Frontage","frontage",p.metrics?.frontage," m"],
   ] as const;
   const headings=["This address","Within 500 m",profile.suburb.name];
-  return <Section title="Property comparisons" id="benchmarks">
+  return <Section title="Property comparisons" id="benchmarks" action={p.address &&
+    <Link className="su-text su-screen" href={"/reports/"+p.address.uuid+"/street"} prefetch={false}>Beside its street <ArrowRight size={16} aria-hidden/></Link>}>
     <p>Compare this address with the median for nearby sites and for {profile.suburb.name}.
       <span className="su-screen"> Each measure has its own scale, starting at zero.</span></p>
     <div className={"su-table-wrap "+ui.comparisons}><table className="su-benchmarks">
