@@ -209,7 +209,7 @@ const check = {label:"Height",subject:"Tree",kind:"number",unit:"m",key:"tree.he
   reviewed:{value:"4",method:"survey",observedOn:"2026-01-02",revision:2}};
 assert.match(checkPanel({data:{fieldwork:"connected",readings:[check]},selected:check}),/4 m[\s\S]+no position recorded/);
 let plain = text(html);
-assert(html.includes('<nav aria-label="Workspaces" class="workbench-nav workbench-nav-light">'), 'light-tone workspace nav in the sidebar header');
+assert(html.includes('<nav aria-label="Workspaces" class="workbench-nav workbench-nav-page">'), 'page-tone workspace nav in the sidebar header');
 const currentLinks = [...html.matchAll(/<a ([^>]*aria-current="page"[^>]*)>([^<]*)<\/a>/g)].map(m => m[2]);
 assert.deepEqual(currentLinks, ['Map'], 'Map is the only current workspace');
 assert.equal(count(html, /href="\/scenes\/training"/g), 1, 'Training is reached only through the nav (no separate pill)');
@@ -286,7 +286,7 @@ html = render({ reverseResult: { query: { lat: 0, lon: 0 }, match_type: 'address
 assert(text(html).includes('No registered address point within 300 m of the pin'), 'empty state names the missing source and radius');
 
 html = render({ isDarkMode: true });
-assert(html.includes('workbench-nav-dark') && html.includes('aria-label="Switch to light map"'), 'dark map keeps a readable dark-tone nav and a labelled toggle');
+assert(html.includes('workbench-nav-page') && html.includes('aria-label="Switch to light map"'), 'dark map keeps the page-tone nav and a labelled toggle');
 
 // --- Sidebar: degenerate payloads --------------------------------------------------------------
 const empty = { query: { lat: 0, lon: 0 }, place: null, address: null, nearby_places: [], nearby_addresses: [], execution_time_ms: 2 };
