@@ -52,7 +52,7 @@ export function usePropertyMapLayer(
 // A line on the terrain can disappear under a 3D roof or tree. Keep the
 // measured endpoints in the source and draw their connector with the map
 // labels, behind the pins. MapLibre projects both heights on every new view.
-export function useMapGap(map:MapLibreMap|null,gap:Geometry|undefined,source:string,colour?:string,radius=7) {
+export function useMapGap(map:MapLibreMap|null,gap:Geometry|undefined,source:string,colour?:string,radius=7,dash="6 4") {
   useEffect(()=>{
     if(!map || !colour)return;
     if(gap?.type!=="LineString" || gap.coordinates.length!==2)return;
@@ -66,7 +66,8 @@ export function useMapGap(map:MapLibreMap|null,gap:Geometry|undefined,source:str
     halo.setAttribute("stroke-width","5");
     line.setAttribute("stroke",colour);
     line.setAttribute("stroke-width","2.5");
-    line.setAttribute("stroke-dasharray","6 4");
+    // Two of these can start at one pin, so they differ by more than colour.
+    line.setAttribute("stroke-dasharray",dash);
     svg.append(halo,line);
     map.getCanvas().after(svg);
     let last="";
@@ -84,5 +85,5 @@ export function useMapGap(map:MapLibreMap|null,gap:Geometry|undefined,source:str
     draw();
     map.on("render",draw);
     return ()=>{map.off("render",draw);svg.remove();};
-  },[map,gap,source,colour,radius]);
+  },[map,gap,source,colour,radius,dash]);
 }

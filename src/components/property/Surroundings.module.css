@@ -25,7 +25,7 @@
   padding:3px;
   gap:3px;
   border-radius:8px;
-  background:var(--map-ground,#f1f5f4);
+  background:var(--map-ground,var(--addr-tint));
   border:1px solid var(--area-line);
 }
 .filters button {
@@ -68,11 +68,11 @@
   color:var(--area-accent);
   font-weight:570;
   box-shadow:inset 0 0 0 1.5px currentColor;
-  background:var(--map-paper,white);
+  background:var(--map-paper,var(--addr-page));
 }
 .filters button:focus-visible { outline:2px solid var(--area-accent); outline-offset:1px; }
 .changed button { text-decoration:underline; color:var(--area-accent); cursor:pointer; }
-.picker { display:block; width:100%; padding:6px 8px; background:var(--map-paper,white); color:var(--area-ink); font-size:13px; border-radius:6px; border:1px solid var(--area-line); text-overflow:ellipsis; cursor:pointer; min-height:38px; }
+.picker { display:block; width:100%; padding:6px 8px; background:var(--map-paper,var(--addr-page)); color:var(--area-ink); font-size:13px; border-radius:6px; border:1px solid var(--area-line); text-overflow:ellipsis; cursor:pointer; min-height:38px; }
 .nearest {
   margin:8px 0 4px;
   border:1px solid var(--area-line);

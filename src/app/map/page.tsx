@@ -22,6 +22,7 @@ import { useMapMarks } from "@/components/property/SurveyMarks";
 import { useAssessment } from "@/lib/sites/client";
 import { displayOutlines, isDistrictAddress } from "@/lib/explorer/street";
 import type { SelectedRoof } from "@/lib/property-roof";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import { Loader2 } from "lucide-react";
 
 // MapLibre needs a browser. The property panel can render before the map bundle loads.
@@ -389,7 +390,8 @@ export default function PropertyMap() {
   const sharedPin = explicitId === undefined && details && details.pin.count > 1 ? details.pin : null;
   const outlines = React.useMemo(() => displayOutlines(details?.mapping, details?.address.uuid), [details]);
   return (
-    <main className={`address-app${isDarkMode ? " address-dark" : ""}${crmDraw || crmEdit ? " address-drawing" : ""}`}>
+    <main data-daylight={isDarkMode ? "night" : undefined}
+      className={`address-app daylight-tool ${daylightFonts}${isDarkMode ? " address-dark" : ""}${crmDraw || crmEdit ? " address-drawing" : ""}`}>
       {/* Sidebar for Search & POI/Address Display */}
       <Sidebar
         drawing={Boolean(crmDraw || crmEdit)}

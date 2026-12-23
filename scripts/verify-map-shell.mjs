@@ -70,10 +70,10 @@ try {
   assert(shell.navOverflow <= 0 && shell.hidden.length === 0, `all five workspaces are visible in one row at 1400px (overflow ${shell.navOverflow}px, hidden ${JSON.stringify(shell.hidden)})`);
   assert(shell.icons.theme && shell.icons.index, "theme toggle and Index are labelled icon buttons");
   assert(/Geist/.test(shell.bodyFont), `body font includes Geist (got ${shell.bodyFont})`);
-  assert(/Geist/.test(shell.navFont), `nav font includes Geist (got ${shell.navFont})`);
+  assert(/Funnel/.test(shell.navFont), `nav font includes Funnel (got ${shell.navFont})`);
   assert(shell.h1s.length <= 1, `at most one h1 (got ${JSON.stringify(shell.h1s)})`);
   assert.equal(shell.h1s.length, 1, "the sidebar address heading is the page h1");
-  assert(shell.h1s[0].text.includes("27 CAMBRIDGE ROAD") && shell.h1s[0].size === "20px", `address h1 at 20px as stored (got ${JSON.stringify(shell.h1s[0])})`);
+  assert(shell.h1s[0].text.includes("27 CAMBRIDGE ROAD") && shell.h1s[0].size === "26px", `address h1 at 26px as stored (got ${JSON.stringify(shell.h1s[0])})`);
   assert.deepEqual(shell.upper, [], `no uppercase text-transform in the sidebar (got ${JSON.stringify(shell.upper)})`);
   assert.deepEqual(shell.small, [], `nothing below 11px in the sidebar (got ${JSON.stringify(shell.small)})`);
   assert.equal(shell.shadows, 0, "no decorative shadow classes in the sidebar");
@@ -123,7 +123,7 @@ try {
 
   const benign = errors.filter(e => !/favicon|ERR_BLOCKED_BY_CLIENT/.test(e));
   assert.deepEqual(benign, [], `page errors: ${benign.join(" | ")}`);
-  console.log(`Map shell: light nav row with Map current, single 20px address h1, Geist body, no uppercase, pinned buttons, native layer checkboxes, Lucide chips, Open processing and ?crm=1 passed. Screenshots in ${outDir}`);
+  console.log(`Map shell: light nav row with Map current, single 26px address h1, Geist body, no uppercase, pinned buttons, native layer checkboxes, Lucide chips, Open processing and ?crm=1 passed. Screenshots in ${outDir}`);
 } catch (error) {
   await page.screenshot({ path: `${outDir}/map-shell-failure.png`, fullPage: true }).catch(() => {});
   console.error(error.message);

@@ -76,8 +76,8 @@ Runtime ownership: `src/app/reviews/reviews.css`, `--review-*` variables, consum
 ### Daylight, the public palette
 
 `src/app/daylight.css` owns the public colours as `--addr-*` variables. The home
-page, suburbs, briefs, community, saved places, property reports and every `/explore`
-view use them. The 3D map keeps its own colours until it moves over. Workbench screens keep the navy and cyan review palette.
+page, suburbs, briefs, community, saved places, property reports, every `/explore`
+view and the property map use them. Workbench screens keep the navy and cyan review palette.
 
 - Ink writes the text and fills the main button. Soft ink is for supporting text.
 - Sun marks what is selected. Put ink on it, never white, and never write in it on a light page.
@@ -183,6 +183,28 @@ browser, and the page says so first.
   yellow for the earlier date and sky for the later one.
 
 Run `node scripts/test-sites-page.mjs` after changing it.
+
+### Property map
+
+- The panel leads with the address, then Property report, Photo history, the Studio and the record editor.
+  Layer switches follow under "Show on the map". Nothing that loads late sits above a switch, so one can't
+  move under the pointer.
+- `--map-*` in `map.css` now point at the shared palette. Dark map sets `data-daylight="night"` on the page,
+  so there is one set of panel colours. The record editor is a night panel in both.
+- The search sits on yellow. Yellow also marks the selected address and the switch in use. Address points are
+  ink circles or white number plates, places are roof-red diamonds, survey marks keep their purple diamond
+  with a white centre.
+- White dashes run along the planning edge, so it differs from a flood extent without colour. The distance to
+  a boundary is dashed and the distance to water is dotted, on the map and in the folded phone panel.
+- Camera, picking, terrain, models, basemaps and layer data are as they were.
+
+Run `node scripts/test-map-page.mjs` after changing the panel.
+
+### Working tools
+
+`.daylight-tool` in `src/app/daylight-tools.css` gives Tailwind's slate, blue, cyan and emerald names Daylight
+values, so older markup changes colour without a rewrite. Use it on the root of a tool that already has
+Tailwind classes. New markup uses the `--addr-*` variables.
 
 ### Property report
 

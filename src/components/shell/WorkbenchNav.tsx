@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Layers3 } from "lucide-react";
+import { AddrMark } from "./AddrMark";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import "./shell.css";
 
@@ -32,7 +33,8 @@ export type WorkbenchNavProps = {
   hrefs?: Partial<Record<Workspace, string>>;
   /** Pages with drafts pass their existing guard so leaving is blocked with the page's own message. */
   onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void;
-  tone?: "dark" | "light";
+  /** "page" reads the public palette, for a tool that has moved to Daylight. */
+  tone?: "dark" | "light" | "page";
   mobileMenu?: boolean;
   /** Override the workspace derived from the pathname. */
   current?: Workspace;
@@ -54,7 +56,7 @@ export function WorkbenchNav({ hrefs = {}, onNavigate, tone = "dark", current, m
   }, [expanded]);
 
   return (
-    <div className="workbench-bar" ref={bar}
+    <div className={tone === "page" ? "workbench-bar workbench-bar-page" : "workbench-bar"} ref={bar}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false); }}
       onKeyDown={event => {
         if (expanded && event.key === "Escape") {
@@ -62,7 +64,7 @@ export function WorkbenchNav({ hrefs = {}, onNavigate, tone = "dark", current, m
           toggle.current?.focus();
         }
       }}>
-      <Link className="workbench-wordmark" href="/" onClick={onNavigate} aria-label="addr home"><Layers3 size={21} aria-hidden="true" />addr</Link>
+      <Link className="workbench-wordmark" href="/" onClick={onNavigate} aria-label="addr home">{tone === "page" ? <AddrMark size={26} /> : <Layers3 size={21} aria-hidden="true" />}addr</Link>
       {(mobileMenu || active === "map") && <button type="button" className="workbench-switch" aria-label="Switch workspace"
         aria-expanded={expanded} onClick={() => setExpanded(value => !value)} ref={toggle}>
         <span>{WORKSPACES.find(space => space.key === active)?.label}</span><ChevronDown size={15} aria-hidden="true" />

@@ -1,7 +1,7 @@
 .panel {
-  --accent: var(--map-accent, #076e64);
-  --muted: var(--map-secondary, #526570);
-  --edge: var(--map-line, #d6e3e1);
+  --accent: var(--map-accent, var(--addr-ink));
+  --muted: var(--map-secondary, var(--addr-soft));
+  --edge: var(--map-line, var(--addr-line));
   font-size: 13px;
   line-height: 1.5;
   border-bottom: 1px solid var(--edge);
@@ -48,7 +48,7 @@ details.panel { margin-top: 12px; border-top: 1px solid var(--edge); }
 .list button span:first-child { overflow-wrap: anywhere; }
 .list small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
 .list button[aria-pressed="true"] {
-  background: var(--map-tint, #eaf6f4);
+  background: var(--map-tint, var(--addr-tint));
   color: var(--accent);
   font-weight: 600;
 }

@@ -26,7 +26,7 @@ const layers:LayerSpecification[]=[
 // selected address pin or measure to the centre of a clipped feature.
 function useSiteGap(map:MapLibreMap|null,row?:WaterAsset) {
   const line=row && row.distanceM>0 ? row.distanceLine : undefined;
-  useMapGap(map,line,source,"#087a91",0);
+  useMapGap(map,line,source,"#087a91",0,"2 4");
   useEffect(()=>{
     if(!map || !line || line.coordinates.length!==2 || !row)return;
     const [[x,y],[lon,lat]]=line.coordinates;

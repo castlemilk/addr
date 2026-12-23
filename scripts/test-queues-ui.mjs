@@ -37,6 +37,7 @@ const load = (file) => {
     if (id === 'react' && file === 'src/app/queues/page.tsx') return pageReact;
     if (id === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) };
     if (id === 'next/navigation') return { usePathname: () => pathname, useParams: () => params };
+    if (id === './AddrMark') return { AddrMark: () => React.createElement('svg') };
     if (id === 'lucide-react') return lucide;
     if (id === '@/lib/markdown-lite') return markdownLite;
     if (id === '@/lib/queues') return load('src/lib/queues.ts');

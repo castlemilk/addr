@@ -1,6 +1,7 @@
 /* Keep utility discovery in app source; generated ML datasets are not UI code. */
 @import "tailwindcss" source("../");
 @import "./daylight.css";
+@import "./daylight-tools.css";
 @import "leaflet/dist/leaflet.css";
 @import "maplibre-gl/dist/maplibre-gl.css";
 

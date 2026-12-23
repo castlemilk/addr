@@ -25,6 +25,7 @@ const load = (file, stubs = {}) => {
       return React.createElement('a', { href, ...rest }, children);
     } };
     if (id === 'next/navigation') return { usePathname: () => '/', useRouter: () => ({ push() {} }) };
+    if (id === './AddrMark') return { AddrMark: () => React.createElement('svg') };
     if (id === 'lucide-react') return lucide;
     if (id in stubs) return stubs[id];
     return require(id);
