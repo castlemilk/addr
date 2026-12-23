@@ -1,0 +1,30 @@
+/* A picture of the light, so it keeps its colours in day and night view. */
+.stop { display:block;max-width:var(--size) }
+.hour { display:block;width:100%;height:auto }
+.sky { fill:#bfe4ff;stroke:#1c1a4530;stroke-width:1.5 }
+.sun { fill:#ffd21f }
+.land { fill:#8fc79f }
+.moon { fill:#fff4d6 }
+.hour[data-light=dawn] .sky { fill:#ffd0bd }
+.hour[data-light=golden] .sky { fill:#ffbe5c }
+.hour[data-light=golden] .sun { fill:#fff4d6 }
+.hour[data-light=golden] .land { fill:#6f8f5c }
+.hour[data-light=night] .sky { fill:#2b2868 }
+.hour[data-light=night] .land { fill:#1c1a45 }
+
+.year { display:grid;gap:18px }
+.year>p { min-height:34px }
+.year>p strong { font:600 26px/1.1 var(--font-funnel-display),system-ui,sans-serif;color:var(--addr-ink);margin-right:8px }
+.months { position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:280px;border-radius:14px;overflow:hidden;background:#2b2868;padding-left:46px }
+.months button { position:relative;height:100% }
+.months button i { position:absolute;left:0;right:0;background:#bfe4ff;border-radius:6px;box-shadow:inset 0 9px 0 #ffd0bd,inset 0 -9px 0 #ffbe5c }
+.months button:hover i { background:#d9efff }
+.months button[aria-pressed=true] i { background:#ffd21f }
+.months>small { position:absolute;left:10px;translate:0 -50%;font-size:12px;font-weight:600;color:#fff;pointer-events:none }
+.names { display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;padding-left:46px;text-align:center;font-size:13px;font-weight:600;color:var(--addr-soft) }
+.names [data-on=true] { color:var(--addr-ink) }
+@media(max-width:760px) {
+  .months { height:220px;gap:2px;padding-left:40px }
+  .names { padding-left:40px;gap:2px }
+  .names span:nth-child(even) { visibility:hidden }
+}

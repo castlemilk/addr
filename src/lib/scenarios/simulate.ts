@@ -1,3 +1,4 @@
+import { sunOn } from "../sun";
 import type { Centre } from "../elevation";
 import type { Settings, StudyResult } from "./types";
 import { reach, type Field } from "./grid";
@@ -11,18 +12,8 @@ const positiveCell=(v:number)=>v<.01 ? Number(v.toPrecision(2)) : round(v);
 
 /** NOAA fractional-year approximation. Representative 15 January or 15 July,
  * Melbourne civil time. Clock offset is explicit to avoid host timezone drift. */
-export function sunPosition({lon,lat}:Centre,season:"summer"|"winter",hour:number) {
-  const summer=season==="summer";
-  const t=2*Math.PI/365*((summer ? 15 : 196)-1+(hour-12)/24);
-  const minutes=229.18*(.000075+.001868*Math.cos(t)-.032077*Math.sin(t)
-    -.014615*Math.cos(2*t)-.040849*Math.sin(2*t));
-  const decl=.006918-.399912*Math.cos(t)+.070257*Math.sin(t)-.006758*Math.cos(2*t)
-    +.000907*Math.sin(2*t)-.002697*Math.cos(3*t)+.00148*Math.sin(3*t);
-  const h=((hour-(summer ? 11 : 10))*15+minutes/4+lon-180)*rad;
-  const east=-Math.cos(decl)*Math.sin(h);
-  const north=Math.sin(decl)*Math.cos(lat*rad)-Math.cos(decl)*Math.sin(lat*rad)*Math.cos(h);
-  const up=Math.sin(decl)*Math.sin(lat*rad)+Math.cos(decl)*Math.cos(lat*rad)*Math.cos(h);
-  return {azimuth:(Math.atan2(east,north)/rad+360)%360, altitude:Math.asin(up)/rad};
+export function sunPosition(place:Centre,season:"summer"|"winter",hour:number) {
+  return season==="summer" ? sunOn(place,11,15,hour) : sunOn(place,10,196,hour);
 }
 
 /** Seed only from the edge of the surrounding terrain, never the parcel boundary.

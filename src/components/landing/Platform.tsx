@@ -30,7 +30,9 @@ import { AddrMark } from "../shell/AddrMark";
 import SiteFooter from "../shell/SiteFooter";
 import LayerPreview from "./LayerPreview";
 import PlaceTrack from "./PlaceTrack";
+import Knows from "./Knows";
 import Questions from "./Questions";
+import SunHours from "./SunHours";
 import Suburbs,{ type Coverage } from "./Suburbs";
 import { landscapeSrc } from "@/lib/community/landscapes";
 import { places,placeSearch } from "@/lib/landing-places";
@@ -149,7 +151,8 @@ export default function Platform({ street, nearby, slope, coverage, initialQuery
           </div>
           {mode==="history" ? <div className={front.archive}><HistoryShowcase index={index} select={select}/></div> : <PlaceTrack at={spot} choose={visit}/>}
         </section>
-        <Questions/>
+        <Questions slope={slope}/>
+        <SunHours href={sample}/>
         <section id="layers" className={`${styles.layers} ${styles.bounds}`} tabIndex={-1} aria-labelledby="layers-title">
           <div className={front.scan} data-scan>
             <div><h2 id="layers-title">Look under the picture</h2>
@@ -194,6 +197,7 @@ export default function Platform({ street, nearby, slope, coverage, initialQuery
             <AddressSearch destination="community" key={communityQuery} initialQuery={communityQuery} initialMatches={communities} />
           </div>
         </section>
+        <Knows/>
         <NearbyShowcase examples={nearby}/>
         <section id="scenarios" className={styles.bounds} aria-labelledby="scenario-examples">
           <ScenarioExamples landing/>
