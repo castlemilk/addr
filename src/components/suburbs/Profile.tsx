@@ -2,12 +2,9 @@
 
 import { useEffect,useState,type ReactNode } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import BriefLink from "../brief/BriefLink";
 import Discuss from "../community/Discuss";
-import Landscape from "../community/Landscape";
-import { ArrowRight,ArrowUpRight,BookOpen,Check,ChevronRight,Pill,School,ShoppingBasket,Stethoscope,Trees,type LucideIcon } from "lucide-react";
-import { hasOriginalLandscape,landscapeSrc,printNotes } from "@/lib/community/landscapes";
+import { ArrowRight,ArrowUpRight,BookOpen,Check,Pill,School,ShoppingBasket,Stethoscope,Trees,type LucideIcon } from "lucide-react";
 import { useEvidence } from "@/lib/sites/client";
 import { count,growth,money,number,percent,period,unit,zone } from "@/lib/suburbs/format";
 import { returnToSearch,suburbUrl } from "@/lib/suburbs/links";
@@ -17,6 +14,8 @@ import { Facts,Failure,Loading,Section,Shell,Sources,useQuery } from "./Common";
 import Compare,{codesFrom,toggleCode} from "./Comparison";
 import LocalMap from "./LocalMap";
 import Market from "./Market";
+import Masthead from "./Masthead";
+import Print from "./Print";
 import Properties from "./Properties";
 import { SaveButton } from "./Saved";
 import { Bars,Figure,Share,known,type Value } from "./Figures";
@@ -172,14 +171,6 @@ function Planning({data:{suburb:s,planning:p,council:c}}:{data:ProfileData}) {
   </Section>;
 }
 
-/** A suburb's own print when it has one, and the first letter on sky blue when it doesn't. */
-function Print({s}:{s:Suburb}) {
-  const [failed,setFailed]=useState(false);
-  const own=hasOriginalLandscape(s.salCode) && !failed;
-  return <span className={ui.print} aria-hidden>{own ?
-    <Image alt="" src={landscapeSrc(s.salCode)} fill sizes="260px" style={{objectPosition:"70% center"}} onError={()=>setFailed(true)}/> : s.name[0]}</span>;
-}
-
 function Places({title,places,codes,toggle}:{title:string;places:Suburb[];codes:string[];toggle:(sal:string)=>void}) {
   return <Reel label={title} noun={places.length===1 ? "place" : "places"} width={236} strip={places.map(s=><Print key={s.salCode} s={s}/>)}>
     {places.map(s=>{
@@ -276,17 +267,10 @@ function Body({data}:{data:ProfileData}) {
   </>;
 }
 
-function Masthead({s,scene,council,from}:{s:Suburb;scene:string;council?:string;from:string|null}) {
-  const note=printNotes[scene];
+function Head({s,scene,council,from}:{s:Suburb;scene:string;council?:string;from:string|null}) {
   const facts=[council,unit(s.areaKm2," km²",2),s.postcodes[0] && "Postcode "+s.postcodes[0],"ABS locality "+s.salCode].filter(Boolean);
-  return <header className={ui.masthead} data-long={s.name.length>14}>
-    <Landscape key={scene} scene={scene} sal={s.salCode}/>
-    <nav aria-label="Where you are" className={ui.trail}>
-      <Link prefetch={false} href={returnToSearch(from)}>Suburbs</Link><ChevronRight size={14} aria-hidden/>
-      <Link prefetch={false} href={"/suburbs?state="+s.state}>{stateNames[s.state as keyof typeof stateNames]??s.state}</Link>
-    </nav>
-    <h1>{s.name}</h1>
-    <p>{facts.join(" · ")}</p>
+  return <Masthead scene={scene} sal={s.salCode} title={s.name} text={facts.join(" · ")} trail={[
+    ["Suburbs",returnToSearch(from)],[stateNames[s.state as keyof typeof stateNames]??s.state,"/suburbs?state="+s.state]]}>
     <div className="su-actions">
       {s.addresses>0 && <a className="su-button su-primary" href="#properties">Browse {count(s.addresses,"address","addresses")} <ArrowRight size={16}/></a>}
       <SaveButton item={{id:s.salCode,kind:"suburb",label:s.name+", "+s.state}}/>
@@ -294,17 +278,14 @@ function Masthead({s,scene,council,from}:{s:Suburb;scene:string;council?:string;
       <Discuss includeUpdates place={s.salCode} label="Discuss suburb"/>
       <a className="su-button" href="#compare">Compare suburbs</a>
     </div>
-    <small className={ui.credit}>AI illustration inspired by the wider area. {note ?
-      <>{note.text} <a href={note.url} target="_blank" rel="noopener noreferrer">{note.publisher}&nbsp;↗</a></> :
-      "The buildings, terrain and distances may differ from the actual place."}</small>
-  </header>;
+  </Masthead>;
 }
 
 export default function Profile({s,scene}:{s:Suburb;scene:string}) {
   const {params}=useQuery();
   const {data,pending,error,retry}=useEvidence<ProfileData>(suburbUrl("suburbProfile",s.salCode));
   return <Shell briefPlace={s.salCode}><main className={"su-width su-profile "+ui.page}>
-    <Masthead s={s} scene={scene} council={data?.council?.displayName} from={params.get("from")}/>
+    <Head s={s} scene={scene} council={data?.council?.displayName} from={params.get("from")}/>
     {pending && <Loading text={"Opening "+s.name+"…"}/>}
     {error && <Failure message={error} retry={retry}/>}
     {data && <Body key={data.suburb.salCode} data={data}/>}
