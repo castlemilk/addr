@@ -84,8 +84,20 @@
 .address-next a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .address-next svg { flex: none; }
 .address-group { margin: 20px 0 2px; font-size: 17px; font-weight: 600; }
-/* No layer applies to this address, so there is nothing for the heading to introduce. */
-.address-group:has(+ :is(.analysis-state, .property-estimates, .property-outlines, .property-explore)) { display: none; }
+/* A group whose layers don't reach this address has nothing to open, and with none left the heading goes too. */
+.layer-group:not(:has(> div > *)) { display: none; }
+.address-group:not(:has(~ .layer-group > div > *, ~ .property-checks)) { display: none; }
+.address-content > .layer-group { margin-top: 0; border-bottom: 1px solid var(--map-line); }
+.layer-group > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; font-size: 15px; font-weight: 600; cursor: pointer; list-style: none; }
+.layer-group > summary::-webkit-details-marker { display: none; }
+.layer-group > summary > span { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--map-secondary); }
+.layer-group > summary svg { flex: none; }
+.layer-group > summary svg:last-child { transition: transform .2s; }
+.layer-group[open] > summary svg:last-child { transform: rotate(180deg); }
+.layer-group > summary:focus-visible { outline: 2px solid var(--map-accent); outline-offset: -2px; border-radius: 8px; }
+.layer-group > div { padding-bottom: 8px; }
+.layer-group > div > :first-child { margin-top: 0; border-top: 0; }
+@media (prefers-reduced-motion: reduce) { .layer-group > summary svg { transition: none; } }
 .address-dark { color-scheme: dark; }
 .pin-addresses h1 { font-size: 20px; font-weight: 600; line-height: 1.3; }
 .pin-addresses > p { margin: 3px 0 12px; }

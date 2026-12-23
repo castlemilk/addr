@@ -387,7 +387,8 @@ labelled button when there is room for only a point. The selected pin is red.
 
 `src/app/map/map.css` owns the property panel, map controls and boundary tools.
 Keep the selected lot visible between the camera controls. Put estimates first,
-then switches for available outlines, with provenance in disclosures. A phone
+then switches for available outlines, with provenance in disclosures. The layers under
+"Show on the map" sit in groups by subject, each counting what it has on the map. A group starts open. A phone
 shows a summary below the map that expands to the full property panel.
 The 3D Studio's colours are under Daylight above. Its camera controls belong
 beside the viewport and its preview controls sit in a separate panel.
