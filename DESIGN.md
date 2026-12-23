@@ -129,6 +129,18 @@ homes and prices come before land, planning and addresses.
 - `Share` splits one bar between parts of a whole. What the source leaves out stays pale and is named in the key.
 - `Reel` in `src/components/shell/Reel.tsx` holds a row of places. It moves by drag, swipe, wheel, buttons or arrow keys.
 
+### Reading many places at once
+
+`src/components/views` holds the shared views: `SquareMap`, `Scatter`, `Spread`, `Flow`, `Counts`, `Columns`,
+`Finding` and `Rungs`. "Mooroolbark from above" uses them all.
+
+- `Rungs` steps from the whole country to one home. Every step is a page.
+- A `Finding` always says what it rests on and what to keep in mind.
+- A rate needs 20 roofs in a square. Fewer than that is a small dot with no reading.
+- Solar results are called marks. They are never added up as solar homes.
+- `python3 scripts/scan_views.py` builds `src/lib/scan/*.json` from records already in the repo.
+  `node scripts/test-above-page.mjs` checks the counts against them.
+
 ### Suburbs map and list
 
 Australia's print leads, or the chosen state's. A row of state prints follows, then
