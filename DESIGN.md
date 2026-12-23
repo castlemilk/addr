@@ -393,6 +393,12 @@ shows a summary below the map that expands to the full property panel.
 The 3D Studio's colours are under Daylight above. Its camera controls belong
 beside the viewport and its preview controls sit in a separate panel.
 
+Fieldwork is addr's admin view. `src/components/annotations/admin/AdminFrame.tsx` puts one menu around every
+page: Today, Readings, Photos, People, and Exports and connections. It opens on Today, which lists what waits
+on the person signed in. The current page is sun in the menu. Readings and Photos need the width, so between
+961 and 1,500 pixels their menu is icons with the names kept for screen readers. A phone gets the workspace
+name on top, five tabs below and the full menu under More.
+
 Fieldwork pairs a dark image canvas with light queue and inspector panels.
 Its shared styles live in `src/components/annotations/annotations.css`. They write the Daylight
 values out, because Fieldwork also builds on its own (`apps/annotation-web`), without `daylight.css`.

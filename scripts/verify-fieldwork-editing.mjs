@@ -83,7 +83,10 @@ try {
     return request.url().startsWith(origin + "/") || /^(blob|data):/.test(request.url()) ? request.continue() : request.abort();
   });
   await page.setViewport({ width: 1440, height: 900 });
+  // Fieldwork opens on Today. The photo editor has its own page in the menu.
   await page.goto(origin);
+  await page.waitForSelector(".fa-page");
+  await page.click('.fa-rail a[href="?view=photos"]');
   const button = label => `button[aria-label="${label}"]`;
   const click = label => page.click(button(label));
   const state = async () => page.$eval(".fw-app", root => [root.dataset.dirty, root.dataset.drawing]);
@@ -271,7 +274,7 @@ try {
   await page.waitForSelector(".fw-drawing-surface image");
   await page.tap(button("Expand canvas"));
   await page.waitForSelector('.fw-layout[data-wide="true"]');
-  assert.equal(await page.$eval(".fw-topbar", e => e.offsetHeight), 0);
+  assert.equal(await page.$$eval(".fa-top,.fa-tabs", rows => rows.reduce((sum, e) => sum + e.offsetHeight, 0)), 0);
   await page.tap(button("Open inspector"));
   await page.waitForSelector(".fw-inspector.is-open");
   await page.waitForFunction(() => document.activeElement?.ariaLabel === "Close inspector");

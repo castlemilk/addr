@@ -12,13 +12,7 @@
 .pr-desk summary { cursor:pointer; color:var(--teal); font-weight:550; font-size:12px }
 .pr-desk p,.pr-desk strong,.pr-desk small,.pr-archive { overflow-wrap:anywhere }
 .pr-desk .fw-topbar { height:56px; padding:0 24px; background:#1a183f; color:white; position:relative; z-index:25; gap:24px }
-.pr-desk .fw-brand { display:inline-flex; align-items:center; gap:9px; color:#fff; letter-spacing:-.055em }
-.pr-desk .fw-brand svg { color:#ffd21f }
-.pr-desk .pr-breadcrumb { padding-left:22px; border-left:1px solid #373471; display:flex; align-items:center; gap:8px; color:#dedeed }
 .pr-desk .fw-topbar-actions { flex-shrink:0 }
-.fw-app .fw-topbar .fw-record-link { color:#f4f3fb; background:#2d2a62; border-color:#53527e }
-.fw-app .fw-topbar .fw-record-link:hover,.pr-desk .fw-topbar .fw-icon-button:hover { background:#3d3b73; color:white }
-.pr-desk .fw-topbar .fw-icon-button { color:#cfcde7 }
 .pr-desk .fw-button, .pr-archive .fw-button { font-size:12px; font-weight:550; white-space:nowrap }
 .pr-desk .fw-primary { color:#fff; background:var(--teal) }
 .pr-desk input:not([type=checkbox]), .pr-desk textarea, .pr-desk select, .pr-input {
@@ -237,7 +231,7 @@
 }
 @media(max-width:1060px) {
   .pr-layout { grid-template-columns:minmax(0,1fr) 360px }
-  .pr-dimensions,.pr-table-head .pr-table-title,.pr-desk .pr-breadcrumb { display:none }
+  .pr-dimensions,.pr-table-head .pr-table-title { display:none }
   .pr-desk .pr-mobile-dimension { display:block; font-weight:590; background:#f2f1fa }
   .pr-table-head .pr-tools { margin-top:9px }
   .pr-totals { display:none }
@@ -271,7 +265,6 @@
   .pr-desk .fw-topbar { flex-wrap:wrap; height:auto; gap:6px; padding:7px 14px 10px }
   .pr-desk .pr-lookup { order:3; flex:1 0 100%; width:100% }
   .pr-desk .fw-topbar-actions { gap:6px }
-  .pr-desk .fw-topbar .fw-brand { font-size:18px }
   .pr-desk .fw-topbar .fw-button { min-height:32px; font-size:12px }
   .pr-desk .pr-address { padding:10px 14px; gap:5px }
   .pr-address h1 { font-size:18px; overflow-wrap:anywhere }
@@ -293,8 +286,6 @@
   .pr-home .pr-tools select { max-width:48% }
   .pr-desk .pr-map-key { gap:6px }
   .pr-save .pr-error { max-height:78px; overflow:auto }
-  .fw-app:not(.pr-desk) .fw-topbar .fw-record-link { font-size:11px; padding:4px 5px }
-  .fw-record-link svg { display:none }
 }
 @media(max-width:390px) {
   .pr-desk .pr-address .pr-actions a:last-of-type { display:none }

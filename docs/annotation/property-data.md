@@ -29,11 +29,11 @@ Open the [queue](http://127.0.0.1:3094/annotations?properties=1) or [Explorer](h
 | `ADDR_PROPERTY_PORT` | 18233 | Property API and Connect |
 | `ADDR_FIELDWORK_PORT` | 18238 | Local annotation service and opt-in review reader |
 
-The local task supplies `NEXT_PUBLIC_FIELDWORK_URL=/annotations` and `NEXT_PUBLIC_FIELDWORK_PORT`. A saved browser connection takes priority. Check **Connection settings** before saving. Private data persists in `data/fieldwork-local/checks.db` and `data/fieldwork-local/assets/`. These paths are ignored by Git. Back up the whole directory with the service stopped. The local service uses unauthenticated dev mode on loopback. Keep it private.
+The local task supplies `NEXT_PUBLIC_FIELDWORK_URL=/annotations` and `NEXT_PUBLIC_FIELDWORK_PORT`. A saved browser connection takes priority. Check **Exports and connections → Change the connection** before saving. Private data persists in `data/fieldwork-local/checks.db` and `data/fieldwork-local/assets/`. These paths are ignored by Git. Back up the whole directory with the service stopped. The local service uses unauthenticated dev mode on loopback. Keep it private.
 
 For an existing installation, set the two public variables **before building** and enable the reader with `ADDR_FIELDWORK_PORT` on the property worker only when the two services use the same local workspace. The reader can contact only the loopback service. It never forwards a browser or MCP credential. It is disabled by default. An unrelated hosted workspace needs a separate authenticated integration.
 
-Standalone Fieldwork can also open **Full record JSON** from Explorer. Choose **Property data → Open record** and select the downloaded file. This requires a complete, single-address export. Fieldwork checks the field and revision IDs, value bounds, geometry and dimension totals before opening it. Review decisions in the file are discarded. These checks cannot establish the authenticity of a file. Use a trusted export, and get a fresh one before rechecking the source. A live connection to addr verifies the source before saving.
+Standalone Fieldwork can also open **Full record JSON** from Explorer. Choose **Readings → Open record** and select the downloaded file. This requires a complete, single-address export. Fieldwork checks the field and revision IDs, value bounds, geometry and dimension totals before opening it. Review decisions in the file are discarded. These checks cannot establish the authenticity of a file. Use a trusted export, and get a fresh one before rechecking the source. A live connection to addr verifies the source before saving.
 
 ## Check a local register refresh
 
@@ -58,7 +58,7 @@ Plan areas for registered outlines use the original polygon, subtract holes and 
 
 ## Work through a property
 
-1. Use the exact address and unit. Choose **Property record** in Explorer, **Check this feature** beside a selected object, or **Property data** in Fieldwork. Two pins at the same coordinates can have separate histories.
+1. Use the exact address and unit. Choose **Property record** in Explorer, **Check this feature** beside a selected object, or **Readings** in Fieldwork. Two pins at the same coordinates can have separate histories.
 2. Pick a dimension or search by field name, source, object or unit. The table keeps source and observation side by side. **Missing source** includes measurements awaiting field evidence. A blank value stays unknown. A measured zero survives export.
 3. Choose **Plan check** to record an owner or due date, with optional instructions. This creates a private assignment without a reading. No message is sent. Edit or close the plan from the queue. **Record observation** starts a new reading, retains its owner and clears the planned due date.
 4. Confirm the source, enter a corrected or missing value, or flag a problem. Add the actual observation date, method and private evidence. Link an existing image, scene, map or report revision when useful. Open the evidence and check that it supports this feature. Linking never edits the original.

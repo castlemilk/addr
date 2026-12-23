@@ -79,7 +79,7 @@ async function session(role) {
       Array.from(document.querySelectorAll(".ft-body")).every(n=>n.scrollWidth<=n.clientWidth+1)), label+" overflows");
   };
   async function dialog() {
-    await page.click('[aria-label="Team workspaces"]');
+    await page.click(".fa-rail .fa-card");
     await has(".ft-account",uid);
   }
   async function enter() {
@@ -87,7 +87,8 @@ async function session(role) {
     await click("Refresh access");
     await has("nav strong",team);
     await page.click(".ft-body nav button:last-child");
-    await has(".ft-strip",team);
+    await has(".fa-card",team);
+    await page.goto(origin+"/?properties=1",{waitUntil:"domcontentloaded"});
   }
   async function open() {
     await has(".pr-home");
@@ -116,7 +117,7 @@ try {
   await owner.fill(".ft-create label:first-child input",team);
   await owner.fill(".ft-create label:last-child input","Jo");
   await owner.click("Create and open");
-  await owner.has(".ft-strip",team);
+  await owner.has(".fa-card",team);
   await owner.dialog();
   await owner.page.click(".ft-new summary");
   for (const [role,name] of Object.entries(roster)) {
@@ -124,14 +125,14 @@ try {
     await owner.fill(".ft-new .ft-pair input",name);
     await owner.page.select(".ft-new select",role);
     await owner.click("Grant access");
-    await owner.has(".ft-history","Access history · "+(2+Object.keys(roster).indexOf(role)));
+    await owner.has(".ft-history","Changes to access ("+(2+Object.keys(roster).indexOf(role))+")");
     await members[role].enter();
   }
   await owner.page.click(".ft-new summary");
   await owner.page.click(".ft-history summary");
   await owner.shot("team-access");
   await owner.page.setViewport({width:390,height:844});
-  await owner.has(".ft-dialog[open]");
+  await owner.has(".ft-people");
   await owner.page.$eval(".ft-body",e=>{e.scrollTop=0;});
   await owner.shot("team-access-phone");
 
@@ -174,7 +175,7 @@ try {
   await editor.fill('[aria-label="Observed value"]',"175");
   await owner.page.select('[aria-label="Role for Rae"]',"removed");
   await owner.click("Confirm removal");
-  await owner.has(".ft-history","Access history · 5");
+  await owner.has(".ft-history","Changes to access (5)");
   await editor.click("Save for review");
   await editor.has(".pr-error","Team access changed");
   await editor.shot("team-revoked-draft");
@@ -183,7 +184,8 @@ try {
   await editor.has(".ft-denied");
   await editor.click("Open my workspace");
   await editor.has(".pr-home");
-  assert.equal(await editor.page.$(".pr-queue-row, .pr-resume, .ft-strip"),null);
+  assert.equal(await editor.page.$(".pr-queue-row, .pr-resume"),null);
+  await editor.has(".fa-card","My own space");
   await editor.open();
   assert.equal(await editor.page.$(".pr-recovery"),null);
   await editor.has(".pr-save","Plan check");
