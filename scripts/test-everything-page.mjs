@@ -1,0 +1,19 @@
+// Renders the list of everything addr does, and checks that every link leads to a page and a part that exist.
+import assert from "node:assert/strict";
+import { existsSync,readdirSync,readFileSync } from "node:fs";
+import { page } from "./render-page.mjs";
+
+const show=await page("src/components/everything/Everything.tsx"),html=show({});
+const source=["src/components/suburbs","src/components/landing"].flatMap(dir=>readdirSync(dir).filter(f=>f.endsWith(".tsx")).map(f=>readFileSync(dir+"/"+f,"utf8"))).join("");
+const main=html.slice(html.indexOf("<main"),html.indexOf("</main>"));
+const links=[...main.matchAll(/href="(\/[^"]*)"/g)].map(([,href])=>new URL(href.replaceAll("&amp;","&"),"https://addr.example"));
+assert(links.length>75);
+for (const {pathname,hash} of links) {
+  const route=pathname==="/" ? "" : pathname.replace(/^\/suburbs\/[a-z]+\/[^/]+/,"/suburbs/[state]/[slug]").replace(/^\/reports\/[0-9a-f-]+/,"/reports/[uuid]");
+  assert(existsSync("src/app"+route+"/page.tsx"),pathname+" has a page");
+  if (hash) assert(source.includes('id="'+hash.slice(1)+'"'),pathname+hash+" has that part");
+}
+const names=[...main.matchAll(/<li><a [^>]*>([^<]+)</g)].map(([,name])=>name);
+assert.equal(new Set(names).size,names.length,"Nothing is listed twice");
+assert(html.includes(names.length+" things to try"));
+console.log("Everything addr does: "+names.length+" features, each with a page to open");
