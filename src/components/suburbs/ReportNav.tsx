@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {ArrowUpRight,Images} from "lucide-react";
 import ui from "./report.module.css";
 
-const sections=[["overview","Overview"],["land","Land"],["ground","Ground"],["roof","Roof and sun"],["rain","Rain"],["trees","Trees and street"],
+const sections=[["overview","Overview"],["land","Land"],["ground","Ground"],["roof","Roof and sun"],["light","Daylight"],["rain","Rain"],["trees","Trees and street"],
   ["services","Planning"],["value","Value"],["benchmarks","Nearby"],["observations","Records"]] as const;
 
 export default function ReportNav({photos,hasValue,hasBenchmarks,ready}:{

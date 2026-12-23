@@ -233,3 +233,6 @@
 .lines dd { text-align:right;font-weight:600 }
 .printed { display:none }
 @media print { .printed { display:inline } }
+.hours { display:grid;gap:18px;margin-top:clamp(36px,4vw,56px) }
+.hours p { margin-block:10px 16px }
+.rungs { margin-top:20px }

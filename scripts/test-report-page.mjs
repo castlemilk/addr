@@ -14,7 +14,7 @@ const render=property=>show({uuid},url=>url.includes("/api/explore") ? reads.map
   url.startsWith("/model") ? reads.model : url.startsWith("/design") ? reads.design : /suburbs\/\d+\/properties/.test(url) ? reads.nearby :
   url.includes("/suburbs/") ? reads.suburb : url.includes("/properties/") ? property : undefined);
 
-const sections=["overview","history","land","ground","roof","rain","trees","services","observations"];
+const sections=["overview","history","land","ground","roof","light","rain","trees","services","observations"];
 const empty=render(bare);
 for (const id of sections) assert(empty.includes('id="'+id+'"'),id+" is on the page");
 for (const text of ["Not available","addr has no land or roof measurements for this address yet.","No verified historical image pair","Property map unavailable.",
@@ -58,6 +58,9 @@ const complete={...bare,metrics:{lot:600,built:15,buildings:2,frontage:16,relief
   serviceAreas:{areas:[{role:"Water",name:"Example Water",relation:"inside"}]},stormwater:{pipes:3,pits:2},
   saved:[{name:"Fence height",value:1.8,unit:"m"}]};
 const full=render(complete);
+assert(full.includes("hours</strong> of daylight in the middle of June") && full.includes("looks at the sun at 9 am"),"Daylight and the faces that see it");
+assert(empty.includes("of daylight in the middle of June") && !empty.includes("looks at the sun"),"Daylight needs only the pin");
+assert(full.includes("The lines of the roof") && full.includes("Hips"),"A measured roof shows its lines");
 for (const id of [...sections,"value","benchmarks"]) assert(full.includes('id="'+id+'"') && (id==="history" || full.includes('href="#'+id+'"')),id+" is on the page and in its links");
 for (const text of ["600 m² of land, and a roof of 80 m² in 4 faces.","Save property","Download","Print","Local brief","Discuss property","Open in Explorer","Filltown properties","Turn the roof left",
   "600 m², 15% built on.","Slopes 4.2%, down to the NNE.","60.1 m² gets four hours of sun or more on 15 July.","10 mm of rain puts 800 L on it.",
