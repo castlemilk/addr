@@ -122,6 +122,7 @@ const draw = props => cheerio(renderToStaticMarkup(createElement(Frame, { view: 
 const team = { uid: "u", workspace: { id: "t", name: "Field team", role: "editor" }, data: { teams: [{ id: "t", memberName: "Rae" }], members: [], events: [] } };
 let $ = draw({ account: team, mapHref: "/map" });
 assert.deepEqual($(".fa-rail nav a").map((_, a) => $(a).attr("title")).get(), [...labels(true), "Open the map"]);
+assert.equal($(".fa-rail .fa-light").text(), "Night colours", "it opens in day, with night one press away");
 assert.equal($(".fa-rail nav a[aria-current=page]").text(), "Readings3");
 assert.match($(".fa-rail .fa-card").text(), /Field team.*Rae, editor/);
 assert.equal($(".fa-tabs > *").length, 5); assert.equal($(".fa-menu").length, 0);

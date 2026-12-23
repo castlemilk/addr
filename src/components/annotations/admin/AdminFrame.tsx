@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
-import { Map as MapIcon, Menu, WifiOff, X } from "lucide-react";
+import { Map as MapIcon, Menu, Moon, Sun, WifiOff, X } from "lucide-react";
 import { AddrMark } from "../../shell/AddrMark";
 import { adminHref, type AdminView } from "../../../lib/annotations/admin";
+import { useNight } from "../../../lib/annotations/night";
 import { reportsOn } from "../../../lib/annotations/reports";
 import type { Account } from "../Teams";
 import { adminMenu, type Entry } from "./menu";
@@ -27,6 +28,7 @@ const plain = (event: MouseEvent) => !(event.metaKey || event.ctrlKey || event.s
 
 export default function AdminFrame({ view, account, mapHref, counts, go, leave = run => run(), tight, children }: Props) {
   const [menu, setMenu] = useState(false);
+  const [night, setNight] = useNight();
   const { workspace } = account ?? {};
   const name = workspace?.role ? workspace.name : "My own space";
   const member = workspace?.role && account?.data.teams.find(team => team.id === workspace.id)?.memberName;
@@ -66,7 +68,9 @@ export default function AdminFrame({ view, account, mapHref, counts, go, leave =
   };
   const map = mapHref && <a className="fa-map" href={mapHref} title="Open the map" onClick={away(mapHref, "return to the map")}>
     <MapIcon size={18} aria-hidden="true" /><span>Open the map</span></a>;
-  const list = <>{groups.map((group, index) => <div key={index}>{group.title && <h2>{group.title}</h2>}{group.entries.map(entry => link(entry))}</div>)}{map}</>;
+  const light = <button type="button" className="fa-light" title={night ? "Day colours" : "Night colours"} onClick={() => setNight(!night)}>
+    {night ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}<span>{night ? "Day colours" : "Night colours"}</span></button>;
+  const list = <>{groups.map((group, index) => <div key={index}>{group.title && <h2>{group.title}</h2>}{group.entries.map(entry => link(entry))}</div>)}{map}{light}</>;
   const card = <button type="button" className="fa-card" aria-label={`${name}, ${standing}. Open people and spaces`} title={`${name}. ${standing}`}
     onClick={() => leave(() => { setMenu(false); go("people"); }, "open People")}><small>Fieldwork</small><strong>{name}</strong><span>{standing}</span></button>;
   const offline = !online && <p className="fa-offline" role="status"><WifiOff size={15} aria-hidden="true" /><span>Offline</span></p>;

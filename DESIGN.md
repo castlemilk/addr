@@ -416,6 +416,12 @@ missing count is left out and never shown as zero, and the training count waits
 for a press because it reads every saved review. **Data gaps** puts the address,
 suburb and model accuracy pages behind three tabs. Their links are unchanged.
 
+**Night colours**, at the end of the menu, darkens Fieldwork and its dialogs. It opens in day and keeps the
+choice in the browser. Each stylesheet writes a colour as `light-dark(day,night)`, so give a new colour both
+values. Photographs, annotation canvases, maps and measured plans stay in day, because what someone is judging
+must not change with the theme. The workbench and sign-in pages keep their own colours.
+`node scripts/test-fieldwork-night.mjs` checks the pairs.
+
 **Reported posts** joins the addr group only in a tab opened from the link that
 `task community:reports` prints. Hiding the menu entry is not the limit: a
 separate service on this computer does every check
