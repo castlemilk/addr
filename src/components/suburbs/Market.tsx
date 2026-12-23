@@ -24,7 +24,7 @@ function Chart({market}:{market:Profile["market"]}) {
       <span>{period(selected)}{selected.preliminary && " · Preliminary"}</span></div>
       <p>{selected.growth==null ? "Prior year unavailable" : growth(selected.growth)+" over one year"}</p></div>
     <svg viewBox="-48 -4 712 222" role="img" aria-label="Official house median in Australian dollars by period"
-      onPointerLeave={()=>inspect(undefined)}>
+      onPointerLeave={e=>{if (e.pointerType==="mouse") inspect(undefined);}}>
       {[0,.25,.5,.75,1].map(v=><g key={v}>
         <line x1="64" x2="618" y1={177-152*v} y2={177-152*v} stroke="#dcdcec"/>
         <text x="55" y={182-152*v} textAnchor="end">{"$"+number((floor+range*v)/1000,1)+"k"}</text>
@@ -38,6 +38,8 @@ function Chart({market}:{market:Profile["market"]}) {
         <rect x={x(i)-Math.min(16,270/market.length)} y="10" width={Math.min(32,540/market.length)} height="172" fill="transparent"/>
       </g>)}
     </svg>
+    {market.length>1 && <input type="range" className="su-years" min={0} max={latest} step={1} value={focus??latest} aria-label="House median by period"
+      aria-valuetext={period(selected)+", "+money(selected.value)} onChange={e=>inspect(Number(e.target.value))}/>}
     <details><summary>{market.length===1 ? "1 observation" : "All "+count(market.length,"observation")}</summary>
       <div className="su-table-wrap"><table><thead><tr><th>Period</th><th>House median</th><th>Annual change</th><th>Retrieved</th></tr></thead>
         <tbody>{market.slice().reverse().map(r=><tr key={r.period}><td>{period(r)}{r.preliminary && " · Preliminary"}</td>

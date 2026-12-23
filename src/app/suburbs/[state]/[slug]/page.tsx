@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { suburbBySlug } from "@/lib/suburbs/database";
+import { snapshot,suburbBySlug } from "@/lib/suburbs/database";
+import { suburbLandscape } from "@/lib/community/landscapes";
 import { EvidenceError } from "@/lib/explorer/evidence-error";
 import { Failure,Shell } from "@/components/suburbs/Common";
 import Profile from "@/components/suburbs/Profile";
@@ -22,6 +23,6 @@ export async function generateMetadata({params}:Context) {
 export default async function SuburbPage({params}:Context) {
   const {state,slug}=await params;
   const s=find(state,slug);
-  return s ? <Profile s={s}/> :
+  return s ? <Profile s={s} scene={suburbLandscape(snapshot().db,s)}/> :
     <Shell><main className="su-width"><Failure message="The national suburb snapshot is unavailable."/></main></Shell>;
 }
