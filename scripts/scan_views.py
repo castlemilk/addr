@@ -85,10 +85,13 @@ def lift(face, x, y):
 def creases(faces):
     """Edges between two faces are ridges, hips or valleys. The rest are gutters or gable ends."""
     low = min(p[2] for face in faces for p in face)
+    # Anticlockwise, so a face always lies to the left of its own edges.
+    faces = [face if normal(face)[2] > 0 else face[::-1] for face in faces]
     edges = collections.defaultdict(list)
     for i, face in enumerate(faces):
         for a, b in zip(face, face[1:] + face[:1]):
-            edges[tuple(sorted(tuple(round(v, 2) for v in p) for p in (a, b)))].append(i)
+            start, end = (tuple(round(v, 2) for v in p) for p in (a, b))
+            edges[tuple(sorted((start, end)))].append((i, start, end))
     result = []
     for (a, b), sides in edges.items():
         if math.dist(a, b) < .05:
@@ -97,15 +100,13 @@ def creases(faces):
         if len(sides) == 1:
             kind = "eave" if level < .15 and min(a[2], b[2]) < low + .3 else "edge"
         else:
-            one, two = faces[sides[0]], faces[sides[1]]
+            (i, start, end), (j, *_) = sides[:2]
             mid = [(a[k] + b[k]) / 2 for k in range(3)]
-            centre = [sum(p[k] for p in one) / len(one) for k in (0, 1)]
-            across = (b[1] - a[1], a[0] - b[0])
+            across = (start[1] - end[1], end[0] - start[0])
             size = math.hypot(*across) or 1
             dx, dy = (v / size * .3 for v in across)
-            side = 1 if (centre[0] - mid[0]) * dx + (centre[1] - mid[1]) * dy > 0 else -1
-            bend = (lift(one, mid[0] + side * dx, mid[1] + side * dy)
-                    + lift(two, mid[0] - side * dx, mid[1] - side * dy) - 2 * mid[2])
+            bend = (lift(faces[i], mid[0] + dx, mid[1] + dy)
+                    + lift(faces[j], mid[0] - dx, mid[1] - dy) - 2 * mid[2])
             if abs(bend) < .004:
                 continue
             kind = "valley" if bend > 0 else "ridge" if level < .12 else "hip"
@@ -150,11 +151,15 @@ def roofs():
     observations = fixture["observations"]
     parts = [[[x, y, z] for (x, y), z in zip(p["ring_meters"], p["z"])] for p in fixture["parts"]]
     outline = json.loads((FIXTURES / "attached-flat-outline.json").read_text())["objects"][0]
-    scale = lambda ring: [[round(x * FRAME_PIXEL_M, 2), round(y * FRAME_PIXEL_M, 2)] for x, y in ring]
+    scale = lambda ring: [[round(x * FRAME_PIXEL_M, 2), round(-y * FRAME_PIXEL_M, 2)] for x, y in ring]
+    review = read("docs/mooroolbark-residential/upper-valley-returns/24-cambridge.json")
+    metres = review["metresPerSourcePixel"][0]
+    place = lambda points: [[round((x - 256) * metres, 2), round((256 - y) * metres, 2)] for x, y in points]
     return {
         "27": drawing([[model["points"][i] for i in f] for f in model["faces"]]),
         "24": {**drawing(parts, observations), "ring": flat(fixture["ring_meters"]),
                "seen": [{"a": flat(o["points"])[0], "b": flat(o["points"])[1], "length": round(o["length"], 1)} for o in observations]},
+        "fix": {"before": place(review["before"]["points"]), "person": place(review["humanValley"])},
         "outline": {"raw": scale(outline["boundary_refinement"]["raw_ring"]), "tidy": scale(outline["ring"])},
     }
 

@@ -141,6 +141,16 @@ homes and prices come before land, planning and addresses.
 - `python3 scripts/scan_views.py` builds `src/lib/scan/*.json` from records already in the repo.
   `node scripts/test-above-page.mjs` checks the counts against them.
 
+### How a roof is measured
+
+`/measured` walks one roof from the photo to the figures. `Track` is the shared sideways control: each stop has
+a picture, and it moves by drag, flick, arrow keys or play. Leave out any "drag me" label.
+
+- `RoofLines` draws faces, folds and outlines. A solid fold was seen in the photo. A dashed one is a guess.
+- The property report draws the same lines from an address's own roof model (`meshFolds`), and only for a roof
+  with a height estimate.
+- Heights are always called estimates.
+
 ### Suburbs map and list
 
 Australia's print leads, or the chosen state's. A row of state prints follows, then

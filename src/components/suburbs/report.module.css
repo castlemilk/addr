@@ -224,3 +224,12 @@
   .gallery .photos,.unavailable { background:transparent;box-shadow:none;padding:10px 0;color:inherit;break-inside:avoid }
   .report .photos p,.report .photos time,.report .photos strong { color:inherit }
 }
+.shape { margin-top:34px;align-items:center }
+.lines>div { display:flex;justify-content:space-between;align-items:center;gap:16px;padding:9px 12px;border-top:1px solid var(--addr-line);border-radius:0 12px 12px 12px }
+.lines>div[data-on=true] { background:var(--addr-sun);color:var(--addr-on-sun) }
+.lines button { font-weight:600;min-height:30px;text-align:left;text-decoration:underline;text-decoration-color:var(--addr-edge);text-underline-offset:4px }
+.lines small { display:block;font-size:13px;font-weight:400;color:var(--addr-soft) }
+.lines>div[data-on=true] small { color:inherit }
+.lines dd { text-align:right;font-weight:600 }
+.printed { display:none }
+@media print { .printed { display:inline } }

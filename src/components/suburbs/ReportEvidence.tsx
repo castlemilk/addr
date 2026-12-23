@@ -10,12 +10,14 @@ import type { Design } from "@/lib/design/types";
 import { ramp,studyLink,type RoofModel,sunAssessment } from "@/lib/sites/roof";
 import { useEvidence } from "@/lib/sites/client";
 import { downhill } from "@/lib/elevation";
+import { addressParts } from "@/lib/explorer/display";
 import { count,date,money,number,percent,period,streetLabel,unit } from "@/lib/suburbs/format";
 import type { Profile,Properties,Valuation } from "@/lib/suburbs/types";
 import { Facts,Failure,Loading,Section } from "./Common";
 import { Bars,Figure } from "./Figures";
 import { HouseMedians } from "./Market";
 import RoofDrawing from "./RoofDrawing";
+import RoofShape from "./RoofShape";
 import shared from "./figures.module.css";
 import ui from "./report.module.css";
 
@@ -157,6 +159,7 @@ export function RoofEvidence({property:p,model,href,span=[]}:{
             <tbody>{faces!.map(row=><tr key={row.index} data-on={row===chosen}><th scope="row">{row.index+1}</th>
               <td><i className="su-screen" style={{width:Math.max(1,row.hours/9*48)+"%"}} aria-hidden/>{unit(row.hours," h")}</td><td>{unit(row.facet.surfaceM2," m²")}</td>
               <td>{unit(row.facet.pitchDegrees,"°")}</td><td>{facing(row.facet.bearing)}</td></tr>)}</tbody></table></div></div>
+        <RoofShape model={estimated} name={addressParts(p.address?.name ?? "").street || "this address"}/>
       </> : <p className="su-note">{model.data?.sunlight?.unavailable || "No supported roof sunlight model for this address."}</p>}
     <div className={shared.pair}>
       <div><h3>Size and shape</h3><Facts rows={[
