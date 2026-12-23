@@ -40,6 +40,11 @@ for (const text of ["<h1>Replies to me</h1>","Mark all read","Your places","My t
 assert(render("view=mine",listing([australia],[state],{...me,results:[],more:false})).includes("No threads yet"));
 assert(render("view=following",listing([australia],[state],me)).includes("<h1>Following</h1>"));
 
+const day=render("place=21755:EXAMPLE+STREET",listing([australia,state,suburb,street],[],{results:[{...post,hour:7}],hours:[{hour:7,notes:2,id:1,title:"Quiet until the school bus",author:member("example-one")}]}));
+for (const text of ["Example Street through the day","Quiet until the school bus","2 notes for this hour","Around 7 am","Say what 7 am is like","Only posts about 7 am"]) assert(day.includes(text),"Keeps "+text);
+const silent=render("place=21755:EXAMPLE+STREET",listing([australia,state,suburb,street],[],{hours:[]}));
+assert(silent.includes("What’s it like at 5 pm?") && silent.includes("Nobody has said yet"),"An empty hour says so");
+
 // A thread only opens in the browser, where it reads the way back and the linked reply.
 globalThis.window={history:{state:{}},location:{hash:""}};
 const thread=render("thread=1",{...base([australia,state,suburb,street],[]),mode:"thread",post,comments:[reply],lastReplyId:2,more:false});

@@ -648,6 +648,30 @@ try {
   assert.equal(store.prepare("SELECT count(*) AS n FROM posts").get().n,countBefore+1);
   assert.equal(store.prepare("SELECT hits FROM limits WHERE bucket='write:1'").get().hits,14);
   console.log("Verified Q&A ownership, branches, reply previews, retries, moderation and atomic limits.");
+  store.exec("DELETE FROM limits");
+  // A note about an hour belongs to a street or suburb, never to one address.
+  const street="29991:TEST ROAD",timed=(place,hour,title)=>({...post(place,title),hour});
+  const early=timed(street,7,"Quiet until the school bus"),note=await act(b,early);
+  assert.equal(await act(b,early),note,"A retry keeps one note");
+  await act(b,{...early,hour:8},409);
+  await act(b,timed(street,24,"Late"),400);
+  await act(b,timed(street,7.5,"Half past"),400);
+  await act(b,timed(first,7,"When they leave"),400);
+  await act(b,timed("29991",7,"Fog on the oval"));
+  const listed=await feed({place:street});
+  assert.deepEqual(listed.hours.map(h=>[h.hour,h.notes,h.title]),[[7,1,"Quiet until the school bus"]]);
+  assert.equal(listed.results.find(t=>t.id===note).hour,7);
+  const wider=await feed({place:"29991"});
+  assert.deepEqual(wider.hours.map(h=>[h.hour,h.notes,h.title]),[[7,2,"Fog on the oval"]],"The newest note leads, and streets count in their suburb");
+  assert.equal((await feed({place:"29991",hour:"7"})).results.length,2);
+  assert.equal((await feed({place:"29991",hour:"8"})).results.length,0);
+  for (const hour of ["","x","24","-1"]) {
+    assert.equal(restarted.GET(new NextRequest(origin+"/api/community?"+new URLSearchParams({place:"29991",hour}))).status,400);
+  }
+  assert.equal((await feed({place:first})).hours,undefined);
+  const kept=(await feed({thread:note})).post;
+  await act(b,{action:"remove",id:note,revision:kept.edited??kept.created});
+  assert.deepEqual((await feed({place:street})).hours,[],"A deleted note leaves its hour");
   store.exec("UPDATE sessions SET expires=0");
   assert.equal((await feed({})).me,null);
   assert.equal(store.prepare("PRAGMA integrity_check").get().integrity_check,"ok");

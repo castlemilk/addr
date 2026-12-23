@@ -6,7 +6,7 @@ import { linked, threadSources } from "./citations";
 import { draftable, featured, suggestions } from "./suggestions";
 import { member, type Viewer } from "./accounts";
 import { id, signIn, unavailable } from "./actions";
-import { current, pageSize, sorts, topics, type CommunityPage, type Listing, type Location, type Message, type Page, type Place, type Thread } from "./model";
+import { current, pageSize, takesHour, sorts, topics, type CommunityPage, type Listing, type Location, type Message, type Page, type Place, type Thread } from "./model";
 import { childPlaces, resolvePlace } from "./places";
 import { voiceSocket } from "./storage";
 
@@ -17,6 +17,7 @@ const fields=`p.id,p.parent,p.member,p.persona,p.created,p.edited,p.deleted,p.hi
   EXISTS(SELECT 1 FROM reports WHERE post=p.id AND member=?) AS reported`;
 const headline=`p.title,p.topic,p.trail,
   (SELECT count(*) FROM posts c WHERE c.thread=p.id AND c.deleted IS NULL AND c.hidden IS NULL) AS replies,
+  (SELECT hour FROM hours WHERE thread=p.id) AS hour,
   coalesce((SELECT created FROM posts c WHERE c.thread=p.id AND c.deleted IS NULL AND c.hidden IS NULL ORDER BY id DESC LIMIT 1),p.created) AS active`;
 const source=" FROM posts p JOIN members m ON m.id=p.member ";
 const visible="p.deleted IS NULL AND p.hidden IS NULL";
@@ -58,7 +59,17 @@ function message(row:Row, viewer:number):Message {
 function thread(row:Row, viewer:number):Thread {
   const root=message(row,viewer);
   return {...root,topic:row.topic as Thread["topic"],title:root.removed ?? String(row.title),
-    trail:JSON.parse(String(row.trail)),replies:Number(row.replies),active:Number(row.active)};
+    trail:JSON.parse(String(row.trail)),replies:Number(row.replies),active:Number(row.active),
+    ...(row.hour!=null && !root.removed && {hour:Number(row.hour)})};
+}
+
+/** What people say about each hour in one place. Hours that nobody has written about are left out. */
+function hourNotes(db:DatabaseSync,place:Place):Listing["hours"] {
+  if (!takesHour(place.level)) return;
+  const rows=db.prepare(`SELECT h.hour,p.id,p.title,p.persona,m.name,m.avatar,count(*) OVER (PARTITION BY h.hour) AS notes,
+    row_number() OVER (PARTITION BY h.hour ORDER BY p.id DESC) AS newest FROM hours h JOIN areas a ON a.thread=h.thread
+    JOIN posts p ON p.id=h.thread JOIN members m ON m.id=p.member WHERE a.place=? AND ${visible} ORDER BY h.hour`).all(place.key);
+  return rows.filter(row=>row.newest===1).map(row=>({hour:Number(row.hour),notes:Number(row.notes),id:Number(row.id),title:String(row.title),author:member(row)}));
 }
 
 // Show one real, visible answer in the feed. A nested reply to a removed
@@ -155,8 +166,9 @@ export function read(db:DatabaseSync,user:Viewer|null,query:URLSearchParams):Com
   const topic=query.get("topic");
   const q=query.get("q")?.trim().toLowerCase();
   const offset=Number(query.get("offset")??0);
+  const hour=query.has("hour") ? Number(query.get("hour")||NaN) : null;
   if (!["area","mine","following","replies"].includes(view) || !sorts.some(s=>s===sort) ||
-      (topic && !topics.some(t=>t===topic)) || (q?.length??0)>128 ||
+      (topic && !topics.some(t=>t===topic)) || (q?.length??0)>128 || (hour!=null && !(Number.isInteger(hour) && hour>=0 && hour<=23)) ||
       !Number.isInteger(offset) || offset<0 || offset>1000000) throw new EvidenceError(400,"Check your discussion filters.");
   if (view!=="area" && !user) throw signIn();
   const location=resolvePlace(view==="area" ? query.get("place")??"AU" : "AU");
@@ -185,6 +197,7 @@ export function read(db:DatabaseSync,user:Viewer|null,query:URLSearchParams):Com
     values.push(key);
   }
   if (topic) {where.push("p.topic=?");values.push(topic);}
+  if (hour!=null) {where.push("p.id IN (SELECT thread FROM hours WHERE hour=?)");values.push(hour);}
   if (q) {where.push("instr(lower(p.title||' '||p.body),?)>0");values.push(q);}
   const records=db.prepare("SELECT "+fields+","+headline+extra+source+join+
     "WHERE "+where.join(" AND ")+" ORDER BY "+order+" LIMIT ? OFFSET ?").all(...values,pageSize+1,offset);
@@ -196,7 +209,8 @@ export function read(db:DatabaseSync,user:Viewer|null,query:URLSearchParams):Com
       if (r) t.response=message(r,viewer);
     });
   } else if (view!=="replies") answers(db,results,viewer);
-  const preview=view==="area" && query.get("starters")==="1" && !q && !topic && !offset && results.length<pageSize;
+  const preview=view==="area" && query.get("starters")==="1" && !q && !topic && hour==null && !offset && results.length<pageSize;
   return {...context(db,user,location),mode:"listing",results,more:records.length>pageSize,
+    hours:view==="area" ? hourNotes(db,current(location.trail)) : undefined,
     starters:preview ? starters(db,location.trail) : undefined};
 }

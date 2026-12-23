@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowBigDown, ArrowBigUp, Copy, Ellipsis, Flag, MessageCircle, Paperclip, Pencil, Trash2 } from "lucide-react";
+import { clock } from "@/lib/sun";
 import { count } from "@/lib/suburbs/format";
 import { current, placeLabel, placeUrl, threadUrl, type Member, type Message, type Thread } from "@/lib/community/model";
 import { ErrorLine, Modal, useAction, useSession } from "./client";
@@ -111,6 +112,7 @@ export function ThreadPlace({post}:{post:Thread}) {
   return <div className="co-post-place">
     <Link prefetch={false} href={placeUrl(place.key)}><LocationIcon level={place.level} size={15}/>{placeLabel(trail)}</Link>
     <span className="co-category" data-topic={post.topic}>{post.topic}</span>
+    {post.hour!=null && <span className="co-hour">Around {clock(post.hour)}</span>}
   </div>;
 }
 
