@@ -29,7 +29,7 @@
 .studioLinks { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 20px; }
 .studioLinks a { color: var(--ink); min-height: 44px; font-size: 15px; font-weight: 560; }
 .studio .action { border: 1px solid var(--accent); background: var(--accent); color: var(--addr-on-action); text-decoration: none; padding: 11px 16px; border-radius: 7px; }
-.studio .action:hover { background: var(--accent-hover); }
+.studio .action:hover { background: var(--accent-hover); text-decoration: none; }
 .viewer { width: 100%; }
 .mode { display: flex; place-content: center; gap: 3px; }
 .mode button, .orbit button, .orbit span, .daylight { display: flex; align-items: center; justify-content: center; gap: 8px; }
