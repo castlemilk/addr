@@ -1,8 +1,8 @@
 # Moving the app over
 
 The app had about ten small palettes that grew up side by side. These tables say what each one became. They were
-written before the move, so [DESIGN.md](../../../DESIGN.md) is the record of what each page does now. Fieldwork
-still has its own look, and homes for sale have no source yet.
+written before the move, so [DESIGN.md](../../../DESIGN.md) is the record of what each page does now. Homes
+for sale have no source yet.
 
 ## Colours
 

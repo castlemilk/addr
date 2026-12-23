@@ -1,3 +1,4 @@
+import { daylightFonts } from "../../lib/daylight-fonts";
 import AnnotationWorkspace from "../../components/annotations/AnnotationWorkspace";
 
 export const metadata = {
@@ -6,5 +7,5 @@ export const metadata = {
 };
 
 export default function AnnotationsPage() {
-  return <AnnotationWorkspace mapHref="/map" localPort={process.env.NEXT_PUBLIC_FIELDWORK_PORT} />;
+  return <div className={daylightFonts}><AnnotationWorkspace mapHref="/map" localPort={process.env.NEXT_PUBLIC_FIELDWORK_PORT} /></div>;
 }

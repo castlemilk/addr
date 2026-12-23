@@ -92,18 +92,18 @@ export default function CheckPlan({record,field,shape,change,drawing,value,onSel
           return <circle key={id} cx={x} cy={y} r={id===match?.id ? 4 : 2.6} className="pr-entry"><title>{r.subject}</title></circle>;
         })}
         {match && shape?.type==="Point" && <polyline points={[project(match.position),project(shape.coordinates)].map(p=>p.join(",")).join(" ")}
-          fill="none" stroke="#007499" strokeWidth="1.6" strokeDasharray="3 2"/>}
+          fill="none" stroke="#1f6fb2" strokeWidth="1.6" strokeDasharray="3 2"/>}
         {field.geometry && <Shape geometry={field.geometry} project={project} style="source"/>}
-        <path d={`M${px-4} ${py}h8M${px} ${py-4}v8`} stroke="#385465" strokeWidth="1.4"/>
+        <path d={`M${px-4} ${py}h8M${px} ${py-4}v8`} stroke="#1c1a45" strokeWidth="1.4"/>
         {shape && <Shape geometry={shape} project={project} style="observed"/>}
         {!!points.length && <polyline fill="none" className="observed" points={points.map(p=>project(p).join(",")).join(" ")}/>}
         {editable && (tool ? points : marked).map((p,i) => {
           const [x,y] = project(p);
-          return <circle key={i} cx={x} cy={y} r={node === i ? 5 : 3.5} fill={node === i ? "#9b3807" : "#d56923"} stroke="white" strokeWidth="1.25"
+          return <circle key={i} cx={x} cy={y} r={node === i ? 5 : 3.5} fill={node === i ? "#1c1a45" : "#e2583a"} stroke="white" strokeWidth="1.25"
             onClick={e => { if (!tool) { e.stopPropagation();setNode(node === i ? undefined : i); } }}/>;
         })}
-        <g transform="translate(17 24)" fill="#344e56"><text textAnchor="middle" y="-7">N</text><path d="M0,-4 L4,7 0,4 -4,7Z"/></g>
-        <path d={`M13 163v5h${size*scale}v-5`} stroke="#47656d" fill="none"/><text x="13" y="159">{size} m</text>
+        <g transform="translate(17 24)" fill="#1c1a45"><text textAnchor="middle" y="-7">N</text><path d="M0,-4 L4,7 0,4 -4,7Z"/></g>
+        <path d={`M13 163v5h${size*scale}v-5`} stroke="#5b5a82" fill="none"/><text x="13" y="159">{size} m</text>
       </svg>
       <div className="pr-zoom">
         <button type="button" aria-label="Zoom in" disabled={viewport.atMax} onClick={()=>viewport.zoom(1.5)}><Plus size={14}/></button>

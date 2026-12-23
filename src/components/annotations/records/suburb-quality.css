@@ -6,7 +6,7 @@
 .sq-table { max-height:295px;overflow:auto }
 .sq-table table { width:100%;text-align:left;border-collapse:collapse;white-space:nowrap }
 .sq-table :is(th,td) { border-bottom:1px solid var(--line);padding:8px }
-.sq-table th { position:sticky;top:0;background:#f6fafb }
+.sq-table th { position:sticky;top:0;background:#f5f4fc }
 .sq small { display:block }
 .sq-counters { display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border-block:1px solid var(--line) }
 .sq-counters button { text-align:left;padding:12px 10px;display:flex;flex-direction:column;gap:4px;justify-content:space-between }
@@ -27,17 +27,17 @@
 .sq-rows { min-height:100px;height:43dvh;overflow:auto;flex:auto }
 .sq-rows button { display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,41%) auto;align-items:center;width:100%;text-align:left;padding:11px 14px;gap:8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere }
 .sq-rows button strong { font-weight:600 }
-.sq-rows button:hover,.sq-counters button:hover { background:#edf8f6 }
+.sq-rows button:hover,.sq-counters button:hover { background:#ecebf6 }
 .sq-rows button span+span { text-align:right }
 .sq-list footer,.sq-dialog footer { border-top:1px solid var(--line);border-bottom:0;margin-top:auto;flex-wrap:wrap }
 .sq-dialog { background:white;color:var(--ink);margin:auto;border:0;padding:0;width:min(520px,95vw);max-height:92dvh;border-radius:12px }
 .sq-dialog[open] { display:flex;flex-direction:column }
-.sq-dialog::backdrop { background:#0d33396e }
+.sq-dialog::backdrop { background:#17153a6e }
 .sq-dialog section { min-height:0;overflow:auto;padding:16px }
 .sq-dialog footer { justify-content:flex-start }
 .sq-dialog fieldset,.sq-dialog section { display:grid;gap:12px }
 .sq-dialog fieldset { padding:0;min-width:0;border:none }
-.sq-source { background:#ebf6f2;padding:12px;border-radius:6px;overflow-wrap:anywhere }
+.sq-source { background:#eae9f5;padding:12px;border-radius:6px;overflow-wrap:anywhere }
 .sq-source strong { font-size:16px;font-weight:600 }
 .sq-source a { display:inline-block;color:var(--teal);text-decoration:underline;margin:4px 12px 0 0 }
 .sq-fields { display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:10px }

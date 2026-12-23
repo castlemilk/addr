@@ -77,7 +77,7 @@ Runtime ownership: `src/app/reviews/reviews.css`, `--review-*` variables, consum
 
 `src/app/daylight.css` owns the public colours as `--addr-*` variables. The home
 page, suburbs, briefs, community, saved places, property reports, every `/explore`
-view, the property map, the Studio and the workbench use them. Fieldwork keeps its own colours.
+view, the property map, the Studio, the workbench and Fieldwork use the same palette.
 
 The design behind it is in [docs/design/daylight](docs/design/daylight/README.md): a guide, every part with an
 example, and the main screens. It reads the shared colours from `daylight.css`.
@@ -87,6 +87,7 @@ example, and the main screens. It reads the shared colours from `daylight.css`.
 - Roof is for one large phrase, a mapped roof or a pin. Small red text uses `--addr-roof-text`.
 - Leaf and water mean trees and water. They never decorate a control.
 - Sky sits behind the suburb illustrations, and each picture fades into it.
+- `/everything` lists what addr does from `src/lib/features.ts`. Add a line there with any new page.
 - The suburb map runs from cream to indigo, always darker as the value rises. Grey means no data.
 - Topic and update labels keep one colour each, so people can tell them apart.
 - `data-daylight="night"` darkens one section. The same variables then hold the night values.
@@ -392,7 +393,11 @@ The 3D Studio's colours are under Daylight above. Its camera controls belong
 beside the viewport and its preview controls sit in a separate panel.
 
 Fieldwork pairs a dark image canvas with light queue and inspector panels.
-Its shared styles live in `src/components/annotations/annotations.css`.
+Its shared styles live in `src/components/annotations/annotations.css`. They write the Daylight
+values out, because Fieldwork also builds on its own (`apps/annotation-web`), without `daylight.css`.
+Ink fills the main action and sun marks what is selected, with ink text on it. The sign-in panel is
+sun. Label colours belong to each project, so the palette never changes them. The separate build
+carries its own Latin copies of the two faces, with their licence beside them.
 On a phone, drawers give the image the full width. Keep the current point,
 its coordinates and the action to apply a change together. Human decisions,
 model predictions, source history and agent assessments have distinct labels.
