@@ -18,6 +18,7 @@ import { aerialName, propertyRoof } from "@/lib/property-roof";
 import { createViewport, type RenderMode } from "./studio/viewport";
 import type { ModelSelection } from "./studio/exportModel";
 import { useSurface } from "./studio/useSurface";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import "./studio/studio.css";
 
 type Viewport = ReturnType<typeof createViewport>;
@@ -62,14 +63,13 @@ export default function Deep3DStudio({ site, initialVintage, onClose, neighbourh
     return () => request.abort();
   }, [site]);
 
-  return <dialog ref={dialog} className="studio" aria-labelledby="studio-title" onCancel={event => {
+  return <dialog ref={dialog} className={`studio ${daylightFonts}`} aria-labelledby="studio-title" onCancel={event => {
     event.preventDefault();
     onClose();
   }}>
     <header className="studio-header">
-      <Box aria-hidden="true" size={24} />
-      <div>
-        <span>Deep 3D Satellite Studio</span>
+            <div>
+        <span>3D Studio</span>
         <h2 id="studio-title" title={current?.title}>{current ? addressLabel(current.title) : "Opening the site…"}</h2>
       </div>
       {!!samples.length && <select aria-label="Studio property" value={sample} onChange={event => setSample(event.target.value)}>
@@ -188,7 +188,7 @@ function SiteView({ site: selected, initialVintage, onViewport, neighbourhood, m
   }
   const crownOutlines = !!frame.crowns.length && <>
     <label><input type="checkbox" checked={showCrowns} onChange={event => setShowCrowns(event.target.checked)} />Tree crown outlines</label>
-    {showCrowns && <p>Green outlines show crowns that overlap the lot. Some trees may be rooted outside it.</p>}
+    {showCrowns && <p>Green lines show crowns that overlap the lot. Some trees may be rooted outside it.</p>}
   </>;
   const sitePanel = !plan && !!kinds.length && <section className="studio-site-layers" aria-label="Site estimates">
     <h3>3D site layers</h3>
@@ -203,7 +203,7 @@ function SiteView({ site: selected, initialVintage, onViewport, neighbourhood, m
     })}
     {crownOutlines}
     {vegetation || depth ? <p>Turn off vegetation relief and surface depth to see these models.</p> : <>
-      <p>Estimates from the map. The GLB includes only the building.</p>
+      <p>Estimates from the map, not measured on site. The GLB includes only the building.</p>
       {layers.kinds.includes("tree") && !!models?.counts.tree && <>
         <label><input type="checkbox" checked={layers.treePhotos} disabled={!aerial || (mode !== "textured" && mode !== "hybrid")}
           onChange={event => setLayers({ ...layers, treePhotos: event.target.checked })}/>Project photo onto crowns</label>
@@ -218,7 +218,7 @@ function SiteView({ site: selected, initialVintage, onViewport, neighbourhood, m
   const summary = sections ? `${format(sections.measurements.plan)} m² footprint · ${massing ? "Outline only" : format(sections.measurements.peak) + " m high"}` : "Imagery and site details";
   const attribution = vintage === "source" ? frame.photo?.provider : vintage.startsWith("esri") ? "esri" : vintage.startsWith("apple") ? "apple" : "google";
   return <div className="studio-layout" data-expanded={expanded}>
-    <div className="studio-view" data-compare={plan} data-ground={ground ? "mapped" : depth ? "depth" : "level"} aria-busy={!failed && (loading || waitingForDepth || waitingForGround)}>
+    <div className="studio-view" data-daylight="night" data-compare={plan} data-ground={ground ? "mapped" : depth ? "depth" : "level"} aria-busy={!failed && (loading || waitingForDepth || waitingForGround)}>
       <canvas ref={attach} aria-label={plan ? "Roof outline on the overhead photograph. Drag to pan or scroll to zoom."
         : "3D property model. Drag to orbit, right-drag to pan or scroll to zoom."} />
       {failed ? <div className="studio-failure" role="alert">The 3D view needs WebGL. Check hardware acceleration or return to the property map.</div>
@@ -336,7 +336,7 @@ function SiteView({ site: selected, initialVintage, onViewport, neighbourhood, m
         </section>
 
         <section>
-          <h3>{plan ? "Photo check" : "View"}</h3>
+          <h3>{plan ? "Photo check" : "How it’s drawn"}</h3>
           {!plan && <div className="studio-modes" role="group" aria-label="Render mode">
             {MODES.map(({ id, name }) => <button key={id} aria-pressed={mode === id} onClick={() => {
               setPlan(false);
@@ -359,6 +359,11 @@ function SiteView({ site: selected, initialVintage, onViewport, neighbourhood, m
             </select>
           </label>
           {plan ? <p>Drag to pan and scroll to zoom. Hide lines to check the photograph. Other flights can show different roof positions and shadows.</p> : <>
+          <Slider title="Vertical scale" value={gain} min={.5} max={3} unit="×" set={setGain} />
+          </>}
+        </section>
+        {!plan && <section>
+          <h3>What’s on it</h3>
           {bld && <>
             <label><input type="checkbox" disabled={!showBuilding || !aerial || (mode !== "textured" && mode !== "hybrid")}
               checked={projectPhoto} onChange={event => setProjectPhoto(event.target.checked)} />Project photo onto roof</label>
@@ -377,11 +382,9 @@ function SiteView({ site: selected, initialVintage, onViewport, neighbourhood, m
               {" "}<a href={ELEVATION_SOURCE} target="_blank" rel="noreferrer">Vicmap</a> · 1970s–80s. Building base is estimated.</p>}
           </>}
           <label><input type="checkbox" checked={depth} onChange={event => setTerrainMode(event.target.checked ? "depth" : "flat")} />Estimate surface depth</label>
-          <Slider title="Vertical scale" value={gain} min={.5} max={3} unit="×" set={setGain} />
           {vegetation && <p>Vegetation relief is estimated from image colour. Green surfaces can include lawns.</p>}
           {depth && <p>Relative image depth is scaled to 8 m for display. Values beyond the centre tile use its edges.</p>}
-          </>}
-        </section>
+        </section>}
         {!selected.showCrowns && sitePanel}
         {!plan && bld && <details className="studio-lighting">
           <summary>Sun and shadows</summary>
@@ -464,7 +467,7 @@ function RoofPreview({ building, preview, set }: {
   }
   return <details className="studio-preview">
     <summary>Try a different roof</summary>
-    <p>Preview a fitted shape on this footprint. Changes last until you close Studio or switch properties.</p>
+    <p>Only you see this. The saved roof stays as it is, and changes last until you close Studio or switch properties.</p>
     <label className="studio-select">Shape
       <select value={roofType} onChange={event => edit({ roofType: event.target.value as Preview["roofType"] })}>
         {roofType === "mixed" && <option value="mixed">Mixed pitches</option>}
@@ -486,8 +489,8 @@ function Profile({ model }: { model: Deep3DModelOutput }) {
   return <figure className="studio-profile">
     <figcaption>Surface profile, west to east</figcaption>
     <svg viewBox="0 0 260 54" role="img" aria-label="Ground profile across the middle of the site, excluding the building model">
-      <polygon points={`0,52 ${points} 260,52`} fill="#28625f" />
-      <polyline points={points} fill="none" stroke="#8bede1" strokeWidth={1.6} />
+      <polygon points={`0,52 ${points} 260,52`} fill="var(--addr-building)" />
+      <polyline points={points} fill="none" stroke="var(--addr-action)" strokeWidth={1.6} />
     </svg>
     <p>{model.datum==null ? "Peak relative relief "+format(peak)+" m."
       : "Surface "+format(model.datum+Math.min(...slice))+"–"+format(model.datum+peak)+" m AHD."} The profile excludes the building mesh.</p>

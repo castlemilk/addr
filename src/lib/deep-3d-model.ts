@@ -243,7 +243,8 @@ export async function generateDeep3DHeightmap(
   };
 }
 
-export const RELIEF_COLOURS = [[16, 38, 82], [23, 96, 157], [31, 184, 161], [209, 221, 83], [251, 157, 60], [250, 78, 56]];
+/** Low to high. Each step is lighter than the last, so height reads without telling the hues apart. */
+export const RELIEF_COLOURS = [[28, 26, 69], [66, 58, 142], [143, 74, 140], [226, 105, 74], [255, 180, 50], [255, 240, 170]];
 
 /**
  * Converts Geographic Coordinates (Lat/Lon) to Slippy Map Tile Coordinates at a given zoom level.

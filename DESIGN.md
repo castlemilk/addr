@@ -200,6 +200,18 @@ Run `node scripts/test-sites-page.mjs` after changing it.
 
 Run `node scripts/test-map-page.mjs` after changing the panel.
 
+### 3D Studio
+
+- The panel starts with the footprint, then how the model is drawn, what is on it, and the two experiments:
+  sun and shadows, and a different roof. It follows the map's day or night palette.
+- The scene is navy in both, so photographs and lines read the same. Its floating controls are always night.
+- On the photograph the outline is thick yellow, roof edges are thin white and the other outline is dashed
+  pale blue. The key draws the same strokes. The lot boundary is yellow in 3D and contours are pale.
+- The relief scale gets lighter at every step, so height reads without telling its colours apart.
+- Camera limits, picking, geometry, shadows and the GLB file are as they were.
+
+Run `node scripts/test-studio-page.mjs` after changing the panel. It can't draw the WebGL scene.
+
 ### Working tools
 
 `.daylight-tool` in `src/app/daylight-tools.css` gives Tailwind's slate, blue, cyan and emerald names Daylight
@@ -314,7 +326,7 @@ labelled button when there is room for only a point. The selected pin is red.
 Keep the selected lot visible between the camera controls. Put estimates first,
 then switches for available outlines, with provenance in disclosures. A phone
 shows a summary below the map that expands to the full property panel.
-The 3D Studio uses the darker inspection palette. Its camera controls belong
+The 3D Studio's colours are under Daylight above. Its camera controls belong
 beside the viewport and its preview controls sit in a separate panel.
 
 Fieldwork pairs a dark image canvas with light queue and inspector panels.

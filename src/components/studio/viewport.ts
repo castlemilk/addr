@@ -60,7 +60,7 @@ function surfacePath(ring: [number, number][], frame: StudioFrame, relief: Deep3
 /** One renderer per open site. Camera interaction never depends on imagery or depth requests. */
 export function createViewport(canvas: HTMLCanvasElement, frame: StudioFrame, ridge: number) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x142334);
+  scene.background = new THREE.Color(0x131130);
   const camera = new THREE.PerspectiveCamera(40, 1, .03, 300);
   // A perspective top view moves the eaves away from their ground coordinates.
   // Use a separate orthographic camera for pixel-to-outline comparisons.
@@ -99,21 +99,21 @@ export function createViewport(canvas: HTMLCanvasElement, frame: StudioFrame, ri
   sun.shadow.bias = -.0003;
   scene.add(new THREE.HemisphereLight(0xf5faff, 0x959da4, 1.8), sun);
 
-  const base = new THREE.Mesh(new THREE.BoxGeometry(32.05, .35, 32.05), new THREE.MeshStandardMaterial({ color: 0x324357 }));
+  const base = new THREE.Mesh(new THREE.BoxGeometry(32.05, .35, 32.05), new THREE.MeshStandardMaterial({ color: 0x312c66 }));
   base.position.y = -.18;
   const geometry = new THREE.PlaneGeometry(32, 32, GRID_SIZE - 1, GRID_SIZE - 1);
   geometry.rotateX(-Math.PI / 2);
-  const surfaceMaterial = new THREE.MeshStandardMaterial({ color: 0x344659, roughness: 1, side: THREE.DoubleSide });
+  const surfaceMaterial = new THREE.MeshStandardMaterial({ color: 0x3d3a72, roughness: 1, side: THREE.DoubleSide });
   const plane = new THREE.Mesh(geometry, surfaceMaterial);
   plane.receiveShadow = true;
   const photoMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const photograph = new THREE.Mesh(new THREE.PlaneGeometry(32, 32).rotateX(-Math.PI / 2), photoMaterial);
   photograph.visible = false;
   const wire = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-    wireframe: true, color: 0x80d6d2, transparent: true, opacity: .36,
+    wireframe: true, color: 0x8fd0ff, transparent: true, opacity: .36,
   }));
   wire.position.y = .01;
-  const grid = new THREE.GridHelper(32, 32, 0x90bec9, 0x506779);
+  const grid = new THREE.GridHelper(32, 32, 0x8f8bc9, 0x54509a);
   grid.position.y = .008;
   const house = new THREE.Group(), outlines = new THREE.Group(), parcel = new THREE.Group(), crowns = new THREE.Group();
   const contours = new THREE.Group();
@@ -128,13 +128,13 @@ export function createViewport(canvas: HTMLCanvasElement, frame: StudioFrame, ri
   // Native WebGL lines are only one device pixel wide on most displays. Keep
   // the trace readable over both light tiles and dark vegetation at any zoom.
   const ink = { transparent: true, depthTest: false, depthWrite: false };
-  const underlay = new LineMaterial({ ...ink, color: 0x051220, linewidth: 4, opacity: .64 });
-  const eaveLine = new LineMaterial({ ...ink, color: 0xff84b8, linewidth: 2.4 });
-  const foldLine = new LineMaterial({ ...ink, color: 0x67ffeb, linewidth: 1.7 });
+  const underlay = new LineMaterial({ ...ink, color: 0x131130, linewidth: 4, opacity: .64 });
+  const eaveLine = new LineMaterial({ ...ink, color: 0xffd21f, linewidth: 3 });
+  const foldLine = new LineMaterial({ ...ink, color: 0xffffff, linewidth: 1.6 });
   const dash = frame.scale * frame.span / 46;
   const dashed = { ...ink, dashed: true, dashSize: dash, gapSize: dash * .72 };
-  const otherLine = new LineMaterial({ ...dashed, color: 0xffd36d, linewidth: 2.3 });
-  const otherBase = new LineMaterial({ ...dashed, color: 0x051220, linewidth: 4, opacity: .66 });
+  const otherLine = new LineMaterial({ ...dashed, color: 0x8fd0ff, linewidth: 2.6 });
+  const otherBase = new LineMaterial({ ...dashed, color: 0x131130, linewidth: 4, opacity: .66 });
   function traceEdges(segments: number[], material: LineMaterial) {
     const alternate = material === otherLine;
     for (const stroke of [alternate ? otherBase : underlay, material]) {
@@ -154,20 +154,20 @@ export function createViewport(canvas: HTMLCanvasElement, frame: StudioFrame, ri
   scene.add(base, plane, wire, grid, house, outlines, parcel, crowns, contours, photograph, trace, comparison);
   const walls = new THREE.MeshStandardMaterial({ color: 0xede7de, side: THREE.DoubleSide, flatShading: true });
   const roof = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, flatShading: true });
-  const line = new THREE.LineBasicMaterial({ color: 0x162a3a, transparent: true, opacity: .56 });
+  const line = new THREE.LineBasicMaterial({ color: 0x1c1a45, transparent: true, opacity: .56 });
   // Some mapped parcels extend past the edges of the centred aerial.
   renderer.localClippingEnabled = true;
   const clippingPlanes = [
     new THREE.Plane(new THREE.Vector3(1, 0, 0), 16), new THREE.Plane(new THREE.Vector3(-1, 0, 0), 16),
     new THREE.Plane(new THREE.Vector3(0, 0, 1), 16), new THREE.Plane(new THREE.Vector3(0, 0, -1), 16),
   ];
-  const boundary = new THREE.LineBasicMaterial({ color: 0x53fff0, clippingPlanes });
-  const contourLine = new THREE.LineBasicMaterial({color:0xffde87,clippingPlanes,transparent:true,opacity:.88});
+  const boundary = new THREE.LineBasicMaterial({ color: 0xffd21f, clippingPlanes });
+  const contourLine = new THREE.LineBasicMaterial({color:0xf3f1ff,clippingPlanes,transparent:true,opacity:.88});
   const canopyLine = new THREE.LineBasicMaterial({ color: 0xbaff86, clippingPlanes });
   const canopyFill = new THREE.MeshBasicMaterial({
     color: 0x35d25d, transparent: true, opacity: .32, depthWrite: false, side: THREE.DoubleSide, clippingPlanes,
   });
-  let roofColour = 0x465465;
+  let roofColour = 0x575196;
   let ground = 0, heightScale = frame.scale * DEFAULT_RELIEF * 1.5;
   let aerial: THREE.CanvasTexture | null = null, heatmap: THREE.CanvasTexture | null = null;
   let appearance: Appearance = { mode: "textured", building: true, parcel: true, crowns: false, edges: true, orbit: false,
@@ -306,31 +306,31 @@ export function createViewport(canvas: HTMLCanvasElement, frame: StudioFrame, ri
     pan.enabled = comparing;
     photograph.visible = comparing;
     photoMaterial.map = aerial;
-    photoMaterial.color.set(aerial ? 0xffffff : 0x314659);
+    photoMaterial.color.set(aerial ? 0xffffff : 0x34316f);
     photoMaterial.needsUpdate = true;
     trace.visible = comparing && next.trace;
     comparison.visible = trace.visible && next.compare;
     plane.visible = !comparing;
     const texture = mode === "heatmap" ? heatmap : mode === "textured" || mode === "hybrid" ? aerial : null;
     surfaceMaterial.map = texture;
-    surfaceMaterial.color.set(texture ? 0xffffff : mode === "clay" ? 0xb4c2c7 : 0x2d4154);
+    surfaceMaterial.color.set(texture ? 0xffffff : mode === "clay" ? 0xc9c6e4 : 0x2b2868);
     surfaceMaterial.needsUpdate = true;
     grid.visible = !comparing && !texture && !lastSurface && mode === "textured";
     wire.visible = !comparing && (mode === "hybrid" || mode === "wireframe");
     wire.material.opacity = mode === "hybrid" ? .22 : .45;
     roof.map = next.projectPhoto && (mode === "textured" || mode === "hybrid") ? aerial : null;
     roof.needsUpdate = true;
-    roof.color.set(roof.map ? 0xffffff : mode === "clay" ? 0xd1d9d9 : mode === "wireframe" ? 0x8cf3ed : roofColour);
+    roof.color.set(roof.map ? 0xffffff : mode === "clay" ? 0xe4e2f3 : mode === "wireframe" ? 0xffd21f : roofColour);
     walls.wireframe = roof.wireframe = mode === "wireframe";
     house.visible = !comparing && next.building;
     outlines.visible = !comparing && next.building && next.edges && mode !== "wireframe";
     parcel.visible = !comparing && next.parcel;
     contours.visible = !comparing && next.contours && lastSurface?.datum!=null;
-    contourLine.color.set(mode==="clay" || mode==="heatmap" ? 0x15464d : 0xffde87);
+    contourLine.color.set(mode==="clay" || mode==="heatmap" ? 0x34316f : 0xf3f1ff);
     crowns.visible = !comparing && next.crowns;
     showEstimates();
     canopyLine.color.set(mode === "clay" ? 0x006439 : 0xbaff86);
-    boundary.color.set(mode === "clay" ? 0x08648b : 0x53fff0);
+    boundary.color.set(mode === "clay" ? 0xb33a1e : 0xffd21f);
     controls.autoRotate = !comparing && next.orbit;
     invalidate();
   }
@@ -399,7 +399,7 @@ export function createViewport(canvas: HTMLCanvasElement, frame: StudioFrame, ri
     if (redrawLines) drawOutlines(surface.relief);
     if (bld && surface.sections) {
       const { sections } = surface;
-      roofColour = roofColorFor(bld.roofMaterial, bld.roofType === "gabled" ? 0x9c5239 : 0x465465);
+      roofColour = roofColorFor(bld.roofMaterial, bld.roofType === "gabled" ? 0x9c5239 : 0x575196);
       for (const ring of [bld.ringMeters, ...bld.holesMeters ?? []]) traceRing(ring, eaveLine);
       function add(positions: number[], material: THREE.MeshStandardMaterial) {
         if (!positions.length) return;
