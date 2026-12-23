@@ -3,16 +3,10 @@
   background: var(--addr-page);
   color: var(--addr-ink);
 }
-.mb-content,
-.mb-nav {
-  max-width: 1280px;
+.mb-content {
+  max-width: 1360px;
   margin: 0 auto;
-  padding: 0 clamp(16px, 3vw, 48px);
-}
-.mb-nav {
-  padding-top: 14px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--addr-line);
+  padding: 0 clamp(16px, 4vw, 48px);
 }
 .mb-heading {
   display: flex;
@@ -28,9 +22,9 @@
   margin: 0 0 5px;
 }
 .mb-heading h1 {
-  font-size: clamp(2.4rem, 6vw, 4.4rem);
-  line-height: 1.06;
-  font-weight: 650;
+  margin: 0;
+  font: 600 clamp(38px, 5vw, 64px)/1.06 var(--font-funnel-display), system-ui, sans-serif;
+  letter-spacing: -0.03em;
 }
 .mb-heading > span,
 .mb-count,

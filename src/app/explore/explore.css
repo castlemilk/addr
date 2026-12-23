@@ -25,16 +25,16 @@
 .explorer :is(dd,b,table,.ex-kicker) { font-variant-numeric: tabular-nums; }
 .explorer a { color: var(--accent); }
 .explorer svg { flex-shrink: 0; }
-.ex-bounds { width: min(1200px, 90vw); margin-inline: auto; }
-.ex-header { background: var(--addr-page); border-bottom: 1px solid var(--line); }
-.ex-header .ex-bounds { display: flex; align-items: center; min-height: 68px; gap: clamp(22px, 4vw, 68px); }
-.ex-identity { display: flex; gap: 21px; align-items: center; }
-.ex-identity a:first-child { display: inline-flex; align-items: center; gap: 8px; font: 700 31px/1.2 var(--display); color: var(--ink); letter-spacing: -.03em; }
-.ex-identity a:last-child { font-size: 15px; font-weight: 510; padding-left: 21px; border-left: 1px solid var(--line); color: var(--muted); }
+.ex-bounds { width: min(1360px, 92vw); margin-inline: auto; }
+/* The site menu comes first. This bar under it changes the property and the view. */
+.ex-header { background: var(--addr-tint); }
+.ex-header .ex-bounds { display: flex; align-items: center; min-height: 60px; gap: clamp(18px, 3vw, 44px); }
+.ex-section { font-size:15px; font-weight:600; }
 .ex-search { flex: 1; max-width: 452px; min-width: 0; }
 .ex-header nav,.ex-actions,.ex-links,.ex-downloads,.ex-pager { display: flex; align-items: center; gap: 10px; }
 .ex-actions { flex-wrap:wrap; }
 .ex-header nav { margin-left: auto; gap: 24px; }
+.ex-header nav :is(a,button) { white-space:nowrap; }
 .ex-header nav button,.ex-text,.ex-btn,.ex-downloads button { display:inline-flex; align-items:center; justify-content:center; gap:7px; color: var(--accent); font-size:14px; font-weight: 560; min-height:40px; }
 .ex-header nav button:hover,.ex-text:hover, .ex-downloads button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .explorer .ex-btn { padding: 0 17px; background: var(--addr-page); border:1.5px solid var(--addr-edge); border-radius: 30px; white-space: nowrap; }
@@ -208,9 +208,6 @@
 .ex-pager { justify-content:space-between; margin-top:20px; }
 @media(max-width:1050px) {
   .ex-header .ex-bounds { gap:22px; }
-  .ex-identity,.ex-header nav { gap:15px; }
-  .ex-identity a:last-child { padding-left:15px; }
-  .ex-bounds { width:93vw; }
   .ex-plan { min-height:445px; }
   .ex-meta { align-items:flex-start; }
   .ex-meta p { padding-top:8px; }
@@ -244,10 +241,6 @@
 @media(max-width:610px) {
   .ex-bounds { width:calc(100% - 36px); }
   .ex-header .ex-bounds { gap:8px; }
-  .ex-identity { gap:10px; }
-  .ex-identity a:first-child { font-size:27px; gap:5px; }
-  .ex-identity a:first-child svg { width:25px; }
-  .ex-identity a:last-child { font-size:13px;padding-left:10px; }
   .ex-header nav { gap:14px; }
   .ex-header nav button { font-size:13px; }
   .ex-header nav .ex-btn { padding:0 9px; min-height:36px; font-size:13px; }
@@ -297,7 +290,6 @@
   .ex-result span:nth-child(2) { font-size:12px; }
 }
 @media(max-width:375px) {
-  .ex-identity a:last-child { display:none; }
   .ex-numbers dt { font-size:11px; }
   .ex-numbers dd { font-size:16px; }
   .ex-insights h2 span { display:block; margin-top:4px; }
@@ -348,25 +340,25 @@
   .ex-layer-pages>button:last-child { margin-left:0; }
 }
 
-/* District map and inspection pane share the Explorer search bar. */
+/* The district map fills the screen under the site menu, which holds the address search. */
 .explorer.ex-sites { padding-bottom:0; }
-.ex-sites .ex-header .ex-bounds { min-height:68px; width:calc(100% - 3.6vw); }
-.ex-sites .ex-district { height:calc(100dvh - 69px); }
+.ex-sites .ex-district { height:calc(100dvh - 76px); }
+.ex-sites .ex-search { order:0; min-width:0; }
+.ex-sites .ex-compare-sites { flex:none; font-size:14px; font-weight:600; min-height:44px; }
+@media(max-width:1500px) {
+  .ex-sites .ex-compare-sites { padding-inline:13px; }
+  .ex-compare-sites span { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+}
 @media(max-width:920px) {
   .ex-sites .ex-district { height:auto; }
-  .ex-sites .ex-header .ex-bounds { width:calc(100% - 30px); }
-  .ex-header .ex-identity a:last-child { display:none; }
 }
 @media(max-width:610px) {
   .ex-header nav .ex-text { font-size:13px; }
-  .ex-sites .ex-header .ex-bounds { padding-block:8px 11px; }
 }
 @media(max-width:400px) {
   .ex-header nav { gap:9px; }
   .ex-header nav .ex-text, .ex-header nav .ex-btn, .ex-header nav button { font-size:12px; }
   .ex-header nav .ex-btn { padding-inline:7px; }
-  .ex-identity a:first-child svg { width:20px; }
-  .ex-identity a:first-child { gap:2px; font-size:23px; }
 }
 
 .ex-evidence { display:grid; grid-template-columns:minmax(240px, .9fr) minmax(0,1fr); gap:36px; margin:22px 0; padding:24px clamp(20px,2.8vw,38px); border:1px solid var(--line); border-radius:16px; background:var(--addr-page); }
@@ -397,7 +389,6 @@
 .ex-suburb+.ex-title { padding-top:12px }
 
 /* Keep address navigation and layer selection in the same order as the report. */
-:is(.ex-history,.ex-property) .ex-header .ex-bounds { min-height:68px }
 .ex-property .ex-title { margin:22px 0 19px;padding-top:0;flex-wrap:wrap;gap:14px }
 .ex-property h1 { font-size:clamp(31px,3.2vw,42px);letter-spacing:-.028em;line-height:1.12 }
 .ex-property .ex-title p { display:flex;align-items:center;flex-wrap:wrap;gap:6px 11px;font-size:15px;margin-top:7px }

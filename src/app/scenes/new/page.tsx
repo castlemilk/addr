@@ -13,7 +13,7 @@ import {
 } from "@/lib/scene-region";
 import "../../reviews/reviews.css";
 import "../scenes.css";
-// After the page CSS so shell.css (via WorkbenchNav) wins the equal-specificity .review-header row.
+// After the page CSS so shell.css (via WorkbenchHeader) wins the equal-specificity .review-header row.
 import { WorkbenchHeader } from "@/components/shell/WorkbenchHeader";
 
 export default function NewScenePage() {

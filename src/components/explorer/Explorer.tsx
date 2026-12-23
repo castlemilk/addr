@@ -7,7 +7,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ChartNoAxesCombined, Map as MapIcon } from "lucide-react";
 import { daylightFonts } from "@/lib/daylight-fonts";
-import { AddrMark } from "../shell/AddrMark";
+import SiteHeader from "../shell/SiteHeader";
 import AddressSearch from "../property/AddressSearch";
 import { changeQuery, comparisonFor, comparisonLink, metricLayer, resetFilters } from "@/lib/explorer/display";
 import { LAYERS, METRICS, type AreaRow, type Layer, type Metric, type PropertyData } from "@/lib/explorer/types";
@@ -129,13 +129,7 @@ export default function Explorer() {
   const currentSite=area ? picked?.uuid : (locality==="MOOROOLBARK" || official) ? profile.get("addressUuid")??undefined : undefined;
   const targetLayer = area ? metricLayer(metric) : layer;
   const map = area && !picked && id===null ? "/map" : "/map?"+target+(targetLayer==="street" ? "&street=1" : "");
-  return <div className={daylightFonts+(sites ? " explorer ex-sites" : history ? " explorer ex-history" :
-    area || design || scenarios ? " explorer" : " explorer ex-property")}>
-    <header className="ex-header">
-      <div className="ex-bounds">
-        <div className="ex-identity"><Link href="/" aria-label="addr home"><AddrMark size={28}/>addr</Link>
-          <Link href="/explore">{sites ? "Site explorer" : design ? "Site design" : "Explorer"}</Link></div>
-        <div className="ex-search"><AddressSearch onSelect={(lat,lon,addressId,identity) => {
+  const search=<AddressSearch onSelect={(lat,lon,addressId,identity) => {
           if (!addressId) return router.push("/map?"+new URLSearchParams({lat:String(lat),lon:String(lon)}));
           if (sites) {
             changeQuery({site:identity?.uuid??String(addressId),focus:"site",panel:null,address:String(addressId),addressUuid:identity?.uuid??null});
@@ -144,15 +138,22 @@ export default function Explorer() {
           changeQuery({ ...resetFilters,origin:null,...(returnTheme && clearFilters),service:null,photoSpot:null,photoComparison:null,photoView:null,planting:null,treeView:null,historicalHeights:null,address:String(addressId),addressUuid:identity?.uuid ?? null, addressName:identity?.name ?? null,
             view:design ? "design" : scenarios ? "scenarios" : history ? "history" : null,suburb:null,metric:null,layer:scenarios || design || history ? null : targetLayer,item:null,cover:null });
           window.scrollTo(0,0);
-        }}/></div>
+        }}/>;
+  return <div className={daylightFonts+(sites ? " explorer ex-sites" : history ? " explorer ex-history" :
+    area || design || scenarios ? " explorer" : " explorer ex-property")}>
+    <SiteHeader active={sites ? "Find sites" : "Property"} tools={sites && <>
+      <div className="ex-search">{search}</div>
+      <Link className="ex-btn ex-compare-sites" href="/explore?view=area&suburb=MOOROOLBARK-VICMAP" aria-label="Compare sites">
+        <ChartNoAxesCombined size={16} aria-hidden/><span>Compare sites</span></Link>
+    </>}/>
+    {!sites && <div className="ex-header">
+      <div className="ex-bounds">
+        <Link className="ex-section" href="/explore">{design ? "Site design" : "Explorer"}</Link>
+        <div className="ex-search">{search}</div>
         <nav aria-label="Explore">
-          {sites ? <>
-            <Link className="ex-text" href="/explore">Properties</Link>
-            <Link className="ex-btn" href="/explore?view=area&suburb=MOOROOLBARK-VICMAP">Compare sites</Link>
-          </> : <>
           {returnTheme ? <Link className="ex-text" href={"/explore?view=sites&theme="+returnTheme+"&panel=results&"+selectionFilters(params)}>
             {returnTheme==="drainage" ? "Drainage results" : returnTheme==="photos" ? "Photo results" : returnTheme==="utilities" ? "Service results" : "Sewer results"}</Link> :
-            <Link className="ex-text ex-site-link" href={sitesLink(currentSite)}>Site explorer</Link>}
+            <Link className="ex-text ex-site-link" href={sitesLink(currentSite)}>Show in Find sites</Link>}
           {area ? <button type="button" disabled={!picked} onClick={()=>{
             if (picked) router.push(comparisonLink(picked,metric));
           }}>Open site</button> : <button type="button" onClick={() => changeQuery({
@@ -163,10 +164,9 @@ export default function Explorer() {
             <ChartNoAxesCombined size={16} aria-hidden/>Compare sites
           </button>}
           <Link href={map} className="ex-btn ex-map-link" aria-label="Map"><MapIcon size={17} aria-hidden/><span>Map</span></Link>
-          </>}
         </nav>
       </div>
-    </header>
+    </div>}
     <main className={sites ? "ex-district" : "ex-bounds"}>
       {sites ? <SitesView/> : design ? <DesignView key={profile.toString()} addressKey={profile.get("addressUuid") || profile.get("address")!}/>
         : area ? <AreaView key={metric+"-"+params.get("suburb")} metric={metric} onSelection={setPicked}

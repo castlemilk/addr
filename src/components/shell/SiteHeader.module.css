@@ -13,7 +13,7 @@
 .tools { display:flex;align-items:center;gap:8px;min-width:0 }
 @media (min-width:921px) {
   .nav { flex-shrink:0 }
-  .tools { flex:0 1 340px }
+  .tools:has([role=search]) { flex:0 1 340px }
 }
 @media (max-width:1240px) {
   .nav a { padding-inline:11px }
@@ -27,5 +27,10 @@
   .nav { order:3;flex:1 0 100%;margin-inline:-10px;scroll-padding-inline:24px;mask-image:linear-gradient(90deg,#000 calc(100% - 28px),#0003) }
   .saved,.tools { margin-left:auto }
   .tools+.saved { margin-left:0 }
+}
+/* An address search needs the width of a phone. */
+@media (max-width:620px) {
+  .tools:has([role=search]) { order:4;flex:1 0 100% }
+  .tools:has([role=search])+.saved { margin-left:auto }
 }
 @media print { .head { display:none } }

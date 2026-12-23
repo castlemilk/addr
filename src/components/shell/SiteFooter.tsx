@@ -15,7 +15,7 @@ const groups:[string,[string,string][]][]=[
     ["How a roof is measured","/measured"],["Photo history","/?open=history#search"],["Property map","/map"],["Saved places","/reports"]]],
   ["Suburbs",[["Suburb profiles","/suburbs"],["Mooroolbark from above","/suburbs/vic/mooroolbark/above"],["Mooroolbark register","/mooroolbark"],["Local brief","/brief"],
     ["Weekly digest","/brief/weekly"],["Community","/community"]]],
-  ["Plan",[["Site explorer","/explore?view=sites"],["Compare properties","/explore?view=area"],
+  ["Plan",[["Find sites","/explore?view=sites"],["Compare properties","/explore?view=area"],
     ["Property explorer","/explore"],["Fieldwork",FIELDWORK_URL]]],
   ["Look around",[["Everything addr does","/everything"],["Data layers","/#layers"],["3D Studio","/#studio"],["Heat, wind and flooding","/#scenarios"]]],
 ];

@@ -72,7 +72,7 @@ import HouseReviewLink from "@/components/scenes/HouseReviewLink";
 import type { PropertyMapping } from "@/lib/property-register";
 import type { AddressEnrichment } from "@/lib/address-enrichment";
 import type { SelectedRoof } from "@/lib/property-roof";
-import { WorkbenchNav } from "@/components/shell/WorkbenchNav";
+import SiteHeader from "@/components/shell/SiteHeader";
 
 interface SidebarProps {
   drawing?: boolean;
@@ -462,36 +462,33 @@ export default function Sidebar({
 
   return (
     <aside aria-label="Map sidebar" className="address-sidebar" inert={drawing}>
-      <header className="address-header">
-          <div className="map-shell-nav min-w-0 flex-1">
-            <WorkbenchNav current="map" />
-          </div>
-          <div className="flex flex-none items-center gap-1.5">
-            <a href={FIELDWORK_URL+recordQuery(verifiedAddress ? address?.uuid : undefined)} className="address-fieldwork" aria-label="Fieldwork" title="Open Fieldwork">
-              <ScanLine size={16} aria-hidden="true" /><span>Fieldwork</span>
-            </a>
-            {onToggleTheme && (
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                className={iconButton}
-                aria-label={isDark ? "Switch to light map" : "Switch to dark map"}
-                title={isDark ? "Switch to light map" : "Switch to dark map"}
-              >
-                {isDark ? <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
-              </button>
-            )}
+      <div className="address-header">
+        <SiteHeader active="Map" tools={<>
+          <a href={FIELDWORK_URL+recordQuery(verifiedAddress ? address?.uuid : undefined)} className={iconButton} aria-label="Fieldwork" title="Open Fieldwork">
+            <ScanLine className="w-4 h-4" aria-hidden="true" />
+          </a>
+          {onToggleTheme && (
             <button
               type="button"
-              onClick={() => setIsIngestModalOpen(true)}
+              onClick={onToggleTheme}
               className={iconButton}
-              aria-label="Manage offline index"
-              title="Manage offline index"
+              aria-label={isDark ? "Switch to light map" : "Switch to dark map"}
+              title={isDark ? "Switch to light map" : "Switch to dark map"}
             >
-              <Database className="w-4 h-4" aria-hidden="true" />
+              {isDark ? <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
             </button>
-          </div>
-      </header>
+          )}
+          <button
+            type="button"
+            onClick={() => setIsIngestModalOpen(true)}
+            className={iconButton}
+            aria-label="Manage offline index"
+            title="Manage offline index"
+          >
+            <Database className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </>} />
+      </div>
       <div className="address-search">
         <AddressSearch key={quickSearch?.version} initialQuery={quickSearch?.query}
           onSelect={onSelectCoordinates} location={selectedLocation} />

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { daylightFonts } from "@/lib/daylight-fonts";
 import PageNote from "@/components/shell/PageNote";
-import { WorkbenchNav } from "@/components/shell/WorkbenchNav";
+import SiteHeader from "@/components/shell/SiteHeader";
 import { districtMap } from "@/lib/mooroolbark";
 import { CoverageMap } from "./CoverageMap";
 import "../suburb.css";
@@ -16,10 +16,9 @@ export default async function MapView({searchParams}: {searchParams:Promise<{pfi
   const selected = pfi && /^[1-9]\d{0,10}$/.test(pfi) ? Number(pfi) : undefined;
   const data = districtMap();
   return (
-    <main className={`mb-work daylight-tool ${daylightFonts}`}>
-      <header className="mb-nav">
-        <WorkbenchNav />
-      </header>
+    <div className={`mb-work daylight-tool ${daylightFonts}`}>
+      <SiteHeader active="Suburbs"/>
+      <main>
       <div className="mb-content">
         <header className="mb-heading">
           <div>
@@ -37,6 +36,7 @@ export default async function MapView({searchParams}: {searchParams:Promise<{pfi
             <p>This copy of addr doesn’t have the Mooroolbark property register, so there are no lots or roofs to show here.</p></PageNote>
         )}
       </div>
-    </main>
+      </main>
+    </div>
   );
 }

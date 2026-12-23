@@ -1,14 +1,7 @@
-/* Every .workbench-* rule: the workspace nav, shared by the map panel and the workbench (DESIGN.md, "App shell"). */
-.workbench-bar { --review-text: var(--addr-ink); --review-muted: var(--addr-soft); --review-accent: var(--addr-ink); --review-raised: var(--addr-tint); --review-surface: var(--addr-page); --review-line: var(--addr-line); display: flex; min-width: 0; min-height: 60px; align-items: center; gap: 2px; }
-.workbench-switch { display: none; }
+/* Every .workbench-* rule (DESIGN.md, "App shell"). Public pages use SiteHeader. */
 .workbench-wordmark { display: inline-flex; align-items: center; gap: 8px; margin-right: 18px; font: 700 27px/1 var(--font-funnel-display), system-ui, sans-serif; letter-spacing: -.03em; color: var(--review-text); white-space: nowrap; text-decoration: none; }
 .workbench-wordmark svg { flex: none; }
 .workbench-wordmark:focus-visible { outline: 2px solid var(--addr-focus); outline-offset: 2px; }
-.workbench-nav { display: flex; align-items: center; gap: 3px; min-height: 52px; min-width: 0; font-family: var(--font-funnel-sans), system-ui, sans-serif; }
-.workbench-link { position: relative; display: inline-flex; align-items: center; min-height: 38px; padding: 0 13px; border-radius: 30px; font-size: 14px; font-weight: 600; color: var(--review-muted); white-space: nowrap; text-decoration: none; }
-.workbench-link:hover { color: var(--review-text); background: var(--addr-tint); }
-.workbench-link[aria-current="page"] { background: var(--addr-action); color: var(--addr-on-action); }
-.workbench-link:focus-visible { outline: 2px solid var(--addr-focus); outline-offset: 2px; }
 .workbench-header { min-height: 52px; padding: 0 24px; gap: 16px; }
 .workbench-header .review-header-actions { gap: 12px; }
 
@@ -52,49 +45,6 @@
   .workbench-menu a { display: grid; justify-content: stretch; min-height: 38px; padding: 5px 12px; }
 }
 @media (max-width: 650px) {
-  .workbench-nav { overflow-x: auto; scrollbar-width: none; }
-  .workbench-nav::-webkit-scrollbar { display: none; }
   .workbench-header { padding: 0 12px; gap: 10px; flex-wrap: wrap; }
   .workbench-header .review-header-actions { width: 100%; padding-bottom: 10px; }
-}
-@media (prefers-reduced-motion: no-preference) { .workbench-link { transition: color .15s; } }
-
-@media (max-width: 820px) {
-  .workbench-bar .workbench-switch {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-    background: var(--map-tint, var(--review-raised));
-    border-radius: 7px;
-    font-size: 14px;
-    font-weight: 550;
-    color: var(--map-accent, var(--review-accent));
-    padding: 8px 10px;
-  }
-  .workbench-switch span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .workbench-switch svg { flex: none; }
-  .workbench-switch + .workbench-nav {
-    position: absolute;
-    left: 10px;
-    right: 10px;
-    top: calc(100% - 2px);
-    max-width: 300px;
-    display: grid;
-    overflow-y: auto;
-    max-height: calc(100dvh - 60px);
-    background: var(--map-paper, var(--review-surface));
-    border: 1px solid var(--map-line, var(--review-line));
-    box-shadow: 0 5px 24px #03172422;
-    padding: 6px;
-    border-radius: 10px;
-  }
-  .workbench-switch + .workbench-nav .workbench-link { min-height: 42px; font-size: 14px; border-radius: 6px; }
-  .workbench-switch + .workbench-nav .workbench-link:is(:hover, [aria-current]) { background: var(--map-tint, var(--review-raised)); color: var(--map-accent, var(--review-accent)); box-shadow: none; }
-  .workbench-switch[aria-expanded="false"] + .workbench-nav { display: none; }
-  .workbench-switch[aria-expanded="true"] svg { transform: rotate(180deg); }
-}
-@media (max-width: 350px) {
-  .workbench-bar .workbench-wordmark { margin-right: 1px; gap: 5px; }
-  .workbench-bar .workbench-switch { gap: 2px; padding-inline: 6px; font-size: 12px; }
 }
