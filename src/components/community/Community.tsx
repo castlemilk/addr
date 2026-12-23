@@ -44,7 +44,8 @@ function Tools({browse,pending}:{browse:()=>void;pending:boolean}) {
 }
 
 function Frame({tools,children,briefPlace}:{tools?:ReactNode;children:ReactNode;briefPlace?:string}) {
-  return <Shell active="Community" tools={tools} briefPlace={briefPlace}>
+  return <Shell active="Community" briefPlace={briefPlace}>
+    {tools && <div className="su-width co-bar">{tools}</div>}
     <main className="su-width co">{children}</main>
   </Shell>;
 }

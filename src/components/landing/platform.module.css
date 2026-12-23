@@ -7,21 +7,18 @@
   --line: var(--addr-line);
 }
 .platform {
-  --nav-height: 78px;
   --margin: clamp(24px, 6.2vw, 116px);
   color: var(--ink);
   background: var(--addr-page);
   font-family: var(--font-funnel-sans), system-ui, sans-serif;
   line-height: 1.55;
 }
-.platform :is(h1, h2, h3), .brand { font-family: var(--font-funnel-display), system-ui, sans-serif; }
+.platform :is(h1, h2, h3) { font-family: var(--font-funnel-display), system-ui, sans-serif; }
 .platform :is(a, button, select):focus-visible { outline: 3px solid var(--addr-focus); outline-offset: 4px; }
 .platform :where(a) { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
 .platform a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .bounds { width: min(1376px, 100% - 2 * var(--margin)); margin-inline: auto; }
-.platform main > section[id] { scroll-margin-top: calc(var(--nav-height) + 12px); }
-.brand { font-size: 32px; font-weight: 700; letter-spacing: -.064em; line-height: 1; }
-.platform .brand:hover { text-decoration: none; }
+.platform main > section[id] { scroll-margin-top: 24px; }
 
 .platform main form {
   --paper: var(--addr-page);
@@ -72,7 +69,7 @@
 .example { color: var(--accent); font-size: 14px; font-weight: 520; margin-top: 17px; }
 .example span { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--addr-edge); }
 .model { width: 96%; margin-left: auto; position: relative; isolation: isolate; }
-.waiting { display:grid;place-items:center;width:95%;margin-inline:auto;aspect-ratio:1.2;background:#1e1b48;color:white;border-radius:18px }
+.waiting { display:grid;place-items:center;width:95%;margin-inline:auto;aspect-ratio:1.2;background:var(--addr-tint);border-radius:18px }
 .model::before {
   content: ""; position: absolute; inset: 48% 7% 2% 15%; z-index: -1;
   background: #1c1a4526; filter: blur(22px); transform: rotate(-11deg) skew(15deg);
@@ -130,7 +127,7 @@
 .platform .community h2 { font-size: clamp(30px, 2.55vw, 42px); }
 .community p { color: var(--body); font-size: 17px; line-height: 1.45; margin-block: 8px 20px; text-wrap: balance; }
 .community :is(p, form) { max-width: min(48%, 540px); }
-.community form { scroll-margin-block: calc(var(--nav-height) + 12px) min(360px, 49dvh); }
+.community form { scroll-margin-block: 24px min(360px, 49dvh); }
 @media (max-width: 860px) {
   .community :is(p, form) { max-width: 58%; }
   .street { width: 54%; }
@@ -203,9 +200,7 @@
   .inspection { gap: 5%; grid-template-columns: 53% 1fr; }
 }
 @media (max-width: 860px) {
-  .platform { --margin: max(22px, 5vw); --nav-height: 66px; }
-  .brand { font-size: 28px; }
-  .brand svg { width: 28px; }
+  .platform { --margin: max(22px, 5vw); }
   .model { width: min(92%, 510px); margin: 0 auto; }
   .layerPicker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-block: 22px 28px; border: 0; }
   .layerPicker button { border: 1px solid var(--line); border-radius: 6px; padding: 12px 4px; }
@@ -220,8 +215,6 @@
   .paths p { margin-block: 8px 12px; }
 }
 @media (max-width: 660px) {
-  .brand { font-size: 24px; gap: 5px; }
-  .brand svg { width: 23px; }
   .layers, .workflows { padding-block: 46px; }
   .layerPicker button { gap: 5px; font-size: 13px; }
   .layerPicker button svg { width: 16px; }

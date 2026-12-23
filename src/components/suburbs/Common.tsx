@@ -3,13 +3,12 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronLeft, ChevronRight, House, MapPinned, MessagesSquare, Newspaper, Scan, Search, Tag, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { briefUrl } from "@/lib/brief/model";
 import { daylightFonts } from "@/lib/daylight-fonts";
-import { useHomeCount } from "@/lib/homes/client";
 import WeeklyAlert from "../brief/WeeklyAlert";
-import { AddrMark } from "../shell/AddrMark";
 import SiteFooter from "../shell/SiteFooter";
+import SiteHeader,{ type Page } from "../shell/SiteHeader";
 import { useEvidence } from "@/lib/sites/client";
 import { amend, searchUrl, type Patch } from "@/lib/suburbs/links";
 import { date, number } from "@/lib/suburbs/format";
@@ -33,27 +32,9 @@ export function useQuery() {
 export function Shell({children,active="Suburbs",tools,briefPlace}:{
   children:ReactNode;active?:string;tools?:ReactNode;briefPlace?:string;
 }) {
-  const brief=briefPlace ? briefUrl(briefPlace) : "/brief";
-  const report=active==="Property",homes=useHomeCount();
-  const links=[
-    ["Suburbs","/suburbs",MapPinned],["Site explorer","/explore?view=sites",Scan],
-    ["Property",report && briefPlace ? "#overview" : "/?open=report#search",House],
-    ...(homes || active==="Homes" ? [["Homes","/homes",Tag] as const] : []),
-    ["Local brief",brief,Newspaper],["Community","/community",MessagesSquare],
-  ] as const;
-  return <><div className={(active==="Community"?"su su-community ":report?"su su-property ":"su ")+daylightFonts}>
-    <header className="su-head"><div className="su-width">
-      <Link className="su-brand" href="/" aria-label="addr home"><AddrMark size={28}/>addr</Link>
-      <nav aria-label="Property tools">
-        {links.map(([text,url,Icon])=>
-          <Link key={text} data-tool={text} aria-current={active===text ? "page" : undefined} href={url} prefetch={false}>
-            {active!=="Community" && <Icon size={16} aria-hidden/>}{text}
-          </Link>)}
-      </nav>
-      {report && tools}
-      <Link className="su-saved" prefetch={false} href="/reports" aria-current={active==="Saved"?"page":undefined} aria-label="Saved places and searches"><Bookmark size={16}/><span>Saved</span></Link>
-      {!report && tools}
-    </div></header>
+  const here=(active==="Weekly digest" ? "Local brief" : active) as Page;
+  return <><div className={(active==="Community"?"su su-community ":active==="Property"?"su su-property ":"su ")+daylightFonts}>
+    <SiteHeader active={here} tools={tools} brief={briefPlace ? briefUrl(briefPlace) : undefined}/>
     {active!=="Weekly digest" && <WeeklyAlert/>}
     {children}
   </div><SiteFooter/></>;

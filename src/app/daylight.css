@@ -39,3 +39,14 @@
   --addr-leaf: #8ee0b5;
   --addr-water: #8fd0ff;
 }
+/* A darkened part of a light page takes light text with it. */
+:where([data-daylight="night"]) { color:var(--addr-ink) }
+
+/* The loading mark, on every kind of page. */
+.su-loading { display:flex;align-items:center;gap:14px;padding:16px 18px;color:var(--addr-soft);font-weight:600 }
+.addr-sunrise { flex:none;overflow:hidden }
+.addr-sunrise circle { fill:var(--addr-sun);stroke:var(--addr-ink);stroke-width:2;animation:addr-rise 1.5s ease-in-out infinite alternate }
+.addr-sunrise path:nth-child(2) { fill:var(--addr-page) }
+.addr-sunrise path:last-child { stroke:currentColor;stroke-width:2.6;stroke-linecap:round }
+@keyframes addr-rise { from { transform:translateY(18px) } to { transform:translateY(-4px) } }
+@media (prefers-reduced-motion:reduce) { .addr-sunrise circle { animation:none } }

@@ -94,9 +94,15 @@ example, and the main screens. It reads the shared colours from `daylight.css`.
 
 ### Public header and footer
 
-`Shell` in `src/components/suburbs/Common.tsx` draws the header for suburbs, briefs,
-community, reports and saved places. A dark pill marks the current page. Where the
-links sit closer together, a dark line does. `AddrMark` is the logo on every public page.
+`src/components/shell/SiteHeader.tsx` is the one menu, on the home page and on every `Shell`
+page: Map, Property, Suburbs, Find sites, Community and Local brief, then Saved. Homes joins once
+there is one for sale. A dark pill marks the current page. On a phone the links take their own line
+and slide sideways, so no page drops out of the menu. A page's own tools go under it, as Community's do.
+`AddrMark` is the logo on every public page and in the browser tab.
+
+`PageNote` fills a page that has nothing to show: a wrong address, a fault, or a register this copy
+doesn't have. It says what happened and gives somewhere to go. `Loading` is a sun coming up over a line,
+and it keeps still with reduced motion.
 
 `src/components/shell/SiteFooter.tsx` closes the home page and each `Shell` page.
 A canvas under its links shows a Mooroolbark street that follows the sun of 15 January.
