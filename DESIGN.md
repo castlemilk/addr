@@ -137,6 +137,15 @@ words where it doesn't. Every answer links to the part of the report that shows 
 measured roof under the sun's real position (`src/lib/sun.ts`). Its background is the light of that hour, so its text
 sets its own colours. It says that trees and neighbours are left out.
 
+### Two flood maps
+
+`FloodMaps` sits on a home's street page. It says what the planning map does and doesn't mean, and sets a private
+water study beside it where one is [installed](docs/design/site-explorer.md#optional-local-study).
+
+- The maps keep their own drawing, colour and pattern, and share one frame. They are never merged into one shape.
+- "Not marked" always comes with a line that this isn't proof. The four-way count needs both maps to cover every block.
+- No figure, shape or picture from the study belongs in this repo. The tests use invented blocks.
+
 ### Homes for sale
 
 The list follows the sun. Its order, its bars and its words all use the hour at the top of the page. The

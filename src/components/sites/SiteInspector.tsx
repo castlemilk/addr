@@ -121,6 +121,7 @@ export default function SiteInspector({assessment,filterBlock,roof,layers,tab,se
       <div className={styles.inlineLinks}>
         {hydroAvailable && !hydro && tab==="flood" && <Link href={designLink(chosen)+"&tool=hydro"}>Vicmap Hydro<ArrowUpRight size={14}/></Link>}
         {drainageAvailable && !drainage && tab==="flood" && <Link href={designLink(chosen)+"&tool=water"}>Drainage map<ArrowUpRight size={14}/></Link>}
+        {tab==="flood" && <Link prefetch={false} href={"/reports/"+chosen.uuid+"/street#flood"}>Beside its street<ArrowUpRight size={14}/></Link>}
         {tab==="flood" && <Link href={designLink(chosen)+"&tool=storms"}>Recorded rain<ArrowUpRight size={14}/></Link>}
         <Link href={designLink(chosen)+(tab==="roof" && roof.record ? "&tool=rain&"+new URLSearchParams({rainRecord:roof.record}) : "")}>Site design<ArrowUpRight size={14}/></Link>
         {tab!=="heat" && <Link href={scenarioLink(chosen,scenario)}>{scenario==="heat" ? "Sun & shade" : "Water scenario"}<ArrowUpRight size={14}/></Link>}

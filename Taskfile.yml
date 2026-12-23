@@ -173,6 +173,7 @@ tasks:
       - node scripts/test-community.mjs
       - node scripts/test-reports-service.mjs
       - node scripts/test-homes.mjs
+      - node scripts/test-flood-maps.mjs
       - task: test:updates
       - node scripts/test-address-lookup.mjs
       - node scripts/test-elevation.mjs

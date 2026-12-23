@@ -32,6 +32,8 @@ export async function page(file,name="default") {
       swap(/suburbs\/Saved\.tsx$/,["read,()=>null)","read,()=>(globalThis as any).pageSaved??null)"]);
       swap(/brief\/useWeek\.ts$/,['()=>"")','()=>(globalThis as any).pageToday??"")'],["export function useWeek(",
         "export const useWeek=(_on:boolean,_day:string):any=>(globalThis as any).pageWeek??{places:[],weeks:[],pending:false,failed:0,reload(){}};\nfunction liveWeek("]);
+      // Whether the page is open on the computer that runs addr.
+      swap(/sites\/FloodMaps\.tsx$/,["()=>false)","()=>!!(globalThis as any).pageHere)"]);
       b.onLoad({filter:/.*/,namespace:"shim"},({path:id})=>({contents:shims[id],loader:"js",resolveDir:process.cwd()}));
     }}]});
   const out={exports:{}};
