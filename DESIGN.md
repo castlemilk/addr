@@ -156,6 +156,16 @@ turns on: when it closes, or when it was published, updated or first seen.
 - "New" and "Updated" labels compare against the last review saved in this browser. Nothing is sent.
 - Housing figures sit beside the stories. Each pair of bars shares one scale, and a missing series says so.
 
+### Saved
+
+One page holds saved homes, places and searches. Everything on it stays in this
+browser, and the page says so first.
+
+- Up to four homes sit side by side. Each measure has its own scale, starting at zero. An unknown measure is a dash with no bar.
+- A home with a measured roof is drawn from its own model. One without shows a plain house icon.
+- Solar marks have no bar, because most are unchecked.
+- Suburbs show their own print. A street uses its suburb's.
+
 ### Property report
 
 The home's own roof leads, drawn from its mesh against the same sky as a suburb's
