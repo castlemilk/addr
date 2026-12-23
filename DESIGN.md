@@ -240,7 +240,7 @@ turns on: when it closes, or when it was published, updated or first seen.
 ### Saved
 
 One page holds saved homes, places and searches. Everything on it stays in this
-browser, and the page says so first.
+browser, and the page says so first. Three tabs hold the lists, and the address keeps the open one.
 
 - Up to four homes sit side by side. Each measure has its own scale, starting at zero. An unknown measure is a dash with no bar.
 - A home with a measured roof is drawn from its own model. One without shows a plain house icon.
@@ -318,9 +318,10 @@ Scene review, review queues, processing, training, imagery dates and the Moorool
 
 ### Property report
 
-The home's own roof leads, drawn from its mesh against the same sky as a suburb's
-print. Below it comes the map with the two photo dates, then one line per part of
-the report. Each line links to the part with the figures behind it.
+The home's own roof leads, drawn from its mesh on a sky that runs edge to edge. Below it come three
+large figures, then one line per part of the report, then the map with the two photo dates. Each line
+links to the part with the figures behind it, and names its source. A solid mark is a record. A broken
+one is addr's own estimate. White and pale sections take turns.
 
 - `RoofDrawing` draws the roof from the side or from above. The masthead roof turns by drag or by its two buttons.
 - A roof with a measured height has faces, sun and pitch. One without is drawn as a plain shape that says so, and reports none of them.

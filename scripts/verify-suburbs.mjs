@@ -136,11 +136,11 @@ async function verifyFailures() {
   outage="benchmark";
   await goto("/reports/"+local);
   await visible("The suburb release changed.");
-  assert.ok(await page.$eval(".su-report .su-title .su-primary",button=>button.disabled),"A stale report was downloadable");
+  assert.ok(await page.$eval(".su-report .su-download",button=>button.disabled),"A stale report was downloadable");
   outage="";
   await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),choose(".su-report .su-fail button","Reload")]);
   await ready(".su-benchmarks");
-  await ready(".su-report .su-title .su-primary:not(:disabled)");
+  await ready(".su-report .su-download:not(:disabled)");
   outage="shortlist";
   await goto("/reports");
   await visible("The suburb release changed.");

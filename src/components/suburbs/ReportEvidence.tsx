@@ -68,7 +68,7 @@ export function Benchmarks({property:p,profile,nearby}:{property:Property;profil
     ["Slope","grade",p.metrics?.grade,"%"],["Canopy","canopy",p.metrics?.canopy,"%"],["Frontage","frontage",p.metrics?.frontage," m"],
   ] as const;
   const headings=["This address","Within 500 m",profile.suburb.name];
-  return <Section title="Property comparisons" id="benchmarks" action={p.address &&
+  return <Section title="Property comparisons" id="benchmarks" tone="tint" action={p.address &&
     <Link className="su-text su-screen" href={"/reports/"+p.address.uuid+"/street"} prefetch={false}>Beside its street <ArrowRight size={16} aria-hidden/></Link>}>
     <p>Compare this address with the median for nearby sites and for {profile.suburb.name}.
       <span className="su-screen"> Each measure has its own scale, starting at zero.</span></p>
@@ -192,7 +192,7 @@ export function RainEvidence({model,design,storms}:{model:ReturnType<typeof useR
   const faces=data?.profile==="estimated" && facets.length>0;
   const chosen=facets[face]??facets[0];
   const most=Math.max(...facets.map(f=>f.planM2),1);
-  return <Section id="rain" title="Rain on the roof" action={storms && <Link className="su-text su-screen" prefetch={false} href={storms}>Replay a recorded storm</Link>}>
+  return <Section id="rain" tone="tint" title="Rain on the roof" action={storms && <Link className="su-text su-screen" prefetch={false} href={storms}>Replay a recorded storm</Link>}>
     {area==null ? <p className="su-note">{pending ? "Measuring the roof…" : "No roof model at this address, so there’s no rain figure for it."}</p> :
       <div className={shared.pair+" "+ui.plan} data-single={!faces}>
         <div><h3 className={ui.answer}>{litres(area)} from {mm} mm of rain</h3>
@@ -236,7 +236,7 @@ export function GreenEvidence({property:p}:{property:Property}) {
 
 export function SiteEvidence({property:p,profile,design}:{property:Property;profile?:Profile;design?:Design}) {
   const s=profile?.suburb;
-  return <Section id="services" title="Planning, hazards and services">
+  return <Section id="services" tone="tint" title="Planning, hazards and services">
     <div className={shared.pair}>
       <div>
         <h3>Mapped controls on the lot</h3>

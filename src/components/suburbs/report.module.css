@@ -8,18 +8,19 @@
   .lookup { display:none }
   .find { display:grid;place-items:center;margin-left:auto;width:40px;min-height:40px;border-radius:50%;color:var(--accent);background:var(--mint) }
 }
-:global(.su) :global(.su-report).report { max-width:1280px;padding-top:18px }
+:global(.su) :global(.su-report).report { max-width:1360px;padding-top:18px }
 .report :is(h1,h2,h3) { letter-spacing:-.025em }
 .report :global(.su-section) { padding-block:clamp(38px,4.4vw,64px) }
 .report :global(.su-section-title) { align-items:baseline;margin-bottom:26px }
 .report :global(.su-section-title) h2 { font-size:clamp(28px,3vw,42px) }
 .report :global(.su-section)>:global(.su-note):last-child { margin-top:0 }
 
-/* The roof on the masthead is this address's own mesh, against the same sky as a suburb's print. */
+/* The roof on the masthead is this address's own mesh. Its sky runs edge to edge, like a suburb's print. */
 .report .masthead {
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;gap:clamp(20px,3vw,48px);
-  margin-bottom:0;padding:clamp(22px,3.2vw,46px);border-radius:28px;background:var(--addr-sky);
+  width:100vw;margin:0 calc(50% - 50vw);padding:clamp(24px,3.4vw,52px) max(16px,4vw,calc((100vw - 1360px)/2));background:var(--addr-sky);
 }
+:global(.su.su) main.report:has(>.masthead) { padding-top:0 }
 .report .masthead[data-roof=false] { grid-template-columns:minmax(0,1fr) }
 .intro { min-width:0 }
 .intro :global(.su-crumb) { gap:4px 18px;margin-bottom:clamp(20px,4vw,56px);font-size:14px }
@@ -28,7 +29,18 @@
 .intro h1+p { display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;margin-top:14px;color:var(--addr-ink);font-size:16px;font-weight:600 }
 .intro h1+p span::before { content:"";display:inline-block;width:4px;height:4px;margin:0 8px 3px 2px;border-radius:50%;background:currentColor }
 .report .lead { max-width:34ch;margin-block:14px 24px;color:var(--addr-ink);font-size:clamp(18px,1.6vw,22px);line-height:1.4 }
-.intro :global(.su-button) { min-height:44px }
+.intro :global(.su-button) { min-height:46px;border-color:var(--addr-ink);background:transparent }
+.intro :global(.su-button):hover:not(:disabled) { background:#ffffff90 }
+.intro :global(.su-button.su-primary) { background:var(--addr-action);color:var(--addr-on-action) }
+.intro :global(.su-button.su-primary):hover:not(:disabled) { background:var(--addr-action-hover) }
+.intro :global(.su-button)[aria-pressed=true] { background:#fff;color:var(--addr-ink) }
+.intro .more { gap:2px 22px;margin-top:10px }
+.opening { padding-block:clamp(26px,3.4vw,50px) clamp(40px,5vw,76px) }
+.report .opening>div { margin-bottom:0 }
+@media(min-width:761px) { .report .opening>div { grid-template-columns:repeat(3,minmax(0,1fr)) } }
+.short { padding-bottom:clamp(44px,5vw,76px) }
+.short h2 { font-size:clamp(28px,3vw,42px) }
+.short>p { max-width:52ch }
 .turning { min-width:0 }
 .turning>div { cursor:grab;touch-action:pan-y;user-select:none }
 .turning>div:active { cursor:grabbing }
@@ -98,14 +110,18 @@
 .photos .compare svg:last-child { margin-left:auto }
 .checking { display:flex;align-items:center;justify-content:center;gap:10px;flex-direction:column;background:var(--studio);color:#cfcdef;border-radius:22px;min-height:270px }
 .checking svg { color:var(--ice) }
-.unavailable { display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:24px;border-radius:22px;box-shadow:inset 0 0 0 1.5px var(--addr-line) }
+.unavailable { display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:24px;border-radius:22px;background:var(--addr-tint) }
 .unavailable h2 { display:flex;align-items:center;gap:10px;font-size:23px }
 
-.answers { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 clamp(20px,3vw,40px);margin-top:clamp(28px,4vw,48px) }
-.answers a { display:grid;grid-template-columns:24px minmax(0,1fr);gap:2px 14px;height:100%;padding:16px 0 18px;border-top:1.5px solid var(--addr-line) }
-.answers svg { grid-row:span 2;margin-top:2px }
+.answers { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 clamp(20px,3vw,40px);margin-top:clamp(24px,3vw,40px) }
+.answers a { display:grid;grid-template-columns:24px minmax(0,1fr);gap:2px 14px;height:100%;padding:16px 0 18px;border-top:2px solid var(--addr-ink) }
+.answers svg { grid-row:span 3;margin-top:2px }
 .answers strong { font:600 19px/1.3 var(--font-funnel-display),system-ui,sans-serif }
 .answers span { font-size:15px;line-height:1.4 }
+.answers small { display:flex;align-items:center;gap:9px;margin-top:3px;color:var(--addr-soft);font-size:14px }
+/* A solid line is a record. A broken one is addr's own estimate. */
+.answers small::before { content:"";flex:none;width:26px;border-top:2.6px solid var(--addr-ink) }
+.answers small[data-estimate=true]::before { border-top-style:dashed }
 .answers a:hover strong { text-decoration:underline;text-underline-offset:4px }
 .answers li[data-missing=true] span { color:var(--addr-soft) }
 
@@ -170,7 +186,7 @@
   .report .acquisitions { gap:8px }
 }
 @media(max-width:760px) {
-  .report .masthead { grid-template-columns:minmax(0,1fr);gap:22px;padding:18px;border-radius:22px }
+  .report .masthead { grid-template-columns:minmax(0,1fr);gap:22px;padding:18px 16px }
   .intro :global(.su-crumb) { margin-bottom:22px }
   .intro :global(.su-actions) { gap:8px }
   .roof { max-height:340px }
@@ -215,7 +231,8 @@
   .report .comparisons :is(td,th) { padding:6px }
   .report :is(h1,h2,h3,h4) { break-after:avoid }
   :global(.su) :global(.su-report).report { padding:0 }
-  .report .masthead { display:block;padding:0;background:none }
+  .report .masthead { display:block;width:auto;margin:0;padding:0;background:none }
+  .intro .more { display:none }
   .report h1 { font-size:32px }
   .report h3.answer { font-size:19px;margin-bottom:8px }
   .report .nav,.report .compare { display:none }
