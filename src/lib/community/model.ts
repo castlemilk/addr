@@ -74,7 +74,13 @@ export type Thread = Message & {
   active:number;
   response?:Message;
   answer?:Message;
+  /** The hour of the day this is about, from 0 to 23. */
+  hour?:number;
 };
+/** One hour that people have written about, and the newest thing said. */
+export type HourNote={hour:number;notes:number;id:number;title:string;author:Member};
+// An address is left out on purpose: when a home is busy or empty is its residents' business.
+export const takesHour=(level:Level)=>level==="street" || level==="suburb";
 export type Page = {
   me:Member|null;
   localWriter?:boolean;
@@ -88,6 +94,7 @@ export type Listing = Page & {
   mode:"listing";
   results:Thread[];
   more:boolean;
+  hours?:HourNote[];
   starters?:{prompts:Prompt[];stale:boolean};
 };
 export type Conversation = Page & {
@@ -111,7 +118,7 @@ export type Command =
   | { action:"login"; name:string; password:string }
   | { action:"logout" }
   | { action:"avatar"; avatar:AvatarStyle }
-  | { action:"post"; place:string; title:string; body:string; topic:Topic; nonce:string; sources?:SourceRef[];persona?:Voice;replies?:Turn[] }
+  | { action:"post"; place:string; title:string; body:string; topic:Topic; nonce:string; sources?:SourceRef[];persona?:Voice;replies?:Turn[];hour?:number }
   | { action:"reply"; thread:number; parent:number; body:string; nonce:string;persona?:Voice }
   | { action:"edit"; id:number; body:string; title?:string; revision:number }
   | { action:"remove"; id:number; revision:number }

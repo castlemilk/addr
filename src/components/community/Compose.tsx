@@ -5,16 +5,17 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowUpRight, Eye, MessageCirclePlus, Paperclip, Sparkles, WandSparkles } from "lucide-react";
 import { PickSource, SourceList } from "./Sources";
-import { bodyLimit, current, placeLabel, placeUrl, reasons, threadUrl, titleLimit, topics, voices,
+import { bodyLimit, current, takesHour, placeLabel, placeUrl, reasons, threadUrl, titleLimit, topics, voices,
   type Citation, type Message, type Thread, type Topic, type Turn, type Voice } from "@/lib/community/model";
 import { specialist, suggestTurn } from "@/lib/community/dialogue";
 import { count } from "@/lib/suburbs/format";
+import { clock } from "@/lib/sun";
 import { ErrorLine, Modal, nonce, PostingGuide, useAction, useSession, useWriter } from "./client";
 import Avatar, { Handle } from "./Avatar";
 import { Content, DraftAnswers } from "./Transcript";
 import { TurnEditor, VoiceSelect } from "./Voices";
 
-export type PostDraft=Pick<Thread,"title"|"topic"|"body"|"sources"> & {persona?:Voice;replies?:Turn[]};
+export type PostDraft=Pick<Thread,"title"|"topic"|"body"|"sources"|"hour"> & {persona?:Voice;replies?:Turn[]};
 export function Compose({close,original,initial}:{close:()=>void;original?:Message|Thread;initial?:PostDraft}) {
   const {page:{location:{trail},me},announce}=useSession();
   const router=useRouter();
@@ -27,6 +28,8 @@ export function Compose({close,original,initial}:{close:()=>void;original?:Messa
   const [topic,pick]=useState<Topic>(root?.topic??initial?.topic??"Discussion");
   const [body,setBody]=useState(original?.body??initial?.body??"");
   const [persona,as]=useState<Voice|undefined>(initial?.persona);
+  const [hour,about]=useState<number|undefined>(initial?.hour);
+  const timed=takesHour(trail.find(p=>p.key===place)!.level);
   const [turns,setTurns]=useState<Turn[]>(initial?.replies??[]);
   const qa=turns.length>0;
   const [preview,showPreview]=useState(false);
@@ -87,7 +90,7 @@ export function Compose({close,original,initial}:{close:()=>void;original?:Messa
         run({action:"edit",...editing,body,title:post?title:undefined},
           ()=>{close();announce("Changes saved");});
       } else {
-        run({action:"post",place,title,topic,body,nonce:draft,sources:refs,persona,replies:qa ? turns : undefined},id=>{
+        run({action:"post",place,title,topic,body,nonce:draft,sources:refs,persona,replies:qa ? turns : undefined,hour:timed ? hour : undefined},id=>{
           close();
           if (id) router.push(threadUrl(id));
         });
@@ -119,6 +122,10 @@ export function Compose({close,original,initial}:{close:()=>void;original?:Messa
           <label>Topic<select value={topic} disabled={busy} onChange={e=>pick(e.target.value as Topic)}>
             {topics.map(name=><option key={name}>{name}</option>)}
           </select></label>
+          {timed && <label>About an hour of the day<select value={hour??""} disabled={busy} onChange={e=>about(e.target.value==="" ? undefined : Number(e.target.value))}>
+            <option value="">No particular hour</option>
+            {Array.from({length:24},(_,h)=><option key={h} value={h}>{clock(h)}</option>)}
+          </select></label>}
         </div>}
         {post && <label>Title<textarea name="title" data-first required rows={initial?.title?2:1} value={title} disabled={busy}
           onKeyDown={e=>{if (e.key==="Enter" && !e.nativeEvent.isComposing) e.preventDefault();}}

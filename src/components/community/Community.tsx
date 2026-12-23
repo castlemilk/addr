@@ -167,7 +167,7 @@ function Data({query}:{query:string}) {
 export default function Community() {
   const params=useSearchParams();
   const query=subset(params,params.get("view")==="updates" ? ["view",...updateKeys] : params.get("view")==="topics" ? ["view","place"] :
-    ["thread","place","view","q","sort","topic","offset","only"]);
+    ["thread","place","view","q","sort","topic","offset","only","hour"]);
   const target=subset(params,["thread","place","view","following"]).toString();
   if (!query.has("thread") && (query.get("view")??"area")==="area") query.set("starters","1");
   return <Data key={target} query={query.toString()}/>;

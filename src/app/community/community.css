@@ -383,3 +383,14 @@ html:has(.co-modal[open]) { overflow:hidden }
   .co-reply .co-form-end { flex-wrap:wrap }
   .co-preview svg[data-avatar] { width:82px;height:82px }
 }
+
+/* A place through the day. An hour with a note shows its author, and an empty one shows its light. */
+.co-hours { padding:20px 0 26px;border-bottom:1px solid var(--addr-line);margin-bottom:18px }
+.co-hours h2 { font-size:24px;margin-bottom:4px }
+.co-hour-stop { display:grid;place-items:end center }
+.co-hour-stop>* { max-width:100%;height:auto }
+.co-note { display:grid;gap:3px }
+.co-note strong { font:600 20px/1.25 var(--font-funnel-display),system-ui,sans-serif }
+.co-note span { color:var(--addr-soft) }
+.co-hours-do { display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:12px }
+.co-hour { padding:3px 10px;border-radius:99px;background:var(--addr-sky);color:#1c1a45;font-size:13px;font-weight:600 }

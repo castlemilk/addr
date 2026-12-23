@@ -8,6 +8,7 @@ import { SearchBox, useQuery } from "../suburbs/Common";
 import { ErrorLine, useAction, useSession } from "./client";
 import { Summary } from "./Messages";
 import { FeedTabs, YourTabs } from "./Places";
+import Hours from "./Hours";
 import Starters from "./Starters";
 import Avatar from "./Avatar";
 
@@ -52,7 +53,7 @@ export default function Feed({page}:{page:Listing}) {
     if (Number.isFinite(top)) window.scrollTo({top,behavior:"instant"});
   },[]);
   const scope=(patch:Record<string,string|null>)=>change({offset:null,...patch});
-  const clear=()=>scope({q:null,topic:null,only:null,sort:null});
+  const clear=()=>scope({q:null,topic:null,only:null,sort:null,hour:null});
   const choices=view==="area" && place.level!=="property" && (page.children.total>0 || direct);
   const preview=page.starters && (!page.results.length || page.starters.prompts.length) ? page.starters : undefined;
   const toolbar=!!(page.results.length || !preview || direct || q || topic || offset || filters);
@@ -70,6 +71,7 @@ export default function Feed({page}:{page:Listing}) {
     {view!=="area" && page.me && <YourTabs view={view}/>}
     {(view==="area" || view==="following") && <FeedTabs following={view==="following"}/>}
     <ErrorLine text={error}/>
+    {view==="area" && page.hours && <Hours key={place.key} notes={page.hours}/>}
     {view==="following" && page.following.length>0 && <div className="co-interest">
       {page.following.map(p=><Link prefetch={false} href={placeUrl(p.key)} key={p.key}><Bell size={14}/>{p.label}</Link>)}
     </div>}
@@ -96,7 +98,7 @@ export default function Feed({page}:{page:Listing}) {
       </div>}
       {page.results.map(post=><Summary key={post.response?.id??post.id} post={post}/>)}
       {preview && <Starters starters={preview}/>}
-      {!page.results.length && !preview?.prompts.length && <Empty view={view} filtered={!!(q||topic||offset)} clear={clear}/>}
+      {!page.results.length && !preview?.prompts.length && <Empty view={view} filtered={!!(q||topic||offset||params.has("hour"))} clear={clear}/>}
       {(page.more || offset>0) && <div className="co-pager">
         <button className="su-text" disabled={!offset} onClick={()=>go(Math.max(0,offset-pageSize))}><ChevronLeft size={16}/>Previous</button>
         <span>Page {Math.floor(offset/pageSize)+1}</span>

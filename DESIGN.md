@@ -166,6 +166,12 @@ a picture, and it moves by drag, flick, arrow keys or play. Leave out any "drag 
   with a height estimate.
 - Heights are always called estimates.
 
+### A place through the day
+
+A street or suburb's feed opens on a track of 24 hours. An hour with a note shows its author, and an empty one shows
+its light. The writer picks the hour when they post. An address never takes an hour, because when a home is busy or
+empty is its residents' business. Hours live in their own table, so an earlier copy of the app still opens the database.
+
 ### Suburbs map and list
 
 Australia's print leads, or the chosen state's. A row of state prints follows, then

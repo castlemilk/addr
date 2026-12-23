@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { EvidenceError } from "../explorer/evidence-error";
 import { avatar, throttle, type Viewer } from "./accounts";
-import { bodyLimit, current, isVoice, maxTurns, placeLabel, reasons, titleLimit, topics, turnLimit, type Command, type Turn } from "./model";
+import { bodyLimit, current, isVoice, maxTurns, takesHour, placeLabel, reasons, titleLimit, topics, turnLimit, type Command, type Turn } from "./model";
 import { attach, sameDraft, sourceRefs } from "./citations";
 import { resolvePlace } from "./places";
 import { transaction } from "./storage";
@@ -58,6 +58,8 @@ function create(db:DatabaseSync,user:Viewer,cmd:Extract<Command,{action:"post"|"
   if (cmd.action==="reply" && "replies" in cmd) throw new EvidenceError(400,"Post one reply at a time.");
   const lines=cmd.action==="post" ? dialogue(cmd.replies) : [];
   const persona=cmd.persona??null;
+  const hour=cmd.action==="post" ? cmd.hour : undefined;
+  if (hour!==undefined && !(Number.isInteger(hour) && hour>=0 && hour<=23)) throw new EvidenceError(400,"Choose an hour of the day.");
   const refs=cmd.action==="post" ? sourceRefs(cmd.sources) : [];
   const title=cmd.action==="post" ? text(cmd.title,true) : null;
   const body=text(cmd.body,false,cmd.action==="post");
@@ -65,7 +67,8 @@ function create(db:DatabaseSync,user:Viewer,cmd:Extract<Command,{action:"post"|"
   if (previous) {
     const same=cmd.action==="post" ? previous.place===current(resolvePlace(cmd.place).trail).key &&
       previous.title===title && previous.topic===cmd.topic && sameDraft(db,Number(previous.id),refs) &&
-        sameDialogue(db,Number(previous.id),cmd.nonce,lines) :
+        sameDialogue(db,Number(previous.id),cmd.nonce,lines) &&
+        (db.prepare("SELECT hour FROM hours WHERE thread=?").get(previous.id)?.hour??undefined)===hour :
       previous.thread===cmd.thread && previous.parent===cmd.parent;
     if (!same || previous.deleted || previous.hidden || previous.body!==body || previous.persona!==persona) {
       throw new EvidenceError(409,"That draft has already been posted.");
@@ -81,6 +84,10 @@ function create(db:DatabaseSync,user:Viewer,cmd:Extract<Command,{action:"post"|"
     const root=Number(db.prepare("INSERT INTO posts(member,nonce,place,trail,topic,title,body,created,persona) VALUES(?,?,?,?,?,?,?,?,?)")
       .run(user.id,cmd.nonce,current(trail).key,JSON.stringify(trail),cmd.topic,title,body,now,persona).lastInsertRowid);
     attach(db,root,trail,refs);
+    if (hour!=null) {
+      if (!takesHour(current(trail).level)) throw new EvidenceError(400,"Pick a street or suburb to write about an hour of the day.");
+      db.prepare("INSERT INTO hours(thread,hour) VALUES(?,?)").run(root,hour);
+    }
     const index=db.prepare("INSERT INTO areas(place,thread) VALUES(?,?)");
     for (const place of trail) index.run(place.key,root);
     const ids=[root];
@@ -154,6 +161,7 @@ export function change(db:DatabaseSync, user:Viewer|null, cmd:MemberAction) {
           .run(Date.now(),cmd.id);
         db.prepare("DELETE FROM votes WHERE post=?").run(cmd.id);
         db.prepare("DELETE FROM citations WHERE thread=?").run(cmd.id);
+        db.prepare("DELETE FROM hours WHERE thread=?").run(cmd.id);
       } else {
         const root=post.thread==null;
         db.prepare("UPDATE posts SET edited=?,title=?,body=? WHERE id=?").run(Math.max(Date.now(),cmd.revision+1),
