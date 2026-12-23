@@ -393,10 +393,10 @@ async function propertyJourney({page,base,wait,click,textClick,top,shot,query}) 
   await wait(".su-report .su-primary:enabled");
   await click(nav+' [href="#services"]');
   await wait(nav+' [href="#services"][aria-current=location]');
-  const shares=await page.$$eval("#services .su-facts dd",values=>
+  const shares=await page.$$eval("#services .su-bars dd",values=>
     values.filter(v=>v.textContent.endsWith("%")).map(v=>{
       const text=document.createRange();
-      text.selectNodeContents(v);
+      text.selectNodeContents(v.lastChild);
       return [v.textContent,text.getClientRects().length];
     }));
   assert(shares.some(([value])=>value.includes(".")),"Check fractional planning percentages on the narrowest layout");
