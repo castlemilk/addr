@@ -10,8 +10,8 @@ Open **Development screen** on a result for frontage, equivalent depth, area out
 
 ## Check one address
 
-1. [50 Kipling Avenue](http://localhost:3008/explore?view=sites&site=vicmap-addr-50998375&focus=site&clips=1) has an 873.3 m² lot. The planning control covers 215.9 m². In the optional local study, the 1% annual exceedance probability extent covers 207.3 m². They share 202.6 m², so the combined area is 220.6 m². Both miss the supported building footprint. The roof outline may extend beyond that footprint.
-2. [13 Morelle Court](http://localhost:3008/explore?view=sites&site=vicmap-addr-51235671&focus=site&clips=1) has 854.7 m² of study overlap, including 162.7 m² on supported building geometry. [7 Hyde Park Walk](http://localhost:3008/explore?view=sites&site=vicmap-addr-50999134&focus=site&clips=1) has a planning control only. Compare the source, study and acceptance dates before drawing conclusions.
+1. [50 Kipling Avenue](http://localhost:3008/explore?view=sites&site=vicmap-addr-50998375&focus=site&clips=1) has an 873.3 m² lot. The planning control covers 215.9 m² and misses the supported building footprint. The roof outline may extend beyond that footprint. With the [optional local study](#optional-local-study) installed, the panel adds the study area, the area both layers share and their combined area.
+2. [7 Hyde Park Walk](http://localhost:3008/explore?view=sites&site=vicmap-addr-50999134&focus=site&clips=1) has 302.7 m² under a planning control. With the local study, compare the source, study and acceptance dates before drawing conclusions.
 3. At [89 Brice Avenue](http://localhost:3008/explore?view=sites&site=vicmap-addr-172866768&focus=site&clips=1), turn on **Unconfirmed**. Keep this outline separate from supported building measurements. At [29 Cambridge Road](http://localhost:3008/explore?view=sites&site=vicmap-addr-201930573&focus=site), use the overlapping outlines list to inspect another site at the same location.
 
 The flood comparison requires both sources. In the standard release only the planning map is available. An absent study, missing building or incomplete coverage is unknown. A measured zero means that the checked shapes did not overlap in this snapshot. None of these results establishes flood safety, level, depth, compliance or insurance eligibility. The **Water scenario** explores a hypothetical connected surface on interpolated bare ground. Its relative height has no assigned probability.
@@ -120,7 +120,7 @@ Open [SBO across Mooroolbark](http://127.0.0.1:3008/explore?view=sites&panel=res
 
 ## Apply several conditions
 
-Use **Filters** to combine building evidence, terrain, planning or study overlap, canopy and street frontage. The [planning example](http://localhost:3008/explore?view=sites&flood=planning&minGrade=10&canopyBelow=10&strip=estimated) finds 16 sites with a positive planning clip, at least 10% slope, under 10% canopy and a nature strip estimate. With the private study installed, [either flood source](http://localhost:3008/explore?view=sites&flood=either&minGrade=10&canopyBelow=10&strip=estimated) finds 26 sites. A missing canopy estimate never qualifies as low canopy.
+Use **Filters** to combine building evidence, terrain, planning or study overlap, canopy and street frontage. The [planning example](http://localhost:3008/explore?view=sites&flood=planning&minGrade=10&canopyBelow=10&strip=estimated) finds 16 sites with a positive planning clip, at least 10% slope, under 10% canopy and a nature strip estimate. With the private study installed, [either flood source](http://localhost:3008/explore?view=sites&flood=either&minGrade=10&canopyBelow=10&strip=estimated) applies the same limits to both layers. A missing canopy estimate never qualifies as low canopy.
 
 Use the box or polygon tool to narrow the search. A polygon may have 3–64 distinct vertices and cannot cross itself. A site must share positive lot area with the drawing. An address pin, touching edge or nature strip alone cannot qualify it. Choose **Results** to open a matching address. The link preserves the filters, drawing and selected site.
 
@@ -210,7 +210,7 @@ task property:analysis -- --study-dir "$STUDY_DIR"
 ADDR_LOCAL_FLOOD_STUDY=1 task serve:properties SERVER_PORT=18091
 ```
 
-This produces `analysis-local.sqlite`. The flag selects it explicitly. The service refuses a non-loopback bind with this flag. Keep the Next.js proxy on loopback too. The service has no authentication. Redistribution rights for this study are unconfirmed. Keep the snapshot, its derivatives and study-enabled downloads local.
+This produces `analysis-local.sqlite`. The flag selects it explicitly. The service refuses a non-loopback bind with this flag. Keep the Next.js proxy on loopback too. The service has no authentication. Redistribution rights for this study are unconfirmed. Keep the snapshot, its derivatives and study-enabled downloads local. Areas and counts measured from it are derivatives too, so leave them out of these docs.
 
 Set `ADDR_PROPERTY_PORT=18091` when building or starting the development app with that separate property service. With a matching browser app running, `task verify:sites WEB_PORT=3008` checks site measurements and dissolved totals against GEOS, compares proposal overlaps and water balances on 80 varied sites, then exercises Chrome. `task verify:properties WEB_PORT=3008` also checks Protobuf, Connect, JSON, read-only MCP and the scenarios. Run against each installed release in turn.
 
