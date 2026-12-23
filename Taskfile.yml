@@ -171,6 +171,7 @@ tasks:
       - node scripts/test-explorer.mjs
       - node scripts/test-suburbs.mjs
       - node scripts/test-community.mjs
+      - node scripts/test-reports-service.mjs
       - task: test:updates
       - node scripts/test-address-lookup.mjs
       - node scripts/test-elevation.mjs
@@ -813,6 +814,11 @@ tasks:
     desc: Run the offline writing model for one existing community profile
     cmds:
       - node scripts/community-voices.mjs {{.CLI_ARGS}}
+
+  community:reports:
+    desc: Turn on the reported posts page in Fieldwork, for this computer only, until you stop it
+    cmds:
+      - node scripts/serve-reports.mjs {{.CLI_ARGS | default .WEB_PORT}}
 
   verify:community:
     desc: Verify place identities and community discussions in a fresh temporary database

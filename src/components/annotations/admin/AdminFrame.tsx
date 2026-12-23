@@ -4,6 +4,7 @@ import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { Map as MapIcon, Menu, WifiOff, X } from "lucide-react";
 import { AddrMark } from "../../shell/AddrMark";
 import { adminHref, type AdminView } from "../../../lib/annotations/admin";
+import { reportsOn } from "../../../lib/annotations/reports";
 import type { Account } from "../Teams";
 import { adminMenu, type Entry } from "./menu";
 import "./admin.css";
@@ -47,7 +48,7 @@ export default function AdminFrame({ view, account, mapHref, counts, go, leave =
     event.preventDefault();
     leave(() => { setMenu(false); go(target); }, "open " + label);
   };
-  const groups = adminMenu(!!mapHref);
+  const groups = adminMenu(!!mapHref, reportsOn());
   const away = (href: string, label: string) => (event: MouseEvent) => {
     if (!plain(event)) return;
     event.preventDefault();

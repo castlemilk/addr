@@ -416,6 +416,13 @@ missing count is left out and never shown as zero, and the training count waits
 for a press because it reads every saved review. **Data gaps** puts the address,
 suburb and model accuracy pages behind three tabs. Their links are unchanged.
 
+**Reported posts** joins the addr group only in a tab opened from the link that
+`task community:reports` prints. Hiding the menu entry is not the limit: a
+separate service on this computer does every check
+([community guide](docs/design/community.md#the-reported-posts-page)). Without it
+the page says how to turn it on. Hide is the strongest action, and hidden posts
+stay listed with **Put it back**.
+
 Fieldwork pairs a dark image canvas with light queue and inspector panels.
 Its shared styles live in `src/components/annotations/annotations.css`. They write the Daylight
 values out, because Fieldwork also builds on its own (`apps/annotation-web`), without `daylight.css`.

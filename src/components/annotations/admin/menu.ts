@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CalendarCheck, CircleHelp, Cpu, Download, Gauge, GraduationCap, House, Images, ListChecks, Ruler, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CalendarCheck, CircleHelp, Cpu, Download, Flag, Gauge, GraduationCap, House, Images, ListChecks, Ruler, Users, type LucideIcon } from "lucide-react";
 import type { AdminView } from "../../../lib/annotations/admin-views";
 
 /** A page of Fieldwork, or a workbench page of the addr it runs in. */
@@ -17,5 +17,9 @@ const RUNNING: Group = { title: "addr", entries: [{ view: "addr", label: "Where 
   { space: "processing", label: "Processing", href: "/scenes/processing", Icon: Cpu }, { view: "gaps", label: "Data gaps", Icon: CircleHelp },
   { space: "training", label: "Training", href: "/scenes/training", Icon: GraduationCap }] };
 
-/** One menu for Fieldwork and the workbench. `inside` is true when Fieldwork opens in addr. */
-export const adminMenu = (inside: boolean): Group[] => inside ? [...MENU.slice(0, 2), RUNNING, ...MENU.slice(2)] : MENU;
+const REPORTS: Entry = { view: "reports", label: "Reported posts", Icon: Flag };
+
+/** One menu for Fieldwork and the workbench. `inside` is true when Fieldwork opens in addr. `reports` is true only in a
+ *  tab opened from the reports service's own link. It hides a name, not the page: the service does the refusing. */
+export const adminMenu = (inside: boolean, reports = false): Group[] => inside ?
+  [...MENU.slice(0, 2), reports ? { ...RUNNING, entries: [...RUNNING.entries, REPORTS] } : RUNNING, ...MENU.slice(2)] : MENU;
