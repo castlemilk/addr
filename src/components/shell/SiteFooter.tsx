@@ -16,7 +16,7 @@ const groups:[string,[string,string][]][]=[
     ["Weekly digest","/brief/weekly"],["Community","/community"]]],
   ["Plan",[["Site explorer","/explore?view=sites"],["Compare properties","/explore?view=area"],
     ["Property explorer","/explore"],["Fieldwork",FIELDWORK_URL]]],
-  ["On the home page",[["Data layers","/#layers"],["3D Studio","/#studio"],["Heat, wind and flooding","/#scenarios"]]],
+  ["Look around",[["Everything addr does","/everything"],["Data layers","/#layers"],["3D Studio","/#studio"],["Heat, wind and flooding","/#scenarios"]]],
 ];
 
 const START=15.5;
