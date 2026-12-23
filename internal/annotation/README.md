@@ -125,6 +125,25 @@ Store adapter-specific provenance in `metadata`, for example:
 {"origin":"address-pipeline","externalId":"source-record-id","modelVersion":"v1","captureDate":"2026-09-01","confidence":0.82}
 ```
 
+### Sending a property check back
+
+There is no fifth status. A returned `addr-fact` check stays `in_review` and carries the tag
+`review:sent-back`; its `notes` hold the reason and its `owner:` tag names who should change it. The
+database and every record written before this are unchanged.
+
+- To send one back, save the check unchanged with the tag added. The saved revision must already be
+  `in_review`, and `notes` can't be empty. In a team that takes a reviewer or an owner, and the owner tag has to name
+  a current editor, reviewer or owner.
+- The server drops the tag when the metadata or drawing changes, or when the status leaves `in_review`. A new owner,
+  due date or agent review keeps it. A reviewer or an owner can also remove it. An editor can't without a change.
+- An approved, rejected or applied check must be reopened first. Reopening is what rolls an application
+  back, so sending back never does. Held-out measurements are refused. MCP can't do any of this.
+- List them with `status: "in_review"` and `tag: "review:sent-back"`. Each step is an ordinary revision, so the
+  history keeps who sent it, when and why.
+
+To undo the feature, revert it. An older server reads these checks as ordinary ones in review and keeps the tag as
+text. If it is brought back later, a check that still has the tag reads as sent back until it is changed or taken back.
+
 Import source outputs as `unreviewed`; downstream consumers decide their own
 eligibility rules. This keeps machine output distinct from reviewed content.
 

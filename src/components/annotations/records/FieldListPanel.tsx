@@ -6,7 +6,7 @@ import { apiError } from "../../../lib/annotations/api";
 import { downloadJson } from "../../../lib/annotations/drafts";
 import { addressParts, nice } from "../../../lib/explorer/display";
 import { METRICS } from "../../../lib/explorer/types";
-import { loadChecks, statusLabel } from "../../../lib/records/checks";
+import { loadChecks, shownStatus, statusLabel } from "../../../lib/records/checks";
 import { defaultArea, inspectFieldList, keepFieldList, loadMeasurementAreas, prepareFieldList, readTransfer, sampleFields, transfer,
   type MeasurementArea, type SampleField, type FieldList } from "../../../lib/records/field-list";
 import { recordWorkspace, sameWorkspace } from "../../../lib/records/device";
@@ -106,7 +106,7 @@ export default function FieldListPanel({checks,params,onBusy,saved}:{
           const open=!item || (item.tags.includes("plan") && !item.tags.includes("closed"));
           const text=<><span className="pb-number">{index+1}</span>
             <span><strong>{street}</strong><small>{place}</small></span>
-            {item && <span className="pr-status" data-status={item.status}>{statusLabel(item.status,item.tags)}</span>}
+            {item && <span className="pr-status" data-status={shownStatus(item)}>{statusLabel(item.status,item.tags)}</span>}
             {open && <ArrowRight size={15} aria-hidden/>}</>;
           return open ? <a href={measureUrl(uuid,version,site)} key={version}>{text}</a> : <div key={version}>{text}</div>;
         })}

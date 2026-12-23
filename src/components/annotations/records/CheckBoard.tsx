@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ChevronRight, RotateCw } from "lucide-react";
 import { api, apiError } from "../../../lib/annotations/api";
+import { sameEvidence } from "../../../lib/annotations/model";
 import { currentAgentReview, latestAgentReviews } from "../../../lib/annotations/agent-reviews";
-import { loadChecks, statusLabel, tagValue } from "../../../lib/records/checks";
+import { loadChecks, sentBack, shownStatus, statusLabel, tagValue } from "../../../lib/records/checks";
 import { loadRecord, recordQuery } from "../../../lib/records/client";
 import { indexChecks } from "../../../lib/records/coverage";
 import { checkId, factAdapter, formatReading, methods, type FieldCheck, type PropertyRecord } from "../../../lib/records/types";
@@ -25,6 +26,9 @@ function told(doc:FieldCheck,before?:FieldCheck) {
   if (m.action==="plan") return m.closed ? "Plan closed" : before?.metadata?.action==="plan" ? "Plan changed" : "Handed out";
   if (doc.status==="approved") return before?.status==="approved" ? "Follow-up changed" : "Approved";
   if (doc.status==="rejected") return "Turned down";
+  if (sentBack(doc) && !sentBack(before)) return "Sent back"+(tagValue(doc,"owner") && " to "+tagValue(doc,"owner"));
+  if (sentBack(doc)) return "Follow-up changed";
+  if (sentBack(before) && sameEvidence(before!.metadata,m) && sameEvidence(before!.annotations,doc.annotations)) return "Taken back to decide";
   if (before && before.status!=="in_review" && before.status!=="unreviewed") return "Opened again";
   return m.action==="flag" ? "Flagged" : `Recorded ${formatReading(doc.source,m.value)}`;
 }
@@ -77,7 +81,7 @@ export function BoardList({rows,total,chosen,choose,children}:{rows:FieldCheck[]
     <ul>{rows.map(item=>{const due=item.tags.includes("closed") ? "" : tagValue(item,"due");
       return <li key={item.id}><button type="button" aria-current={item.id===chosen || undefined} onClick={()=>choose(item.id)}>
         <span><strong>{item.source.label}</strong><small>{street(item)}</small></span>
-        <span><span className="pr-status" data-status={item.status}>{statusLabel(item.status,item.tags)}</span>{due && <small>{new Date(due+"T00:00:00").toLocaleDateString("en-AU",{day:"numeric",month:"short"})}</small>}</span></button></li>;})}</ul>
+        <span><span className="pr-status" data-status={shownStatus(item)}>{statusLabel(item.status,item.tags)}</span>{due && <small>{new Date(due+"T00:00:00").toLocaleDateString("en-AU",{day:"numeric",month:"short"})}</small>}</span></button></li>;})}</ul>
     {total>rows.length && <p>{total-rows.length} more in the table.</p>}
     {!rows.length && <p>Nothing else matches this filter.</p>}
   </section>;
@@ -133,7 +137,7 @@ export function CheckPanel({check,live,blocked,previous,next,choose,back,leave,o
           onSave={update} reload={reload} onStale={text=>setNotice({id:check.id,text})} onSelect={row=>leave(recordQuery(uuid,row.key))} onArchive={()=>leave(whole)}
           onPrevious={previous ? ()=>choose(previous) : undefined} onNext={next ? ()=>choose(next) : undefined}/> :
         <div className="rb-saved"><p className="pr-eyebrow">{full.source.subject}</p><div className="pr-table-title"><h1>{full.source.label}</h1>
-          <span className="pr-status" data-status={full.status}>{statusLabel(full.status,full.tags)}</span></div>
+          <span className="pr-status" data-status={shownStatus(full)}>{statusLabel(full.status,full.tags)}</span></div>
           <p className="pr-warning">{live ? "addr’s reading has changed since this was saved, so it can’t be decided here. Open the address to check the new reading." :
             "addr’s own data isn’t on this page. To record or decide, open this address’s record from addr."}</p>
           {full.metadata.action==="correct" && <Compare field={full.source} value={full.metadata.value}/>}

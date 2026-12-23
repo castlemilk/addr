@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Box, CalendarPlus, Check, ChevronLeft, ChevronRight, Download, Flag, LockKeyhole, PencilLine, Save, X } from "lucide-react";
+import { ArrowRight, Box, CalendarPlus, Check, ChevronLeft, ChevronRight, CornerUpLeft, Download, Flag, LockKeyhole, PencilLine, Save, X } from "lucide-react";
 import { apiError } from "../../../lib/annotations/api";
 import { matchesSource } from "../../../lib/records/snapshot";
 import { usePropertyDraft } from "./usePropertyDraft";
 import CopyRecovery from "./CopyRecovery";
 import { downloadJson } from "../../../lib/annotations/drafts";
-import { isDirty, type ReviewStatus } from "../../../lib/annotations/model";
-import { assignment as planDetails, checkIssue, localDay, newCheck, saveCheck, setTag, statusLabel, tagValue } from "../../../lib/records/checks";
+import { isDirty, sameEvidence, type ReviewStatus } from "../../../lib/annotations/model";
+import { assignment as planDetails, checkIssue, clearSentBack, localDay, markSentBack, newCheck, saveCheck, sentBack, setTag, shownStatus, statusLabel, tagValue } from "../../../lib/records/checks";
 import AssignmentInputs from "./AssignmentInputs";
 import { loadRecord, recordQuery } from "../../../lib/records/client";
 import { METRICS } from "../../../lib/explorer/types";
@@ -47,7 +47,9 @@ export default function CheckEditor({record,field,saved,previous,dimension,live,
   const pendingCopy=!!recovery || !!damaged;
   const [planVersion,setPlanVersion] = useState(0);
   const [edit,setEdit] = useState(writable && !saved);
+  const [returning,setReturning] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);
+  const notes = useRef<HTMLTextAreaElement>(null);
   const submitting = useRef(false);
   const m = draft.metadata;
   const dirty = isDirty(base,draft);
@@ -57,12 +59,17 @@ export default function CheckEditor({record,field,saved,previous,dimension,live,
   const prior = saved && saved.metadata.action !== "plan" ? saved.metadata : undefined;
   const tagChange = !!saved && dirty && !isDirty(base,{...draft,tags:base.tags});
   const saveStatus = planned ? "unreviewed" : tagChange ? base.status : "in_review";
-  const reviewable = access.review && saved?.status === "in_review" && !edit;
+  const returned = sentBack(saved);
+  const reviewable = access.review && saved?.status === "in_review" && !returned && !edit;
+  // A personal space has nobody to send a check to, and a held-out measurement can't be redone after a reviewer has seen it.
+  const canReturn = reviewable && !!access.role && !m.independent;
   const actionList = [
     {id:"confirm",label:"Confirm",Icon:Check},{id:"correct",label:field.original != null ? "Correct" : "Add value",Icon:PencilLine},
     {id:"flag",label:"Flag",Icon:Flag},
   ] as const;
 
+  // The form is below the measured plan. Going to it shows that the press did something, and the reason comes first.
+  useEffect(() => {if (returning) notes.current?.focus();},[returning]);
   useEffect(() => {onBusy(busy);return () => onBusy(false);},[busy,onBusy]);
   useEffect(() => {onDirty(dirty || drawing);return () => onDirty(false);},[dirty,drawing,onDirty]);
   useEffect(() => {
@@ -100,15 +107,21 @@ export default function CheckEditor({record,field,saved,previous,dimension,live,
   }
   function reset() {
     if (!cache()) return;
-    setDraft(base);setEdit(!saved);setError("");setMessage("");
+    setDraft(base);setEdit(!saved);setReturning(false);setError("");setMessage("");
     setDrawing(false);setPlanVersion(n => n+1);
   }
 
-  const save = useCallback(async (status:ReviewStatus) => {
+  const save = useCallback(async (status:ReviewStatus,back?:"send"|"take") => {
     if (!writable || submitting.current || blocked || pendingCopy || drawing || conflict) return;
     const issue = checkIssue(draft);
     if (issue) {setError(issue);return;}
     if (status === "rejected" && !draft.notes.trim()) {setError("Give a reason in the review notes.");return;}
+    if (back === "send") {
+      if (!canReturn) return;
+      if (!draft.notes.trim()) {setError("Say what needs to change.");return;}
+      if (!tagValue(draft,"owner")) {setError("Choose who should change it.");return;}
+    }
+    if (back === "take" && !(returned && access.review)) return;
     if ((status === "approved" || status === "rejected") && !reviewable && !(tagChange && status===base.status)) return;
     setBusy(true);setMessage("");setError("");submitting.current=true;
     try {
@@ -121,11 +134,15 @@ export default function CheckEditor({record,field,saved,previous,dimension,live,
           return;
         }
       }
+      // The server clears the marker once the observation changes. Leave it off here too, for a server that doesn't know it yet.
+      const answered=returned && (!sameEvidence(base.metadata,draft.metadata) || !sameEvidence(base.annotations,draft.annotations));
+      const tags=back==="send" ? markSentBack(draft) : back==="take" || answered ? clearSentBack(draft) : draft.tags;
       const prepared=draft.metadata.application && status!=="approved"
-        ? {...draft,metadata:{...draft.metadata,application:undefined}} : draft;
+        ? {...draft,tags,metadata:{...draft.metadata,application:undefined}} : {...draft,tags};
       const next = await saveCheck(prepared,status,beforeWrite);
-      setDraft(next);setEdit(false);onSave(next);
-      setMessage(next.metadata.action === "plan" ? (next.metadata.closed ? "Plan closed" : "Check planned") :
+      setDraft(next);setEdit(false);setReturning(false);onSave(next);
+      setMessage(back === "send" ? "Sent back to "+tagValue(next,"owner") : back === "take" ? "Taken back for a decision" :
+        next.metadata.action === "plan" ? (next.metadata.closed ? "Plan closed" : "Check planned") :
         tagChange && status===base.status ? "Follow-up updated" : next.status === "approved" ? (next.metadata.share ? "Approved · sharing selected" : "Approved · private") :
         next.status === "rejected" ? "Rejected · private" : "Saved for review");
       clearSaved();
@@ -135,7 +152,7 @@ export default function CheckEditor({record,field,saved,previous,dimension,live,
       setError(reason);
       if (reason.includes("changed on the server")) setConflict(true);
     } finally {setBusy(false);submitting.current=false;}
-  },[writable,blocked,pendingCopy,drawing,conflict,beforeWrite,clearSaved,draft,reviewable,live,record.address.uuid,field.key,field.version,field.dimension,onSave,onStale,base.status,tagChange]);
+  },[writable,blocked,pendingCopy,drawing,conflict,beforeWrite,clearSaved,draft,reviewable,live,record.address.uuid,field.key,field.version,field.dimension,onSave,onStale,base,tagChange,returned,canReturn,access.review]);
 
   useEffect(() => {
     const key = (e:KeyboardEvent) => {
@@ -155,7 +172,7 @@ export default function CheckEditor({record,field,saved,previous,dimension,live,
   const disabled = !writable || busy || blocked || pendingCopy || conflict;
   const canApply=access.review && !!saved && !edit && !dirty && !blocked && !conflict && !pendingCopy && saved.status==="approved" && m.action==="correct" && m.share;
   const owner = tagValue(draft,"owner"), due = tagValue(draft,"due");
-  const assignment = <AssignmentInputs owner={owner} due={due} brief={m.brief} review={!planned}
+  const assignment = <AssignmentInputs owner={owner} due={due} brief={m.brief} review={!planned && !returning}
     onOwner={value=>update({tags:setTag(draft,"owner",value)})}
     onDue={value=>update({tags:setTag(draft,"due",value)})}
     onBrief={planned ? value=>meta({brief:value}) : undefined}/>;
@@ -163,7 +180,7 @@ export default function CheckEditor({record,field,saved,previous,dimension,live,
     <div className="pr-editor-head">
       <div className="pr-eyebrow">{dimension} <ChevronRight size={13}/>{field.subject}</div>
       <div className="pr-table-title"><h2>{field.label}</h2>
-        <span className="pr-status" data-status={dirty || drawing ? "draft" : saved?.status}>
+        <span className="pr-status" data-status={dirty || drawing ? "draft" : shownStatus(saved)}>
           {blocked ? "Unknown" : dirty || drawing ? "Draft" : statusLabel(saved?.status,saved?.tags)}</span></div>
     </div>
     <div className="pr-editor" ref={scroll}>
@@ -183,6 +200,9 @@ export default function CheckEditor({record,field,saved,previous,dimension,live,
           <button className="fw-icon-button" aria-label="Download draft" onClick={()=>downloadJson(recovery.item,base.id+"-draft.json")}><Download size={15}/></button>
         </div>
       </div>}
+      {returned && !dirty && <div className="pr-warning" role="note"><strong>Sent back{owner && " to "+owner}</strong>
+        <p>{saved!.notes}</p><p>{writable ? "Change the observation, its evidence or its drawing, then save it. It goes back to a reviewer." :
+          "An editor can change it and save it for another review."}</p></div>}
       {!!previous.length && <div className="pr-warning"><p>The source has changed. Check the new value before using an earlier observation.</p>
         {previous.map(old=><button className="fw-text-button" key={old.id} onClick={()=>onArchive(old)}>View {old.metadata.action === "plan" ? "earlier plan" : "check from "+old.metadata.observedOn}</button>)}</div>}
       {!planned && m.action==="correct" && comparison(field,m.value) ? <Compare field={field} value={m.value} draft={dirty}/> : <div className="pr-evidence">
@@ -267,9 +287,11 @@ export default function CheckEditor({record,field,saved,previous,dimension,live,
           onClick={beginObservation}><CalendarPlus size={15}/>Record again</button>}
       </div>}
       {saved && <div className="pr-section">
-        {reviewable ? <label>Review notes<textarea aria-label="Review notes" rows={2} value={draft.notes} disabled={disabled}
-          placeholder="Required if rejecting" onChange={e=>update({notes:e.target.value})}/></label> :
-          saved.notes && <p className="pr-note">Review · {saved.notes}</p>}
+        {reviewable ? <label>Review notes<textarea ref={notes} aria-label="Review notes" rows={2} value={draft.notes} disabled={disabled}
+          placeholder={canReturn ? "Required to send back or reject" : "Required if rejecting"} onChange={e=>update({notes:e.target.value})}/></label> :
+          saved.notes && !returned && <p className="pr-note">Review · {saved.notes}</p>}
+        {returning && canReturn && <fieldset disabled={disabled} aria-label="Send back to" className="pr-edit pr-assign"><h3>Who should change it?</h3>{assignment}
+          <p>They’ll see your review notes and can change the check. It waits for them, and stays private until someone approves it.</p></fieldset>}
         <CheckHistory key={saved.revision} item={saved}/><AgentReviews item={draft}/>
       </div>}
       <details className="pr-details"><summary>Field details</summary><p>{field.key}</p><p>Source revision · {field.version}</p>
@@ -300,10 +322,14 @@ export default function CheckEditor({record,field,saved,previous,dimension,live,
           <button className="fw-button" disabled={disabled} onClick={()=>setEdit(true)}>Edit plan</button>
           <button className="fw-button fw-primary" disabled={disabled} onClick={beginObservation}>Record observation</button>
         </> : <>
-          {!m.independent && <button className="fw-button" disabled={disabled} onClick={()=>{setEdit(true);setMessage("");}}><PencilLine size={14}/>Edit</button>}
-          {reviewable ? <><button disabled={disabled} className="fw-button" onClick={()=>void save("rejected")}><X size={14}/>Reject</button>
+          {returning && canReturn ? <><button className="fw-button" disabled={busy} onClick={()=>{update({tags:base.tags});setReturning(false);}}>Cancel</button>
+            <button className="fw-button fw-primary" disabled={disabled} onClick={()=>void save("in_review","send")}><CornerUpLeft size={14}/>Send back</button></> : <>
+          {!m.independent && <button className={returned ? "fw-button fw-primary" : "fw-button"} disabled={disabled} onClick={()=>{setEdit(true);setMessage("");}}><PencilLine size={14}/>{returned ? "Change it" : "Edit"}</button>}
+          {returned ? access.review && <button disabled={disabled} className="fw-button" onClick={()=>void save("in_review","take")}>Take it back</button> :
+            reviewable ? <>{canReturn && <button disabled={disabled} className="fw-button" onClick={()=>{setReturning(true);setError("");}}>Send back</button>}
+            <button disabled={disabled} className="fw-button" onClick={()=>void save("rejected")}><X size={14}/>Reject</button>
             <button disabled={disabled} className="fw-button fw-primary" onClick={()=>void save("approved")}><Check size={14}/>Approve</button></> :
-            access.review && <button disabled={disabled} className="fw-button" onClick={()=>void save("in_review")}>Reopen review</button>}
+            access.review && <button disabled={disabled} className="fw-button" onClick={()=>void save("in_review")}>Reopen review</button>}</>}
         </>}
       </div>
     </div>

@@ -19,8 +19,16 @@ export function setTag(item: Item, name: string, value: string) {
   return tags;
 }
 export const overdue = (item: Item) => !item.tags.includes("closed") && !!tagValue(item,"due") && tagValue(item,"due") <= localDay();
+// The server keeps this tag while a check waits for its editor, and drops it once the observation changes or is decided.
+const sentBackTag = "review:sent-back";
+export const sentBack = (item?: {status?:ReviewStatus;tags?:string[]}) => item?.status === "in_review" && !!item.tags?.includes(sentBackTag);
+export const markSentBack = (item: Item) => [...item.tags.filter(tag => tag !== sentBackTag),sentBackTag];
+export const clearSentBack = (item: Item) => item.tags.filter(tag => tag !== sentBackTag);
+/** The status a person sees. A returned check is still in review on the server. */
+export const shownStatus = (item?: {status?:ReviewStatus;tags?:string[]}) => sentBack(item) ? "sent_back" : item?.status;
 export function statusLabel(status?: ReviewStatus,tags:string[] = []) {
   if (status === "unreviewed" && tags.includes("closed")) return "Closed";
+  if (sentBack({status,tags})) return "Sent back";
   return status ? {in_review:"In review",approved:"Approved",rejected:"Rejected",unreviewed:"Planned"}[status] : "Unchecked";
 }
 export function newCheck(address: RecordAddress, field: Reading): FieldCheck {

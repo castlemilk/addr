@@ -6,7 +6,7 @@ import { api, apiError } from "../../../lib/annotations/api";
 import { STATUSES } from "../../../lib/annotations/model";
 import { downloadJson } from "../../../lib/annotations/drafts";
 import { importSnapshot } from "../../../lib/records/snapshot";
-import { loadChecks, loadSuburbChecks, overdue, inspectPropertyDrafts, statusLabel, tagValue } from "../../../lib/records/checks";
+import { loadChecks, loadSuburbChecks, overdue, inspectPropertyDrafts, sentBack, shownStatus, statusLabel, tagValue } from "../../../lib/records/checks";
 import { loadRecord, recordQuery } from "../../../lib/records/client";
 import { factAdapter, factProject, suburbProject, type FieldCheck, type PropertyRecord } from "../../../lib/records/types";
 import { useSourceScan } from "./useSourceScan";
@@ -106,16 +106,18 @@ function Queue({checks,live,onRefresh,openSaved,chosen,choose,panel}:QueueProps)
   const [order,setOrder] = useState("recent");
   const [problem,setProblem] = useState("");
   const [exporting,setExporting] = useState(false);
+  const back = checks.filter(sentBack).length;
   const stats = [
     ["all","All checks",checks.length],
     ["unreviewed","Planned",checks.filter(c => c.status === "unreviewed" && !c.tags.includes("closed")).length],
-    ["in_review","In review",checks.filter(c => c.status === "in_review").length],
+    ["in_review","In review",checks.filter(c => c.status === "in_review" && !sentBack(c)).length],
+    ...(back ? [["sent_back","Sent back",back] as const] : []),
     ["due","Due now",checks.filter(overdue).length],
     ["flag","Flagged",checks.filter(c => c.tags.includes("flag")).length],
     ["approved","Approved",checks.filter(c => c.status === "approved").length],
-  ] as const;
+  ] as (readonly [string,string,number])[];
   const matches = checks.filter(c => (!dimension || c.source.dimension === dimension)
-    && (filter === "all" || filter === (c.tags.includes("closed") ? "closed" : c.status) || (filter === "due" && overdue(c)) || (filter === "flag" && c.tags.includes("flag"))
+    && (filter === "all" || filter === (c.tags.includes("closed") ? "closed" : shownStatus(c)) || (filter === "due" && overdue(c)) || (filter === "flag" && c.tags.includes("flag"))
       || (filter === "stale" && progress?.results[c.id] === "Source changed")
       || (filter === "unknown" && progress?.results[c.id] === "Unavailable"))
     && query.trim().toLowerCase().split(/\s+/).every(term => [c.title,c.source.key,...c.tags].join(" ").toLowerCase().includes(term)));
@@ -197,7 +199,7 @@ function Queue({checks,live,onRefresh,openSaved,chosen,choose,panel}:QueueProps)
       </select>
       <select aria-label="Check status" value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="all">All checks</option>{STATUSES.map(s => <option key={s.value} value={s.value}>{statusLabel(s.value)}</option>)}
-        <option value="flag">Flagged</option><option value="due">Due now</option><option value="closed">Closed plans</option>
+        <option value="sent_back">Sent back</option><option value="flag">Flagged</option><option value="due">Due now</option><option value="closed">Closed plans</option>
         {progress && <><option value="stale">Source changed</option><option value="unknown">Unavailable</option></>}
       </select>
       {!!checks.length && <select aria-label="Sort checks" value={order} onChange={e=>setOrder(e.target.value)}>
@@ -230,7 +232,7 @@ function Queue({checks,live,onRefresh,openSaved,chosen,choose,panel}:QueueProps)
           <span><strong>{c.source.address.split(",")[0]}</strong><small>{c.source.address.split(",").slice(1).join(",")}</small></span>
           <span>{c.source.label}<small>{c.source.subject} · {c.source.dimension}</small></span>
           <span>{tagValue(c,"owner") || "Unassigned"}<small className={overdue(c) ? "pr-due" : ""}>{followUp(c) || "No date set"}</small></span>
-          <span><span className="pr-status" data-status={c.status}>{statusLabel(c.status,c.tags)}</span>{c.tags.includes("flag") && <small>Flagged</small>}{c.tags.includes("holdout") && <small>Held out</small>}{c.tags.includes("applied:"+c.source.uuid) && <small>Applied</small>}
+          <span><span className="pr-status" data-status={shownStatus(c)}>{statusLabel(c.status,c.tags)}</span>{c.tags.includes("flag") && <small>Flagged</small>}{c.tags.includes("holdout") && <small>Held out</small>}{c.tags.includes("applied:"+c.source.uuid) && <small>Applied</small>}
             {progress?.results[c.id] && <small className={progress.results[c.id]==="Source changed"?"pr-due":""}>{progress.results[c.id]}</small>}</span>
           <span>{c.updatedAt && new Date(c.updatedAt).toLocaleDateString("en-AU")}<small>Revision {c.revision}</small></span><ChevronRight size={16}/>
         </button>;
