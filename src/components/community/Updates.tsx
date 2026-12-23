@@ -12,7 +12,7 @@ import { categories, levels, pageSize, stages,
 import { count, number } from "@/lib/suburbs/format";
 import { Failure, Loading, Pages, SearchBox, useQuery } from "../suburbs/Common";
 import { Modal, useRead, useSession } from "./client";
-import { FeedTabs } from "./Places";
+import { FeedTabs, YourTabs } from "./Places";
 import { ThreadLink } from "./Messages";
 import { deadline } from "./Sources";
 import { DraftButton } from "./Voices";
@@ -196,6 +196,7 @@ export default function Updates({page}:{page:UpdatePage}) {
   const here=following ? "Followed places only" : "This "+place.level+" only";
   return <section className="co-feed" aria-label="Updates">
     {following && <div className="co-title"><h1>Following</h1><UpdateSources page={page}/></div>}
+    {following && page.me && <YourTabs view="following"/>}
     <FeedTabs following={following}/>
     {following && page.following.length>0 && <div className="co-interest">
       {page.following.map(p=><Link key={p.key} href={updatesUrl(p.key)} prefetch={false}>{p.label}<ChevronRight size={14}/></Link>)}

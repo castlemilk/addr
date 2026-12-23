@@ -1,6 +1,7 @@
 // Renders a page component to HTML with made-up evidence, for the page tests. Nothing is
 // fetched: `evidence(url)` answers every read, and an undefined answer is a read that found nothing.
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
 import { createElement } from "react";
@@ -22,6 +23,9 @@ export async function page(file) {
     loader:{".module.css":"local-css",".css":"empty"},plugins:[{name:"shims",setup(b) {
       b.onResolve({filter:/^next\//},({path:id})=>({path:id,namespace:"shim"}));
       b.onResolve({filter:/evidence-client$/},()=>({path:"evidence",namespace:"shim"}));
+      // Community reads go through its own hook, so the first render would only ever show it loading.
+      b.onLoad({filter:/components\/community\/client\.tsx$/},({path:file})=>({loader:"tsx",contents:readFileSync(file,"utf8")
+        .replace("export function useRead<T>(","export const useRead=(url:string)=>({data:url && globalThis.pageEvidence(url),pending:false,reload(){}}) as any;\nfunction liveRead<T>(")}));
       b.onLoad({filter:/.*/,namespace:"shim"},({path:id})=>({contents:shims[id],loader:"js",resolveDir:process.cwd()}));
     }}]});
   const out={exports:{}};

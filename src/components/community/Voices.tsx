@@ -24,7 +24,7 @@ export function VoiceGuide() {
     <div className="co-roster" role="group" aria-label="Explore writing personas">
       {voiceIds.map(persona=><button type="button" key={persona} aria-pressed={active===persona}
         onClick={()=>pick(persona===active?undefined:persona)}>
-        <Portrait persona={persona} size={39}/>{voices[persona].name}
+        <Portrait persona={persona} size={44}/><span>{voices[persona].name}<small>{voices[persona].interest}</small></span>
       </button>)}
     </div>
     {active ? <div className="co-bio" aria-live="polite">

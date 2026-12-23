@@ -3,18 +3,18 @@
 .co-reference,.co-references h3,.co-source-options button,.co-source-search {
   display:flex;align-items:center;gap:9px
 }
-.co-topics { --gutter:24px }
+.co-topics { --gutter:0px }
 .co-topic-controls,.co-prompt-actions,.co-source-options button { justify-content:space-between;flex-wrap:wrap }
 .co-topic-controls { min-height:54px;padding:7px var(--gutter);font-size:14px;color:var(--muted);font-weight:530 }
 .co-topic-controls select { background:none;color:var(--ink);min-height:35px;font-weight:560 }
 .co .co-topic-note,.co-feed>.up-alert { margin:0 0 14px }
 .co-feed>.up-alert { border-radius:9px }
 .co-feed>.up-alert a { text-decoration:underline }
-.co-question { padding:21px var(--gutter) 12px;border-top:1px solid var(--edge) }
-.co-question[aria-current] { box-shadow:inset 4px 0 var(--accent);background:var(--addr-tint) }
+.co-question { padding:26px var(--gutter) 16px;border-top:1.5px solid var(--edge) }
+.co-question[aria-current] { padding-inline:22px;border-radius:0 22px 22px 22px;box-shadow:inset 5px 0 var(--addr-sun);background:var(--addr-tint) }
 .co-prompt-label { font-size:13px;font-weight:630;color:var(--accent);gap:14px;flex-wrap:wrap }
 .co-prompt-label strong { font-weight:550;color:#8e4c06 }
-.co .co-question h2 { font-size:clamp(19px,1.7vw,23px);line-height:1.27;letter-spacing:-.028em;
+.co .co-question h2 { font-size:clamp(22px,2.2vw,30px);line-height:1.27;letter-spacing:-.028em;
   text-wrap:pretty;margin:6px 0 15px;overflow-wrap:anywhere }
 .co-question h2 a:hover,.co-reference a:hover,.co .co-prompt-actions .co-action:hover { text-decoration:underline;text-underline-offset:3px }
 .co-prompt-actions { margin-top:9px;gap:6px;font-size:13px;color:var(--muted) }
@@ -58,7 +58,6 @@
   .co-source-search { display:grid;grid-template-columns:1fr }
   .co-source-search select { max-width:100%;width:100% }
   .co-source-options { max-height:48dvh }
-  .co-topics { --gutter:16px }
   .co-feed-tabs { gap:18px }
   .co-feed-tabs a { font-size:14px;gap:5px }
   .co-reference { padding:10px 12px }

@@ -19,12 +19,12 @@ export function framing(scene:string,code:number) {
   return {objectPosition:focus,transformOrigin:focus,scale:1+(code%23)/100};
 }
 
-export default function PlaceThumbnail({place}:{place:PlaceChoice}) {
+export default function PlaceThumbnail({place,sizes="110px"}:{place:PlaceChoice;sizes?:string}) {
   const scene=place.level==="country" || place.level==="state" ? place.key : place.landscape;
   const [failed,setFailed]=useState<string>();
   if (!scene || failed===scene) return <LocationIcon level={place.level}/>;
   const style=place.level==="suburb" && place.key!==scene ? framing(scene,Number(place.key)) : undefined;
   return <span className="co-place-thumb" data-scene={scene} aria-hidden>
-    <Image alt="" src={landscapeSrc(scene)} fill style={style} sizes="110px" onError={()=>setFailed(scene)}/>
+    <Image alt="" src={landscapeSrc(scene)} fill style={style} sizes={sizes} onError={()=>setFailed(scene)}/>
   </span>;
 }

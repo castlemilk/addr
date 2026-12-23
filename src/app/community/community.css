@@ -15,7 +15,7 @@
 .su-community .su-button { border-radius:30px;min-height:40px;padding-inline:18px;font-weight:620 }
 .co-tools,.co-tools nav,.co-tools nav a,.co-guest,.co-account,.co-locate,.co-title,.co-buttons,.co-sort,.co-tabs,
 .co-trail,.co-trail a,.co-byline,.co-actions,.co-action,.co-vote,.co-post-place,.co-post-place a,.co-replies-head,
-.co-region-title,.co-places a,.co-side h3,.co-area a,.co-form-end,.co-modal-title,.co-identity,.co-preview,
+.co-places a,.co-side h3,.co-form-end,.co-modal-title,.co-identity,.co-preview,
 .co-account-switch,.co-options,.co-wear,.co-pager,.co-interest,.co-interest a,.co-parent,.co-filters,.co-write,
 .co-thread-tools,.co-score { display:flex;align-items:center;gap:8px }
 .co-tools { flex:1;max-width:550px;gap:12px;min-width:0 }
@@ -47,15 +47,13 @@
 .co-trail { flex-wrap:wrap;font-size:14px;gap:3px 8px;color:var(--muted);min-height:25px }
 .co-trail a { gap:5px;font-weight:550 }
 .co-trail a:last-child { color:var(--accent) }
-.co .co-hero {
-  position:relative;isolation:isolate;overflow:hidden;border-radius:21px;background-color:var(--addr-sky);
-  min-height:198px;margin:0 0 24px;padding:24px 36px 26px;display:flex;flex-direction:column;
-  justify-content:center;gap:0;align-items:flex-start;
-}
-.co-landscape { position:absolute;z-index:-2;bottom:0;right:0;width:72%;height:100%;overflow:hidden;
-  pointer-events:none;
-  mask-image:linear-gradient(90deg,transparent,#0002 6%,#000b 23%,black 37%) }
-.co-landscape img,.co-place-thumb img { object-fit:cover;object-position:70% center }
+/* The masthead is shared with the suburb pages. Only the parts below differ. */
+.su-community .co-hero { margin:0 0 26px }
+.co-hero.co-skeleton { min-height:clamp(300px,36vw,480px);border-radius:28px;background:var(--addr-sky) }
+.co-hero .co-trail { min-height:0;font-size:14px;color:var(--addr-ink) }
+.co-hero .co-trail a:last-child { color:inherit }
+.co-hero .co-buttons { margin-top:22px }
+.co-place-thumb img { object-fit:cover;object-position:70% center }
 .co .co-view-print {
   position:absolute;top:14px;right:14px;width:38px;height:38px;border:1px solid #fff9;
   display:grid;place-items:center;color:var(--addr-ink);background:#ffffffdc;backdrop-filter:blur(8px);
@@ -67,35 +65,32 @@
 .co-print img { display:block;width:100%;height:auto;border-radius:10px }
 .co .co-print figcaption { margin-top:12px }
 .co-print figcaption a { white-space:nowrap;text-decoration:underline;text-underline-offset:3px }
-.co-landscape[data-scene="21755"] { width:80% }
-.co-landscape[data-scene="21755"] img { object-position:right 32% }
-.co-landscape[data-scene="VIC"] img { object-position:70% top }
-.co-landscape[data-scene="50363"] img { object-position:70% bottom }
-@media (min-width:921px) {
-  .co-hero[data-wide=true] .co-landscape { width:64% }
-  /* Keep mountain tops and spires together with the waterfront. */
-  .co-landscape:is([data-scene="TAS"],[data-scene="40002"],[data-scene="60276"]) { width:57% }
-}
-.co-hero::before { content:"";position:absolute;z-index:-1;inset:0;
-  background:linear-gradient(90deg,var(--addr-sky) 23%,transparent 45%) }
-.co-hero .co-trail,.co-hero h1 { max-width:52% }
-.co-hero .co-trail,.co-hero .co-trail a { font-size:13px;color:var(--addr-ink);font-weight:570 }
-.co .co-hero h1 { font-size:clamp(36px,4.3vw,58px);font-weight:730;letter-spacing:-.03em;text-wrap:pretty;
-  line-height:1.07;margin:4px 0 21px;color:var(--addr-ink) }
-.co .co-hero[data-long=true] h1 { font-size:clamp(27px,3.3vw,44px) }
-.co .co-hero[data-long=true]::before { background-image:linear-gradient(90deg,var(--addr-sky) 20%,color-mix(in srgb,var(--addr-sky) 93%,transparent) 40%,transparent 68%) }
 .co-buttons { gap:10px;flex-wrap:wrap }
 .co-hero .su-button { border-color:transparent;min-height:41px }
 .co-hero .su-primary { background:var(--addr-action) }
 .co-hero .su-button[aria-pressed=true] { background:white;color:var(--addr-action);border-color:var(--accent) }
 .co-thread-tools { justify-content:space-between;flex-wrap:wrap;gap:6px }
 .co-thread-tools .co-trail { font-size:13px }
-.co-layout { display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:30px;align-items:start }
+.co-layout { display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:clamp(30px,5vw,68px);align-items:start }
 .co-main>.su-back { margin-top:8px }
 .co-feed { scroll-margin-top:25px }
-.co-stream,.co-directory,.co-thread,.co-starter,.co-summary,.co-voices,.co-posts>.co-empty { background:white;border:1px solid var(--edge);border-radius:var(--pane) }
+/* A post is a speech bubble: the square corner points at whoever wrote it. */
+.co-starter,.co-summary,.co-original { position:relative;margin-left:62px;border-radius:0 26px 26px 26px;background:white;box-shadow:inset 0 0 0 1.5px var(--edge) }
+:is(.co-starter,.co-summary,.co-original)>.co-byline>:is(svg,.co-portrait):first-child { position:absolute;left:-60px;top:0;width:46px;height:46px }
+.co-stream { border-top:1.5px solid var(--edge) }
+.co-posts>.co-empty { border-radius:26px;background:var(--addr-tint) }
 .co-sort { gap:10px;margin:-3px 0 14px;min-height:38px }
 .co-sort strong,.co-tabs button { font-size:14px;font-weight:590 }
+.co-nearby { margin-bottom:34px }
+.co-nearby a { display:block;font-size:16px;font-weight:600 }
+.co-nearby li .co-place-thumb { display:block;width:100%;height:112px;margin-bottom:10px;border-radius:16px }
+.co-nearby [role=scrollbar] .co-place-thumb { position:absolute;inset:0;width:auto;height:auto;border-radius:0 }
+.co-nearby a>svg { margin:0 8px 0 0 }
+.co-yours { display:flex;flex-wrap:wrap;gap:6px;margin-bottom:22px }
+.co-yours a { display:flex;align-items:center;gap:9px;min-height:46px;padding:10px 20px;border-radius:99px;font-weight:600 }
+.co-yours a:hover { background:var(--addr-tint) }
+.co-yours a[aria-current] { background:var(--addr-sun);color:var(--addr-on-sun) }
+.co-yours strong { padding:1px 9px;border-radius:99px;background:var(--addr-action);color:var(--addr-on-action);font-size:13px }
 .co-tabs { padding:3px;gap:2px;border-radius:30px;background:var(--addr-tint) }
 .co .co-tabs button { padding:6px 13px;border-radius:25px;font-size:13px;color:var(--addr-soft);font-weight:560 }
 .co .co-tabs button[aria-pressed=true] { background:white;box-shadow:0 1px 2px #1c1a4518;color:var(--accent);font-weight:640 }
@@ -109,12 +104,20 @@
 .co-pager { justify-content:space-between;padding:8px 18px;color:var(--muted);font-size:14px }
 .co-unavailable { display:grid;gap:15px }
 .co-side { display:grid;gap:18px;min-width:0 }
-.co-directory { overflow:hidden }
-.co-area { padding:20px 22px;display:grid;gap:5px;border-bottom:1px solid var(--edge) }
-.co-area a { color:var(--accent);gap:5px;font-size:13px;font-weight:590;justify-self:start }
-.co-area a:hover,.co-parent:hover { text-decoration:underline }
-.co-side .co-region-title h2 { font-size:21px;text-wrap:pretty }
-.co-region-title svg { color:var(--accent) }
+.co-parent:hover,.co-evidence:hover { text-decoration:underline }
+.co-side h2 { font-size:21px }
+.co-levels { display:grid;margin:14px 0 8px;list-style:none;padding:0 }
+.co-levels a { display:flex;align-items:center;gap:12px;min-height:50px;padding:7px 14px;border-radius:14px;font-weight:600;line-height:1.25 }
+.co-levels li+li a { margin-left:calc(var(--step,1)*10px) }
+.co-levels li:nth-child(3) { --step:2 }
+.co-levels li:nth-child(4) { --step:3 }
+.co-levels li:nth-child(5) { --step:4 }
+.co-levels a>span { min-width:0;overflow-wrap:anywhere }
+.co-levels small { display:block;color:var(--muted);font-size:13px;font-weight:450 }
+.co-levels a:hover { background:var(--addr-tint) }
+.co-levels a[aria-current] { background:var(--addr-sun);color:var(--addr-on-sun) }
+.co-levels a[aria-current] small { color:inherit }
+.co-evidence { display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:15px;font-weight:600 }
 .co-places { font-size:14px }
 .co-places a { gap:10px;min-height:42px;padding:9px 4px;border-bottom:1px solid var(--line);font-weight:500 }
 .co-places a:last-child { border:0 }
@@ -124,26 +127,22 @@
 .co-places a svg:last-child { margin-left:auto }
 .co-places small { display:block;color:var(--muted);font-weight:420;font-size:13px }
 .co-side h3 { letter-spacing:-.015em;font-size:16px }
-.co-directory>h3 { padding:17px 22px 5px }
-.co-directory>.co-places { padding-inline:18px }
-.co-directory>.su-text { border-top:1px solid var(--edge);border-radius:0;justify-content:start;padding:12px 22px;min-height:46px;width:100%;font-size:14px;white-space:normal }
-.co-directory>.su-text:hover { background:var(--addr-tint) }
-.co-rules,.co-followed { padding:8px 14px }
+.co-directory>h3 { margin-top:18px }
+.co-directory>.su-text { justify-content:start;padding:8px 0;min-height:44px;width:100%;font-size:15px;white-space:normal }
+.co-side { gap:34px }
+.co-rules,.co-followed,.co-directory,.co-voices { padding:0 }
+.co-side>section+section { padding-top:26px;border-top:1.5px solid var(--edge) }
 .co-followed .co-places { margin-top:10px;max-height:260px;overflow:auto }
 .co-rules p { font-size:13px;margin-top:10px }
 .co-rules svg,.co-followed h3 svg { color:var(--accent) }
-.co-summary,.co-starter { padding:21px var(--pad) 16px;margin-bottom:16px }
+.co-summary,.co-starter { padding:20px var(--pad) 14px;margin-bottom:18px }
 .co-byline { font-size:13px;color:var(--muted);gap:5px 10px;flex-wrap:wrap;line-height:1.32 }
 .co .co-author { font-weight:650;color:var(--ink);font-size:15px }
 .co-op { color:var(--accent);font-size:12px;font-weight:600 }
 .co-post-place { margin-left:auto;font-size:13px;gap:8px 12px;flex-wrap:wrap }
 .co-post-place a { color:var(--accent);font-weight:580;gap:5px }
 .co-post-place a:hover { text-decoration:underline }
-.co-category { font-weight:600;background:var(--addr-tint);color:var(--addr-soft);border-radius:9px;padding:5px 10px;font-size:12px }
-.co-category:is([data-topic=Housing],[data-topic=Planning]) { background:#eeeaff;color:#654195 }
-.co-category:is([data-topic=Transport],[data-topic="Local news"]) { background:#e2f1fc;color:#205989 }
-.co-category:is([data-topic=Consultation],[data-topic=Question]) { background:#ffeedb;color:#954619 }
-.co-category:is([data-topic=Environment],[data-topic="Local services"]) { background:#e3f4db;color:#2d6131 }
+.co-category { padding:5px 12px;border-radius:99px;background:var(--addr-tint);color:var(--addr-ink);font-size:13px;font-weight:600 }
 .co .co-summary h2,.co .co-starter h2 { font-size:clamp(21px,1.9vw,26px);letter-spacing:-.03em;
   line-height:1.24;text-wrap:pretty;margin-top:13px;font-weight:680 }
 .co .co-starter h2 button { text-align:left;color:inherit;font:inherit;letter-spacing:inherit;text-wrap:pretty }
@@ -179,12 +178,12 @@
 .co .co-toast:not(:empty) { position:fixed;bottom:24px;left:50%;transform:translateX(-50%);max-width:90vw;
   background:var(--ink);color:white;border-radius:9px;padding:11px 18px;box-shadow:0 4px 12px #1c1a4520;z-index:8;font-size:14px }
 
-.co-thread { margin-top:15px;padding:clamp(16px,2.2vw,30px) }
-.co-original { border-bottom:1px solid var(--edge);padding-bottom:18px }
-.co-original h1 { font-size:clamp(25px,2.6vw,34px);margin:13px 0 12px;text-wrap:pretty;line-height:1.22;letter-spacing:-.03em }
+.co-thread { margin-top:20px }
+.co-original { padding:22px var(--pad) 14px }
+.co-original h1 { font-size:clamp(28px,3.4vw,46px);margin:13px 0 12px;text-wrap:pretty;line-height:1.22;letter-spacing:-.03em }
 .co .co-body { max-width:76ch;margin:16px 0;color:var(--addr-ink);font-size:16px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere }
 .co-body a { text-decoration:underline;color:var(--accent);text-underline-offset:3px }
-.co-replies-head { margin:18px 0 12px;min-height:37px }
+.co-replies-head { margin:30px 0 12px;min-height:37px }
 .co-replies-head h2 { font-size:21px }
 .co .co-write { justify-content:space-between;width:100%;border:1px solid var(--addr-edge);color:var(--muted);
   font-size:14px;padding:13px 18px;border-radius:10px;min-height:50px }
@@ -265,7 +264,6 @@ html:has(.co-modal[open]) { overflow:hidden }
   .co-layout { grid-template-columns:minmax(0,1fr) 307px;gap:24px }
   .co-account span { display:none }
   .co .co-last { display:none }
-  .co .co-hero { min-height:185px;padding-inline:29px }
 }
 @media (max-width:1000px) {
   .co-layout { grid-template-columns:minmax(0,1fr) 276px;gap:20px }
@@ -291,11 +289,6 @@ html:has(.co-modal[open]) { overflow:hidden }
   .co-tools nav a span { position:static;inline-size:auto;block-size:auto }
   .co-tools nav a { padding:0;border:0 }
   .co-tools .co-account { margin-left:8px }
-  .co .co-hero { min-height:168px;padding:20px 25px }
-  .co .co-landscape { width:76% }
-  /* At tablet widths a single line of text can reach the darker part of the scene. */
-  .co .co-hero::before { background-image:linear-gradient(90deg,var(--addr-sky) 26%,color-mix(in srgb,var(--addr-sky) 82%,transparent) 42%,transparent 66%) }
-  .co .co-hero h1 { margin:3px 0 16px }
 }
 @media (max-width:820px) {
   .co-layout { grid-template-columns:minmax(0,1fr) }
@@ -313,14 +306,7 @@ html:has(.co-modal[open]) { overflow:hidden }
   .co-tools .co-account svg:last-child { display:none }
   .co-guest { gap:16px }
   .co-title { margin:9px 0 16px }
-  .co-thread { padding:17px }
   .co .co-modal { padding:18px }
-  .co .co-hero { padding:17px 19px;border-radius:16px;min-height:160px;margin-bottom:10px }
-  /* Keep long place names on the light part of the print until the mobile layout stacks. */
-  .co .co-hero::before,.co .co-hero[data-long=true]::before {
-    background-image:linear-gradient(90deg,var(--addr-sky) 20%,color-mix(in srgb,var(--addr-sky) 91%,transparent) 47%,transparent 76%) }
-  .co .co-hero h1 { font-size:34px;max-width:56%;text-wrap:balance }
-  .co-hero .co-trail { max-width:56% }
   .co .co-buttons button { font-size:14px }
   .co-buttons { gap:7px }
   .co-buttons .su-button { min-height:38px;padding:8px 14px;gap:5px }
@@ -336,19 +322,9 @@ html:has(.co-modal[open]) { overflow:hidden }
   .su-community .co-tools .su-button { min-height:36px }
   .co-tools .co-account>svg:first-child { width:34px;height:34px }
   .co-tools:has(.co-account) .co-locate { font-size:13px;gap:6px }
-  .co .co-hero { min-height:168px;padding-inline:16px }
-  .co .co-landscape { width:100%;height:151px;mask:none }
-  .co .co-landscape img { object-position:75% center }
-  .co .co-hero::before,.co .co-hero[data-long=true]::before {
-    background-image:linear-gradient(to top,transparent 42px,color-mix(in srgb,var(--addr-sky) 25%,transparent) 65px,color-mix(in srgb,var(--addr-sky) 92%,transparent) 101px,var(--addr-sky) 147px) }
-  .co .co-hero h1 { max-width:100%;margin-block:10px 32px }
-  .co-hero .co-trail { max-width:calc(100% - 40px) }
   .co .co-view-print { top:10px;right:10px;width:36px;height:36px }
-  .co .co-hero[data-long=true] h1 { font-size:26px }
-  .co-hero .co-trail,.co-hero .co-trail a { font-size:12px }
   .co-buttons .su-button { font-size:13px;min-height:36px;padding-inline:12px }
   .co-actions .co-action[aria-label="Copy link"] span { display:none }
-  .co-side .co-region-title h2 { font-size:18px }
   .co-summary,.co-starter { padding-block:16px 11px }
   .co .co-lead,.co .co-excerpt { font-size:15px }
   .co-post-place { width:100%;margin:3px 0 }
@@ -379,7 +355,8 @@ html:has(.co-modal[open]) { overflow:hidden }
   .co-credentials,.co-post-context { grid-template-columns:1fr;gap:10px }
   .co-reply .co-reply-form { position:relative;padding:12px;margin-left:calc(-15px - var(--indent) * var(--depth)) }
   .co-reply .co-form-end small { display:none }
-  .co-thread { padding:15px 12px }
+  .co-starter,.co-summary,.co-original { margin-left:0;border-radius:22px }
+  :is(.co-starter,.co-summary,.co-original)>.co-byline>:is(svg,.co-portrait):first-child { position:static;width:38px;height:38px }
 }
 @media (max-width:400px) {
   .co-tools .co-locate { font-size:13px;padding-inline:8px;gap:5px }
@@ -389,7 +366,6 @@ html:has(.co-modal[open]) { overflow:hidden }
   .su-community .su-head>div>nav { gap:10px }
   .co-tools .co-locate span { font-size:0 }
   .co-tools .co-locate span::after { content:"Find a place";font-size:13px }
-  .co .co-hero h1 { font-size:31px }
   .co .co-buttons .su-button { padding-inline:11px;font-size:13px }
   .co .co-buttons .su-button svg { width:14px }
   .co .co-buttons:has(>button:last-child:not(:first-child)) svg { display:none }
