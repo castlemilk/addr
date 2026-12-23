@@ -3,9 +3,12 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronLeft, ChevronRight, House, Layers3, MapPinned, MessagesSquare, Newspaper, Scan, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronLeft, ChevronRight, House, MapPinned, MessagesSquare, Newspaper, Scan, Search, X } from "lucide-react";
 import { briefUrl } from "@/lib/brief/model";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import WeeklyAlert from "../brief/WeeklyAlert";
+import { AddrMark } from "../shell/AddrMark";
+import SiteFooter from "../shell/SiteFooter";
 import { useEvidence } from "@/lib/sites/client";
 import { amend, searchUrl, type Patch } from "@/lib/suburbs/links";
 import { date, number } from "@/lib/suburbs/format";
@@ -36,9 +39,9 @@ export function Shell({children,active="Suburbs",tools,briefPlace}:{
     ["Property",report && briefPlace ? "#overview" : "/?open=report#search",House],
     ["Local brief",brief,Newspaper],["Community","/community",MessagesSquare],
   ] as const;
-  return <div className={active==="Community"?"su su-community":report?"su su-property":"su"}>
+  return <><div className={(active==="Community"?"su su-community ":report?"su su-property ":"su ")+daylightFonts}>
     <header className="su-head"><div className="su-width">
-      <Link className="su-brand" href="/" aria-label="addr home"><Layers3 size={29} strokeWidth={2.1}/>addr</Link>
+      <Link className="su-brand" href="/" aria-label="addr home"><AddrMark size={28}/>addr</Link>
       <nav aria-label="Property tools">
         {links.map(([text,url,Icon])=>
           <Link key={text} data-tool={text} aria-current={active===text ? "page" : undefined} href={url} prefetch={false}>
@@ -51,7 +54,7 @@ export function Shell({children,active="Suburbs",tools,briefPlace}:{
     </div></header>
     {active!=="Weekly digest" && <WeeklyAlert/>}
     {children}
-  </div>;
+  </div><SiteFooter/></>;
 }
 import { Loading,Failure } from "./MapNotice";
 export { Loading,Failure };

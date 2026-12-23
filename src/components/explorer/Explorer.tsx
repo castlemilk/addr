@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ChartNoAxesCombined, Layers3, Map as MapIcon } from "lucide-react";
+import { ChartNoAxesCombined, Map as MapIcon } from "lucide-react";
+import { AddrMark } from "../shell/AddrMark";
 import AddressSearch from "../property/AddressSearch";
 import { changeQuery, comparisonFor, comparisonLink, metricLayer, resetFilters } from "@/lib/explorer/display";
 import { LAYERS, METRICS, type AreaRow, type Layer, type Metric, type PropertyData } from "@/lib/explorer/types";
@@ -130,7 +131,7 @@ export default function Explorer() {
     area || design || scenarios ? "explorer" : "explorer ex-property"}>
     <header className="ex-header">
       <div className="ex-bounds">
-        <div className="ex-identity"><Link href="/" aria-label="addr home"><Layers3 aria-hidden size={29}/>addr</Link>
+        <div className="ex-identity"><Link href="/" aria-label="addr home"><AddrMark size={28}/>addr</Link>
           <Link href="/explore">{sites ? "Site explorer" : design ? "Site design" : "Explorer"}</Link></div>
         <div className="ex-search"><AddressSearch onSelect={(lat,lon,addressId,identity) => {
           if (!addressId) return router.push("/map?"+new URLSearchParams({lat:String(lat),lon:String(lon)}));

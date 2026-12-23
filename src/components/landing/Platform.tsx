@@ -8,7 +8,7 @@ import { historyExamples, historyLink } from "@/lib/history/links";
 import WeeklyAlert from "../brief/WeeklyAlert";
 import { useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, Building2, House, Layers3,
+  ArrowRight, ArrowUpRight, Building2, House,
   MapPinned, Sun, Trees, Waves,
 } from "lucide-react";
 import { SAMPLE_ADDRESS } from "@/lib/explorer/street";
@@ -26,6 +26,8 @@ import FieldworkShowcase from "./FieldworkShowcase";
 import Neighbourhood from "./Neighbourhood";
 import type { StreetSample } from "@/lib/neighbourhood-sample";
 import { daylightFonts } from "@/lib/daylight-fonts";
+import { AddrMark } from "../shell/AddrMark";
+import SiteFooter from "../shell/SiteFooter";
 import LayerPreview from "./LayerPreview";
 import styles from "./platform.module.css";
 
@@ -84,7 +86,7 @@ const workflows = [
 ] as const;
 
 function Brand() {
-  return <Link className={styles.brand} href="/" aria-label="addr home"><Layers3 size={32} strokeWidth={2.1} aria-hidden />addr</Link>;
+  return <Link className={styles.brand} href="/" aria-label="addr home"><AddrMark size={30} />addr</Link>;
 }
 
 export default function Platform({ street, nearby, slope, initialQuery, initialMatches, communityQuery, communities }: {
@@ -197,22 +199,14 @@ export default function Platform({ street, nearby, slope, initialQuery, initialM
           </div>
         </section>
       </main>
-      <footer className={`${styles.bounds} ${styles.footer}`}>
-        <Brand />
-        <p>Coverage varies by location. Model measurements are estimates.</p>
-        <a href="#search" onClick={event => {
-          const input = document.querySelector<HTMLInputElement>('#search [role="combobox"]');
-          if (!input || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          window.history.replaceState(window.history.state, "", "#search");
-          window.scrollTo({ top: 0 });
-          input.focus({ preventScroll: true });
-        }}>Find an address</a>
-        <Link href="/suburbs">Suburb profiles</Link>
-        <Link href="/community" prefetch={false}>Community</Link>
-        <Link href="/map">Property map</Link>
-        <Link href="/explore?view=area">Compare properties</Link>
-      </footer>
+      <SiteFooter onFindAddress={event => {
+        const input = document.querySelector<HTMLInputElement>('#search [role="combobox"]');
+        if (!input || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        window.history.replaceState(window.history.state, "", "#search");
+        window.scrollTo({ top: 0 });
+        input.focus({ preventScroll: true });
+      }} />
     </div>
   );
 }
