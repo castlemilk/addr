@@ -8,8 +8,11 @@ export type XY=[number,number];
 export type Box={left:number;top:number;right:number;bottom:number};
 export type View={x:number;y:number;scale:number};
 export type Size={width:number;height:number};
-export const floodColours={neither:"#bececb",planningOnly:"#d74368",studyOnly:"#0a78be",both:"#7450b9",incomplete:"#dadfda"};
-export const groundColours={buffered:"#146951",lotOnly:"#207cc5",slopeOnly:"#df943c",missing:"#cbd5d0"};
+/** Land that carries no reading: the ground between lots, sites outside a selection, the rest of a
+ * clipped site, and a site with no value. The last also gets faint lines, so it never reads as a low one. */
+export const landColours={ground:"#f2f1fb",outside:"#e4e3f1",rest:"#cfcde3",unknown:"#e6e5ee"};
+export const floodColours={neither:"#c9c6e4",planningOnly:"#d74368",studyOnly:"#0a78be",both:"#7450b9",incomplete:"#e6e5ee"};
+export const groundColours={buffered:"#146951",lotOnly:"#207cc5",slopeOnly:"#df943c",missing:"#e6e5ee"};
 export const crossingColours={retained:"#4d4eaa",below:"#148584",unavailable:"#c56a19"};
 export const crossingColour=(match:LineMatch)=>crossingColours[insetGroup(match)];
 export const sewerColours={inside:"#b85619",boundary:"#6f4fa6",nearby:"#137990"};
@@ -31,14 +34,14 @@ export const themes={
   sewer:{label:"Sewer checks",colours:Object.values(sewerColours),unit:"",max:0},
   photos:{label:"Photo overlap",colours:["#f4cb86","#ccbf72","#94bc83","#61b399","#259b91"],unit:"%",max:100},
   control:{label:"Mapped control",colours:["#c5bee9","#a39ce2","#8176cf","#604eb1","#3b286f"],unit:"%",max:100},
-  planning:{label:"Flood controls",colours:["#d6dfdb","#ffc2c4","#fb808f","#d83c67","#9b1d54"],unit:"%",max:100},
-  study:{label:"1% AEP study",colours:["#d6dfdb","#abdffc","#5fb7ec","#037dca","#15428a"],unit:"%",max:100},
+  planning:{label:"Flood controls",colours:["#dddcec","#ffc2c4","#fb808f","#d83c67","#9b1d54"],unit:"%",max:100},
+  study:{label:"1% AEP study",colours:["#dddcec","#abdffc","#5fb7ec","#037dca","#15428a"],unit:"%",max:100},
   footprint:{label:"Building cover",colours:["#deece5","#a4ced7","#5794a9","#315a77","#192b4a"],unit:"%",max:60},
   coverage:{label:"Terrain coverage",colours:Object.values(groundColours),unit:"",max:0},
-  grade:{label:"Ground slope",colours:["#cfe6d9","#b5cf91","#eccb64","#e18547","#ab4249"],unit:"%",max:20},
+  grade:{label:"Ground slope",colours:["#dff0e4","#bdd693","#e6b94a","#d97338","#97313c"],unit:"%",max:20},
   canopy:{label:"Canopy cover",colours:["#e6e3c6","#b8d686","#66ba7e","#188269","#06493e"],unit:"%",max:60},
   strip:{label:"Nature strip width",colours:["#dae7d0","#aadfbd","#55c1ac","#267c89","#154d6a"],unit:" m",max:10},
-  trees:{label:"Tree evidence",colours:["#bfcfcc","#dd7240"],unit:"",max:0},
+  trees:{label:"Tree evidence",colours:["#c9c6e4","#dd7240"],unit:"",max:0},
 };
 export type Theme=keyof typeof themes;
 export const contains=(b:Box,x:number,y:number)=>x>=b.left && x<=b.right && y>=b.top && y<=b.bottom;
@@ -192,20 +195,59 @@ export function clipPaths(rows:SiteResults["clips"],project:District["project"])
 }
 
 export function colour(row:Outline,theme:Theme,themePercent?:number,sewer?:SewerMatch,crossing?:LineMatch,water?:WaterMatch) {
-  if (theme==="heat") return "#0b4149"; // Address markers only. Polygons use blockColour.
-  if (theme==="drainage" || theme==="hydro") return water ? drainageColour(water) : "#dfe7e3";
-  if (theme==="utilities") return crossing ? crossingColour(crossing) : "#dfe7e3";
-  if (theme==="sewer") return sewer ? sewerColour(sewer) : "#dfe7e3";
+  if (theme==="heat") return "#1c1a45"; // Address markers only. Polygons use blockColour.
+  if (theme==="drainage" || theme==="hydro") return water ? drainageColour(water) : landColours.outside;
+  if (theme==="utilities") return crossing ? crossingColour(crossing) : landColours.outside;
+  if (theme==="sewer") return sewer ? sewerColour(sewer) : landColours.outside;
   if (theme==="flood") return floodColours[category(row.planningPercent,row.studyPercent)];
   if (theme==="coverage") return groundColours[row.groundCoverage as keyof typeof groundColours]??groundColours.missing;
   if (theme==="trees") return row.checks.includes("trees") ? themes.trees.colours[1] : themes.trees.colours[0];
   const value=theme==="control" || theme==="photos" ? themePercent : theme==="planning" ? row.planningPercent : theme==="study" ? row.studyPercent :
     theme==="grade" ? row.gradePercent : theme==="canopy" ? row.canopyPercent :
       theme==="footprint" ? row.footprintPercent : row.stripWidthM;
-  if (value==null) return "#e0e4e1";
+  if (value==null) return landColours.unknown;
   if (theme==="photos" && value===100) return fullPhotoColour;
   const {colours,max}=themes[theme];
   return colours[Math.min(colours.length-1,Math.floor(value/max*colours.length))];
+}
+
+/** Groups that share a map also differ by pattern, and by the shape of their pins. The key repeats both. */
+export type Mark="plain"|"slash"|"back"|"cross"|"missing";
+const floodMarks={neither:"plain",planningOnly:"slash",studyOnly:"back",both:"cross",incomplete:"missing"} as const;
+export function markFor(row:Outline,theme:Theme,themePercent?:number,sewer?:SewerMatch,crossing?:LineMatch):Mark {
+  if (theme==="flood") return floodMarks[category(row.planningPercent,row.studyPercent)];
+  if (theme==="sewer") return sewer?.inside ? "slash" : sewer?.boundary ? "cross" : "plain";
+  if (theme==="utilities" && crossing) return ({retained:"slash",below:"cross",unavailable:"plain"} as const)[insetGroup(crossing)];
+  if (theme==="trees") return row.checks.includes("trees") ? "slash" : "plain";
+  const shown=colour(row,theme,themePercent,sewer,crossing);
+  return shown===landColours.unknown ? "missing" : "plain";
+}
+
+const tiles=new Map<string,HTMLCanvasElement>();
+function tile(mark:Exclude<Mark,"plain">,ratio:number) {
+  const key=mark+ratio,ready=tiles.get(key);
+  if (ready) return ready;
+  const el=document.createElement("canvas"),side=8,ctx=el.getContext("2d")!;
+  el.width=el.height=side*ratio;
+  ctx.scale(ratio,ratio);
+  ctx.strokeStyle=mark==="missing" ? "#b3b0d0" : "#ffffffb8";ctx.lineWidth=mark==="missing" ? .9 : 1.5;
+  ctx.beginPath();
+  // Each line runs past the tile so the joins stay clean at the corners.
+  for (const x of [-side,0,side]) {
+    if (mark!=="back") { ctx.moveTo(x-1,side+1);ctx.lineTo(x+side+1,-1); }
+    if (mark==="back" || mark==="cross") { ctx.moveTo(x-1,-1);ctx.lineTo(x+side+1,side+1); }
+  }
+  ctx.stroke();
+  tiles.set(key,el);
+  return el;
+}
+
+function pinShape(ctx:CanvasRenderingContext2D,[x,y]:XY,r:number,mark:Mark) {
+  ctx.beginPath();
+  if (mark==="slash") ctx.rect(x-r*.88,y-r*.88,r*1.76,r*1.76);
+  else if (mark==="cross") { ctx.moveTo(x,y-r*1.3);ctx.lineTo(x+r*1.3,y);ctx.lineTo(x,y+r*1.3);ctx.lineTo(x-r*1.3,y);ctx.closePath(); }
+  else if (mark==="back") { ctx.moveTo(x,y-r*1.25);ctx.lineTo(x+r*1.2,y+r);ctx.lineTo(x-r*1.2,y+r);ctx.closePath(); }
+  else ctx.arc(x,y,r,0,Math.PI*2);
 }
 
 export function showMatchPins(matches:Set<number>|undefined,theme:Theme,scale:number):matches is Set<number> {
@@ -239,7 +281,7 @@ export function paintDistrict(ctx:CanvasRenderingContext2D,map:District,
   const roads=map.roads.filter(r=>visible(r.box,frame));
   const sites=map.sites.filter(s=>visible(s.box,frame));
   ctx.setTransform(ratio,0,0,ratio,0,0);
-  ctx.fillStyle="#eaf1ed";
+  ctx.fillStyle=landColours.ground;
   ctx.fillRect(0,0,width,height);
   ctx.save();
   ctx.translate(width/2,height/2);
@@ -249,6 +291,18 @@ export function paintDistrict(ctx:CanvasRenderingContext2D,map:District,
     ctx.lineWidth=width*px;ctx.strokeStyle=colour;ctx.stroke(path);
   };
   const fill=(path:Path2D,colour:string)=>{ctx.fillStyle=colour;ctx.fill(path,"evenodd");};
+  const grain=Math.ceil(ratio),patterns=new Map<Mark,CanvasPattern|null>();
+  // The lines keep their size on screen. Below this scale a lot is too small to hold one.
+  const hatch=(path:Path2D,mark:Mark)=>{
+    if (mark==="plain" || scale<.25) return;
+    if (!patterns.has(mark)) {
+      const pattern=ctx.createPattern(tile(mark,grain),"repeat");
+      pattern?.setTransform(new DOMMatrix().scale(px/grain));
+      patterns.set(mark,pattern);
+    }
+    const pattern=patterns.get(mark);
+    if (pattern) { ctx.fillStyle=pattern;ctx.fill(path,"evenodd"); }
+  };
   const heat=theme==="heat" && !background;
   const filteredHeat=heat && matches && matches.size<map.sites.length;
   if (heat) {
@@ -272,18 +326,19 @@ export function paintDistrict(ctx:CanvasRenderingContext2D,map:District,
     ctx.lineWidth=heat ? Math.min(road.major ? 9 : 5,(road.major ? 7 : 3)*px) : road.major ? 11 : 6.4;
     ctx.stroke(road.path);
     if (!heat) {
-      ctx.strokeStyle="#bdcfcc";
+      ctx.strokeStyle="#d3d1e6";
       ctx.lineWidth=road.major ? 5 : 2.4;
       ctx.stroke(road.path);
     }
   }
   const siteColour=(row:Outline)=>colour(row,theme,themePercent?.[row.id],sewerMatches?.[row.id],utilityMatches?.[row.id],drainageMatches?.[row.id]);
+  const siteMark=(row:Outline)=>markFor(row,theme,themePercent?.[row.id],sewerMatches?.[row.id],utilityMatches?.[row.id]);
   for (const {row,path} of sites) {
     const active=!background && (!matches || matches.has(row.id));
     if (heat) {
       if (filteredHeat && active) {
-        fill(path,"#0e38465c");
-        stroke(path,"#123d4a",Math.max(.55,Math.min(1.65,scale*2)));
+        fill(path,"#1c1a455c");
+        stroke(path,"#1c1a45",Math.max(.55,Math.min(1.65,scale*2)));
       } else if (scale>.45) stroke(path,"#59301651",Math.min(.8,scale*.65));
       continue;
     }
@@ -293,7 +348,8 @@ export function paintDistrict(ctx:CanvasRenderingContext2D,map:District,
       for (const name of hidden) delete layer[name];
     }
     const detailed=layers && ["flood","study","planning","strip","footprint","control"].includes(theme);
-    fill(path,background ? "#d6e3e0" : !active ? "#dfe7e3" : detailed ? "#c6d6d2" : siteColour(row));
+    fill(path,background ? "#dfddef" : !active ? landColours.outside : detailed ? landColours.rest : siteColour(row));
+    if (active && !detailed) hatch(path,siteMark(row));
     if (layer && active && detailed) {
       if (theme==="control") {
         if (layer.control) {
@@ -306,30 +362,32 @@ export function paintDistrict(ctx:CanvasRenderingContext2D,map:District,
         if (layer.crossing) fill(layer.crossing,"#a0856d");
       } else if (theme!=="footprint") {
         if (layer.planning && theme!=="study") fill(layer.planning,theme==="flood" ? floodColours.planningOnly : colour(row,theme));
+        if (layer.planning && theme==="flood") hatch(layer.planning,"slash");
         if (layer.study && theme!=="planning") fill(layer.study,theme==="flood" ? floodColours.studyOnly : colour(row,theme));
+        if (layer.study && theme==="flood") hatch(layer.study,"back");
         if (theme==="flood" && layer.planning && layer.study) {
-          ctx.save(); ctx.clip(layer.planning,"evenodd"); fill(layer.study,floodColours.both);ctx.restore();
+          ctx.save(); ctx.clip(layer.planning,"evenodd"); fill(layer.study,floodColours.both);hatch(layer.study,"cross");ctx.restore();
         }
       }
       if (layer.footprint && (scale>.65 || theme==="footprint")) {
-        fill(layer.footprint,theme==="footprint" ? colour(row,theme) : "#19374547");
+        fill(layer.footprint,theme==="footprint" ? colour(row,theme) : "#1c1a4547");
         if (scale>1) stroke(layer.footprint,"#ffffffa8",.7);
       }
     }
-    stroke(path,"#f6fbf8",Math.min(.85,scale*.7));
+    stroke(path,"#ffffff",Math.min(.85,scale*.7));
   }
   const block=heat && heatCode && map.heat.find(b=>b.values.code===heatCode);
   if (block) {
     ctx.save();
     stroke(block.path,"#fffefa",3.8);
     ctx.setLineDash([6*px,4*px]);
-    stroke(block.path,"#193b46",2.3);
+    stroke(block.path,"#1c1a45",2.3);
     ctx.restore();
   }
   if (showMatchPins(matches,theme,scale)) {
     for (const {row,pin} of sites) if (pin && matches.has(row.id) && (!mark || selected!==row.id)) {
-      ctx.beginPath();ctx.arc(pin[0],pin[1],4*px,0,Math.PI*2);
-      ctx.fillStyle=heat || theme==="photos" || theme==="drainage" || theme==="hydro" || theme==="sewer" || theme==="utilities" ? siteColour(row) : "#006659";
+      pinShape(ctx,pin,4*px,siteMark(row));
+      ctx.fillStyle=heat || theme==="photos" || theme==="drainage" || theme==="hydro" || theme==="sewer" || theme==="utilities" ? siteColour(row) : "#1c1a45";
       ctx.fill();ctx.strokeStyle="white";ctx.lineWidth=px*1.25;ctx.stroke();
     }
   }
@@ -359,19 +417,20 @@ export function paintDistrict(ctx:CanvasRenderingContext2D,map:District,
         named.add(name);
       }
       labels.push([x,y]);ctx.save();ctx.translate(x,y);ctx.rotate(angle);
-      ctx.lineWidth=3*px;ctx.strokeStyle="#f4f9f7";ctx.strokeText(name,0,0);ctx.fillStyle="#526a70";ctx.fillText(name,0,0);
+      ctx.lineWidth=3*px;ctx.strokeStyle="#ffffff";ctx.strokeText(name,0,0);ctx.fillStyle="#5b5a82";ctx.fillText(name,0,0);
       ctx.restore();
     }
   }
   const chosen=selected && map.byId.get(selected);
   if (chosen) {
     if (heat) fill(chosen.path,"#ffffff7d");
-    stroke(chosen.path,"white",heat?5:4);stroke(chosen.path,"#0c3038",heat?2.6:2);
+    // Yellow inside ink stays visible over every layer's light and dark fills.
+    stroke(chosen.path,"#1c1a45",5.4);stroke(chosen.path,"#ffd21f",2.6);
     const pin=selectedPin??chosen.pin;
     if (!mark || !pin) { ctx.restore(); return; }
     const [x,y]=pin;
     ctx.beginPath();ctx.arc(x,y,6*px,0,2*Math.PI);
-    ctx.fillStyle="#14353c";ctx.fill();ctx.lineWidth=2.5*px;ctx.strokeStyle="white";ctx.stroke();
+    ctx.fillStyle="#ffd21f";ctx.fill();ctx.lineWidth=2.5*px;ctx.strokeStyle="#1c1a45";ctx.stroke();
   }
   ctx.restore();
 }

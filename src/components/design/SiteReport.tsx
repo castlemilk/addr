@@ -47,7 +47,7 @@ function maps(input:Input) {
     const length = metres*camera.scale;
     ctx.save();
     ctx.translate(17,camera.size.height-15);
-    ctx.fillStyle = "#163437";
+    ctx.fillStyle = "#1c1a45";
     ctx.fillRect(0,-1,length,2);
     for (const x of [0,length]) ctx.fillRect(x,-6,2,7);
     ctx.font = "bold 14px sans-serif";

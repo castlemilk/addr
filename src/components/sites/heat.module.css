@@ -28,7 +28,7 @@
 .inspector { font-variant-numeric: tabular-nums; padding-top: 3px; }
 .readings { margin: 8px 0 13px; align-items: flex-end; gap: 22px; }
 .readings > div { display: grid; gap: 3px; color: var(--muted); font-size: 13px; }
-.readings b { font-size: 23px; line-height: 1.1; letter-spacing: -.045em; font-weight: 625; color: var(--ink); }
+.readings b { font-size: 23px; line-height: 1.1; font-family:var(--display);letter-spacing:-.02em; font-weight: 625; color: var(--ink); }
 .readings > div:first-child b { font-size: clamp(32px, 3vw, 44px); color: #a1451b; }
 .scale { position: relative; margin: 17px 0 14px; }
 .scale i { flex: 1; height: 7px; }
@@ -43,7 +43,7 @@
 .vegetation, .overlap, .source { border-top: 1px solid var(--line); margin-top: 14px; padding: 12px 0 0; }
 .vegetation > div, .overlap > div, .lot > div { justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; }
 .inspector b, .inspector strong, .context b, .context strong { font-weight: 635; }
-.vegetation .bar { justify-content: flex-start; height: 9px; margin: 9px 0; gap: 0; border-radius: 4px; background: #e7ecea; overflow: hidden; flex-wrap: nowrap; }
+.vegetation .bar { justify-content: flex-start; height: 9px; margin: 9px 0; gap: 0; border-radius: 4px; background: var(--addr-tint); overflow: hidden; flex-wrap: nowrap; }
 .bar i { height: 100%; }
 .vegetation ul, .overlap ul { list-style: none; padding: 0; margin: 7px 0; font-size: 13px; color: var(--muted); }
 .vegetation ul { flex-wrap: wrap; gap: 4px 14px; }
@@ -57,8 +57,8 @@
 .overlap li b { margin-left: auto; }
 .overlap .toBlock { color: var(--accent); margin-top: 3px; min-height: 34px; font-size: 13px; }
 .inspector .toBlock:hover, .lot a:hover, .source a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.lot { padding: 12px 14px 10px; margin-top: 12px; background: #edf5f1; border-radius: 10px; }
-.lot span { font-size: 13px; color: #3a5b5e; }
+.lot { padding: 12px 14px 10px; margin-top: 12px; background: var(--addr-tint); border-radius: 10px; }
+.lot span { font-size: 13px; color: var(--addr-soft); }
 .lot a, .source a { gap: 6px; font-size: 13px; color: var(--accent); font-weight: 585; text-decoration: none; }
 .lot a { min-height: 30px; margin-top: 4px; }
 .source > div { flex-wrap: wrap; gap: 9px 15px; margin-bottom: 12px; }

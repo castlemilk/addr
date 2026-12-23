@@ -109,11 +109,11 @@ function Gap({from,to,metres}:{from:XY;to:XY;metres:number}) {
   return <g pointerEvents="none" data-water-distance={metres} role="img" aria-label={"Mapped gap "+label}>
     <g transform={`translate(${x} ${y}) rotate(${Math.atan2(v-y,u-x)*180/Math.PI})`}>
       <path d={`M0 0H${length}M0 -5V5M${length} -5V5`} stroke="white" strokeWidth={4} fill="none"/>
-      <path d={`M0 0H${length}`} stroke="#173340" strokeWidth={1.7} strokeDasharray="5 4" fill="none"/>
-      <path d={`M0 -5V5M${length} -5V5`} stroke="#173340" strokeWidth={2}/>
+      <path d={`M0 0H${length}`} stroke="#1c1a45" strokeWidth={1.7} strokeDasharray="5 4" fill="none"/>
+      <path d={`M0 -5V5M${length} -5V5`} stroke="#1c1a45" strokeWidth={2}/>
     </g>
     {room && <g transform={`translate(${(x+u)/2} ${(y+v)/2})`}>
-      <rect x={-width/2} y={-11} width={width} height={22} rx={5} fill="#173340" stroke="white" strokeWidth={1.5}/>
+      <rect x={-width/2} y={-11} width={width} height={22} rx={5} fill="#1c1a45" stroke="white" strokeWidth={1.5}/>
       <text textAnchor="middle" y={4} fontSize={12} fontWeight={650} fill="white">{label}</text>
     </g>}
   </g>;
@@ -235,7 +235,7 @@ export default function DrainageMap({data,frame,water,near,selected,hidden,reset
             d={path(key==="footprint" ? frame.buildings : frame[key])} data-overlay={key}
             stroke={colours[key]} strokeWidth={key==="footprint" ? 1 : 1.8}
             fill={key==="footprint" ? "#223d5033" : "url(#"+id+key+")"}/>)}
-          <path d={boundary} pointerEvents="none" fill="none" stroke="#15393f" strokeWidth={2}/>
+          <path d={boundary} pointerEvents="none" fill="none" stroke="#1c1a45" strokeWidth={2}/>
           {gap && <Gap from={project(gap.ends[0])} to={project(gap.ends[1])} metres={gap.metres}/>}
           {near && order.map(({row,shapes})=>{
             if (hidden.includes(row.layer)) return null;
@@ -276,13 +276,13 @@ export default function DrainageMap({data,frame,water,near,selected,hidden,reset
             </g>;
           })}
           <g data-pin={record.id} pointerEvents="none">
-            <circle cx={x} cy={y} r={8} stroke="white" strokeWidth={3} fill="#102f33"/>
+            <circle cx={x} cy={y} r={8} stroke="white" strokeWidth={3} fill="#1c1a45"/>
             <circle cx={x} cy={y} r={2.5} fill="white"/>
           </g>
         </g>
       </svg>
       <div className={styles.compass} aria-hidden>N<svg width="16" height="18" viewBox="0 0 16 18">
-        <path fill="#15393f" d="M8 0L15 17L8 13L1 17Z"/><path fill="white" d="M8 4L13 15L8 12Z"/></svg></div>
+        <path fill="#1c1a45" d="M8 0L15 17L8 13L1 17Z"/><path fill="white" d="M8 4L13 15L8 12Z"/></svg></div>
       <div className={styles.scale}><span style={{width:metres*scale}}/>{format(metres,"m",2)}</div>
       {gap && <button type="button" className={styles.gap} onClick={()=>move(fitted ? undefined : {reset,view:"gap"})} aria-pressed={fitted}>
         <Ruler size={16} aria-hidden/>{fitted ? "Full view" : "Measure gap"}

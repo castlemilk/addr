@@ -59,8 +59,8 @@ export function SelectedDetail({layers,project}:{layers:SiteLayers;project:Proje
       <clipPath id={id}><path d={outline(site.lot,project)} clipRule="evenodd"/></clipPath>
       <g clipPath={"url(#"+id+")"} data-shape="grid"><Ground grid={grid} project={project}/></g>
       {show("footprint") && site.layers.filter(l=>l.kind==="footprint").map((f,i)=><path key={i}
-        d={outline(f.geometry,project)} fill="#16393c29" fillRule="evenodd" stroke="#15383c" strokeWidth="1.25"/>)}
-      <path d={outline(site.lot,project)} fill="none" stroke="#0c3038" strokeWidth="2"/>
+        d={outline(f.geometry,project)} fill="#1c1a4529" fillRule="evenodd" stroke="#1c1a45" strokeWidth="1.25"/>)}
+      <path d={outline(site.lot,project)} fill="none" stroke="#1c1a45" strokeWidth="2"/>
     </>}
     {tab==="flood" && show("candidate") && site.layers.filter(l=>l.kind==="candidate").map((f,i)=><path key={i}
       d={outline(f.geometry,project)} fill="#bd531b25" fillRule="evenodd" stroke={colours.candidate}
@@ -110,17 +110,17 @@ export default function SiteSketch({site,layers,profile}:{
           </pattern>
           <clipPath id={clip}><path d={lot} clipRule="evenodd"/></clipPath>
         </defs>
-        <path d={lot} fill="#fffefa" fillRule="evenodd"/>
+        <path d={lot} fill="#ffffff" fillRule="evenodd"/>
         {terrain && show("grid") && <g clipPath={"url(#"+clip+")"}><Ground grid={terrain.grid} project={project}/></g>}
         {["strip","path","crossing","study","planning","footprint","candidate"].filter(k=>show(k)&&d(k)).map(k=>
           <path key={k} data-shape={k} d={d(k)} fill={k==="planning" ? "url(#"+pattern+")" : colours[k]}
             fillRule="evenodd" fillOpacity={k==="planning" ? 1 : k==="footprint" ? .22 : k==="candidate" ? .12 : .62}
             stroke={colours[k]} strokeWidth="1.35" strokeDasharray={k==="candidate" ? "5 3" : undefined} vectorEffect="non-scaling-stroke"/>)}
         <Extras layers={layers} project={project}/>
-        <path d={lot} fill="none" stroke="#11343e" strokeWidth="1.6" vectorEffect="non-scaling-stroke"/>
-        {profile && <g><path d={line(profile.ends,project)} stroke="#16313c" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
+        <path d={lot} fill="none" stroke="#1c1a45" strokeWidth="1.6" vectorEffect="non-scaling-stroke"/>
+        {profile && <g><path d={line(profile.ends,project)} stroke="#1c1a45" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
           {profile.ends.map((p,i)=><g key={i} transform={"translate("+project(p).join(" ")+")"}>
-            <circle r={w*.028} fill="#153338"/><text textAnchor="middle" y={w*.01} fontSize={w*.029} fill="white">{i?"B":"A"}</text>
+            <circle r={w*.028} fill="#1c1a45"/><text textAnchor="middle" y={w*.01} fontSize={w*.029} fill="white">{i?"B":"A"}</text>
           </g>)}</g>}
       </svg>
       <span className={styles.north}>N<span>➤</span></span>

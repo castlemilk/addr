@@ -64,7 +64,7 @@ function contourLabels(shapes:Item[], project:(p:ScenePoint)=>number[], ends:Sce
       labels.add(item.label);
       occupied.push([cx,cy]);
       return <text key={item.key} x={cx} y={cy+4} textAnchor="middle" fontSize={13} fontWeight={650}
-        fill={photo ? "#ccfff4" : "#08594e"} stroke={photo ? "#183836" : "#fbfdfb"} strokeWidth={3}
+        fill={photo ? "#ccfff4" : "#1c1a45"} stroke={photo ? "#183836" : "#fbfdfb"} strokeWidth={3}
         paintOrder="stroke" pointerEvents="none">{item.label.split(" ")[0]} m</text>;
     }
     return null;
@@ -237,7 +237,7 @@ export default function Plan({ data,layer,selected,onSelect,hover,cover,profileP
       onClickCapture={event=>{ if (drag.current?.moved) { event.stopPropagation();drag.current=null; } }}>
       <defs>
         <pattern id="site-grid" width={tile} height={tile} x={ox} y={oy} patternUnits="userSpaceOnUse">
-          <path d={"M0 "+tile+"V0H"+tile} fill="none" stroke="#c6dbd5" strokeWidth="1.2"/>
+          <path d={"M0 "+tile+"V0H"+tile} fill="none" stroke="#dcdcec" strokeWidth="1.2"/>
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill="url(#site-grid)" opacity={streets ? .25 : 1}/>
@@ -267,14 +267,14 @@ export default function Plan({ data,layer,selected,onSelect,hover,cover,profileP
           </g>)}
           <circle data-profile-point="" cx={ox+(transect[0][0]+profilePoint*(transect[1][0]-transect[0][0]))*scale}
             cy={oy-(transect[0][1]+profilePoint*(transect[1][1]-transect[0][1]))*scale}
-            r={6} stroke="white" strokeWidth={2} fill="#076a5d"/>
+            r={6} stroke="white" strokeWidth={2} fill="#1c1a45"/>
         </g>}
       </>}
       {show && numberLabels && shapes.filter(i=>i.kind==="tree").map(item=>{
         const { x,y }=bounds(item.rings[0]);
         const [u,v]=project([x,y]);
         return <g key={item.key} transform={"translate("+u+","+v+")"} pointerEvents="none">
-          <circle r="10.5" fill={highlighted===item.key ? "#b74816" : "#0b5a50"} stroke="white" strokeWidth="1.25"/>
+          <circle r="10.5" fill={highlighted===item.key ? "#b74816" : "#1c1a45"} stroke="white" strokeWidth="1.25"/>
           <text y=".34em" fontSize="11" fontWeight="650" textAnchor="middle" fill="white">{item.label.split(" ").at(-1)}</text>
         </g>;
       })}

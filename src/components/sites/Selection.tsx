@@ -76,18 +76,21 @@ function ControlFilter({query,planning}:{query:SiteQuery;planning:SiteResults["p
 
 type FilterProps={
   query:SiteQuery;study:boolean;heatAvailable:boolean;sewerAvailable:boolean;hydroIndex:SiteResults["hydroIndex"];drainageIndex:SiteResults["drainageIndex"];utilityIndex:SiteResults["utilityIndex"];planning:SiteResults["planning"];streetNames:string[];
-  apply:(values:Record<string,string|null>,results?:boolean)=>void;
+  apply:(values:Record<string,string|null>,results?:boolean)=>void;asked?:string;
 };
 
-export function FilterPanel({query,study,heatAvailable,hydroIndex,planning,streetNames,sewerAvailable,utilityIndex,drainageIndex,apply}:FilterProps) {
+export function FilterPanel({query,study,heatAvailable,hydroIndex,planning,streetNames,sewerAvailable,utilityIndex,drainageIndex,apply,asked}:FilterProps) {
   const example="Find sites on Cambridge Road with slope at least 10% and canopy below 15%";
-  const [text,setText]=useState("");
-  const [error,setError]=useState("");
-  const [draft,setDraft]=useState<{text:string;query:SiteQuery;revision:number}>();
+  const read=(question:string)=>parseSiteQuestion(question,{study,heatAvailable,planning,streetNames,sewerAvailable,utilityIndex,drainageIndex,hydroIndex});
+  // A question asked above the map arrives already read, so its values are here to check.
+  const [first]=useState(()=>asked ? read(asked) : undefined);
+  const [text,setText]=useState(asked??"");
+  const [error,setError]=useState(first?.error??"");
+  const [draft,setDraft]=useState<{text:string;query:SiteQuery;revision:number}|undefined>(first?.query && {text:asked!,query:first.query,revision:1});
   const names=useId();
   const request=useRef<HTMLTextAreaElement>(null);
   const review=()=>{
-    const result=parseSiteQuestion(text,{study,heatAvailable,planning,streetNames,sewerAvailable,utilityIndex,drainageIndex,hydroIndex});
+    const result=read(text);
     if (!result.query) {
       setError(result.error);
       request.current?.focus();

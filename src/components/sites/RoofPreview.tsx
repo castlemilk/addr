@@ -11,7 +11,7 @@ export function facetLabel({data,sunlight}:RoofPlan,i:number) {
 export function FacetPaths({paths,result,preview}:{paths:string[];result:RoofPlan;preview?:boolean}) {
   const {active,pick,sunlight}=result;
   return paths.map((d,i)=><path key={i} d={d} fill={sunlight?.planes[i].colour ?? facetColour(i,active)}
-    stroke={sunlight && active===i ? "#102729" : "white"} strokeWidth={sunlight && active===i ? (preview ? 1.9 : 3) : .7}
+    stroke={sunlight && active===i ? "#1c1a45" : "white"} strokeWidth={sunlight && active===i ? (preview ? 1.9 : 3) : .7}
     strokeLinejoin="round" vectorEffect="non-scaling-stroke"
     onClick={preview ? ()=>pick(i) : undefined} style={preview ? {cursor:"pointer"} : undefined}>
     {preview && <title>{facetLabel(result,i)}</title>}

@@ -324,8 +324,6 @@
 .su .su-report { max-width:1150px }
 .su-report .su-crumb { gap:4px 16px;flex-wrap:wrap }
 .su-report .su-crumb a { max-width:100%;white-space:normal }
-/* The embedded plan takes the page colours. /explore keeps its own until it moves over. */
-.su .explorer { --ink:var(--addr-ink);--muted:var(--addr-soft);--line:var(--addr-line);--accent:var(--addr-action);--soft:var(--addr-tint) }
 .su-inspect .explorer { min-height:0;padding:0;border:1px solid var(--edge);border-radius:11px;overflow:hidden }
 .su-inspect .ex-plan { min-height:clamp(350px,35vw,470px) }
 .su-inspect>.su-actions { margin-top:12px }

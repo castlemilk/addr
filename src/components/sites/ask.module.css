@@ -1,0 +1,24 @@
+.ask { flex: 1 1 250px; max-width: 520px; min-width: 0; display: flex; position: relative; }
+.ask input {
+  width: 100%; min-width: 0; min-height: 44px; padding: 8px 52px 8px 16px; border: 1.5px solid var(--addr-edge); border-radius: 30px;
+  background: var(--addr-page); color: var(--addr-ink); font: 500 15px/1.4 var(--font-funnel-sans), system-ui, sans-serif;
+}
+.ask input::placeholder { color: var(--addr-soft); opacity: 1; font-weight: 450; }
+.ask button {
+  position: absolute; right: 4px; top: 4px; bottom: 4px; aspect-ratio: 1; border-radius: 50%; color: var(--addr-on-sun); background: var(--addr-sun);
+}
+.ask button:disabled { background: var(--addr-tint); color: var(--addr-soft); opacity: 1; }
+.starts {
+  display: flex; gap: 6px; padding: 0 var(--edge) 12px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent);
+}
+.starts::-webkit-scrollbar { display: none; }
+.starts button {
+  flex: none; white-space: nowrap; min-height: 36px; padding: 0 13px 0 10px; border-radius: 30px; font-size: 13.5px; font-weight: 550;
+  background: var(--addr-tint); color: var(--addr-ink); scroll-margin-inline: 16px;
+}
+.starts button:last-child { margin-right: 30px; }
+.starts button:hover { background: var(--addr-line); }
+.starts button[aria-pressed="true"], .starts button[aria-pressed="true"]:hover { background: var(--addr-sun); color: var(--addr-on-sun); }
+@media (max-width: 1120px) { .ask { order: 3; flex-basis: 100%; max-width: none; } }
+@media (max-width: 570px) { .ask input { font-size: 16px; } }

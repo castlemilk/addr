@@ -98,10 +98,10 @@ function Controls({report,visibility,shapes,hours,update,relief}:{
         start="8 am" end="5 pm" change={hour=>update({...input,hour})}/>}
     </> : <div className={styles.direction}>
       <svg viewBox="-48 -48 96 96" aria-hidden>
-        <circle r="44" fill="#eaf4f3"/><circle r="31" fill="none" stroke="#93b9b4" strokeWidth="4" strokeDasharray="1 5.08"/>
-        <text y="-34" textAnchor="middle" fontSize="10" fontWeight="700" fill="#214c50">N</text>
-        <g transform={"rotate("+input.bearing+")"}><path d="M0 -26V22M-7 13L0 22L7 13" stroke="#126465" strokeWidth="3.5" fill="none" strokeLinecap="round"/>
-          <circle cy="-26" r="4.5" fill="#036b61"/></g>
+        <circle r="44" fill="#f2f1fb"/><circle r="31" fill="none" stroke="#8f8bc9" strokeWidth="4" strokeDasharray="1 5.08"/>
+        <text y="-34" textAnchor="middle" fontSize="10" fontWeight="700" fill="#1c1a45">N</text>
+        <g transform={"rotate("+input.bearing+")"}><path d="M0 -26V22M-7 13L0 22L7 13" stroke="#1c1a45" strokeWidth="3.5" fill="none" strokeLinecap="round"/>
+          <circle cy="-26" r="4.5" fill="#1c1a45"/></g>
       </svg>
       <Slider label="Wind from" value={input.bearing} unit={downhill(input.bearing)+" · "+input.bearing+"°"} min={0} max={359}
         step={1} start="N" end="N" change={bearing=>update({...input,bearing})}/>

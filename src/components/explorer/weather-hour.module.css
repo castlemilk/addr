@@ -1,6 +1,6 @@
 .weather {
   container-type:inline-size;
-  background:white;
+  background:var(--addr-page);
   border:1px solid var(--line);
   border-radius:16px;
   padding:clamp(16px,2vw,28px);
@@ -16,7 +16,7 @@
 }
 .title,.controls,.reading { justify-content:space-between; }
 .title,.controls,.foot { flex-wrap:wrap; }
-.weather h2 { font-size:clamp(21px,2.3cqw,27px); font-weight:610; letter-spacing:-.036em; line-height:1.2; }
+.weather h2 { font-size:clamp(21px,2.3cqw,27px); font-weight:610; font-family:var(--display);letter-spacing:-.02em; line-height:1.2; }
 .weather p,.weather small { color:var(--muted); font-size:13px; }
 .weather strong { font-weight:610; }
 .weather small { display:block; margin-top:2px; }
@@ -29,21 +29,21 @@
   border-radius:7px;
 }
 .weather :is(a,button):hover:not(:disabled) { text-decoration:underline; text-underline-offset:3px; }
-.weather :is(a,button):focus-visible { outline:3px solid #1679a8; outline-offset:2px; }
+.weather :is(a,button):focus-visible { outline:3px solid var(--addr-focus); outline-offset:2px; }
 .controls { padding:16px 0; }
 .navigate { font-weight:580; gap:12px; text-align:center; }
-.navigate button { flex:none; justify-content:center; width:38px; min-height:38px; background:#eef5f2; }
+.navigate button { flex:none; justify-content:center; width:38px; min-height:38px; background:var(--addr-tint); }
 .navigate button:disabled { opacity:.45; }
-.navigate button:hover:enabled { background:#dbece7; }
+.navigate button:hover:enabled { background:var(--addr-tint); }
 .head,.row { display:grid; grid-template-columns:minmax(0,.75fr) repeat(2,minmax(0,1fr)); gap:clamp(14px,2.3cqw,32px); align-items:center; }
-.head { padding:9px 13px; background:#f1f6f4; border-radius:8px; color:#455b58; font-size:13px; font-weight:560; }
+.head { padding:9px 13px; background:var(--addr-tint); border-radius:8px; color:var(--addr-soft); font-size:13px; font-weight:560; }
 .row { border-bottom:1px solid var(--line); padding:14px 13px; }
 .station strong { font-size:16px; letter-spacing:-.015em; }
 .value { gap:10px; }
 .value svg { flex:none; }
 .gap { width:36px; font-size:22px; line-height:1.5; font-style:normal; color:var(--muted); text-align:center; }
-.weather .reading :is(a,button) { flex:none; background:#eef5f2; padding:0 10px; gap:4px; justify-content:center; }
-.weather .reading button[aria-pressed=true] { color:white; background:#104545; }
+.weather .reading :is(a,button) { flex:none; background:var(--addr-tint); padding:0 10px; gap:4px; justify-content:center; }
+.weather .reading button[aria-pressed=true] { color:white; background:var(--addr-action); }
 .mobileTime { display:none; }
 .foot { gap:5px 16px; padding-top:14px; }
 .foot p { flex:1 1 380px; }
@@ -73,7 +73,7 @@
   .navigate { font-size:13px; }
 }
 .reports { display:flex; justify-content:space-between; flex-wrap:wrap; gap:7px 16px; align-items:center; padding:0 0 14px; }
-.reports select { border:1px solid #b5cec8; background:#f8faf9; padding:7px; border-radius:8px; color:var(--accent); font-size:13px; font-weight:550; min-height:40px; max-width:100%; cursor:pointer; }
+.reports select { border:1px solid var(--addr-edge); background:var(--addr-tint); padding:7px; border-radius:8px; color:var(--accent); font-size:13px; font-weight:550; min-height:40px; max-width:100%; cursor:pointer; }
 .inferred { color:#8a4c11; font-size:12px; font-weight:540; margin-left:6px; }
 .locations { margin-top:10px; font-size:13px; }
 .locations summary { color:var(--accent); cursor:pointer; font-weight:570; padding:8px 0; }
