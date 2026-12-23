@@ -26,6 +26,12 @@ export async function page(file) {
       // Community reads go through its own hook, so the first render would only ever show it loading.
       b.onLoad({filter:/components\/community\/client\.tsx$/},({path:file})=>({loader:"tsx",contents:readFileSync(file,"utf8")
         .replace("export function useRead<T>(","export const useRead=(url:string)=>({data:url && globalThis.pageEvidence(url),pending:false,reload(){}}) as any;\nfunction liveRead<T>(")}));
+      // What a browser would have stored. A test sets it, and without it nothing is saved.
+      const swap=(filter,...pairs)=>b.onLoad({filter},({path:file})=>({loader:file.endsWith("x") ? "tsx" : "ts",
+        contents:pairs.reduce((text,[from,to])=>text.replace(from,()=>to),readFileSync(file,"utf8"))}));
+      swap(/suburbs\/Saved\.tsx$/,["read,()=>null)","read,()=>(globalThis as any).pageSaved??null)"]);
+      swap(/brief\/useWeek\.ts$/,['()=>"")','()=>(globalThis as any).pageToday??"")'],["export function useWeek(",
+        "export const useWeek=(_on:boolean,_day:string):any=>(globalThis as any).pageWeek??{places:[],weeks:[],pending:false,failed:0,reload(){}};\nfunction liveWeek("]);
       b.onLoad({filter:/.*/,namespace:"shim"},({path:id})=>({contents:shims[id],loader:"js",resolveDir:process.cwd()}));
     }}]});
   const out={exports:{}};

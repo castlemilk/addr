@@ -1,0 +1,8 @@
+.when.when { align-self:start;display:grid;margin:0;padding:12px 14px 13px;border-radius:0 18px 18px 18px;background:var(--addr-tint);color:var(--addr-ink);line-height:1.2 }
+.when b { margin-block:2px;font:600 25px/1.1 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.02em;white-space:nowrap }
+.when small { font-size:13px;font-weight:600 }
+.when[data-act=true] { background:var(--addr-sun);color:var(--addr-on-sun) }
+@media (max-width:640px) {
+  .when.when { display:flex;align-items:baseline;gap:7px;width:fit-content;padding:6px 14px;border-radius:0 99px 99px 99px }
+  .when b { margin:0;font-size:17px }
+}
