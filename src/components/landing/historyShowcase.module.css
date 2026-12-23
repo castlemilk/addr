@@ -1,21 +1,22 @@
 .frame {
+  --addr-photo-surface:#1e1b48;--addr-photo-control:#272357;--addr-photo-earlier:#ffd21f;--addr-photo-later:#8fd0ff;
   width:min(95%,586px);margin-left:auto;
   padding:18px 18px 16px;border-radius:20px;background:var(--addr-photo-surface);
-  box-shadow:0 20px 44px #113e3524;color:#f4fbf6;text-align:left;min-width:0
+  box-shadow:0 20px 44px #1c1a4524;color:#f3f1ff;text-align:left;min-width:0
 }
 .frame .toolbar,.switcher,.caption,.frame button,.status { display:flex;align-items:center;gap:10px }
 .frame .toolbar,.caption { justify-content:space-between }
 .frame .toolbar { padding:0 4px 15px }
 .frame h2 { font-size:22px;line-height:1.2;font-weight:600;letter-spacing:-.025em }
-.toolbar p,.frame .sources { color:#bdd3d1;line-height:1.45 }
+.toolbar p,.frame .sources { color:#b9b6e2;line-height:1.45 }
 .toolbar p { font-size:14px;margin-top:3px }
 .toolbar p span { white-space:nowrap }
-.frame button { min-width:40px;min-height:40px;justify-content:center;border-radius:50%;background:#25464a }
-.frame button:hover { background:#3b6060 }
+.frame button { min-width:40px;min-height:40px;justify-content:center;border-radius:50%;background:#3d3a72 }
+.frame button:hover { background:#575196 }
 .caption { padding:15px 4px 4px;gap:4px 10px;font-size:14px;flex-wrap:wrap }
 .frame a { font-weight:590;gap:5px;color:var(--addr-photo-later);white-space:nowrap }
 .frame .sources { font-size:12px;padding:0 4px;text-wrap:pretty }
-.status { flex-direction:column;justify-content:center;aspect-ratio:660/408;background:#19383d;border-radius:12px;padding:14px;text-align:center }
+.status { flex-direction:column;justify-content:center;aspect-ratio:660/408;background:#272357;border-radius:12px;padding:14px;text-align:center }
 .status button { border-radius:8px;padding:7px 13px }
 @media(max-width:860px) {
   .frame { margin-inline:auto;width:min(100%,514px) }

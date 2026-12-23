@@ -76,7 +76,7 @@ export default function StudioShowcase({ href, showPhoto, slope }: { href: strin
   const { polygon, projected } = scene;
   const direction = light < -12 ? "Morning" : light > 12 ? "Afternoon" : "Midday";
   const height = Math.round(63 - 42 * (light / 80) ** 2);
-  return <section id="studio" aria-labelledby="studio-heading" className={styles.studio}>
+  return <section id="studio" aria-labelledby="studio-heading" data-daylight="night" className={styles.studio}>
     <div className={styles.layout}>
       <div className={styles.description}>
         <h2 id="studio-heading">From roof outline to 3D model</h2>
@@ -123,36 +123,36 @@ export default function StudioShowcase({ href, showPhoto, slope }: { href: strin
             <radialGradient id={key + "-grid"}><stop offset=".35" stopColor="white"/><stop offset="1" stopColor="white" stopOpacity={0}/></radialGradient>
             <mask id={key + "-fade"}><rect width="760" height="426" fill={`url(#${key}-grid)`}/></mask>
             <pattern id={key + "-perforation"} width="5" height="5" patternUnits="userSpaceOnUse">
-              <circle cx="1" cy="1" r=".8" fill="#eeffff" opacity=".8"/>
+              <circle cx="1" cy="1" r=".8" fill="#ffffff" opacity=".8"/>
             </pattern>
           </defs>
           <g mask={`url(#${key}-fade)`}>
-            <path d={scene.gridPath} stroke="#428488" opacity=".64"/>
-            <path d={scene.line([-45,0,0],[45,0,0]) + scene.line([0,-45,0],[0,45,0])} stroke="#73ccc3" strokeDasharray="7 3"/>
+            <path d={scene.gridPath} stroke="#575196" opacity=".64"/>
+            <path d={scene.line([-45,0,0],[45,0,0]) + scene.line([0,-45,0],[0,45,0])} stroke="#8f8bc9" strokeDasharray="7 3"/>
           </g>
-          <g fill="#010b13" opacity={wire ? .36 : .83}>
+          <g fill="#07061a" opacity={wire ? .36 : .83}>
             {surfaces.map((f,i) => <polygon key={i} points={polygon(f, scene.shadow)}/>)}
           </g>
-          <g strokeLinecap="round" strokeLinejoin="round" stroke={wire ? "#79f5e5" : "#a2e5dd"}>
+          <g strokeLinecap="round" strokeLinejoin="round" stroke={wire ? "#8fd0ff" : "#c3b8f5"}>
             {!plan && scene.backToFront.map(f => <polygon key={f[0]} points={polygon(f)}
-              fill={wire ? "none" : projected[f[0]][0] < projected[f[1]][0] ? "#126c76" : "#115461"} />)}
-            <g strokeWidth={wire ? 1.6 : 2} stroke="#adfff3">
+              fill={wire ? "none" : projected[f[0]][0] < projected[f[1]][0] ? "#6b64ad" : "#4b4590"} />)}
+            <g strokeWidth={wire ? 1.6 : 2} stroke={wire ? "#8fd0ff" : "#ffb8a3"}>
               {faces.map((f,i) => <polygon key={i} points={polygon(f)}
-                fill={wire ? "#08343d66" : `hsl(174 58% ${(16 + scene.lit(f) * 52).toFixed(1)}%)`}/>)}
+                fill={wire ? "#2b286866" : `hsl(11 68% ${(16 + scene.lit(f) * 52).toFixed(1)}%)`}/>)}
             </g>
             {!wire && <g fill={`url(#${key}-perforation)`} opacity=".42" stroke="none">
               {faces.map((f,i) => <polygon key={i} points={polygon(f)} />)}
             </g>}
-            <g stroke={wire ? "#fde8a6" : "#f4fff9"} strokeWidth="3.5">
+            <g stroke={wire ? "#ffd21f" : "#fff4d6"} strokeWidth="3.5">
               {ridges.map((ridge,i) => <polyline key={i} points={polygon(ridge)}/>)}
             </g>
             {Array.from(new Set(faces.flat())).map(i => <circle key={i} cx={projected[i][0]} cy={projected[i][1]}
-              r={wire ? 4.5 : 3.3} fill="#092f39" strokeWidth="1.6" stroke="#dcfffa"/>)}
+              r={wire ? 4.5 : 3.3} fill="#1e1b48" strokeWidth="1.6" stroke="#ffffff"/>)}
           </g>
-          <g fill="#a5e5da" transform="translate(694 62)" fontFamily="var(--font-geist-mono)" fontSize="15">
-            <circle r="27" fill="none" stroke="#79c5b8" opacity=".55"/>
+          <g fill="#b9b6e2" transform="translate(694 62)" fontFamily="var(--font-funnel-display)" fontSize="15">
+            <circle r="27" fill="none" stroke="#8f8bc9" opacity=".55"/>
             <g transform={`rotate(${-angle})`}>
-              <path d="M0 -17 8 12 0 7 -8 12Z"/><path d="M0 -17 V7 L-8 12Z" fill="#428488"/>
+              <path d="M0 -17 8 12 0 7 -8 12Z"/><path d="M0 -17 V7 L-8 12Z" fill="#575196"/>
               <text y="-33" textAnchor="middle" transform={`rotate(${angle} 0 -38)`}>N</text>
             </g>
           </g>

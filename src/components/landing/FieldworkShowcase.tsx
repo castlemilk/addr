@@ -22,9 +22,9 @@ const arrows: Record<string, Point> = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLe
 
 export function FieldworkPreview() {
   return <svg viewBox="0 0 1536 1024" aria-hidden preserveAspectRatio="xMidYMid slice">
-    <polygon points={outline(initial).join(" ")} fill="#00625d44" stroke="#65ffeb" strokeWidth="9"/>
+    <polygon points={outline(initial).join(" ")} fill="#ffd21f44" stroke="#ffd21f" strokeWidth="9"/>
     {outline(initial).map(([x,y],i) => <circle key={i} cx={x} cy={y} r={i===1 ? 28 : 12}
-      fill={i===1 ? "#ffbc58" : "#073a40"} stroke="#fff" strokeWidth="6"/>)}
+      fill={i===1 ? "#e2583a" : "#1c1a45"} stroke="#fff" strokeWidth="6"/>)}
   </svg>;
 }
 
@@ -55,8 +55,8 @@ export default function FieldworkShowcase() {
             sizes="(max-width:860px) 94vw, 54vw"/>
           <svg viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`} aria-hidden fill="none" strokeLinejoin="round">
             {changed && <polygon points={outline(initial).join(" ")} strokeDasharray="7 7" stroke="white" strokeWidth="2"/>}
-            <polygon points={outline(corner).join(" ")} fill="#00625d33" stroke="#65ffeb" strokeWidth="4"/>
-            {outline(corner).map(([u,v],i) => i !== 1 && <circle key={i} cx={u} cy={v} r="5" fill="#073a40" stroke="#bafff3" strokeWidth="2.5"/>)}
+            <polygon points={outline(corner).join(" ")} fill="#ffd21f33" stroke="#ffd21f" strokeWidth="4"/>
+            {outline(corner).map(([u,v],i) => i !== 1 && <circle key={i} cx={u} cy={v} r="5" fill="#1c1a45" stroke="#ffffff" strokeWidth="2.5"/>)}
             {!aligned && <circle cx={target[0]} cy={target[1]} r="13" stroke="#fff" strokeWidth="3" strokeDasharray="5 4"/>}
           </svg>
           <button className={styles.corner} type="button" aria-label="Adjust the roof corner with the arrow keys or press Enter to fit it"

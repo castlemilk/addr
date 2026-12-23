@@ -1,0 +1,41 @@
+/* Daylight: addr's public palette. DESIGN.md says where each colour is used.
+   Workbench screens keep their own themes. Put data-daylight="night" on a section to darken it. */
+:root {
+  --addr-page: #ffffff;
+  --addr-tint: #f2f1fb;
+  --addr-line: #dcdcec;
+  --addr-edge: #7f7da8;
+  --addr-ink: #1c1a45;
+  --addr-soft: #5b5a82;
+  --addr-action: #1c1a45;
+  --addr-action-hover: #34316f;
+  --addr-on-action: #ffffff;
+  --addr-focus: #1c1a45;
+  --addr-sun: #ffd21f;
+  --addr-on-sun: #1c1a45;
+  --addr-sky: #bfe4ff;
+  --addr-roof: #e2583a;
+  --addr-roof-text: #b33a1e;
+  --addr-leaf: #1d6b4b;
+  --addr-water: #1f6fb2;
+  --addr-building: #c9c6e4;
+  --addr-building-edge: #8f8bc9;
+}
+
+[data-daylight="night"] {
+  --addr-page: #131130;
+  --addr-tint: #272357;
+  --addr-line: #3d3a72;
+  --addr-edge: #8f8bc9;
+  --addr-ink: #f3f1ff;
+  --addr-soft: #b9b6e2;
+  --addr-action: #ffd21f;
+  --addr-action-hover: #ffe15f;
+  --addr-on-action: #1c1a45;
+  --addr-focus: #ffd21f;
+  --addr-sky: #2b2868;
+  --addr-roof: #ff7a57;
+  --addr-roof-text: #ff9a80;
+  --addr-leaf: #8ee0b5;
+  --addr-water: #8fd0ff;
+}

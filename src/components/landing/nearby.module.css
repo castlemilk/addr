@@ -26,23 +26,23 @@
   cursor:pointer;
   color:var(--accent);
 }
-.tabs button:hover { background:#e2efea; }
-.tabs button[aria-pressed=true] { background:var(--ink); color:#fff; }
+.tabs button:hover { background:var(--addr-line); }
+.tabs button[aria-pressed=true] { background:var(--addr-sun); color:var(--addr-on-sun); }
 .story { grid-area:story; }
 .story h2 { max-width:16ch; text-wrap:balance; }
 .place { display:flex; align-items:center; gap:6px; font-size:clamp(13px,1.05vw,16px); margin-top:17px; font-weight:560; color:var(--accent); }
-.place svg { flex:none; }
+.place svg { flex:none; color:var(--addr-roof-text); }
 .story p { font-size:clamp(16px,1.26vw,20px); line-height:1.55; color:var(--body); margin-top:12px; max-width:45ch; }
 .details { grid-area:details; align-self:start; }
-.details dl { display:grid; grid-template-columns:1fr 1fr; border-top:1px solid #c8dcd6; padding-top:19px; margin:24px 0 25px; }
+.details dl { display:grid; grid-template-columns:1fr 1fr; border-top:1px solid var(--line); padding-top:19px; margin:24px 0 25px; }
 .details dl div { display:flex; flex-direction:column-reverse; gap:4px; }
 .details dt,.figure figcaption { color:var(--body); }
 .details dt { font-size:clamp(13px,1vw,16px); }
-.details dd { font-size:clamp(26px,2.4vw,39px); font-weight:550; letter-spacing:-.04em; line-height:1.18; font-variant-numeric:tabular-nums; }
+.details dd { font-size:clamp(26px,2.4vw,39px); font-family:var(--font-funnel-display),system-ui,sans-serif; font-weight:600; letter-spacing:-.035em; line-height:1.1; font-variant-numeric:tabular-nums; }
 .links { display:flex; flex-wrap:wrap; align-items:center; gap:6px 22px; font-size:16px; font-weight:560; }
 .links a { color:var(--accent); min-height:44px; }
 .links a:first-child { background:var(--accent); color:#fff; border-radius:8px; padding:11px 16px; }
-.links a:first-child:hover { background:var(--ink); text-decoration:none; }
+.links a:first-child:hover { background:var(--accent-hover); text-decoration:none; }
 .figure { grid-area:figure; align-self:center; min-width:0; }
 .figure figcaption { font-size:12px; margin-top:9px; text-align:right; }
 .figure figcaption a { text-decoration:underline; text-underline-offset:3px; }
@@ -51,15 +51,15 @@
   border-radius:16px;
   overflow:hidden;
   color:#fff;
-  background-color:#103638;
-  background-image:linear-gradient(#a2d1ca11 1px,transparent 1px),linear-gradient(90deg,#a2d1ca11 1px,transparent 1px);
+  background-color:#1e1b48;
+  background-image:linear-gradient(#b9b6e211 1px,transparent 1px),linear-gradient(90deg,#b9b6e211 1px,transparent 1px);
   background-size:26px 26px;
   display:grid;
   grid-template-columns:auto auto;
   container-type:inline-size;
 }
 .map svg { display:block; width:100%; grid-column:1/-1; }
-.road,.tag { fill:#e7fbf8; font-size:12px; font-weight:510; stroke:#254a4b; stroke-width:3.3; paint-order:stroke; stroke-linejoin:round; }
+.road,.tag { fill:#f3f1ff; font-size:12px; font-weight:510; stroke:#1c1a45; stroke-width:3.3; paint-order:stroke; stroke-linejoin:round; }
 .road { text-anchor:middle; dominant-baseline:central; }
 .tag { font-weight:620; }
 .key,.north,.legend { position:absolute; display:flex; align-items:center; gap:7px; }
@@ -67,7 +67,7 @@
   left:14px;
   padding:6px 10px;
   border-radius:6px;
-  background:#071e20ea;
+  background:#131130ea;
   line-height:1.46;
   font-size:13px;
   font-weight:510;
@@ -76,10 +76,10 @@
 .legend { bottom:14px; }
 .map i { display:block; width:10px; height:10px; border:1.5px solid white; border-radius:50%; }
 .key i { background:#ef5946; }
-.legend .site { width:14px; border-radius:1px; border:2px solid #7affdd; background:#4febc547; }
+.legend .site { width:14px; border-radius:1px; border:2px solid #8ee0b5; background:#8ee0b547; }
 .legend .pit { background:#ffcc59; }
 .legend .pipe { width:17px; margin-left:6px; border-radius:0; height:3px; background:#7baaff; border:0; }
-.north { top:14px; right:16px; flex-direction:column; gap:2px; font-size:12px; font-weight:600; text-shadow:0 1px 4px #133; }
+.north { top:14px; right:16px; flex-direction:column; gap:2px; font-size:12px; font-weight:600; text-shadow:0 1px 4px #1c1a45; }
 .north span { width:16px; height:19px; background:white; clip-path:polygon(50% 0,100% 100%,50% 74%,0 100%); }
 @container (max-width:435px) {
   .road,.tag { font-size:18px; }
@@ -87,7 +87,7 @@
   /* Keep every pit and both address pins clear of the key on phones. */
   .map .key,.map .legend {
     position:static;
-    background:#0c292c;
+    background:#131130;
     border-radius:0;
     font-size:clamp(11px,3.4cqw,13px);
     padding:8px 2px;
