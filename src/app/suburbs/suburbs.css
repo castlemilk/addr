@@ -332,9 +332,6 @@
 .su-benchmarks small { display:block;font-size:12px;color:var(--muted) }
 .su-light { margin-bottom:12px }
 .su-report .su-note+.su-split { margin-top:15px }
-.su-shortlist .su-near a { flex:1;font-size:15px }
-.su-shortlist .su-near .su-brief-link { flex:0 0 auto;font-size:14px }
-.su-shortlist li.su-near { min-height:54px;justify-content:flex-start }
 @media print {
   .su { background:white;font-size:12px }
   .su-head,.su .su-actions,.su-screen,.su .su-crumb,.su-report .explorer,.su-nav,.su-report .su-section-title>a { display:none }
