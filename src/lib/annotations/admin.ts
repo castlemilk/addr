@@ -3,7 +3,7 @@ import type { FieldCheck } from "../records/types";
 import type { TeamList, TeamRole } from "./api";
 
 /** Fieldwork's pages. Each has its own address, so a link or a reload returns to it. */
-export const ADMIN_VIEWS = ["today", "readings", "photos", "people", "exports"] as const;
+export const ADMIN_VIEWS = ["today", "readings", "photos", "corrections", "people", "exports"] as const;
 export type AdminView = typeof ADMIN_VIEWS[number];
 
 /** The page a query string asks for. Older links keep their meaning: ?properties opens Readings, and a
@@ -74,4 +74,17 @@ export function dueLabel(item: FieldCheck, now = new Date()) {
   if (days < 0) return `${-days} ${days === -1 ? "day" : "days"} late`;
   if (days === 1) return "Due tomorrow";
   return "Due " + at(day).toLocaleDateString("en-AU", { day: "numeric", month: "long" });
+}
+
+export type CorrectionGroup = { id: "ready" | "used" | "held"; items: FieldCheck[] };
+/** Approved readings that differ from addr's. Only a shared one can be applied; a private one is listed so nobody hunts for it. */
+export function correctionGroups(checks: FieldCheck[]): CorrectionGroup[] {
+  const real = checks.filter(check => check.status === "approved" && check.metadata.action === "correct" && !check.metadata.independent &&
+    check.metadata.value !== "" && check.metadata.value !== check.source.original);
+  const groups: CorrectionGroup[] = [
+    { id: "ready", items: real.filter(check => check.metadata.share && !check.metadata.application) },
+    { id: "used", items: real.filter(check => !!check.metadata.application) },
+    { id: "held", items: real.filter(check => !check.metadata.share && !check.metadata.application) },
+  ];
+  return groups.filter(group => group.items.length);
 }

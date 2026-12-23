@@ -26,8 +26,7 @@ const STANDING = {
 };
 const SHOWN = 6;
 const place = (item: FieldCheck) => item.source.address.split(",")[0];
-export const checkHref = (item: FieldCheck) => recordQuery(item.source.uuid, item.source.key) + "&item=" + encodeURIComponent(item.id) +
-  (item.status === "unreviewed" && !item.tags.includes("closed") ? "&planned=1" : "");
+const checkHref = (item: FieldCheck) => "?" + new URLSearchParams({ properties: "1", check: item.id });
 
 /** One line under a check. The list has no observation in it, so this waits for the full item and says less without it. */
 function told(id: TodayGroup["id"], item: FieldCheck, full?: FieldCheck) {

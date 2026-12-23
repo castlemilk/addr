@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { load as cheerio } from "cheerio";
 import { load } from "./property-layer-fixtures.mjs";
 
-const { adminView, adminHref, ADMIN_VIEWS, decisions, dueLabel, handedOut, readerFor, today } = load("src/lib/annotations/admin.ts");
+const { correctionGroups, adminView, adminHref, ADMIN_VIEWS, decisions, dueLabel, handedOut, readerFor, today } = load("src/lib/annotations/admin.ts");
 
 // Links people already have keep their meaning.
 for (const [search, view] of [["", "today"], ["?view=today", "today"], ["?properties=1&addressUuid=a", "readings"], ["?properties=1&view=people", "readings"],
@@ -44,13 +44,27 @@ const say = day => dueLabel(check("x", "unreviewed", day ? ["due:" + day] : []),
 assert.deepEqual([say("2026-12-23"), say("2026-12-22"), say("2026-12-20"), say("2026-12-24"), say("2027-01-09"), say(""), say("soon")],
   ["Due today", "1 day late", "3 days late", "Due tomorrow", "Due 9 January", "", ""]);
 
+// Only an approved reading that differs, and was set to be shared, is ready for addr.
+const correction = (id, metadata, status = "approved") => ({ id, status, tags: [], source: { original: "5.9" }, metadata: { action: "correct", value: "5.4", share: true, ...metadata } });
+assert.deepEqual(correctionGroups([correction("ready", {}), correction("used", { application: { approvedRevision: 2 } }), correction("private", { share: false }),
+  correction("same", { value: "5.9" }), correction("flag", { action: "flag", value: "" }), correction("test", { independent: true }), correction("waiting", {}, "in_review")])
+  .map(group => [group.id, group.items.map(item => item.id)]), [["ready", ["ready"]], ["used", ["used"]], ["held", ["private"]]]);
+
+// Two readings share one scale, from zero.
+const { comparison } = load("src/components/annotations/records/Compare.tsx");
+const number = { kind: "number", original: "5.9" };
+assert.deepEqual(comparison(number, "11.8"), { source: 50, seen: 100, gap: 5.9 });
+assert.equal(comparison(number, "5.4").gap, -0.5);
+for (const [field, value] of [[number, ""], [number, undefined], [number, "-2"], [{ kind: "text", original: "Tile" }, "Metal"], [{ kind: "number" }, "4"], [{ kind: "number", original: "0" }, "0"]])
+  assert.equal(comparison(field, value), undefined, "no bars without two amounts to compare");
+
 // The menu itself.
 globalThis.window = { location: { search: "" }, addEventListener() {}, removeEventListener() {} };
 const Frame = load("src/components/annotations/admin/AdminFrame.tsx").default;
 const draw = props => cheerio(renderToStaticMarkup(createElement(Frame, { view: "readings", go() {}, counts: { readings: 3 }, ...props }, "page")));
 const team = { uid: "u", workspace: { id: "t", name: "Field team", role: "editor" }, data: { teams: [{ id: "t", memberName: "Rae" }], members: [], events: [] } };
 let $ = draw({ account: team, mapHref: "/map" });
-assert.deepEqual($(".fa-rail nav a").map((_, a) => $(a).attr("title")).get(), ["Today", "Readings", "Photos", "People", "Exports and connections", "Open the map"]);
+assert.deepEqual($(".fa-rail nav a").map((_, a) => $(a).attr("title")).get(), ["Today", "Readings", "Photos", "Corrections", "People", "Exports and connections", "Open the map"]);
 assert.equal($(".fa-rail nav a[aria-current=page]").text(), "Readings3");
 assert.match($(".fa-rail .fa-card").text(), /Field team.*Rae, editor/);
 assert.equal($(".fa-tabs > *").length, 5); assert.equal($(".fa-menu").length, 0);
