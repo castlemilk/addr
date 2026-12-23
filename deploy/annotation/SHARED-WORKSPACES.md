@@ -18,7 +18,7 @@ tested locally. Check the deployed workspace receipt before using them on a host
 | --- | --- |
 | Viewer | Read the team workspace, including its images and exports |
 | Editor | Also create ordinary projects, upload evidence, plan and record observations, and edit unfinished image and map items |
-| Reviewer | Also review protected work and approve, reject, reopen and manage applications of approved property corrections |
+| Reviewer | Also review protected work and approve, send back, reject, reopen and manage applications of approved property corrections |
 | Owner | Also manage access, project settings and labels, and delete documents |
 
 Standalone team imports stay in that team. The optional loopback addr property reader is a separate connection. Approving a team check does not publish it to a local or public addr service. Externally distributed exports cannot be recalled by revoking access.

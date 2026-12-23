@@ -409,6 +409,9 @@ func (s *SQLStore) validateDocument(ctx context.Context, tx *sql.Tx, kind string
 			if err := validateFactTransition(ctx, &prior, &item); err != nil {
 				return nil, "", err
 			}
+			if err := s.checkSendBack(ctx, tx, &prior, &item); err != nil {
+				return nil, "", err
+			}
 			if err := s.checkApplication(ctx, tx, &prior, &item); err != nil {
 				return nil, "", err
 			}

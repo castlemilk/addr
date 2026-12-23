@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronRight, Clock3, Images, Lock, PencilLine, RotateCw, Ruler, TriangleAlert, Undo2, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, Clock3, CornerUpLeft, Images, Lock, PencilLine, RotateCw, Ruler, TriangleAlert, Undo2, type LucideIcon } from "lucide-react";
 import { api } from "../../../lib/annotations/api";
 import { currentAgentReview, latestAgentReviews } from "../../../lib/annotations/agent-reviews";
 import { dueLabel, handedOut, today, type Reader, type TodayGroup } from "../../../lib/annotations/admin";
@@ -13,6 +13,7 @@ import { recordQuery } from "../../../lib/records/client";
 import { factAdapter, factProject, formatReading, type FieldCheck } from "../../../lib/records/types";
 
 const GROUPS: Record<TodayGroup["id"], { title: string; act: string; Icon: LucideIcon }> = {
+  back: { title: "Sent back to you", act: "Change it", Icon: CornerUpLeft },
   measure: { title: "To measure", act: "Open", Icon: Ruler },
   decide: { title: "Waiting for a decision", act: "Decide", Icon: Check },
   refused: { title: "Turned down, with a reason", act: "See why", Icon: Undo2 },
@@ -21,7 +22,7 @@ const GROUPS: Record<TodayGroup["id"], { title: string; act: string; Icon: Lucid
 const STANDING = {
   own: "This is your own space. You can record, approve and roll back.",
   owner: "You can do everything here, and choose who’s in the team.",
-  reviewer: "You can record, approve, turn down and roll back.",
+  reviewer: "You can record, approve, send back, turn down and roll back.",
   editor: "You can record and hand out checks. A reviewer decides.",
   viewer: "You can open every check, its evidence and its history. An owner can change your role.",
 };
@@ -33,6 +34,7 @@ const checkHref = (item: FieldCheck) => "?" + new URLSearchParams({ properties: 
 function told(id: TodayGroup["id"], item: FieldCheck, full?: FieldCheck) {
   const source = item.source.original == null ? "addr has no reading." : `addr says ${formatReading(item.source)}.`;
   if (id === "measure") return full?.metadata.brief || source;
+  if (id === "back") return full?.notes || "A reviewer wants something changed.";
   if (id === "refused") return full?.notes || "A reviewer turned this down.";
   if (!full) return source;
   if (full.metadata.action === "flag") return "Flagged. " + (full.metadata.evidence || source);

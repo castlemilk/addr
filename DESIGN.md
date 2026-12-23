@@ -427,6 +427,13 @@ on the person signed in. The current page is sun in the menu. Readings and Photo
 name on top, five tabs below and the full menu under More. An open reading keeps its list on the left and
 its history on the right, and draws addr's number and the recorded one from zero on one scale.
 
+**Send back** returns a reading to the person who should change it. In a team, a reviewer or an owner writes what
+needs to change and picks a name. The check then reads "Sent back", leaves the reviewer's list and tops that
+person's Today page with the reason. Saving a changed reading, evidence or drawing puts it back in review. Until
+then a reviewer can take it back. It isn't offered in a personal space, on a held-out measurement or on a decided
+check: an applied reading is reopened first, because that also rolls it back. Suburb checks and photo projects
+don't have it. The server keeps the rules (`internal/annotation/README.md`).
+
 Inside addr the menu has a third group, addr, for the scans, roofs and training
 that live on the computer running it. Fieldwork on its own never lists it.
 **Where addr stands** repeats counts from the workbench's own routes

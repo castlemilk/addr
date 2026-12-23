@@ -1,4 +1,4 @@
-import { localDay, tagValue } from "../records/checks";
+import { localDay, sentBack, tagValue } from "../records/checks";
 import type { FieldCheck } from "../records/types";
 import type { TeamList, TeamRole } from "./api";
 
@@ -12,12 +12,14 @@ export function readerFor(role: TeamRole | undefined, teams: TeamList | undefine
 }
 
 const DAY = 86_400_000;
+/** In review, and not waiting for the person it was sent back to. */
+const undecided = (item: FieldCheck) => item.status === "in_review" && !sentBack(item);
 const shut = (item: FieldCheck) => item.tags.includes("closed");
 const due = (item: FieldCheck) => shut(item) ? "" : tagValue(item, "due");
 const soonest = (a: FieldCheck, b: FieldCheck) => (due(a) || "z").localeCompare(due(b) || "z") ||
   (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
 
-export type TodayGroup = { id: "measure" | "decide" | "refused" | "waiting"; items: FieldCheck[] };
+export type TodayGroup = { id: "back" | "measure" | "decide" | "refused" | "waiting"; items: FieldCheck[] };
 export type Today = { groups: TodayGroup[]; needs: number; dueNow: number };
 /** What waits on this reader. A check carries an owner tag, so "yours" means the tag matches the name the team uses. */
 export function today(checks: FieldCheck[], reader: Reader, now = new Date()): Today {
@@ -25,19 +27,20 @@ export function today(checks: FieldCheck[], reader: Reader, now = new Date()): T
   const recent = (item: FieldCheck) => now.getTime() - Date.parse(item.updatedAt ?? "") < 14 * DAY;
   const edits = reader.role !== "viewer";
   const groups: TodayGroup[] = [
+    { id: "back", items: reader.role && edits ? checks.filter(c => sentBack(c) && mine(c)) : [] },
     { id: "measure", items: edits ? checks.filter(c => c.status === "unreviewed" && !shut(c) && mine(c)) : [] },
-    { id: "decide", items: reader.review ? checks.filter(c => c.status === "in_review") : [] },
+    { id: "decide", items: reader.review ? checks.filter(undecided) : [] },
     { id: "refused", items: reader.role && edits ? checks.filter(c => c.status === "rejected" && mine(c) && recent(c)) : [] },
-    { id: "waiting", items: edits && !reader.review ? checks.filter(c => c.status === "in_review" && mine(c)) : [] },
+    { id: "waiting", items: edits && !reader.review ? checks.filter(c => undecided(c) && mine(c)) : [] },
   ];
   for (const group of groups) group.items.sort(soonest);
-  const own = groups.filter(group => group.id === "measure" || group.id === "decide").flatMap(group => group.items);
+  const own = groups.filter(group => group.id === "back" || group.id === "measure" || group.id === "decide").flatMap(group => group.items);
   const day = localDay(now);
   return { groups: groups.filter(group => group.items.length), needs: own.length,
     dueNow: own.filter(item => !!due(item) && due(item) <= day).length };
 }
 export const decisions = (checks: FieldCheck[], reader: Reader) =>
-  reader.review ? checks.filter(check => check.status === "in_review").length : 0;
+  reader.review ? checks.filter(undecided).length : 0;
 
 /** Open checks by the name they were handed to, most first. */
 export function handedOut(checks: FieldCheck[]) {

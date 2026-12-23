@@ -203,6 +203,8 @@ func TestPostgresIntegration(t *testing.T) {
 		})
 		testSharedWorkspaceHTTPIsolation(t, s)
 		testTeamWorkspaces(t, s)
+		testTeamSendBack(t, s)
 	})
+	t.Run("send back", func(t *testing.T) { testPropertySendBack(t, s) })
 
 }

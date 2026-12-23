@@ -8,7 +8,7 @@ import { hasGap, indexChecks } from "../../../lib/records/coverage";
 import { apiError } from "../../../lib/annotations/api";
 import { downloadJson } from "../../../lib/annotations/drafts";
 import { addressParts, mapLink } from "../../../lib/explorer/display";
-import { propertyDrafts, saveCheck, statusLabel, tagValue } from "../../../lib/records/checks";
+import { propertyDrafts, saveCheck, shownStatus, statusLabel, tagValue } from "../../../lib/records/checks";
 import { recordQuery, sourceMatches } from "../../../lib/records/client";
 import { checkId, formatReading, type FieldCheck, type PropertyRecord, type Reading } from "../../../lib/records/types";
 import CompareSources from "./CompareSources";
@@ -20,7 +20,7 @@ import VisitPlanner from "./VisitPlanner";
 const icons:Record<string,typeof House> = {land:LandPlot,buildings:Building2,roofs:House,objects:Shapes,trees:Trees,
   ground:Leaf,street:Route,elevation:Mountain,survey:Gauge,planning:Fence,flood:Waves,runoff:Droplets,utilities:Cable,
   heat:Sun,wind:Wind,rain:CloudRain,imagery:History};
-const filters = [["all","All fields"],["gaps","No value yet"],["missing","Missing source"],["unchecked","Unchecked"],["unreviewed","Planned"],["closed","Closed"],["in_review","In review"],
+const filters = [["all","All fields"],["gaps","No value yet"],["missing","Missing source"],["unchecked","Unchecked"],["unreviewed","Planned"],["closed","Closed"],["in_review","In review"],["sent_back","Sent back"],
   ["flag","Flagged"],["approved","Approved"],["rejected","Rejected"],["stale","Source changed"]];
 type Props = {
   record:PropertyRecord; initialChecks:FieldCheck[]; selectedKey?:string; selectedId?:string;
@@ -78,14 +78,14 @@ export default function AddressBook({record,initialChecks,selectedKey,selectedId
     if (filter === "missing" ? r.original != null : filter === "unchecked" ? !!check : filter === "stale" ? !changed.has(r.key) :
       filter === "closed" ? !check?.tags.includes("closed") :
       filter === "unreviewed" ? check?.status !== "unreviewed" || check.tags.includes("closed") :
-      filter === "flag" ? check?.metadata.action !== "flag" : filter !== "all" && check?.status !== filter) return false;
+      filter === "flag" ? check?.metadata.action !== "flag" : filter !== "all" && shownStatus(check) !== filter) return false;
     return sourceMatches(r,query);
   });
   const field = readings.find(r => r.key === selected);
   const saved = field && current.get(checkId(field));
   const previous = outdated.filter(c => c.source.key === selected);
   const approved = counts(readings);
-  const inReview = readings.filter(r => current.get(checkId(r))?.status === "in_review").length;
+  const inReview = readings.filter(r => shownStatus(current.get(checkId(r))) === "in_review").length;
   useEffect(() => { onDirty(dirty); return () => onDirty(false); },[dirty,onDirty]);
   useEffect(() => { onBusy(busy); return () => onBusy(false); },[busy,onBusy]);
   useEffect(() => {
@@ -195,7 +195,7 @@ export default function AddressBook({record,initialChecks,selectedKey,selectedId
           {!visible.length && <div className="pr-empty">{plansComplete ? <><ListChecks size={24}/>
             <h3>No open plans at this address</h3>
             {!!inReview && <button className="fw-button" onClick={()=>{
-              const next = readings.find(r=>current.get(checkId(r))?.status==="in_review");
+              const next = readings.find(r=>shownStatus(current.get(checkId(r)))==="in_review");
               if (next && choose(next.key)) {setFilter("in_review");setQuery("");}
             }}>Review {inReview} {inReview===1 ? "check" : "checks"}</button>}
           </> : <><Search size={21}/><h3>No matching fields</h3></>}
@@ -211,7 +211,7 @@ export default function AddressBook({record,initialChecks,selectedKey,selectedId
               <span className={r.original == null ? "pr-muted" : ""} title={r.original}>{r.original != null ? formatReading(r) : "Missing"}
                 {observation && <small className="pr-mobile-value">→ {observation}</small>}</span>
               <span>{observation ?? "—"}</span>
-              <span className="pr-status" data-status={item?.status}>{item?.status === "approved" && <Check size={12}/>}{blocked ? "Unknown" : conflicts.has(checkId(r)) ? "Mismatch" : statusLabel(item?.status,item?.tags)}</span>
+              <span className="pr-status" data-status={shownStatus(item)}>{item?.status === "approved" && <Check size={12}/>}{blocked ? "Unknown" : conflicts.has(checkId(r)) ? "Mismatch" : statusLabel(item?.status,item?.tags)}</span>
               <ChevronRight size={15}/>
             </button>;
           })}

@@ -20,11 +20,11 @@ export function enterWorkspace(team:string,search="?view=today") {
   window.location.assign(window.location.pathname+search);
 }
 const roles={viewer:"Read the team’s projects, evidence and history.",editor:"Record observations, assign checks and edit work in progress.",
-  reviewer:"Edit, approve, reject, apply and roll back corrections."};
+  reviewer:"Edit, approve, send back, reject, apply and roll back corrections."};
 const abilities:[string,TeamRole[]][]=[
   ["Read, and download exports",["viewer","editor","reviewer","owner"]],
   ["Record, add photos and hand out checks",["editor","reviewer","owner"]],
-  ["Approve, turn down, apply and roll back",["reviewer","owner"]],
+  ["Approve, send back, turn down, apply and roll back",["reviewer","owner"]],
   ["Add people, change roles, and manage projects and labels",["owner"]],
 ];
 const columns:TeamRole[]=["viewer","editor","reviewer","owner"];
