@@ -129,6 +129,13 @@ homes and prices come before land, planning and addresses.
 - `Share` splits one bar between parts of a whole. What the source leaves out stays pale and is named in the key.
 - `Reel` in `src/components/shell/Reel.tsx` holds a row of places. It moves by drag, swipe, wheel, buttons or arrow keys.
 
+### The landing page's answers
+
+"Ask one address anything" answers with a drawing where the repo records one for 27 Cambridge Road, and with plain
+words where it doesn't. Every answer links to the part of the report that shows the working. "Move the sun" draws the
+measured roof under the sun's real position (`src/lib/sun.ts`). Its background is the light of that hour, so its text
+sets its own colours. It says that trees and neighbours are left out.
+
 ### Reading many places at once
 
 `src/components/views` holds the shared views: `SquareMap`, `Scatter`, `Spread`, `Flow`, `Counts`, `Columns`,

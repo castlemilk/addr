@@ -47,7 +47,7 @@ assert(html.includes('<canvas aria-hidden="true">') && html.includes('aria-label
 const own = renderToStaticMarkup(React.createElement(SiteFooter, { onFindAddress: () => {} }));
 assert(own.includes('href="#search"') && !own.includes('href="/#search"'), 'the home page keeps its own address link');
 
-const simulate = load('src/lib/scenarios/simulate.ts', { './grid': {} });
+const simulate = load('src/lib/scenarios/simulate.ts', { './grid': {}, '../sun': load('src/lib/sun.ts') });
 const shapes = JSON.parse(readFileSync('src/lib/footer/shapes.json', 'utf8'));
 const street = load('src/lib/footer/street.ts', { '../scenarios/simulate': simulate, './shapes.json': { __esModule: true, default: shapes } });
 let calls = 0;
