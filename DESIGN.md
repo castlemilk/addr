@@ -135,6 +135,18 @@ the list beside the map.
 - Bars in the list share one scale: the largest figure in view. A locality without a figure has no bar.
 - The page says how many localities have a figure for the chosen measure.
 
+### Community
+
+Every place opens on the same masthead as its suburb page. A row of nearby
+communities follows, then the feed beside a ladder from Australia down to where
+you are, with sun on the current step.
+
+- A post is a speech bubble. Its square corner points at whoever wrote it.
+- States and suburbs have prints, so they sit in a `Reel`. Streets and homes have none, and stay in a list.
+- "Your places", "My threads" and "Replies" are three tabs on one personal page.
+- In updates, sun marks a consultation, because the reader can still answer it. Everything else sits on sky.
+- Personas keep their label. The member who posts is always named.
+
 ### Property report
 
 The home's own roof leads, drawn from its mesh against the same sky as a suburb's

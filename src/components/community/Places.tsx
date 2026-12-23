@@ -7,12 +7,15 @@ import type { Match } from "@/lib/address-matches";
 import { communityAreas, communityMatches } from "@/lib/community/search";
 import { number } from "@/lib/suburbs/format";
 import { current, placeUrl, topicsUrl, updatesUrl, type Children, type Level, type PlaceChoice } from "@/lib/community/model";
+import Reel from "../shell/Reel";
 import { Failure, Loading, Pages, SearchBox } from "../suburbs/Common";
 import { ErrorLine, Modal, useAction, useRead, useSession } from "./client";
 import { VoiceGuide } from "./Voices";
 import PlaceThumbnail, { LocationIcon } from "./PlaceThumbnail";
 
 const nextLevel:Record<Level,string>={country:"states and territories",state:"suburbs",suburb:"streets",street:"properties",property:""};
+const levelNames:Record<Level,string>={country:"Everyone",state:"State or territory",suburb:"Suburb",street:"Street",property:"Home"};
+
 export function FeedTabs({following=false}:{following?:boolean}) {
   const {page:{mode,location:{trail}}}=useSession();
   const key=current(trail).key;
@@ -23,6 +26,16 @@ export function FeedTabs({following=false}:{following?:boolean}) {
       href={updatesUrl(key,following)}><Newspaper size={16}/>Updates</Link>
     {!following && <Link prefetch={false} aria-current={mode==="topics"?"page":undefined}
       href={topicsUrl(key)}><MessageCircleQuestion size={16}/>Topics</Link>}
+  </nav>;
+}
+
+/** The three pages only their owner can see, side by side. */
+export function YourTabs({view}:{view:string}) {
+  const {page:{unread}}=useSession();
+  return <nav className="co-yours" aria-label="Your places and threads">
+    {[["following","Your places"],["mine","My threads"],["replies","Replies"]].map(([key,text])=>
+      <Link key={key} prefetch={false} href={"/community?view="+key} aria-current={view===key ? "page" : undefined}>{text}
+        {key==="replies" && unread>0 && <strong>{unread>99 ? "99+" : unread} new</strong>}</Link>)}
   </nav>;
 }
 
@@ -47,6 +60,21 @@ function PlaceLink({place,detail,close}:{place:PlaceChoice;detail?:string;close?
     <PlaceThumbnail place={place}/>
     <span>{place.label}{detail && <small>{detail}</small>}</span><ChevronRight size={15}/>
   </Link>;
+}
+
+// States and suburbs have prints of their own. Streets and homes don't, so they stay in the list.
+const pictured=(level:Level)=>level==="country" || level==="state";
+
+export function Nearby() {
+  const {page:{mode,children,location:{trail}}}=useSession();
+  const {level,label}=current(trail);
+  const places=children.results;
+  if (!pictured(level) || places.length<2) return null;
+  return <section className="co-nearby" aria-label={"Communities in "+label}>
+    <Reel label={"Communities in "+label} noun="communities here" width={214} strip={places.map(p=><PlaceThumbnail key={p.key} place={p}/>)}>
+      {places.map(p=><Link key={p.key} href={feedUrl(mode,p.key)} prefetch={false}><PlaceThumbnail place={p} sizes="230px"/>{p.label}</Link>)}
+    </Reel>
+  </section>;
 }
 
 export function LocationDialog({within,close}:{within:boolean;close:()=>void}) {
@@ -95,20 +123,21 @@ export function Sidebar({browse}:{browse:(within:boolean)=>void}) {
   const kind=nextLevel[place.level];
   const places=children.results;
   return <aside className="co-side">
-    {(mode==="listing" || mode==="topics" || mode==="thread") && <VoiceGuide/>}
     <section className="co-directory">
-      <div className="co-area">
-        <div className="co-region-title"><LocationIcon level={place.level} size={21}/><h2>{place.label}</h2></div>
-        <Link prefetch={false} href={location.evidence}>{location.description}<ArrowUpRight size={15}/></Link>
-      </div>
+      <h2>Where this sits</h2>
+      <ol className="co-levels">{location.trail.map(p=><li key={p.key}>
+        <Link prefetch={false} href={feedUrl(mode,p.key)} aria-current={p.key===place.key ? "location" : undefined}>
+          <LocationIcon level={p.level} size={18}/><span>{p.label}<small>{levelNames[p.level]}</small></span></Link></li>)}</ol>
+      <Link className="co-evidence" prefetch={false} href={location.evidence}>{location.description}<ArrowUpRight size={15}/></Link>
       {places.length>0 && <>
-        <h3>{kind[0].toUpperCase()+kind.slice(1)}</h3>
-        <div className="co-places">{places.map(p=><PlaceLink key={p.key} place={p}/>)}</div>
+        {(!pictured(place.level) || mode==="thread") && <><h3>{kind[0].toUpperCase()+kind.slice(1)}</h3>
+          <div className="co-places">{places.map(p=><PlaceLink key={p.key} place={p}/>)}</div></>}
         {children.total>places.length &&
           <button className="su-text" onClick={()=>browse(true)}>Browse all {number(children.total)+" "+kind} <ChevronRight size={16}/></button>}
       </>}
       <button className="su-text" onClick={()=>browse(false)}><Search size={15}/>Find another place</button>
     </section>
+    {(mode==="listing" || mode==="topics" || mode==="thread") && <VoiceGuide/>}
     {following.length>0 && <section className="co-followed">
       <h3><Bell size={16}/>Places you follow</h3>
       <div className="co-places">{following.map(p=><PlaceLink key={p.key} place={p}/>)}</div>

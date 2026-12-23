@@ -2,7 +2,6 @@
 .co-portrait { flex-shrink:0;display:inline-block;width:var(--face-size,var(--face));aspect-ratio:1;align-self:center;
   border-radius:50%;background:#f1dfbe url(/addr/community/portraits.webp) no-repeat;
   background-size:300% 200%;box-shadow:inset 0 0 0 1px #1c1a4514;vertical-align:middle }
-.co-voices { padding:21px 22px }
 .co-voices h2,.co-roster,.co-stack,.co-starter-tools,.co-expand,.co-more-topics,
 .co-select-voice,.co-turn-head,.co-draft-buttons,.co-draft-turn .co-target { display:flex;align-items:center;gap:9px }
 .co .co-voices h2 { color:var(--ink);font-size:19px;letter-spacing:-.028em }
@@ -11,8 +10,10 @@
 .co-bio strong { font-weight:630 }
 .co-bio p { margin-top:4px }
 .co-bio .su-text { font-size:13px;min-height:28px;margin-top:5px }
-.co-roster { gap:4px;margin:18px 0 14px;justify-content:space-between }
-.co .co-roster button { display:grid;justify-items:center;gap:6px;font-size:12px;min-width:0;color:var(--ink);font-weight:580 }
+.co-voices .co-roster { display:grid;gap:2px;margin:12px 0 }
+.co .co-roster button { display:flex;align-items:center;gap:12px;min-height:56px;padding:5px 8px;border-radius:14px;color:var(--ink);font-size:16px;font-weight:600;text-align:left }
+.co .co-roster button:is(:hover,[aria-pressed=true]) { background:var(--addr-tint) }
+.co-roster small { display:block;color:var(--muted);font-size:14px;font-weight:450 }
 .co-roster button:is(:hover,[aria-pressed=true]) .co-portrait { outline:2px solid var(--accent);outline-offset:2px }
 .co-stack { gap:0;margin-left:6px }
 .co-stack .co-portrait { margin-left:-6px;outline:2px solid white }
@@ -68,15 +69,11 @@
 .co-draft-tree>.su-text { margin-top:8px }
 .co .co-identity .co-author { color:var(--ink);font-size:14px }
 @media (max-width:1160px) {
-  .co-voices { padding:18px }
-  .co-roster { --face-size:35px }
 }
 @media (max-width:1000px) {
-  .co-roster { --face-size:32px }
   .co-starter-tools,.co-summary>.co-actions { gap:5px 13px }
 }
 @media (max-width:680px) {
-  .co-roster { --face-size:36px;max-width:330px }
   .co-wide>.co-form>.co-form-end { bottom:-19px;padding:10px 0 15px;margin-bottom:-16px }
   .co-draft-turn { padding-left:10px }
   .co-draft-turn[data-child=true] { margin-left:11px }
@@ -111,7 +108,6 @@
   .co .co-starter-tools .co-use { padding:6px 9px;min-height:32px }
   .co-starter .co-byline { gap:5px }
   .co-draft-label::before { margin-right:5px }
-  .co-roster { --face-size:30px }
   .co-wide>.co-form>.co-form-end { bottom:-17px }
 }
 @media (max-width:355px) {

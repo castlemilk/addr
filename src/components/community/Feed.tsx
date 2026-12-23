@@ -7,7 +7,7 @@ import { current, pageSize, placeUrl, sorts, topics, topicsUrl, type Listing } f
 import { SearchBox, useQuery } from "../suburbs/Common";
 import { ErrorLine, useAction, useSession } from "./client";
 import { Summary } from "./Messages";
-import { FeedTabs } from "./Places";
+import { FeedTabs, YourTabs } from "./Places";
 import Starters from "./Starters";
 import Avatar from "./Avatar";
 
@@ -67,6 +67,7 @@ export default function Feed({page}:{page:Listing}) {
       {view==="replies" && page.unread>0 && <button className="su-button" disabled={pending}
         onClick={()=>run({action:"read",through:page.latestReply},()=>announce("All replies marked as read"))}><CheckCheck size={16}/>Mark all read</button>}
     </div>}
+    {view!=="area" && page.me && <YourTabs view={view}/>}
     {(view==="area" || view==="following") && <FeedTabs following={view==="following"}/>}
     <ErrorLine text={error}/>
     {view==="following" && page.following.length>0 && <div className="co-interest">

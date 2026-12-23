@@ -11,14 +11,14 @@ import { subset } from "@/lib/suburbs/links";
 import { Back, Failure, Loading, Shell } from "../suburbs/Common";
 import { Session, useRead, useSession } from "./client";
 import Avatar from "./Avatar";
-import Landscape from "./Landscape";
+import Masthead from "../suburbs/Masthead";
 import Profile from "./Profile";
 import Feed from "./Feed";
 import Thread from "./Thread";
 import { Compose, type PostDraft } from "./Compose";
 import Updates, { UpdateSources } from "./Updates";
 import Topics from "./Topics";
-import { Follow, LocationDialog, Sidebar, Trail } from "./Places";
+import { Follow, LocationDialog, Nearby, Sidebar, Trail } from "./Places";
 
 function Tools({browse,pending}:{browse:()=>void;pending:boolean}) {
   const {page:{me,unread},account,reload}=useSession();
@@ -49,21 +49,20 @@ function Frame({tools,children,briefPlace}:{tools?:ReactNode;children:ReactNode;
   </Shell>;
 }
 
-function Masthead() {
+function Top() {
   const {page,compose}=useSession();
   const place=current(page.location.trail);
   const suburb=page.location.trail[2];
-  return <header className="co-title co-hero" data-long={place.label.length>15} data-wide={place.label.length>=13}>
-    <Landscape key={page.location.landscape} scene={page.location.landscape} sal={suburb?.key} label={suburb?.label??place.label}/>
-    <Trail ancestors/>
-    <h1>{place.label}</h1>
+  return <Masthead scene={page.location.landscape} sal={suburb?.key} label={suburb?.label??place.label} className="co-title co-hero"
+    title={place.label} path={<Trail ancestors/>} text={place.level==="property" ? "Ask about this address, and keep residents’ details private." :
+      "What people are asking, and what’s changing here."}>
     <div className="co-buttons">
       <button type="button" className="su-button su-primary" onClick={compose}><PenLine size={16}/>New post</button>
       <Follow/>
       {suburb && <BriefLink place={place.key}/>}
       {page.mode==="updates" && <UpdateSources page={page}/>}
     </div>
-  </header>;
+  </Masthead>;
 }
 
 function ThreadBack({place}:{place:string}) {
@@ -115,7 +114,7 @@ function Board({page,pending,reload}:{page:CommunityPage;pending:boolean;reload:
   return <Session.Provider value={session}>
     <Frame tools={<Tools browse={()=>open("search")} pending={pending}/>}
       briefPlace={!personal && page.location.trail[2] ? key : undefined}>
-    {!personal && page.mode!=="thread" && <Masthead/>}
+    {!personal && page.mode!=="thread" && <><Top/><Nearby/></>}
     <div className="co-layout">
       <div className="co-main" aria-busy={pending}>
         {personal && <Back href="/community">All communities</Back>}
