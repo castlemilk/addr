@@ -8,7 +8,9 @@ import { ArrowRight,ArrowUpRight,BookOpen,Check,Pill,School,ShoppingBasket,Steth
 import { useEvidence } from "@/lib/sites/client";
 import { count,growth,money,number,percent,period,unit,zone } from "@/lib/suburbs/format";
 import { returnToSearch,suburbUrl } from "@/lib/suburbs/links";
+import { SCANNED } from "@/lib/scan/ladder";
 import { locationPath,stateNames,type Boundary,type Profile as ProfileData,type Suburb } from "@/lib/suburbs/types";
+import FromAbove from "../above/FromAbove";
 import Reel from "../shell/Reel";
 import { Facts,Failure,Loading,Section,Shell,Sources,useQuery } from "./Common";
 import Compare,{codesFrom,toggleCode} from "./Comparison";
@@ -247,7 +249,9 @@ function Body({data}:{data:ProfileData}) {
     <People data={data}/><Homes data={data}/>
     <Section id="market" title={s.price==null ? "Prices" : money(s.price)+" is the median house price"}
       action={s.price!=null && <p>{period(s)}{s.growth!=null && " · "+growth(s.growth)+" in one year"}</p>}><Market data={data}/></Section>
-    <Lifestyle data={data}/><Environment data={data}/><Planning data={data}/>
+    <Lifestyle data={data}/><Environment data={data}/>
+    {s.salCode===SCANNED && <FromAbove/>}
+    <Planning data={data}/>
     <Properties profile={data} boundary={detail}/>
     <Section id="compare" title="Compare suburbs">
       <Compare codes={codes} change={setCodes} base={s.salCode} version={version} from={from}/>

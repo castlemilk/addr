@@ -36,7 +36,8 @@ const links = [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(m => m[1].replac
 assert.equal(new Set(links).size, links.length, 'no link appears twice');
 for (const href of links.filter(href => href.startsWith('/'))) {
   const { pathname, hash } = new URL(href, 'https://addr.example');
-  assert(existsSync(`src/app${pathname === '/' ? '' : pathname}/page.tsx`), `${href} has a page`);
+  const route = pathname === '/' ? '' : pathname.replace(/^\/suburbs\/[a-z]+\/[^/]+/, '/suburbs/[state]/[slug]');
+  assert(existsSync(`src/app${route}/page.tsx`), `${href} has a page`);
   if (hash) assert(landing.includes(`id="${hash.slice(1)}"`), `${href} has a section on the home page`);
 }
 for (const href of ['/suburbs', '/community', '/map', '/explore?view=area', '/#search']) assert(links.includes(href), `${href} stays in the footer`);
