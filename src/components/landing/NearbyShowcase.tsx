@@ -9,13 +9,13 @@ const tabs={parcels:"Parcels",pins:"Address pins",drains:"Stormwater"};
 export function PlanLayers({example}:{example:NearbyExample}) {
   const {paths,pin,radius,scale}=example;
   return <g strokeLinejoin="round" fillRule="evenodd">
-    <path d={paths.lots} stroke="#649c94" strokeWidth=".85" fill="#1c4747"/>
-    <path d={paths.roads} stroke="#769794" strokeWidth="1" fill="#2d5555"/>
-    <path d={paths.lines} stroke="#aac9c7" fill="none" strokeDasharray="4 4"/>
-    <path d={paths.active} fill="#68b9a8" fillOpacity=".45" stroke="#9ddbcf" strokeWidth="1.7"/>
-    <circle cx={pin[0]} cy={pin[1]} r={radius*scale} fill="#99ffff" fillOpacity=".045" stroke="#c8e7df"
+    <path d={paths.lots} stroke="#8f8bc9" strokeWidth=".85" fill="#272357"/>
+    <path d={paths.roads} stroke="#7f7da8" strokeWidth="1" fill="#3d3a72"/>
+    <path d={paths.lines} stroke="#b9b6e2" fill="none" strokeDasharray="4 4"/>
+    <path d={paths.active} fill="#8fd0ff" fillOpacity=".45" stroke="#bfe4ff" strokeWidth="1.7"/>
+    <circle cx={pin[0]} cy={pin[1]} r={radius*scale} fill="#bfe4ff" fillOpacity=".045" stroke="#dcdcec"
       strokeDasharray="5 5" strokeWidth="1.4"/>
-    <path d={paths.site} fill="#4febc5" fillOpacity=".32" stroke="#7affdd" strokeWidth="2.8"/>
+    <path d={paths.site} fill="#8ee0b5" fillOpacity=".32" stroke="#8ee0b5" strokeWidth="2.8"/>
   </g>;
 }
 
@@ -30,10 +30,10 @@ function LocalPlan({example}:{example:NearbyExample}) {
           {labels.map(({name,x,y,angle})=><text key={name} transform={"translate("+x+" "+y+") rotate("+angle+")"}>{name}</text>)}
         </g>
         {paths.pipes && <path d={paths.pipes} stroke="#7baaff" strokeWidth="3.5" fill="none"/>}
-        {pits.map(([x,y],i)=><circle key={i} data-example-marker="pit" cx={x} cy={y} r="5" stroke="#122728" strokeWidth="1.7" fill="#ffcc59"/>)}
+        {pits.map(([x,y],i)=><circle key={i} data-example-marker="pit" cx={x} cy={y} r="5" stroke="#131130" strokeWidth="1.7" fill="#ffcc59"/>)}
         {nearest && other && <>
-          <line x1={pin[0]} y1={pin[1]} x2={nearest[0]} y2={nearest[1]} stroke="#f8ffff" strokeWidth="2.5" strokeDasharray="4 3"/>
-          <circle cx={nearest[0]} cy={nearest[1]} r="3.5" fill="#173c3a" stroke="#9dffdd" strokeWidth="2"/>
+          <line x1={pin[0]} y1={pin[1]} x2={nearest[0]} y2={nearest[1]} stroke="#ffffff" strokeWidth="2.5" strokeDasharray="4 3"/>
+          <circle cx={nearest[0]} cy={nearest[1]} r="3.5" fill="#1e1b48" stroke="#8ee0b5" strokeWidth="2"/>
           <circle data-example-marker="vicmap" cx={other[0]} cy={other[1]} r="7" fill="#3278dc" stroke="white" strokeWidth="2.5"/>
           <text x={other[0]+16} y={other[1]+4} className={styles.tag}>Vicmap pin</text>
         </>}

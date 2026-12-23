@@ -9,10 +9,18 @@ colors:
   foreground: "#edf3f8"
   muted: "#a0b1c5"
   primary: "#67d7e7"
-  home-paper: "#fbfaf3"
-  home-ink: "#103a34"
-  home-body: "#496166"
-  home-accent: "#006858"
+  daylight-page: "#ffffff"
+  daylight-tint: "#f2f1fb"
+  daylight-line: "#dcdcec"
+  daylight-edge: "#7f7da8"
+  daylight-ink: "#1c1a45"
+  daylight-soft: "#5b5a82"
+  daylight-sun: "#ffd21f"
+  daylight-sky: "#bfe4ff"
+  daylight-roof: "#e2583a"
+  daylight-leaf: "#1d6b4b"
+  daylight-water: "#1f6fb2"
+  daylight-night: "#131130"
   report-paper: "#f7faf7"
   report-ink: "#102f33"
   report-body: "#4d6666"
@@ -28,8 +36,10 @@ typography:
     fontFamily: "Geist, system-ui, sans-serif"
   mono:
     fontFamily: "Geist Mono, ui-monospace, monospace"
-  display:
-    fontFamily: "Newsreader, Georgia, serif"
+  daylight-display:
+    fontFamily: "Funnel Display, system-ui, sans-serif"
+  daylight-text:
+    fontFamily: "Funnel Sans, system-ui, sans-serif"
 rounded:
   DEFAULT: "6px"
   panel: "8px"
@@ -63,7 +73,22 @@ An inspection workbench for Australian address and roof data. Preserve the exist
 
 Runtime ownership: `src/app/reviews/reviews.css`, `--review-*` variables, consumed by the review page. Global scrollbars and focus indicators live in `src/app/globals.css`. Cyan identifies captured boundaries and primary actions; amber marks correction work, green marks approval, rose marks rejection. Always pair colour with a text label. The map retains its established theme.
 
+### Daylight, the public palette
+
+`src/app/daylight.css` owns the public colours as `--addr-*` variables. The home
+page uses them now. The other public pages keep their greens until they move
+over. Workbench screens keep the navy and cyan review palette.
+
+- Ink writes the text and fills the main button. Soft ink is for supporting text.
+- Sun marks what is selected. Put ink on it, never white, and never write in it on a light page.
+- Roof is for one large phrase, a mapped roof or a pin. Small red text uses `--addr-roof-text`.
+- Leaf and water mean trees and water. They never decorate a control.
+- `data-daylight="night"` darkens one section. The same variables then hold the night values.
+
 ## Typography
+
+Public pages in Daylight use Funnel Display for headings and figures, and Funnel
+Sans for text. `src/lib/daylight-fonts.ts` loads both on the pages that use them.
 
 Use the app's existing Geist variable for review UI, with system fallback. Address headings are 20–28px, section headings 14px, controls 12–13px. Tabular numerals aid measurement comparisons; monospace is reserved for actual coordinates or code. No promotional headlines in inspection workflows.
 
@@ -115,7 +140,7 @@ and `task verify:map-shell` to check both layouts.
 
 ## Home search, property reports and dated photos
 
-Keep the home heading in Geist with a single Newsreader italic phrase.
+Keep the home heading in Funnel Display, with its last phrase in the roof colour.
 Map, Property report and Photo history share one address field. Changing
 the destination keeps the typed query. A report or a comparison needs a
 record from the property register. Map also accepts places and coordinates.

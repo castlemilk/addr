@@ -47,8 +47,8 @@ export default function Neighbourhood({ sample }: { sample: StreetSample }) {
           <div className={styles.atlasTitle}><span>{illustrated ? "Illustrative street" : "Mooroolbark VIC"}</span>
             <span aria-live="polite">{matches.length} of {sites.length} lots</span></div>
           <svg viewBox="0 0 300 200" role="group" aria-label="Neighbourhood lots. Use the previous and next buttons to select a match.">
-            <path d={background} fill="#f0f5f2" stroke="#c4d5d0" strokeWidth=".44" />
-            <path d={context} fill="#d6e2df" stroke="#c2d4cf" strokeWidth=".4" />
+            <path d={background} fill="#f2f1fb" stroke="#dcdcec" strokeWidth=".44" />
+            <path d={context} fill="#e6e4f4" stroke="#c9c6e4" strokeWidth=".4" />
             {[...sites.filter(s => s !== site), site].map(s => {
               const active = site === s, enabled = matches.includes(s);
               return <g key={s.pfi ?? s.name} className={styles.lot} data-active={active} data-enabled={enabled}

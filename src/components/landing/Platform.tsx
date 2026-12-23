@@ -4,7 +4,6 @@ import Image from "next/image";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Newsreader } from "next/font/google";
 import { historyExamples, historyLink } from "@/lib/history/links";
 import WeeklyAlert from "../brief/WeeklyAlert";
 import { useState } from "react";
@@ -26,10 +25,10 @@ import StudioShowcase, { type SampleSlope } from "./StudioShowcase";
 import FieldworkShowcase from "./FieldworkShowcase";
 import Neighbourhood from "./Neighbourhood";
 import type { StreetSample } from "@/lib/neighbourhood-sample";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import LayerPreview from "./LayerPreview";
 import styles from "./platform.module.css";
 
-const editorial=Newsreader({subsets:["latin"],style:"italic",weight:"500"});
 const sample = "/map?address="+SAMPLE_ADDRESS.id+"&addressUuid="+SAMPLE_ADDRESS.uuid;
 const HistoryShowcase=dynamic(()=>import("./HistoryShowcase"),{
   loading:()=> <div className={styles.waiting} role="status">Opening the photo archive…</div>,
@@ -116,14 +115,14 @@ export default function Platform({ street, nearby, slope, initialQuery, initialM
   }
 
   return (
-    <div className={styles.platform}>
+    <div className={`${styles.platform} ${daylightFonts}`}>
       <LandingNav example={nearby[0]}><Brand /></LandingNav>
       <main>
         <section id="search" className={styles.hero}>
           <div className={styles.bounds}>
             <div className={styles.intro}>
               <WeeklyAlert/>
-              <h1>Get to know <br/><em className={editorial.className}>an address.</em></h1>
+              <h1>Get to know <br/><em>an address.</em></h1>
               <p>{mode==="history" ? "Compare dated aerial photos of the same lot. Coverage varies by address." :
                 mode==="report" ? "Check land size, buildings, planning and nearby sales evidence for an Australian property." :
                 "Explore Australian homes and suburbs. Check the land, compare aerial photos and see what’s happening nearby."}</p>
@@ -181,7 +180,7 @@ export default function Platform({ street, nearby, slope, initialQuery, initialM
         </section>
         <Neighbourhood sample={street} />
         <FieldworkShowcase />
-        <section id="workflows" className={styles.workflows} aria-labelledby="workflows-title">
+        <section id="workflows" data-daylight="night" className={styles.workflows} aria-labelledby="workflows-title">
           <div className={styles.bounds}>
             <h2 id="workflows-title">Start with a question</h2>
             <div className={styles.paths}>
