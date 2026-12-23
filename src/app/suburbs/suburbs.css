@@ -17,21 +17,27 @@
 .su .su-row:focus-within { outline:2px solid #187d9d;outline-offset:-2px }
 .su button,.su input,.su select { font:inherit;color:inherit;max-width:100% }
 .su svg { flex-shrink:0 }
-.su-head { border-bottom:1px solid var(--edge);background:white }
+/* The header is in Daylight. These variables also colour the tools a page puts in it. */
+.su-head {
+  --ink:var(--addr-ink);--muted:var(--addr-soft);--accent:var(--addr-ink);--edge:var(--addr-line);--mint:var(--addr-tint);--soft:var(--addr-tint);
+  border-bottom:1px solid var(--addr-line);background:var(--addr-page);color:var(--addr-ink);
+  font-family:var(--font-funnel-sans),system-ui,sans-serif;
+}
+.su .su-head :focus-visible { outline-color:var(--addr-focus) }
 .su-head>div,.su-head nav,.su-brand,.su-saved { display:flex;align-items:center }
 .su-head>div { min-height:68px;gap:clamp(24px,4vw,56px) }
-.su-brand { font-size:31px;font-weight:780;letter-spacing:-.075em;gap:8px }
-.su-brand svg { color:var(--accent) }
+.su-brand { font-family:var(--font-funnel-display),system-ui,sans-serif;font-size:31px;font-weight:700;letter-spacing:-.045em;gap:8px }
 .su-head nav { gap:28px;align-self:stretch }
-.su-head nav a,.su-saved { font-weight:560;font-size:14px;color:var(--muted) }
+.su-head nav a,.su-saved { font-weight:600;font-size:14px;color:var(--muted) }
 .su-head nav a { display:flex;align-items:center;padding:3px 0 0;border-bottom:3px solid transparent }
 .su-head nav a[aria-current],.su-head a:hover { color:var(--accent);border-color:var(--accent) }
 .su-saved { margin-left:auto;gap:6px }
 .su-head nav a svg { display:none }
 @media(min-width:1000px) {
   .su:not(.su-community) .su-head nav { gap:5px }
-  .su:not(.su-community) .su-head nav a { gap:7px;padding:9px 12px;min-height:40px;border:none;border-radius:10px }
-  .su:not(.su-community) .su-head nav a:is(:hover,[aria-current]) { background:var(--mint) }
+  .su:not(.su-community) .su-head nav a { gap:7px;padding:9px 12px;min-height:40px;border:none;border-radius:40px }
+  .su:not(.su-community) .su-head nav a:hover { background:var(--mint) }
+  .su:not(.su-community) .su-head nav a[aria-current] { background:var(--addr-action);color:var(--addr-on-action) }
   .su-head nav a svg { display:block }
 }
 .su-property .su-head>div { max-width:1220px;gap:24px }

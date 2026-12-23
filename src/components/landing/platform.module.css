@@ -20,9 +20,7 @@
 .platform a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .bounds { width: min(1376px, 100% - 2 * var(--margin)); margin-inline: auto; }
 .platform main > section[id] { scroll-margin-top: calc(var(--nav-height) + 12px); }
-.footer { display: flex; align-items: center; }
 .brand { font-size: 32px; font-weight: 700; letter-spacing: -.064em; line-height: 1; }
-.brand svg { color: var(--addr-roof); }
 .platform .brand:hover { text-decoration: none; }
 
 .hero {
@@ -227,10 +225,6 @@
 .paths h3 { font-size: clamp(21px, 1.75vw, 29px); letter-spacing: -.01em; line-height: 1.25; font-weight: 600; }
 .paths p { color: var(--body); margin-block: 12px 26px; font-size: 16px; max-width: 42ch; }
 .paths a { margin-top: auto; color: var(--accent); font-size: 15px; font-weight: 600; }
-.footer { gap: 24px; padding-block: 32px; font-size: 14px; }
-.footer p { color: var(--body); margin-right: auto; }
-.footer .brand { font-size: 25px; }
-.footer .brand svg { width: 25px; }
 
 @media (max-width: 1050px) {
   .platform { --margin: 4vw; }
@@ -241,7 +235,6 @@
   .destinations button { font-size:13px;gap:5px }
   .model { width: 92%; }
   .inspection { gap: 5%; grid-template-columns: 53% 1fr; }
-  .footer { flex-wrap: wrap; }
 }
 @media (max-width: 860px) {
   .platform { --margin: max(22px, 5vw); --nav-height: 66px; }
@@ -264,8 +257,6 @@
   .paths article > svg { margin: 0; }
   .paths p, .paths a { grid-column: 2; max-width: 58ch; }
   .paths p { margin-block: 8px 12px; }
-  .footer { column-gap: 20px; row-gap: 14px; }
-  .footer p { width: 100%; order: 1; }
 }
 @media (max-width: 660px) {
   .brand { font-size: 24px; gap: 5px; }
@@ -288,7 +279,6 @@
   .destinations { margin-bottom:10px }
   .destinations button { flex-direction:column;min-height:54px;font-size:12px;gap:3px }
   .destinations button svg { width:17px;height:17px }
-  .footer { font-size: 13px; column-gap: 15px; }
 }
 @media (max-width: 370px) {
   .example { font-size: 12px; }

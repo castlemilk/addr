@@ -28,7 +28,6 @@
 .ex-header .ex-bounds { display: flex; align-items: center; min-height: 78px; gap: clamp(22px, 4vw, 68px); }
 .ex-identity { display: flex; gap: 21px; align-items: center; }
 .ex-identity a:first-child { display: inline-flex; align-items: center; gap: 8px; font-size: 32px; color: var(--ink); font-weight: 780; letter-spacing: -.075em; }
-.ex-identity svg { color: var(--accent); stroke-width: 2.1; }
 .ex-identity a:last-child { font-size: 15px; font-weight: 510; padding-left: 21px; border-left: 1px solid var(--line); color: var(--muted); }
 .ex-search { flex: 1; max-width: 452px; min-width: 0; }
 .ex-header nav,.ex-actions,.ex-links,.ex-downloads,.ex-pager { display: flex; align-items: center; gap: 10px; }

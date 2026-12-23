@@ -15,7 +15,10 @@ const code=buildSync({stdin:{contents:modules.map(n=>'export * from "./src/lib/'
   bundle:true,platform:"node",format:"cjs",packages:"external",jsx:"automatic",write:false,
   loader:{".css":"local-css"},outfile:"suburb-check.cjs"}).outputFiles.find(f=>f.path.endsWith(".cjs")).text;
 const out={exports:{}};
-new Function("module","exports","require",code)(out,out.exports,createRequire(import.meta.url));
+// Next's compiler replaces its font loaders, so outside a build they are not functions.
+const load=createRequire(import.meta.url),font=()=>({variable:"font"});
+new Function("module","exports","require",code)(out,out.exports,id=>
+  id==="next/font/google" ? {Funnel_Display:font,Funnel_Sans:font} : load(id));
 const {screenSites,meetsScreening,readBudget,economics,returnToSearch,returnToSuburb,select,Selection,snapshot,valuation}=out.exports;
 
 // An illustrative extrusion must not turn placeholder heights and pitch

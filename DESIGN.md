@@ -76,14 +76,29 @@ Runtime ownership: `src/app/reviews/reviews.css`, `--review-*` variables, consum
 ### Daylight, the public palette
 
 `src/app/daylight.css` owns the public colours as `--addr-*` variables. The home
-page uses them now. The other public pages keep their greens until they move
-over. Workbench screens keep the navy and cyan review palette.
+page, the public header and the footer use them now. The other public pages keep
+their greens below the header until they move over. Workbench screens keep the navy and cyan review palette.
 
 - Ink writes the text and fills the main button. Soft ink is for supporting text.
 - Sun marks what is selected. Put ink on it, never white, and never write in it on a light page.
 - Roof is for one large phrase, a mapped roof or a pin. Small red text uses `--addr-roof-text`.
 - Leaf and water mean trees and water. They never decorate a control.
 - `data-daylight="night"` darkens one section. The same variables then hold the night values.
+
+### Public header and footer
+
+`Shell` in `src/components/suburbs/Common.tsx` draws the header for suburbs, briefs,
+community, reports and saved places. A dark pill marks the current page. Where the
+links sit closer together, a dark line does. `AddrMark` is the logo on every public page.
+
+`src/components/shell/SiteFooter.tsx` closes the home page and each `Shell` page.
+A canvas under its links shows a Mooroolbark street that follows the sun of 15 January.
+
+- A sideways drag moves the sun. Nothing on the picture says so, because people should find it.
+- After sunset the footer turns to its night colours, and its text with it.
+- Keyboard users get a pause button and an hour slider, which show once one has focus.
+- With reduced motion the street stands still. It also stops while the footer is out of view.
+- The drawing code and its outlines load when the footer is close, not with the page.
 
 ## Typography
 
