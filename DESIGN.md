@@ -114,6 +114,15 @@ homes and prices come before land, planning and addresses.
 - `Share` splits one bar between parts of a whole. What the source leaves out stays pale and is named in the key.
 - `Reel` in `src/components/shell/Reel.tsx` holds a row of places. It moves by drag, swipe, wheel, buttons or arrow keys.
 
+### Suburbs map and list
+
+Australia's print leads, or the chosen state's. A row of state prints follows, then
+the list beside the map.
+
+- `Masthead` holds a place's print, name and actions on every place page. `Print` is the small version for lists. A locality without its own print shows its first letter on sky blue.
+- Bars in the list share one scale: the largest figure in view. A locality without a figure has no bar.
+- The page says how many localities have a figure for the chosen measure.
+
 ### Property report
 
 The home's own roof leads, drawn from its mesh against the same sky as a suburb's

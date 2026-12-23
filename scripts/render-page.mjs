@@ -10,7 +10,7 @@ const shims={
   "next/link":`import React from "react";export default ({prefetch,...p})=>React.createElement("a",p)`,
   "next/image":`import React from "react";export default ({src,alt})=>React.createElement("img",{src,alt})`,
   "next/dynamic":`export default ()=>()=>null`,
-  "next/navigation":`export const useSearchParams=()=>new URLSearchParams();export const useRouter=()=>({});export const usePathname=()=>"/"`,
+  "next/navigation":`export const useSearchParams=()=>new URLSearchParams(globalThis.pageQuery);export const useRouter=()=>({});export const usePathname=()=>"/"`,
   "next/font/google":`const font=()=>({variable:"font"});export const Funnel_Display=font,Funnel_Sans=font`,
   evidence:`export class EvidenceRequestError extends Error {};export const requestEvidence=async()=>({});
     export const useEvidence=url=>({data:url && globalThis.pageEvidence(url),pending:false,error:null,retry(){}})`,
