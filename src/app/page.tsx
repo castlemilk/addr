@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { SAMPLE_ADDRESS } from "@/lib/explorer/street";
 import { getAddressById } from "@/lib/geo-engine";
 import { snapshot } from "@/lib/suburbs/database";
+import { SCANNED } from "@/lib/scan/ladder";
+import { profile } from "@/lib/suburbs/search";
 import { globalSuggestions } from "@/lib/suburbs/lookup";
 import { communityAreas, communityMatches } from "@/lib/community/search";
 import { coordinateQuery } from "@/lib/address-matches";
@@ -50,6 +52,16 @@ function suburbCoverage() {
   }
 }
 
+/** How homes are held in the one suburb with a full scan, for the band that reads it. */
+function mooroolbark() {
+  try {
+    const { census:c }=profile({ sal:SCANNED });
+    return { houses:c.pct_separate_house??null,mortgage:c.pct_owned_mortgage??null,outright:c.pct_owned_outright??null,rented:c.pct_rented??null };
+  } catch {
+    // The band keeps its picture and leaves the Census lines out.
+  }
+}
+
 export default async function Home({ searchParams }: PageProps<"/">) {
   // Keep existing CRM, scene, studio and saved address links working at their original URLs.
   const query = await searchParams;
@@ -64,7 +76,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const communityQuery = typeof query.community === "string" ? query.community.trim().slice(0,128) : "";
   const initialQuery = !communityQuery && typeof query.q === "string" ? query.q.trim().slice(0,128) : "";
   const communities = communityQuery ? communityAreas(communityQuery) ?? initialMatches(communityQuery) : undefined;
-  return <Platform nearby={await nearbyExamples()} street={neighbourhoodSample()} slope={sampleSlope()} coverage={suburbCoverage()}
+  return <Platform nearby={await nearbyExamples()} street={neighbourhoodSample()} slope={sampleSlope()} coverage={suburbCoverage()} homes={mooroolbark()}
     communityQuery={communityQuery} communities={communities && communityMatches(communities)}
     initialQuery={initialQuery} initialMatches={initialMatches(initialQuery)} />;
 }

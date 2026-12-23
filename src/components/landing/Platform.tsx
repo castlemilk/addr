@@ -32,6 +32,7 @@ import LayerPreview from "./LayerPreview";
 import PlaceTrack from "./PlaceTrack";
 import Knows from "./Knows";
 import Questions from "./Questions";
+import ReadSuburb,{ type Homes } from "./ReadSuburb";
 import SunHours from "./SunHours";
 import Suburbs,{ type Coverage } from "./Suburbs";
 import { landscapeSrc } from "@/lib/community/landscapes";
@@ -94,8 +95,8 @@ const workflows = [
     main: "flood", pair: "landscape", label: "Flood map and landscape", icon: Waves },
 ] as const;
 
-export default function Platform({ street, nearby, slope, coverage, initialQuery, initialMatches, communityQuery, communities }: {
-  coverage?:Coverage;
+export default function Platform({ street, nearby, slope, coverage, homes, initialQuery, initialMatches, communityQuery, communities }: {
+  coverage?:Coverage; homes?:Homes;
   communityQuery?:string; communities?:Match[];
   street: StreetSample; nearby:NearbyExample[]; slope?:SampleSlope; initialQuery?:string; initialMatches?:Match[];
 }) {
@@ -184,6 +185,7 @@ export default function Platform({ street, nearby, slope, coverage, initialQuery
         </section>
         <StudioShowcase href={sample} slope={slope} showPhoto={!street.illustrated} />
         <Suburbs coverage={coverage}/>
+        <ReadSuburb homes={homes}/>
         <section id="community" className={styles.community} aria-labelledby="community-title">
           <Image src="/addr/community/neighbourhood.webp" alt="" width={2173} height={724}
             className={styles.street} sizes="(max-width: 760px) 100vw, 62vw" />

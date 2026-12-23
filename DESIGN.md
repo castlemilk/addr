@@ -144,9 +144,13 @@ top of the window. People, homes and prices come before land, planning and addre
 ### The landing page's answers
 
 "Ask one address anything" answers with a drawing where the repo records one for 27 Cambridge Road, and with plain
-words where it doesn't. Every answer links to the part of the report that shows the working. "Move the sun" draws the
-measured roof under the sun's real position (`src/lib/sun.ts`). Its background is the light of that hour, so its text
-sets its own colours. It says that trees and neighbours are left out.
+words where it doesn't. Every answer links to the part of the report that shows the working. "Move the sun" stands a real
+block, 16 Cambridge Road, and the homes around it under the sun's real position (`src/lib/sun.ts`, `src/lib/landing-block.ts`).
+Its background is the light of that hour, so its text sets its own colours. It says that heights are assumed. "Open ground"
+leaves out every mapped roof on the lot.
+
+"Read a suburb before you fall for a house" shows Mooroolbark's 257 scanned squares. The Census shares join it only when the
+national snapshot is installed.
 
 ### Two flood maps
 
