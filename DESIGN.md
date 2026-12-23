@@ -247,7 +247,7 @@ browser, and the page says so first. Three tabs hold the lists, and the address 
 - Solar marks have no bar, because most are unchecked.
 - Suburbs show their own print. A street uses its suburb's.
 
-### Site explorer
+### Find sites
 
 - The question comes first. `Ask` sits beside the district's name and count, and hands its text to the
   filter panel already read. Nothing changes until "Apply filters", and a question that can't be read says so.
@@ -370,9 +370,10 @@ interior-gap workflow.
 
 The addr wordmark links to the public page at `/`. There are two menus.
 
-The public map keeps `src/components/shell/WorkbenchNav.tsx`, a 60 px row for
-Map, Scene review, Review queues, Processing and Training. On narrow screens
-the Map button opens it.
+Every public page has `src/components/shell/SiteHeader.tsx`: the map, the
+explorer and Find sites included. A page puts its own controls in `tools`. On a
+narrow screen the menu slides on its own line, starting at the current page. The
+explorer keeps a pale bar under it for changing the property or the view.
 
 Every workbench page has `WorkbenchHeader.tsx`, which carries Fieldwork's
 menu (`src/components/annotations/admin/menu.ts`), so running addr and
@@ -382,12 +383,13 @@ page. Roof review, model candidates and training coverage share the Training
 entry. The row over the page holds only the page's own actions and goes when
 there are none.
 
-In both, the current page carries `aria-current="page"`, Escape closes an open
-menu and returns focus, and the address, scene, suburb or plan supplies the
+In both, the current page carries `aria-current="page"`. Escape closes an open
+workbench menu and returns focus, and the address, scene, suburb or plan supplies the
 page heading. Pages with drafts pass their guard through `onNavigate`. It
 covers every link, Fieldwork's and home included. A `hrefs.map` override
 returns to the captured location. Styles are in `shell.css` and read the public
-palette. Run `node scripts/test-workbench-nav.mjs`, `node scripts/verify-shell.mjs`
+palette. Run `node scripts/test-site-header.mjs`,
+`node scripts/test-workbench-nav.mjs`, `node scripts/verify-shell.mjs`
 and `task verify:map-shell` to check them.
 
 ## Home search, property reports and dated photos

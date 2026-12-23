@@ -54,8 +54,6 @@ body {
 .map-opening { display:grid;place-items:center;width:100%;height:100%;background:var(--addr-tint) }
 
 /* Keep every workspace keyboard-reachable when the map header narrows. */
-.map-shell-nav { overflow-x: auto; scrollbar-width: none; }
-.map-shell-nav::-webkit-scrollbar { display: none; }
 
 /* MapLibre GL Controls & Google Maps Look and Feel */
 .maplibregl-ctrl-group {

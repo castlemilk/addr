@@ -43,7 +43,7 @@ const load = (file) => {
     if (id === '@/lib/markdown-lite') return markdownLite;
     if (id === '@/lib/queues') return load('src/lib/queues.ts');
     if (id === '@/components/shell/WorkbenchHeader') return load('src/components/shell/WorkbenchHeader.tsx');
-    if (id === './WorkbenchNav') return load('src/components/shell/WorkbenchNav.tsx');
+    if (id === './workspaces') return load('src/components/shell/workspaces.ts');
     if (id === '@/lib/annotations/admin-views') return load('src/lib/annotations/admin-views.ts');
     if (id === '@/components/annotations/admin/menu') return load('src/components/annotations/admin/menu.ts');
     if (id === '@/components/queues/QueueTable') return load('src/components/queues/QueueTable.tsx');

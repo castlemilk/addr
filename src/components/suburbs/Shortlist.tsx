@@ -158,7 +158,7 @@ export default function Shortlist() {
         const Icon=item.kind==="site" ? ScanSearch : MapPinned;
         return <li key={item.id}><Link prefetch={false} href={link(item)}><Icon size={22} aria-hidden/>
           <span><strong>{title}</strong>{rest.length>0 && <small>{rest.join(" · ")}</small>}</span><ChevronRight size={18} aria-hidden/></Link>{drop(item)}</li>;
-      })}</ul> : <p>Use Save search in Suburbs or Site explorer to keep a set of filters.</p>}
+      })}</ul> : <p>Use Save search in Suburbs or Find sites to keep a set of filters.</p>}
     </Section></div>
   </main></Shell>;
 }

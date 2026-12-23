@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Explorer from "@/components/explorer/Explorer";
 import { Loading } from "@/components/suburbs/MapNotice";
+import SiteHeader from "@/components/shell/SiteHeader";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import "./explore.css";
 
 export const metadata: Metadata = {
@@ -10,7 +12,8 @@ export const metadata: Metadata = {
 };
 
 export default function ExplorePage() {
-  return <Suspense fallback={<main className="explorer"><div className="ex-bounds ex-message"><Loading text="Opening the property explorer…"/></div></main>}>
+  return <Suspense fallback={<div className={daylightFonts+" explorer"}>
+    <SiteHeader active="Property"/><main className="ex-bounds ex-message"><Loading text="Opening the property explorer…"/></main></div>}>
     <Explorer />
   </Suspense>;
 }

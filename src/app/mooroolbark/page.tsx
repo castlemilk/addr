@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { daylightFonts } from "@/lib/daylight-fonts";
 import PageNote from "@/components/shell/PageNote";
-import { WorkbenchNav } from "@/components/shell/WorkbenchNav";
+import SiteHeader from "@/components/shell/SiteHeader";
 import { districtView, roofDescription } from "@/lib/mooroolbark";
 import { districtIdentity, DISTRICT, explorerLink } from "@/lib/explorer/street";
 import { PropertyPhoto } from "./PropertyPhoto";
@@ -60,10 +60,9 @@ export default async function Mooroolbark({
     Math.max(1, Math.min(100000, Number.parseInt(String(p.page), 10) || 1)),
   );
   return (
-    <main className={`mb-work daylight-tool ${daylightFonts}`}>
-      <header className="mb-nav">
-        <WorkbenchNav />
-      </header>
+    <div className={`mb-work daylight-tool ${daylightFonts}`}>
+      <SiteHeader active="Suburbs"/>
+      <main>
       <div className="mb-content">
         <header className="mb-heading">
           <div>
@@ -373,6 +372,7 @@ export default async function Mooroolbark({
           </>
         )}
       </div>
-    </main>
+      </main>
+    </div>
   );
 }

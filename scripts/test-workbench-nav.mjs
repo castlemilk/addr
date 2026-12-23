@@ -1,6 +1,6 @@
-// Renders the app shell with stubbed Next primitives and checks both menus. The public map keeps five
-// workspaces in order. The workbench carries Fieldwork's menu. Each marks exactly the current workspace,
-// takes href overrides, and wires the page's navigation guard to every link.
+// Renders the workbench header with stubbed Next primitives. It carries Fieldwork's menu, marks exactly the
+// current workspace, takes href overrides, and wires the page's navigation guard to every link.
+// Public pages have their own menu: scripts/test-site-header.mjs.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -23,35 +23,15 @@ const load = (file, extra = {}) => {
     if (id === 'lucide-react') return new Proxy({}, { get: () => () => React.createElement('svg') });
     if (id === '@/lib/annotations/admin-views') return load('src/lib/annotations/admin-views.ts');
     if (id === '@/components/annotations/admin/menu') return load('src/components/annotations/admin/menu.ts');
-    if (id === './WorkbenchNav') return extra.nav;
+    if (id === './workspaces') return extra.nav;
     return require(id);
   });
   return exports;
 };
-const nav = load('src/components/shell/WorkbenchNav.tsx');
+const nav = load('src/components/shell/workspaces.ts');
 const header = load('src/components/shell/WorkbenchHeader.tsx', { nav });
 
-const links = html => [...html.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].map(m => ({ attrs: m[1], text: m[2] }));
-const current = html => links(html).filter(l => l.attrs.includes('aria-current="page"')).map(l => l.text);
-
-let html = renderToStaticMarkup(React.createElement(nav.WorkbenchNav));
-assert.deepEqual(links(html).map(l => l.text), ['Map', 'Scene review', 'Review queues', 'Processing', 'Training'], 'five workspaces in nav order');
-assert.deepEqual(current(html), ['Map'], 'the map is current at /map');
-assert(html.includes('aria-label="Workspaces"') && html.includes('aria-label="addr home"') && html.includes('href="/"') && links(html)[0].attrs.includes('href="/map"'), 'nav landmark and wordmark');
-assert(links(html).every(l => l.attrs.includes('data-guarded="no"')), 'no guard unless the page passes one');
-
-for (const [path, expected] of [['/scenes?scene=x', 'Scene review'], ['/scenes/new', 'Scene review'], ['/scenes/imagery', 'Scene review'], ['/scenes/processing', 'Processing'], ['/scenes/training', 'Training'], ['/scenes/candidates', 'Training'], ['/reviews', 'Training'], ['/queues/checkpoints/CP2', 'Review queues']]) {
-  pathname = path.split('?')[0];
-  assert.deepEqual(current(renderToStaticMarkup(React.createElement(nav.WorkbenchNav))), [expected], `${path} -> ${expected}`);
-}
-pathname = '/scenes';
-html = renderToStaticMarkup(React.createElement(nav.WorkbenchNav, { hrefs: { map: '/map?lat=-37.79&lon=145.31' }, onNavigate: () => {}, current: 'training' }));
-assert(links(html)[0].attrs.includes('href="/map?lat=-37.79&amp;lon=145.31"'), 'href override for the map link');
-assert.deepEqual(current(html), ['Training'], 'explicit current wins over the pathname');
-assert(links(html).every(l => l.attrs.includes('data-guarded="yes"')), 'the page guard is wired to every link');
-assert(/<a [^>]*data-guarded="yes"[^>]*aria-label="addr home"/.test(html), 'the guard also covers the home link');
-
-html = renderToStaticMarkup(React.createElement(header.WorkbenchHeader, { actions: React.createElement('button', null, 'Export') }));
+let html = renderToStaticMarkup(React.createElement(header.WorkbenchHeader, { actions: React.createElement('button', null, 'Export') }));
 assert(html.startsWith('<header class="review-header workbench-header">'), 'header keeps the review-header owner class');
 const menu = markup => [...markup.matchAll(/<a ([^>]*title="[^>]*)><svg><\/svg><span>([^<]*)<\/span><\/a>/g)].map(m => ({ attrs: m[1].replaceAll('&amp;', '&'), text: m[2] }));
 const show = props => renderToStaticMarkup(React.createElement(header.WorkbenchHeader, props));
@@ -78,4 +58,4 @@ for (const link of calls) { let stopped = false; link.onClick({ preventDefault: 
 assert.equal(left, 14, 'thirteen menu links and the link home are guarded');
 assert(/<div class="review-header-actions"><button>Export<\/button><\/div>/.test(html), 'actions render in the existing actions slot');
 assert(!/<h1/.test(html), 'the shell never renders a heading');
-console.log('Workbench nav: map workspaces, the shared admin menu, aria-current per route, href overrides, guard wiring and header slot passed.');
+console.log('Workbench nav: the shared admin menu, aria-current per route, href overrides, guard wiring and header slot passed.');

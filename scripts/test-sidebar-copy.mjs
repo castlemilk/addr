@@ -41,7 +41,7 @@ const overlaySource = read('src/components/scenes/SceneMapOverlay.tsx');
 const globals = read('src/app/globals.css');
 
 // --- Sidebar: static -------------------------------------------------------------------------
-assert(/import \{ WorkbenchNav \} from "@\/components\/shell\/WorkbenchNav"/.test(sidebarSource), 'the sidebar builds on the shared WorkbenchNav');
+assert(/import SiteHeader from "@\/components\/shell\/SiteHeader"/.test(sidebarSource), 'the map has the same menu as every public page');
 assert(!EMOJI.test(sidebarSource), 'no emoji code points in Sidebar.tsx (Lucide only)');
 assert(!/[✕✖×]/.test(sidebarSource), 'no typographic close glyphs in Sidebar.tsx (Lucide X)');
 assert(!/\buppercase\b/.test(sidebarSource), 'no ALL-CAPS text-transform in the sidebar');
@@ -57,7 +57,7 @@ for (const kept of ['Address CRM', 'Inspect in Deep 3D Studio', 'G-NAF Rooftop A
 }
 
 // --- Sidebar: render -------------------------------------------------------------------------
-const nav = load('src/components/shell/WorkbenchNav.tsx');
+const nav = load('src/components/shell/SiteHeader.tsx', { '@/lib/homes/client': { useHomeCount: () => 0 }, './AddrMark': { AddrMark: () => React.createElement('svg') } });
 const matches = load('src/lib/address-matches.ts', { './address-terms': load('src/lib/address-terms.ts') });
 const lookup = load('src/lib/location-lookup.ts', { './connect-client': {}, './address-matches': matches });
 assert.equal(lookup.addressLabel('Unit UNIT 1 29 CAMBRIDGE ROAD'), 'Unit 1 29 CAMBRIDGE ROAD');
@@ -174,7 +174,7 @@ const sidebar = load('src/components/Sidebar.tsx', {
   '@/components/property/PropertyHighlights': load('src/components/property/PropertyHighlights.tsx', {
     '@/lib/property-layers': load('src/lib/property-layers.ts'),
   }),
-  '@/components/shell/WorkbenchNav': nav,
+  '@/components/shell/SiteHeader': nav,
   '@/lib/connect-client': { geoClient: { getStats: async () => ({ regions: [] }), search: async () => ({ results: [] }) } },
   '@/components/scenes/HouseReviewLink': { __esModule: true, default: ({ addressId }) => React.createElement('section', { 'data-house-review-link': String(addressId) }, 'Review analysed layers') },
 });
@@ -209,10 +209,9 @@ const check = {label:"Height",subject:"Tree",kind:"number",unit:"m",key:"tree.he
   reviewed:{value:"4",method:"survey",observedOn:"2026-01-02",revision:2}};
 assert.match(checkPanel({data:{fieldwork:"connected",readings:[check]},selected:check}),/4 m[\s\S]+no position recorded/);
 let plain = text(html);
-assert(html.includes('<nav aria-label="Workspaces" class="workbench-nav">'), 'workspace nav in the sidebar header');
+assert(/<nav[^>]*aria-label="Main"/.test(html), 'the site menu in the map header');
 const currentLinks = [...html.matchAll(/<a ([^>]*aria-current="page"[^>]*)>([^<]*)<\/a>/g)].map(m => m[2]);
-assert.deepEqual(currentLinks, ['Map'], 'Map is the only current workspace');
-assert.equal(count(html, /href="\/scenes\/training"/g), 1, 'Training is reached only through the nav (no separate pill)');
+assert.deepEqual(currentLinks, ['Map'], 'Map is the only current page');
 assert(html.includes('aria-label="addr home"') && !plain.includes('GeoAU Offline'), 'the nav carries the wordmark');
 assert(html.includes('aria-label="Switch to dark map"') && html.includes('aria-label="Manage offline index"'), 'theme and index are labelled icon buttons');
 assert.equal(count(html, /<h1[\s>]/g), 1, 'exactly one h1: the address');
@@ -286,7 +285,7 @@ html = render({ reverseResult: { query: { lat: 0, lon: 0 }, match_type: 'address
 assert(text(html).includes('No registered address point within 300 m of the pin'), 'empty state names the missing source and radius');
 
 html = render({ isDarkMode: true });
-assert(html.includes('class="workbench-nav"') && html.includes('aria-label="Switch to light map"'), 'dark map keeps the nav and a labelled toggle');
+assert(/<nav[^>]*aria-label="Main"/.test(html) && html.includes('aria-label="Switch to light map"'), 'dark map keeps the nav and a labelled toggle');
 
 // --- Sidebar: degenerate payloads --------------------------------------------------------------
 const empty = { query: { lat: 0, lon: 0 }, place: null, address: null, nearby_places: [], nearby_addresses: [], execution_time_ms: 2 };

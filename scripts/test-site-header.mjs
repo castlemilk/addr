@@ -24,6 +24,15 @@ const show={
   missing:(await page("src/app/not-found.tsx"))({},()=>undefined),
   fault:(await page("src/app/error.tsx"))({error:new Error("private words"),reset(){}},()=>undefined),
 };
+// The tools that fill a screen carry it too, with their own controls beside it or under it.
+const explorer=await page("src/components/explorer/Explorer.tsx");
+for (const [query,here] of [["","Property"],["view=area","Property"],["view=sites","Find sites"]]) {
+  globalThis.pageQuery=query;
+  const html=explorer({},()=>undefined);
+  assert.deepEqual(menu(html).filter(link=>link.here).map(link=>link.name),[here],"Explorer at "+(query || "start"));
+  assert.equal(html.match(/role="search"/g)?.length,1,"One address search at "+(query || "start"));
+}
+globalThis.pageQuery="";
 for (const [name,html] of Object.entries(show)) {
   assert.deepEqual(menu(html).map(link=>link.name),names,name+" has the shared menu");
   assert.equal(html.match(/<h1/g)?.length,1,name+" has one heading");

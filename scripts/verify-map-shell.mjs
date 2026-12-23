@@ -1,6 +1,6 @@
 // Light map shell (WS2): headless Chrome checks against a rebuilt web server.
 //   APP_URL=http://localhost:3008 node scripts/verify-map-shell.mjs
-// Asserts: workspace nav with aria-current on Map inside the sidebar, at most one h1 (the
+// Asserts: the site menu with aria-current on Map over the map, at most one h1 (the
 // address), Geist body font, no uppercase text-transform in the sidebar, the pinned Satellite /
 // LoD2 3D / Address CRM controls, native layer checkboxes, Lucide chips, the Open processing
 // link, and that /?crm=1 opens the Address CRM panel for the resolved address.
@@ -27,17 +27,17 @@ page.on("console", m => { if (m.type() === "error") errors.push(`[console] ${m.t
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 try {
   await page.goto(`${url}/?lat=-37.79044&lon=145.31252`, { waitUntil: "networkidle2", timeout: 120000 });
-  await page.waitForSelector('aside[aria-label="Map sidebar"] nav[aria-label="Workspaces"]', { timeout: 60000 });
+  await page.waitForSelector('aside[aria-label="Map sidebar"] nav[aria-label="Main"]', { timeout: 60000 });
   await page.waitForFunction(() => document.querySelector("h1")?.textContent?.includes("CAMBRIDGE") ?? false, { timeout: 60000 });
   await page.waitForSelector('button[aria-label="Open 3D Studio"]:enabled', { visible: true, timeout: 90000 });
   await page.waitForFunction(() => window.__addrMap?.getLayer("selected-property-lines") && document.querySelector(".property-estimates"), { timeout: 90000 });
 
   const shell = await page.evaluate(() => {
     const aside = document.querySelector('aside[aria-label="Map sidebar"]');
-    const nav = aside.querySelector('nav[aria-label="Workspaces"]');
+    const nav = aside.querySelector('nav[aria-label="Main"]');
     const links = [...nav.querySelectorAll("a")].map(a => ({ text: a.textContent.trim(), href: a.getAttribute("href"), current: a.getAttribute("aria-current") }));
     const mapLink = nav.querySelector('a[aria-current="page"]');
-    const mapRect = mapLink.getBoundingClientRect(), asideRect = aside.querySelector("header").getBoundingClientRect();
+    const mapRect = mapLink.getBoundingClientRect(), asideRect = aside.querySelector(".address-header").getBoundingClientRect();
     const h1s = [...document.querySelectorAll("h1")].map(h => ({ text: h.textContent.trim(), size: getComputedStyle(h).fontSize, weight: getComputedStyle(h).fontWeight }));
     const upper = [...aside.querySelectorAll("*")].filter(el => getComputedStyle(el).textTransform === "uppercase").map(el => el.textContent.trim().slice(0, 40));
     const small = [...aside.querySelectorAll("*")].filter(el => el.childNodes.length && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(el).fontSize) < 11).map(el => `${el.textContent.trim().slice(0, 30)} @ ${getComputedStyle(el).fontSize}`);
@@ -45,8 +45,8 @@ try {
     const checkboxes = [...aside.querySelectorAll('input[type="checkbox"]')].map(i => ({ label: i.closest("label")?.textContent.trim(), checked: i.checked }));
     const h2s = [...aside.querySelectorAll("h2")].map(h => ({ text: h.textContent.trim(), size: getComputedStyle(h).fontSize }));
     const chips = [...document.querySelectorAll("button")].filter(b => ["Restaurants", "Cafes", "Shopping", "Parks"].includes(b.textContent.trim())).map(b => ({ text: b.textContent.trim(), svg: !!b.querySelector("svg") }));
-    // The workspace nav also links to /scenes/processing ("Processing"); only the analysed-layers panel link is under test here.
-    const processing = [...document.querySelectorAll('a[href="/scenes/processing"]')].filter(a => !a.closest('nav[aria-label="Workspaces"]')).map(a => a.textContent.trim());
+    // Only the analysed-layers panel link is under test here.
+    const processing = [...document.querySelectorAll('a[href="/scenes/processing"]')].filter(a => !a.closest('nav[aria-label="Main"]')).map(a => a.textContent.trim());
     const provenance = aside.querySelector('section[aria-label="Selected address"]')?.textContent ?? "";
     // At the desktop verify width the whole row must show: no hidden workspaces behind a scroll.
     const wrap = nav.parentElement, indexLeft = aside.querySelector('button[aria-label="Manage offline index"]').getBoundingClientRect().left;
@@ -64,10 +64,10 @@ try {
   });
   await page.screenshot({ path: `${outDir}/map-shell.png` });
 
-  assert.deepEqual(shell.links.map(l => l.text), ["Map", "Scene review", "Review queues", "Processing", "Training"], "five workspaces in the sidebar nav");
+  assert.deepEqual(shell.links.map(l => l.text).filter(name => name !== "Homes"), ["Map", "Property", "Suburbs", "Find sites", "Community", "Local brief"], "the site menu over the map");
   assert.deepEqual(shell.links.filter(l => l.current === "page").map(l => l.text), ["Map"], "aria-current on Map only");
   assert(shell.mapVisible, "the current Map link is visible inside the sidebar");
-  assert(shell.navOverflow <= 0 && shell.hidden.length === 0, `all five workspaces are visible in one row at 1400px (overflow ${shell.navOverflow}px, hidden ${JSON.stringify(shell.hidden)})`);
+  assert(shell.navOverflow <= 0 && shell.hidden.length === 0, `every page is visible in one row at 1400px (overflow ${shell.navOverflow}px, hidden ${JSON.stringify(shell.hidden)})`);
   assert(shell.icons.theme && shell.icons.index, "theme toggle and Index are labelled icon buttons");
   assert(/Geist/.test(shell.bodyFont), `body font includes Geist (got ${shell.bodyFont})`);
   assert(/Funnel/.test(shell.navFont), `nav font includes Funnel (got ${shell.navFont})`);
@@ -102,7 +102,7 @@ try {
 
   // Nav row stays a single row at the sidebar width: the icon buttons share the nav's line.
   const row = await page.evaluate(() => {
-    const nav = document.querySelector('aside[aria-label="Map sidebar"] nav[aria-label="Workspaces"]').getBoundingClientRect();
+    const nav = document.querySelector('aside[aria-label="Map sidebar"] nav[aria-label="Main"]').getBoundingClientRect();
     const index = document.querySelector('button[aria-label="Manage offline index"]').getBoundingClientRect();
     return { navTop: nav.top, navBottom: nav.bottom, indexCentre: index.top + index.height / 2 };
   });

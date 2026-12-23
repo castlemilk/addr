@@ -20,7 +20,7 @@ const render=(saved,data=compared)=>{
 };
 
 const none=render([]);
-for (const text of ["Saved in this browser only.","Open a property report and choose Save property","Save a suburb or street in Local brief","Use Save search in Suburbs or Site explorer"]) assert(none.includes(text),"Says "+text);
+for (const text of ["Saved in this browser only.","Open a property report and choose Save property","Save a suburb or street in Local brief","Use Save search in Suburbs or Find sites"]) assert(none.includes(text),"Says "+text);
 assert(!none.includes("Weekly digest</a></nav>") && !none.includes("Side by side"));
 
 const full=render([home(1),home(2),home(3),home(4),home(5),{kind:"suburb",id:"20682",label:"Croydon VIC"},{kind:"street",id:"29998:EXAMPLE STREET",label:"Example Street, Filltown VIC"},

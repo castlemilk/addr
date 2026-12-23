@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Map as MapIcon, Menu, X } from "lucide-react";
 import { AddrMark } from "./AddrMark";
-import { workspaceForPath, type WorkbenchNavProps } from "./WorkbenchNav";
+import { workspaceForPath, type WorkbenchNavProps } from "./workspaces";
 import { adminHref } from "@/lib/annotations/admin-views";
 import { adminMenu } from "@/components/annotations/admin/menu";
 import "./shell.css";
