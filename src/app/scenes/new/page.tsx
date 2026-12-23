@@ -1,4 +1,5 @@
 "use client";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -96,7 +97,7 @@ export default function NewScenePage() {
     }
   };
   return (
-    <div className="review-shell scene-shell">
+    <div className={`review-shell scene-shell daylight-tool ${daylightFonts}`}>
       {/* Shell header: the Map link returns to the area being captured. */}
       <WorkbenchHeader hrefs={{ map: `/map?lat=${lat}&lon=${lon}` }} />
       <main className="scene-capture">

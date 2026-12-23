@@ -37,7 +37,7 @@ try {
   assert.deepEqual(await texts('nav[aria-label="Workspaces"] a[aria-current="page"]'), ["Review queues"], "the queues workspace is current");
   assert.deepEqual(await texts("h1"), ["Review queues"], "the page's only h1");
   assert((await texts(".queues-title p"))[0].includes("Nothing on this page approves, rejects or changes a roof."), "the read-only line");
-  assert(await page.evaluate(() => getComputedStyle(document.querySelector("h1")).fontFamily.toLowerCase().includes("geist")), "Geist on the h1");
+  assert(await page.evaluate(() => getComputedStyle(document.querySelector("h1")).fontFamily.toLowerCase().includes("funnel")), "Funnel on the h1");
 
   const bands = await page.$$eval("table[data-band]", tables => Object.fromEntries(tables.map(t => [t.dataset.band, t.querySelectorAll("tbody tr").length])));
   assert.deepEqual(bands, EXPECTED.bands, "low/medium/high tables hold the plan's groups");

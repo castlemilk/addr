@@ -8,7 +8,7 @@
 .property-review .scene-mobile-tools { display: none; }
 .property-review .scene-main { padding: 14px 20px 20px; }
 .property-review .scene-heading { gap: 12px; margin-bottom: 12px; }
-.property-review .scene-heading h1 { font-size: 20px; overflow-wrap: anywhere; }
+.property-review .scene-heading h1 { font-size: 26px; overflow-wrap: anywhere; }
 .property-review .scene-heading p { max-width: none; }
 .property-review .scene-heading-actions { gap: 7px; flex: none; }
 .property-review .scene-heading-actions .review-view-switch button {
@@ -18,13 +18,13 @@
 .property-review .scene-heading-actions .review-view-switch button[aria-pressed="true"],
 .property-review .scene-mobile-tools[aria-expanded="true"],
 .property-review .scene-filter-toggle[aria-expanded="true"] {
-  background: #b0efe7;
-  color: #0d3437;
+  background: var(--review-mark);
+  color: var(--addr-on-sun);
 }
 .property-review .scene-queue-controls[hidden] { display: none; }
 .property-review .scene-main > .scene-lot-note { margin: 0 0 8px; font-size: 12px; }
 .property-review .scene-card-heading { padding: 6px 12px; }
-.property-review .scene-card-heading .review-muted { font-size: 11px; }
+.property-review .scene-card-heading .review-muted { font-size: 12px; }
 .property-review .scene-mode-bar { gap: 5px 10px; }
 .property-review .scene-mode-bar .scene-layer-scope { margin: 0; }
 .property-review .scene-outline-version {

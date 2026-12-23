@@ -21,7 +21,7 @@
 .training-run-results { margin: 22px 0; }
 .training-run-results h4 { font-size: 12px; }
 .training-run-results dl { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 12px; }
-.training-run-results dt { color: var(--review-muted); font-size: 11px; }
+.training-run-results dt { color: var(--review-muted); font-size: 12px; }
 .training-run-results dd { margin-top: 5px; font-size: 23px; font-variant-numeric: tabular-nums; }
 .training-run-exclusions, .training-run-provenance { font-size: 12px; margin-top: 18px; }
 .training-roof-runs summary { cursor: pointer; width: fit-content; }
@@ -40,10 +40,10 @@
 .training-metrics dd { font-size: 32px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 4px; }
 .training-explainer { font-size: 12px; max-width: 850px; margin: 16px 0 28px; line-height: 1.7; }
 .training-section-title { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 26px 0 12px; }
-.training-section-title span { color: var(--review-muted); font-size: 11px; }
+.training-section-title span { color: var(--review-muted); font-size: 12px; }
 .training-table-scroll { overflow-x: auto; border: 1px solid var(--review-line); border-radius: 8px; }
 .training-table { width: 100%; min-width: 650px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.training-table thead { background: var(--review-surface); color: var(--review-muted); font-size: 11px; text-align: left; }
+.training-table thead { background: var(--review-surface); color: var(--review-muted); font-size: 12px; text-align: left; }
 .training-table th, .training-table td { padding: 0; border-bottom: 1px solid var(--review-line); }
 .training-table thead th { padding: 13px 16px; font-weight: 500; }
 .training-table tbody tr:last-child :is(th,td) { border-bottom: 0; }
@@ -53,7 +53,7 @@
 .training-table button:focus-visible { outline-offset: -3px; }
 .training-table .is-selected { background: var(--review-surface); }
 .training-table .is-selected th { box-shadow: inset 3px 0 var(--review-accent); color: var(--review-accent); }
-.training-table small { display: block; color: var(--review-muted); font-size: 11px; font-weight: 400; margin-top: 2px; }
+.training-table small { display: block; color: var(--review-muted); font-size: 12px; font-weight: 400; margin-top: 2px; }
 .training-table strong { font-weight: 500; }
 .training-table strong span { color: var(--review-muted); margin-inline: 3px; }
 .training-table td:last-child button { display: flex; gap: 8px; align-items: center; }
@@ -66,7 +66,7 @@
 .training-layer-info { flex: 1; min-width: 0; }
 .training-layer-info h3 { font-weight: 600; font-size: 14px; }
 .training-layer-info p { color: var(--review-muted); font-size: 12px; margin-top: 6px; overflow-wrap: anywhere; }
-.training-layer-info .training-scan, .training-layer-info details { font-size: 11px; }
+.training-layer-info .training-scan, .training-layer-info details { font-size: 12px; }
 .training-layer-info details { margin-top: 10px; color: var(--review-muted); }
 .training-layer-info summary { cursor: pointer; width: fit-content; }
 .training-layer-action { display: flex; align-items: flex-end; flex-direction: column; gap: 12px; font-size: 12px; }
@@ -83,14 +83,14 @@
 .training-evaluation .training-explainer {margin:8px 0 16px;}
 .evaluation-table {width:100%;min-width:780px;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;}
 .evaluation-table :is(th,td) {text-align:left;padding:12px;border-bottom:1px solid var(--review-line);}
-.evaluation-table thead {font-size:11px;color:var(--review-muted);}
+.evaluation-table thead {font-size: 12px;color:var(--review-muted);}
 .evaluation-table th {font-weight:500;}
 .evaluation-table small {display:block;color:var(--review-muted);font-weight:400;margin-top:4px;}
 .evaluation-method,.evaluation-images {margin-top:14px;font-size:12px;}
 .training-evaluation summary {cursor:pointer;width:fit-content;}
 .evaluation-method p,.evaluation-images p,.evaluation-images small {color:var(--review-muted);margin-top:8px;}
 .evaluation-images li {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;border-top:1px solid var(--review-line);padding:14px 0;}
-.evaluation-scroll-hint {display:none;color:var(--review-muted);font-size:11px;margin-top:8px;}
+.evaluation-scroll-hint {display:none;color:var(--review-muted);font-size: 12px;margin-top:8px;}
 @media(max-width: 800px) {
   .evaluation-scroll-hint {display:block;}
   .training-heading { align-items: flex-start; flex-direction: column; }

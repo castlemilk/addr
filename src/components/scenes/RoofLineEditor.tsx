@@ -140,7 +140,7 @@ export default function RoofLineEditor({object,scene,image,disabled,onChange,onP
   };
   return <section className="roof-line-editor" aria-label="Roof line workspace" onKeyDown={event=>{if(event.key==="Escape"){cancel();setTool("move");}}}>
     <header className="roof-line-heading">
-      <div><span className="roof-line-eyebrow">BUILDING / ROOF STRUCTURE</span><h2>{object.label || "Roof lines"}</h2></div>
+      <div><span className="roof-line-eyebrow">Roof structure</span><h2>{object.label || "Roof lines"}</h2></div>
       <div className="roof-line-heading-state"><span className={`roof-line-state ${stored?.checked?"is-checked":""}`}><span/>{stored?.checked?"Imagery checked":"Draft feedback"}</span><span>{current.edges.length} lines</span></div>
     </header>
     <nav className="roof-line-modes" aria-label="Roof feedback editor">
@@ -165,7 +165,7 @@ export default function RoofLineEditor({object,scene,image,disabled,onChange,onP
       </div>
     </div>
     <div className="roof-line-workspace">
-      <div className="roof-line-stage">
+      <div data-daylight="night" className="roof-line-stage">
         <p className="roof-line-instruction" role="status">{start?"Choose the other end · Escape to cancel":tool==="draw"?`Draw ${labels[kind].toLowerCase()} · click two endpoints; nearby points and eaves snap together.`:"Drag a point or line. Drag on empty roof to box-select the lines fully inside the box; Shift-click adds or removes one. Delete removes the selection · arrow keys move 10 cm."}</p>
         {cutByFrame&&<p className="review-notice" role="status">This roof reaches the edge of the saved capture, so part of it is not in the image. Go back to review and use Analyse surroundings to expand the capture before drawing lines beyond the edge.</p>}
     <svg ref={svg} className={`roof-line-image tool-${tool}`} viewBox={box.join(" ")} role="img" aria-label="Editable roof ridge hip and valley lines" tabIndex={-1} data-testid="roof-line-canvas"
@@ -205,17 +205,17 @@ export default function RoofLineEditor({object,scene,image,disabled,onChange,onP
       onPointerCancel={cancel}>
       <image href={image} width={scene.image_width} height={scene.image_height}/>
       {showBoundary&&[object.ring,...(object.holes||[])].map((boundary,i)=><polygon key={i} points={path(boundary)} fill="none" stroke="#cbd5e1" strokeWidth={mark} strokeDasharray={`${4*mark} ${3*mark}`} pointerEvents="none"/>)}
-      {compare&&value.baseline.edges.map((e,i)=>{const a=project(value.baseline.vertices[e.a]),b=project(value.baseline.vertices[e.b]);return <line key={i} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#fbbf24" opacity=".8" strokeWidth={1.5*mark} strokeDasharray={`${4*mark} ${4*mark}`} pointerEvents="none"/>;})}
+      {compare&&value.baseline.edges.map((e,i)=>{const a=project(value.baseline.vertices[e.a]),b=project(value.baseline.vertices[e.b]);return <line key={i} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#fff" opacity=".8" strokeWidth={1.5*mark} strokeDasharray={`${4*mark} ${4*mark}`} pointerEvents="none"/>;})}
       {current.edges.map((e,i)=>{if(!edgeVisible(e))return null;const a=project(current.vertices[e.a]),b=project(current.vertices[e.b]),on=selected.edges.includes(i);return <g key={i}>
-        <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={on?"white":ROOF_LINE_COLORS[e.kind]} strokeWidth={(on?3:2)*mark} pointerEvents="none"/>
+        <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={on?"#ffd21f":ROOF_LINE_COLORS[e.kind]} strokeWidth={(e.kind==="ridge"?3.2:on?3:2)*mark} strokeDasharray={e.kind==="valley"?`${6*mark} ${2*mark}`:undefined} pointerEvents="none"/>
         <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="transparent" strokeWidth={12*mark} pointerEvents={tool==="draw"?"none":undefined} tabIndex={disabled?-1:0} role="button" aria-pressed={on} aria-label={`Roof line ${i+1}: ${labels[e.kind]}`} onPointerDown={event=>begin(event,{edges:[i]})} onFocus={()=>{if(!pointerSelect.current)setSelected({edges:[i]});}}/>
       </g>;})}
-      {current.vertices.map((p,i)=>{if(!current.edges.some(e=>edgeVisible(e)&&(e.a===i||e.b===i)))return null;const xy=project(p);return <circle key={i} cx={xy[0]} cy={xy[1]} r={(selected.point===i?4.5:3.5)*mark} fill={selected.point===i?"white":"#67d7e7"} stroke="#101827" strokeWidth={mark} pointerEvents={tool==="draw"?"none":undefined} tabIndex={disabled?-1:0} role="button" aria-label={`Roof line point ${i+1}`} onPointerDown={event=>begin(event,{edges:[],point:i})} onFocus={()=>{if(!pointerSelect.current)setSelected({edges:[],point:i});}}/>;})}
+      {current.vertices.map((p,i)=>{if(!current.edges.some(e=>edgeVisible(e)&&(e.a===i||e.b===i)))return null;const xy=project(p);return <circle key={i} cx={xy[0]} cy={xy[1]} r={(selected.point===i?4.5:3.5)*mark} fill={selected.point===i?"#ffd21f":"white"} stroke="#101827" strokeWidth={mark} pointerEvents={tool==="draw"?"none":undefined} tabIndex={disabled?-1:0} role="button" aria-label={`Roof line point ${i+1}`} onPointerDown={event=>begin(event,{edges:[],point:i})} onFocus={()=>{if(!pointerSelect.current)setSelected({edges:[],point:i});}}/>;})}
       {start&&cursor&&<line x1={project(start)[0]} y1={project(start)[1]} x2={project(cursor)[0]} y2={project(cursor)[1]} stroke={ROOF_LINE_COLORS[kind]} strokeWidth={2*mark} strokeDasharray={`${3*mark} ${3*mark}`} pointerEvents="none"/>}
       {marqueeRect&&<rect data-testid="roof-line-marquee" className="roof-line-marquee" x={marqueeRect[0]} y={marqueeRect[1]} width={marqueeRect[2]} height={marqueeRect[3]} fill="rgba(255,255,255,.08)" stroke="white" strokeWidth={mark} strokeDasharray={`${3*mark} ${3*mark}`} pointerEvents="none"/>}
     </svg>
         <div className="roof-line-legend" aria-label="Roof line legend">
-          {LINE_KINDS.map(type=><span key={type}><i style={{background:ROOF_LINE_COLORS[type]}}/>{labels[type]}</span>)}
+          {LINE_KINDS.map(type=><span key={type}><i data-line={type} style={{color:ROOF_LINE_COLORS[type]}}/>{labels[type]}</span>)}
           {compare&&<span><i className="is-estimate"/>Starting estimate</span>}
           <span className="roof-line-coordinate-note">Image-registered · metres</span>
         </div>

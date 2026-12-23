@@ -89,8 +89,9 @@ export default function RoofConfidenceMap({ map, enabled, onEnabled, interactive
         map.addLayer({ id: layerIds[3], type: "line", source: sourceIds[0], paint: { "line-color": ["get", "color"], "line-width": 2.5 } });
         // Markers stay legible above the existing 3D roofs at any pitch.
         map.addLayer({ id: layerIds[4], type: "circle", source: sourceIds[1], paint: {
-          "circle-color": ["get", "color"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 2.5, 18, 6],
-          "circle-stroke-color": "white", "circle-stroke-width": 1.5,
+          // Low evidence is a hollow dot.
+          "circle-color": ["match", ["get", "band"], "low", "#fff", ["get", "color"]], "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 2.5, 18, 6],
+          "circle-stroke-color": ["match", ["get", "band"], "low", ["get", "color"], "white"], "circle-stroke-width": 2,
         } });
       }
       const features = enabled ? (data?.features || []).filter(f => band === "all" || f.properties.band === band) : [];
@@ -157,7 +158,7 @@ export default function RoofConfidenceMap({ map, enabled, onEnabled, interactive
       <p className="text-[11px] leading-relaxed text-slate-600">Model evidence from geometry and image checks. These bands are not accuracy percentages.</p>
       <div className="grid grid-cols-2 gap-1" role="group" aria-label="Filter roof confidence">
         <button aria-pressed={band === "all"} onClick={() => setBand("all")} className={`col-span-2 rounded border px-2 py-1.5 text-left ${band === "all" ? "border-slate-800 bg-slate-100" : "border-slate-200"}`}>All assessed roofs <span className="float-right tabular-nums">{data?.features.length ?? "—"}</span></button>
-        {bands.map(b => <button key={b.id} aria-pressed={band === b.id} onClick={() => setBand(b.id)} className={`flex items-center gap-1.5 rounded border px-2 py-1.5 text-left text-[10px] ${band === b.id ? "border-slate-800 bg-slate-100" : "border-slate-200"}`}><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: b.color }}/>{b.label}<span className="ml-auto tabular-nums">{data?.counts[b.id] ?? "—"}</span></button>)}
+        {bands.map(b => <button key={b.id} aria-pressed={band === b.id} onClick={() => setBand(b.id)} className={`flex items-center gap-1.5 rounded border px-2 py-1.5 text-left text-[10px] ${band === b.id ? "border-slate-800 bg-slate-100" : "border-slate-200"}`}><span className="h-2 w-2 shrink-0 rounded-full" style={b.id === "low" ? { border: `2px solid ${b.color}` } : { background: b.color }}/>{b.label}<span className="ml-auto tabular-nums">{data?.counts[b.id] ?? "—"}</span></button>)}
       </div>
       <p role="status" className="text-[10px] text-slate-600">{pending ? "Updating confidence…" : `${roofs.length} roofs in this view · click an outline or dot to review`}</p>
       {error && <p role="alert" className="text-[11px] text-red-700">{error} <button className="underline" onClick={() => setRefresh(n => n + 1)}>Retry</button></p>}

@@ -224,7 +224,7 @@ export default function RoofNetworkComparison({ scene, roof, image, network }: {
   const photoReviews = roofPhotoReviews.filter(entry =>
     entry.scene === scene.id && entry.object === roof.id && entry.sourceSha256 === scene.image_sha256);
   const hips = [...(drawing?.hipCandidates ?? []), ...(drawing?.hipAlternatives ?? [])];
-  return <details className="scene-network" onToggle={event => { setOpen(event.currentTarget.open); if (event.currentTarget.open) network.request(); }}>
+  return <details data-daylight="night" className="scene-network" onToggle={event => { setOpen(event.currentTarget.open); if (event.currentTarget.open) network.request(); }}>
     <summary>Compare ridge and valley drawings</summary>
     {open && photoReviews.map(review => <p key={review.slug}><a className="review-button" href={`/scenes/photo-review/${review.slug}`} target="_blank" rel="noreferrer">{review.label}</a></p>)}
     {open && (error ? <><p role="alert">{error}</p><RoofDrawingOptions network={network} label="Roof drawing"/>{network.valleyModel !== "current" && <button type="button" onClick={() => network.setValleyModel("current")}>Use current ranking</button>}</> : !drawing ? <p role="status">Checking the original aerial…</p> : <>

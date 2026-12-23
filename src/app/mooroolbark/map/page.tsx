@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import { WorkbenchNav } from "@/components/shell/WorkbenchNav";
 import { districtMap } from "@/lib/mooroolbark";
 import { CoverageMap } from "./CoverageMap";
@@ -14,7 +15,7 @@ export default async function MapView({searchParams}: {searchParams:Promise<{pfi
   const selected = pfi && /^[1-9]\d{0,10}$/.test(pfi) ? Number(pfi) : undefined;
   const data = districtMap();
   return (
-    <main className="mb-work">
+    <main className={`mb-work daylight-tool ${daylightFonts}`}>
       <header className="mb-nav">
         <WorkbenchNav />
       </header>

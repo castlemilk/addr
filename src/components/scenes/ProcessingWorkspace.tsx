@@ -1,4 +1,5 @@
 "use client";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import "@/app/reviews/reviews.css";
 import BuildingAddressSummary from "./BuildingAddressSummary";
 import { buildingAddressTitle, addressStatus } from "@/lib/building-addresses";
@@ -10,6 +11,7 @@ import { Activity, ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, Check, ChevronLe
 import { count, duration, EVIDENCE_BANDS, reviewLabels, type EvidenceBand, type ProcessingRoof, type ProcessingRoofRow, type ProcessingRoofsPage, type ProcessingSummary, type ProcessingTile } from "@/lib/scene-processing";
 import { parseSort, ROOF_PAGE_SIZE, type RoofSort, type RoofSortKey } from "@/lib/scene-processing-slice";
 import { WorkbenchHeader } from "@/components/shell/WorkbenchHeader";
+import HowMeasured, { roofSteps } from "./HowMeasured";
 import ProcessingPreview from "./ProcessingPreview";
 import SelfReviewPanel from "./SelfReviewPanel";
 
@@ -181,7 +183,7 @@ export default function ProcessingWorkspace({ initial }: { initial: Record<strin
   const filtered = Boolean(search || band !== "all" || review !== "all" || addressState !== "all");
   const filter = <T,>(setter: (value: T) => void) => (value: T) => { setter(value); setPage(1); };
   const clearFilters = () => { setQuery(""); setSearch(""); setBand("all"); setReview("all"); setAddressState("all"); setPage(1); };
-  return <div className="processing-shell">
+  return <div className={`processing-shell daylight-tool ${daylightFonts}`}>
     <WorkbenchHeader current="processing" actions={<>
       <label className="processing-live"><input type="checkbox" checked={live} onChange={e => setLive(e.target.checked)}/><span className={`processing-live-dot ${live && !summaryError ? "is-live" : ""}`} aria-hidden="true"/>{live ? "Live updates" : "Updates paused"}</label>
       <button type="button" className="processing-icon-button" onClick={() => setRefresh(n => n + 1)} disabled={syncing} aria-label="Refresh processing workspace"><RefreshCw size={15} className={syncing ? "processing-spin" : ""}/></button>
@@ -218,12 +220,13 @@ export default function ProcessingWorkspace({ initial }: { initial: Record<strin
         {view === "self-review" ? <SelfReviewPanel live={live} refreshToken={refresh}/> : <div className={`processing-body ${roof || tile || roofMissing ? "has-detail" : ""}`}>
           <div className="processing-results">
             {view === "table" && <RoofTable data={roofs} loading={roofsLoading} error={roofsError} sort={sort} onSort={filter(setSort)} onPage={setPage} selected={selected} onSelect={selectRoof} clearFilters={clearFilters} filtered={filtered}/>}
-            {view === "map" && <><ProcessingMap summary={summary} band={band} selected={roof} onSelect={selectRoof} onTile={selectTile}/><div className="processing-legend">{EVIDENCE_BANDS.map(b => <span key={b.id}><i style={{ background: b.color }}/>{b.label}</span>)}</div></>}
+            {view === "map" && <><ProcessingMap summary={summary} band={band} selected={roof} onSelect={selectRoof} onTile={selectTile}/><div className="processing-legend">{EVIDENCE_BANDS.map(b => <span key={b.id} className={`band-${b.id}`}><i style={{ borderColor: b.color }}/>{b.label}</span>)}</div></>}
             {view === "queue" && <QueueTable queue={summary.queue} status={queueStatus} onStatus={setQueueStatus} selected={selectedTile} onSelect={selectTile}/>}
           </div>
           {roof && <aside className="processing-inspector" aria-label="Selected roof details"><div className="processing-inspector-title"><span>Roof inspector</span><button aria-label="Close roof details" onClick={() => setSelected(null)}><X size={16}/></button></div>
             <h2>{buildingAddressTitle(roof.properties.property_address)}</h2><p className="processing-id">{roof.properties.label}, {roof.properties.object_id.slice(0, 12)}</p>
             <BuildingAddressSummary key={roof.properties.key} address={roof.properties.property_address} sceneId={roof.properties.scene_id} objectId={roof.properties.object_id}/><ProcessingPreview key={`${roof.properties.key}/${roof.properties.model_signature}`} roof={roof} detail/>
+            <HowMeasured steps={roofSteps(roof)}/>
             <section className="processing-inspector-section"><Evidence roof={roof}/><ul>{roof.properties.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
               <dl><div><dt>Footprint</dt><dd>{Math.round(roof.properties.area_m2)} m²</dd></div><div><dt>Geometry checks</dt><dd>{roof.properties.geometry_passed === undefined ? "Unavailable" : roof.properties.geometry_passed ? "Passed" : "Needs review"}</dd></div>
                 <div><dt>Review state</dt><dd>{reviewLabels[roof.properties.review_status] || roof.properties.review_status}</dd></div></dl>

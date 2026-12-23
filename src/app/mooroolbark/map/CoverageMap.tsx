@@ -10,7 +10,8 @@ const grades = [
   "Two sources agree",
   "Outside dwelling roof review",
 ];
-const colors = ["#9a465a", "#bb842e", "#216a55", "#506b81"];
+// Dots this small can't carry a shape, so each level has its own size and lightness as well as a colour.
+const colors = ["#e2583a", "#d9a400", "#1c1a45", "#a19ecb"], sizes = [2.2, 1.7, 1.45, 1.1];
 const fmt = (n: number) => n.toLocaleString("en-AU");
 const width = 720,
   height = 570,
@@ -65,9 +66,9 @@ export function CoverageMap({ data, selected }: { data: SuburbMap; selected?:num
       ring.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.closePath();
     }
-    ctx.fillStyle = "#edf0e9";
+    ctx.fillStyle = "#f2f1fb";
     ctx.fill("evenodd");
-    ctx.strokeStyle = "#8e9e94";
+    ctx.strokeStyle = "#8f8bc9";
     ctx.stroke();
     for (const level of [2, 1, 0, 3]) {
       ctx.fillStyle = colors[level];
@@ -77,8 +78,8 @@ export function CoverageMap({ data, selected }: { data: SuburbMap; selected?:num
         xy: [x, y],
       } of display.points)
         if (p[5] === level) {
-          ctx.moveTo(x + 1.45, y);
-          ctx.arc(x, y, 1.45, 0, 2 * Math.PI);
+          ctx.moveTo(x + sizes[level], y);
+          ctx.arc(x, y, sizes[level], 0, 2 * Math.PI);
         }
       ctx.fill();
     }
@@ -87,10 +88,12 @@ export function CoverageMap({ data, selected }: { data: SuburbMap; selected?:num
       xy: [x, y],
     } of display.points)
       if (picked?.includes(p)) {
-        ctx.strokeStyle = "#193a50";
-        ctx.lineWidth = 1.7;
+        ctx.fillStyle = "#ffd21f";
+        ctx.strokeStyle = "#1c1a45";
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(x, y, 5, 0, 2 * Math.PI);
+        ctx.fill();
         ctx.stroke();
       }
   }, [display, picked]);

@@ -3,10 +3,10 @@ import type { SceneModelSnapshot } from "./scene-types";
 import type { BuildingAddress } from "./building-addresses";
 
 export const EVIDENCE_BANDS = [
-  { id: "low", label: "Low evidence", color: "#df796a" },
-  { id: "medium", label: "Mixed evidence", color: "#e4bd70" },
-  { id: "high", label: "Stronger evidence", color: "#70d8c5" },
-  { id: "unassessed", label: "Not assessed", color: "#a0b1c5" },
+  { id: "low", label: "Low evidence", color: "#e2583a" },
+  { id: "medium", label: "Mixed evidence", color: "#ffb020" },
+  { id: "high", label: "Stronger evidence", color: "#2f8a63" },
+  { id: "unassessed", label: "Not assessed", color: "#8f8bc9" },
 ] as const;
 export type EvidenceBand = typeof EVIDENCE_BANDS[number]["id"];
 /** A same-footprint capture that scene_confidence.query() hides under this roof. Diagnostic, not accuracy. */

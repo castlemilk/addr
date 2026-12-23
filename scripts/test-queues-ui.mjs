@@ -35,6 +35,7 @@ const load = (file) => {
   new Function('exports', 'require', code)(exports, id => {
     if (id.endsWith('.css')) return {};
     if (id === 'react' && file === 'src/app/queues/page.tsx') return pageReact;
+    if (id === '@/lib/daylight-fonts') return { daylightFonts: 'fonts' };
     if (id === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }) => React.createElement('a', { href, ...rest }, children) };
     if (id === 'next/navigation') return { usePathname: () => pathname, useParams: () => params };
     if (id === './AddrMark') return { AddrMark: () => React.createElement('svg') };

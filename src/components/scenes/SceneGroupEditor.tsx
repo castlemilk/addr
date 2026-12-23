@@ -66,7 +66,7 @@ export default function SceneGroupEditor({data,review,selectedGroup,onSelectGrou
     {layer==="model"&&group&&!hasPrediction&&<p className="review-notice">This group was created during review and has no model group. Choose Your edits to see its members.</p>}
     {data.stale&&<p className="review-notice">Recover or start reviewing the current model before editing groups.</p>}
     <div className="scene-group-workspace">
-      <div className="scene-group-preview">
+      <div data-daylight="night" className="scene-group-preview">
         <p className="scene-group-count" role="status">{group?`${group.label} · ${members.length} active members${inactive?` · ${inactive} inactive history references`:""}`:"Create a group, then choose its members."}</p>
         {view==="3d"?(members.length?<Scene3D scene={data.model} objects={objects} predictions={layer==="overlay"?data.model.objects:undefined} selected={null} visible={visible} groupIds={memberIds}
           onSelect={id=>{const object=objects.find(o=>o.id===id);if(object&&group&&!disabled)onInspect(object,group.id);}}/>:
@@ -77,7 +77,7 @@ export default function SceneGroupEditor({data,review,selectedGroup,onSelectGrou
           </div>
           <svg className="scene-group-image" role="group" aria-label="Group outline selection" viewBox={focused?crop:`0 0 ${width} ${height}`}>
             <image href={data.image_url} width={width} height={height}/>
-            {layer==="overlay"&&activeGroupObjects(data.model.objects).filter(o=>visible.has(o.kind)&&(!membersOnly||memberIds.includes(o.id))).map(o=><path key={`baseline-${o.id}`} d={scenePathData(o)} fill="none" stroke="#f4cc89" strokeDasharray="5 4" strokeWidth="1.2" opacity=".7" vectorEffect="non-scaling-stroke" pointerEvents="none"/>)}
+            {layer==="overlay"&&activeGroupObjects(data.model.objects).filter(o=>visible.has(o.kind)&&(!membersOnly||memberIds.includes(o.id))).map(o=><path key={`baseline-${o.id}`} d={scenePathData(o)} fill="none" stroke="#fff" strokeDasharray="2 4" strokeWidth="1.2" opacity=".7" vectorEffect="non-scaling-stroke" pointerEvents="none"/>)}
             {preview.map(o=>{
               const checked=o.group_id===groupId;
               return <path key={o.id} data-group-object-id={o.id} d={scenePathData(o)} fillRule="evenodd" fill={`${CLASS_COLORS[o.kind]}${checked?"32":"08"}`}

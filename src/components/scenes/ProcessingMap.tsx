@@ -5,12 +5,14 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
 import type { Feature, FeatureCollection, Polygon } from "geojson";
 import { LocateFixed } from "lucide-react";
-import { count, roofCenter, type ProcessingRoofRow, type ProcessingSummary } from "@/lib/scene-processing";
+import { count, EVIDENCE_BANDS, roofCenter, type ProcessingRoofRow, type ProcessingSummary } from "@/lib/scene-processing";
 
 const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
 /** Roof outlines load per viewport from the bbox-scoped confidence route at this zoom and above.
  *  The suburb holds about 10,000 roofs; the map never requests them all at once. */
 export const OUTLINE_ZOOM = 16.5;
+/** One colour per band, the same as the key under the map. */
+const bandColour = ["match", ["get", "band"], ...EVIDENCE_BANDS.flatMap(b => [b.id, b.color]), "#8f8bc9"] as unknown as maplibregl.ExpressionSpecification;
 type Viewport = { zoom: number; bounds: [number, number, number, number] | null };
 const viewportOf = (m: maplibregl.Map): Viewport => {
   const b = m.getBounds();
@@ -37,7 +39,7 @@ export default function ProcessingMap({ summary, band, selected, onSelect, onTil
         fitBoundsOptions: { padding: 30 }, maxZoom: 20, style: { version: 8, sources: {
           streets: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19, attribution: "© OpenStreetMap contributors" },
           aerial: { type: "raster", tiles: ["https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"], tileSize: 256, maxzoom: 20, attribution: "Imagery © Google" },
-        }, layers: [{ id: "base", type: "background", paint: { "background-color": "#182334" } },
+        }, layers: [{ id: "base", type: "background", paint: { "background-color": "#131130" } },
           { id: "streets", type: "raster", source: "streets" }, { id: "aerial", type: "raster", source: "aerial", layout: { visibility: "none" } }] } });
     } catch {
       // Map construction is an external WebGL operation and can fail synchronously.
@@ -47,12 +49,18 @@ export default function ProcessingMap({ summary, band, selected, onSelect, onTil
     map.current = m; m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     m.on("load", () => {
       for (const id of ["coverage", "boundary", "roofs", "pins", "selected"]) m.addSource(id, { type: "geojson", data: empty });
-      m.addLayer({ id: "coverage", type: "fill", source: "coverage", paint: { "fill-color": ["match", ["get", "status"], "complete", "#087f8c", "running", "#c58913", "failed", "#df5947", "interrupted", "#df5947", "#64748b"], "fill-opacity": .12, "fill-outline-color": "#64748b" } });
-      m.addLayer({ id: "boundary", type: "line", source: "boundary", paint: { "line-color": "#0d5367", "line-width": 2, "line-dasharray": [4, 2] } });
-      m.addLayer({ id: "roofs", type: "fill", source: "roofs", paint: { "fill-color": ["get", "color"], "fill-opacity": .45 } });
-      m.addLayer({ id: "outlines", type: "line", source: "roofs", paint: { "line-color": ["get", "color"], "line-width": 2 } });
-      m.addLayer({ id: "pins", type: "circle", source: "pins", paint: { "circle-color": ["get", "color"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3, 18, 6], "circle-stroke-color": "#fff", "circle-stroke-width": 1 } });
-      m.addLayer({ id: "selected", type: "line", source: "selected", paint: { "line-color": "#fff", "line-width": 4 } });
+      m.addLayer({ id: "coverage", type: "fill", source: "coverage", paint: { "fill-color": ["match", ["get", "status"], "complete", "#1f6fb2", "running", "#ffd21f", "failed", "#e2583a", "interrupted", "#e2583a", "#7f7da8"], "fill-opacity": .14, "fill-outline-color": "#7f7da8" } });
+      // A tile that needs another try has a dashed edge, and the one being worked on a thick one.
+      m.addLayer({ id: "coverage-retry", type: "line", source: "coverage", filter: ["in", ["get", "status"], ["literal", ["failed", "interrupted"]]], paint: { "line-color": "#b33a1e", "line-width": 2.5, "line-dasharray": [2, 1.5] } });
+      m.addLayer({ id: "coverage-running", type: "line", source: "coverage", filter: ["==", ["get", "status"], "running"], paint: { "line-color": "#1c1a45", "line-width": 4 } });
+      m.addLayer({ id: "boundary", type: "line", source: "boundary", paint: { "line-color": "#1c1a45", "line-width": 2, "line-dasharray": [4, 2] } });
+      m.addLayer({ id: "roofs", type: "fill", source: "roofs", paint: { "fill-color": bandColour, "fill-opacity": .45 } });
+      // Stronger evidence is a solid line, mixed a broken one, low a dotted one, so the bands read without their colours.
+      const bands: [string, number[] | undefined][] = [["high", undefined], ["medium", [4, 1.5]], ["low", [1.2, 1.2]], ["unassessed", [.6, 2]]];
+      for (const [id, dash] of bands) m.addLayer({ id: `outlines-${id}`, type: "line", source: "roofs", filter: ["==", ["get", "band"], id],
+        paint: { "line-color": bandColour, "line-width": 2.5, ...(dash && { "line-dasharray": dash }) } });
+      m.addLayer({ id: "pins", type: "circle", source: "pins", paint: { "circle-color": bandColour, "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3, 18, 6], "circle-stroke-color": "#fff", "circle-stroke-width": 1 } });
+      m.addLayer({ id: "selected", type: "line", source: "selected", paint: { "line-color": "#ffd21f", "line-width": 5 } });
       setViewport(viewportOf(m));
       setReady(true);
     });

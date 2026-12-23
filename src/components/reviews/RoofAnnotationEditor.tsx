@@ -70,7 +70,7 @@ export default function RoofAnnotationEditor({imageUrl,ring,pixels,holes=[],mode
     return <line key={i} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={baseline?"#fbbf24":colors[edge.kind]||"white"} strokeWidth={(baseline?1.5:2)*markScale} strokeDasharray={baseline?`${4*markScale} ${4*markScale}`:undefined} opacity={baseline ? 0.65 : 1}/>;
   });
   if(!aligned)return <p className="review-notice">A georeferenced image is required before editing roof points.</p>;
-  return <div className="roof-editor">
+  return <div data-daylight="night" className="roof-editor">
     <div className="roof-editor-toolbar">
       <strong>{mode==="model"?"Original model prediction":"Edit roof geometry"}</strong>
       <button className="review-button" title="Undo · Ctrl/Cmd+Z" aria-keyshortcuts="Control+z Meta+z" disabled={!historyReady||!undo.length} onClick={undoEdit}>Undo</button>

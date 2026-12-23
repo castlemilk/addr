@@ -60,6 +60,7 @@ function load(file) {
 function resolve(id, from) {
   if (id.endsWith('.css')) return {};
   if (id === 'react') return fakeReact;
+  if (id === '@/lib/daylight-fonts') return { daylightFonts: 'fonts' };
   if (id === 'next/link') return { __esModule: true, default: ({ href, children, onClick, ...rest }) => React.createElement('a', { href, 'data-guarded': onClick ? 'yes' : 'no', ...rest }, children) };
   if (id === 'next/navigation') return { usePathname: () => env.pathname, useRouter: () => ({ push() {} }) };
   if (id === 'next/dynamic') return { __esModule: true, default: () => () => null };

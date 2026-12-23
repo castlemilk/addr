@@ -20,7 +20,7 @@ const load = (file, extra = {}) => {
     if (id === 'next/link') return { __esModule: true, default: ({ href, children, onClick, ...rest }) => React.createElement('a', { href, 'data-guarded': onClick ? 'yes' : 'no', ...rest }, children) };
     if (id === 'next/navigation') return { usePathname: () => pathname };
     if (id === './AddrMark') return { AddrMark: () => React.createElement('svg') };
-    if (id === 'lucide-react') return { ChevronDown: () => React.createElement('svg'), Layers3: () => React.createElement('svg') };
+    if (id === 'lucide-react') return { ChevronDown: () => React.createElement('svg') };
     if (id === './WorkbenchNav') return extra.nav;
     return require(id);
   });
@@ -43,12 +43,11 @@ for (const [path, expected] of [['/scenes?scene=x', 'Scene review'], ['/scenes/n
   assert.deepEqual(current(renderToStaticMarkup(React.createElement(nav.WorkbenchNav))), [expected], `${path} -> ${expected}`);
 }
 pathname = '/scenes';
-html = renderToStaticMarkup(React.createElement(nav.WorkbenchNav, { hrefs: { map: '/map?lat=-37.79&lon=145.31' }, onNavigate: () => {}, current: 'training', tone: 'light' }));
+html = renderToStaticMarkup(React.createElement(nav.WorkbenchNav, { hrefs: { map: '/map?lat=-37.79&lon=145.31' }, onNavigate: () => {}, current: 'training' }));
 assert(links(html)[0].attrs.includes('href="/map?lat=-37.79&amp;lon=145.31"'), 'href override for the map link');
 assert.deepEqual(current(html), ['Training'], 'explicit current wins over the pathname');
 assert(links(html).every(l => l.attrs.includes('data-guarded="yes"')), 'the page guard is wired to every link');
 assert(/<a [^>]*data-guarded="yes"[^>]*aria-label="addr home"/.test(html), 'the guard also covers the home link');
-assert(html.includes('workbench-nav-light'), 'light tone class');
 
 html = renderToStaticMarkup(React.createElement(header.WorkbenchHeader, { actions: React.createElement('button', null, 'Export') }));
 assert(html.startsWith('<header class="review-header workbench-header">'), 'header keeps the review-header owner class');
