@@ -35,10 +35,10 @@
   --background: #0f172a;
   --foreground: #f8fafc;
   /* Shared by the report, Explorer and both inline photo comparisons. */
-  --addr-photo-surface: #10282d;
-  --addr-photo-control: #19373b;
-  --addr-photo-earlier: #ffcd7a;
-  --addr-photo-later: #a4f1d6;
+  --addr-photo-surface: #131130;
+  --addr-photo-control: #272357;
+  --addr-photo-earlier: #ffd21f;
+  --addr-photo-later: #8fd0ff;
 }
 
 body {

@@ -17,19 +17,19 @@ function DirectionPlot({points,active,trial}:{points:ScenarioSeries["points"];ac
   };
   const line=(key:"withTrees"|"withoutTrees"|"retained")=>points.map(p=>at(p.at,p[key]??0).join(",")).join(" ");
   return <svg viewBox="-132 -132 264 264" className={styles.polar} aria-label={"Open paths out to 100% on the outer ring. "+(trial ? "Green includes proposed trees, amber shows existing trees." : "Green includes trees, amber excludes them.")} role="img">
-    {[25,50,75,100].map(r=><circle key={r} r={r} fill="none" stroke="#cae0dc" strokeDasharray={r===100 ? undefined : "2 2"}/>)}
+    {[25,50,75,100].map(r=><circle key={r} r={r} fill="none" stroke="#dcdcec" strokeDasharray={r===100 ? undefined : "2 2"}/>)}
     {points.map(({at:b})=>{
       const [x,y]=at(b,116);
       return <g key={b}>
-        <path d={"M0 0L"+at(b,100)} stroke="#cae0dc"/>
-        <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize="13" fill="#104343"
+        <path d={"M0 0L"+at(b,100)} stroke="#dcdcec"/>
+        <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize="13" fill="#1c1a45"
           fontWeight={b===active ? 750 : 500}>{downhill(b)}</text>
       </g>;
     })}
     <polygon points={line(trial ? "retained" : "withoutTrees")} stroke="#b97736" fill="#ce7e33" fillOpacity=".13" strokeWidth={2}/>
     <polygon points={line("withTrees")} stroke="#00695b" fill="#00695b" fillOpacity=".24" strokeWidth={2.5}/>
-    <path d={"M0 0L"+at(active,100)} stroke="#143d40" strokeWidth={2} strokeDasharray="3 2"/>
-    <circle r="3" fill="#143d40"/>
+    <path d={"M0 0L"+at(active,100)} stroke="#1c1a45" strokeWidth={2} strokeDasharray="3 2"/>
+    <circle r="3" fill="#1c1a45"/>
   </svg>;
 }
 

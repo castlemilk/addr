@@ -28,8 +28,8 @@ function Reading({report,station,point,action}:{
     <p className={styles.mobileTime}>{local(point.localTime)}</p>
     <div className={styles.value}>
       {hasAngle ? <svg viewBox="-18 -18 36 36" width="36" height="36" aria-hidden="true">
-        <circle r="17" fill="#e1f1ec"/>
-        <path d="M0 -10V10M-5 4L0 10L5 4" transform={"rotate("+angle+")"} fill="none" stroke="#086558"
+        <circle r="17" fill="#f2f1fb"/>
+        <path d="M0 -10V10M-5 4L0 10L5 4" transform={"rotate("+angle+")"} fill="none" stroke="#1c1a45"
           strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
       </svg> : <span className={styles.gap} aria-hidden>{status==="calm" ? "○" : "—"}</span>}
       <div>

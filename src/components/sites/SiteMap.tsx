@@ -299,8 +299,8 @@ export default function SiteMap({data,roof,detail,selection,filtering,selected,p
       </g>}
       {outline.length>0 && <g>
         <path d={"M"+outline.map(p=>p.join(",")).join("L")+(outline.length>2 ? "Z" : "")}
-          stroke="#064f49" strokeWidth="2" strokeDasharray="5 3" fill="#0d80791a"/>
-        {tool!=="pan" && outline.map(([x,y],i)=><circle key={i} cx={x} cy={y} r={4} fill="#003b37"/>)}
+          stroke="#1c1a45" strokeWidth="2" strokeDasharray="5 3" fill="#ffd21f38"/>
+        {tool!=="pan" && outline.map(([x,y],i)=><circle key={i} cx={x} cy={y} r={4} fill="#1c1a45"/>)}
       </g>}
     </svg>}
     {reviews && query.photoReview && tool==="pan" && <PhotoPoints reviews={reviews} query={query}

@@ -17,7 +17,7 @@ const shims={
     export const useEvidence=url=>({data:url && globalThis.pageEvidence(url),pending:false,error:null,retry(){}})`,
 };
 
-export async function page(file) {
+export async function page(file,name="default") {
   const {outputFiles}=await build({entryPoints:[file],bundle:true,write:false,platform:"node",format:"cjs",
     packages:"external",jsx:"automatic",alias:{"@":path.resolve("src")},outfile:"page.cjs",external:["/addr/*"],
     loader:{".module.css":"local-css",".css":"empty"},plugins:[{name:"shims",setup(b) {
@@ -38,7 +38,7 @@ export async function page(file) {
   new Function("module","exports","require",outputFiles.find(f=>f.path.endsWith(".cjs")).text)(out,out.exports,createRequire(import.meta.url));
   return (props,evidence)=>{
     globalThis.pageEvidence=evidence;
-    const html=renderToStaticMarkup(createElement(out.exports.default,props));
+    const html=renderToStaticMarkup(createElement(out.exports[name],props));
     const broken=/.{0,60}(?:NaN|undefined|Infinity|\[object).{0,40}/.exec(html);
     if (broken) throw Error("A broken figure reached the page: "+broken[0]);
     return html;

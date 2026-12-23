@@ -22,12 +22,12 @@ export default function GroundSection({section,offset,open,toggle,change,pick}:P
           aria-label={format(section.length,"m")+" section. Ground from "+format(section.min,"m",2)+" to "+format(section.max,"m",2)+" AHD."}>
           <span>{section.max.toFixed(2)}</span><span>{section.min.toFixed(2)}</span>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-            {[14,46,78].map(v=><path key={v} d={`M0 ${v} H100`} stroke="#cadbd4" strokeDasharray="3 3" vectorEffect="non-scaling-stroke"/>)}
+            {[14,46,78].map(v=><path key={v} d={`M0 ${v} H100`} stroke="#dcdcec" strokeDasharray="3 3" vectorEffect="non-scaling-stroke"/>)}
             {section.pieces.map((points,i)=>{
               const d = "M"+points.map(([u,z])=>x(u)+","+y(z)).join("L");
               return <g key={i}>
-                <path d={d+` V94 H${x(points[0][0])} Z`} fill="#d7e9df"/>
-                <path d={d} fill="none" stroke="#176454" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
+                <path d={d+` V94 H${x(points[0][0])} Z`} fill="#e7e5f7"/>
+                <path d={d} fill="none" stroke="#1c1a45" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
               </g>;
             })}
             {section.hits.map(({record,position},i)=><line key={i} x1={x(position)} x2={x(position)} y1="4" y2="94"

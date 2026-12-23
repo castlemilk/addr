@@ -1,16 +1,17 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ChevronDown, Download, Layers3, ListFilter, Rows3, Sigma, X } from "lucide-react";
 import Link from "next/link";
 import { changeQuery, format } from "@/lib/explorer/display";
 import { reviewLink, selectedAddress, siteFilters, useAssessment, useRoofPlan, useSiteLayers, useSites } from "@/lib/sites/client";
-import { crossingColours, drainageColours, floodColours, fullPhotoColour, groundColours, sewerColours, themes, type Theme } from "@/lib/sites/map";
+import { crossingColours, drainageColours, floodColours, fullPhotoColour, groundColours, landColours, sewerColours, themes, type Mark, type Theme } from "@/lib/sites/map";
 import { heatQuery } from "@/lib/sites/heat";
 import { HeatLegend } from "./NeighbourhoodHeat";
 import { byDrainage, byHeat, clearFilters, drainageFilters, heatFilters, filters, matchingAddress, meetsHeat, type SiteQuery, type SiteResults } from "@/lib/sites/types";
 import SiteInspector, { tabs, type Tab } from "./SiteInspector";
+import { Ask, Starts, type Asked } from "./Ask";
 import SiteMap from "./SiteMap";
 import DrainageFilters from "./DrainageFilters";
 import { CrossingResults } from "./ServiceCrossings";
@@ -22,63 +23,66 @@ type Panel=keyof typeof panels;
 const limit=20;
 const fallback="vicmap-addr-50998375";
 
+const Swatch=({colour,mark="plain",land}:{colour:string;mark?:Mark;land?:boolean})=><i aria-hidden data-mark={mark} data-land={land} style={{backgroundColor:colour}}/>;
+const Outside=()=><span><Swatch land colour={landColours.outside}/>Outside selection</span>;
+
 function Legend({district,query,theme,clipped,apply}:{district:SiteResults;query:SiteQuery;theme:Theme;clipped:boolean;apply:(filter:string|null)=>void}) {
   if (theme==="hydro" || theme==="drainage") return <div className={styles.themeKey}>
     <strong>{theme==="hydro" ? "Nearest Vicmap feature" : query.waterLayer ? "Nearest feature" : "Catchments per site"}</strong>
     {(theme==="hydro" || query.waterLayer ? ["Touches or overlaps","Up to 30 m","Over 30 m"] : ["3 or more","2","1"]).map((label,i)=>
-      <span key={label}><i style={{background:drainageColours[i]}}/>{label}</span>)}
-    <span><i style={{background:"#dfe7e3"}}/>Outside selection</span>
+      <span key={label}><Swatch colour={drainageColours[i]}/>{label}</span>)}
+    <Outside/>
   </div>;
-  if (theme==="utilities") return <div className={styles.themeKey}>
+  if (theme==="utilities") return <div className={styles.themeKey} data-pins>
     <strong>After {district.utilityIndex?.insetM} m inset</strong>
-    <span><i style={{background:crossingColours.retained}}/>Retained</span>
-    <span><i style={{background:crossingColours.below}}/>Below {district.utilityIndex?.minLineM} m</span>
-    <span><i style={{background:crossingColours.unavailable}}/>Unavailable</span>
-    <span><i style={{background:"#dfe7e3"}}/>Outside selection</span>
+    <span><Swatch colour={crossingColours.retained} mark="slash"/>Retained</span>
+    <span><Swatch colour={crossingColours.below} mark="cross"/>Below {district.utilityIndex?.minLineM} m</span>
+    <span><Swatch colour={crossingColours.unavailable} mark="plain"/>Unavailable</span>
+    <Outside/>
   </div>;
-  if (theme==="sewer") return <div className={styles.themeKey}>
+  if (theme==="sewer") return <div className={styles.themeKey} data-pins>
     <strong>{query.sewerReview==="incomplete" ? "Incomplete checks" : "Flagged records"}</strong>
-    <span><i style={{background:sewerColours.inside}}/>Inside</span>
-    <span><i style={{background:sewerColours.boundary}}/>At edge</span>
-    <span><i style={{background:sewerColours.nearby}}/>Nearby only</span>
-    <span><i style={{background:"#dfe7e3"}}/>Outside selection</span>
+    <span><Swatch colour={sewerColours.inside} mark="slash"/>Inside</span>
+    <span><Swatch colour={sewerColours.boundary} mark="cross"/>At edge</span>
+    <span><Swatch colour={sewerColours.nearby} mark="plain"/>Nearby only</span>
+    <Outside/>
   </div>;
   if (theme==="control" && clipped) return <div className={styles.themeKey}>
-    <span><i style={{background:themes.control.colours[4]}}/>{query.planningCode} mapped area</span>
-    <span><i style={{background:"#c6d6d2"}}/>Rest of site</span>
-    <span><i style={{background:"#dfe7e3"}}/>Outside selection</span>
+    <span><Swatch colour={themes.control.colours[4]}/>{query.planningCode} mapped area</span>
+    <span><Swatch colour={landColours.rest}/>Rest of site</span>
+    <Outside/>
   </div>;
   const t=district.totals;
   const attribute=theme==="coverage" ? "ground" : "flood";
   const choices=(theme==="coverage" ? [
-    [null,"All sites",t.sites,"#154c46"],["buffered","Buffered",t.bufferedGrids,groundColours.buffered],
-    ["lotOnly","Lot only",t.lotGrids-t.bufferedGrids,groundColours.lotOnly],
-    ["slopeOnly","Slope only",t.graded-t.lotGrids,groundColours.slopeOnly],
-    ["missing","No data",t.sites-t.graded,groundColours.missing],
+    [null,"All sites",t.sites,"#1c1a45","plain"],["buffered","Buffered",t.bufferedGrids,groundColours.buffered,"plain"],
+    ["lotOnly","Lot only",t.lotGrids-t.bufferedGrids,groundColours.lotOnly,"plain"],
+    ["slopeOnly","Slope only",t.graded-t.lotGrids,groundColours.slopeOnly,"plain"],
+    ["missing","No data",t.sites-t.graded,groundColours.missing,"missing"],
   ] as const : [
-    [null,"All sites",t.sites,"#154c46"],["neither","Neither",t.compared-t.studyHits-t.planningHits+t.both,floodColours.neither],
-    ["planningOnly","Planning only",t.planningHits-t.both,floodColours.planningOnly],
-    ["studyOnly","Study only",t.studyHits-t.both,floodColours.studyOnly],["both","Both",t.both,floodColours.both],
+    [null,"All sites",t.sites,"#1c1a45","plain"],["neither","Neither",t.compared-t.studyHits-t.planningHits+t.both,floodColours.neither,"plain"],
+    ["planningOnly","Planning only",t.planningHits-t.both,floodColours.planningOnly,"slash"],
+    ["studyOnly","Study only",t.studyHits-t.both,floodColours.studyOnly,"back"],["both","Both",t.both,floodColours.both,"cross"],
   ] as const);
   const {colours,max,unit}=themes[theme];
   if (theme==="photos") return <div className={styles.themeKey}>
     <strong>Photo overlap</strong><span>0%</span>
     <div>{colours.map(c=><i key={c} style={{background:c}}/>)}</div><span>&lt;100%</span>
-    <span><i style={{background:fullPhotoColour}}/>Full lot</span>
-    <span><i style={{background:"#dfe7e3"}}/>Outside selection</span>
+    <span><Swatch colour={fullPhotoColour}/>Full lot</span>
+    <Outside/>
   </div>;
   return theme==="flood" || theme==="coverage" ?
-    <div className={styles.legend} role="group" aria-label={theme==="coverage" ? "District terrain counts" : "District flood counts"}>{choices.map(([key,label,n,colour])=>
+    <div className={styles.legend} role="group" aria-label={theme==="coverage" ? "District terrain counts" : "District flood counts"}>{choices.map(([key,label,n,colour,mark])=>
       <button key={label} aria-pressed={(query[attribute]??null)===key} onClick={()=>apply(key===query[attribute] ? null : key)}>
-        <i style={{background:colour}}/><span>{label}<b>{format(n)}</b></span>
+        <Swatch colour={colour} mark={mark}/><span>{label}<b>{format(n)}</b></span>
       </button>)}</div> :
     <div className={styles.themeKey}>{theme==="trees" ? <>
-      <span><i style={{background:colours[1]}}/>Zero detected canopy and 5+ survey trees</span>
+      <span><Swatch colour={colours[1]} mark="slash"/>Zero detected canopy and 5+ survey trees</span>
       <button onClick={()=>changeQuery({review:query.review==="trees" ? null : "trees"})}>Toggle matches</button>
     </> : <><strong>{theme==="control" ? query.planningCode+" coverage" : themes[theme].label}</strong><span>0{unit}</span>
       <div>{colours.map(c=><i key={c} style={{background:c}}/>)}</div><span>{max}{unit}{max<100 ? "+" : ""}</span>
-      {theme==="control" ? <span><i style={{background:"#dfe7e3"}}/>Outside selection</span> :
-        <span><i style={{background:"#e0e4e1"}}/>Unknown</span>}</>}</div>;
+      {theme==="control" ? <Outside/> :
+        <span><Swatch colour={landColours.unknown} mark="missing"/>Unknown</span>}</>}</div>;
 }
 
 function Empty({reset}:{reset:()=>void}) {
@@ -99,6 +103,7 @@ function DistrictView({data}:{data:SiteResults}) {
   const panelKey=params.get("panel")??"";
   const panel=Object.hasOwn(panels,panelKey) ? panelKey as Panel : undefined;
   const setPanel=(name?:Panel)=>changeQuery({panel:name??null},true);
+  const [asked,setAsked]=useState<Asked>();
   const study=!!data.release.study;
   const themeParam=params.get("theme")??"";
   const wantsHeat=byHeat(params);
@@ -164,6 +169,7 @@ function DistrictView({data}:{data:SiteResults}) {
     const newSewer=values.sewerReview && values.sewerReview!==query.sewerReview;
     const newPhotos=(values.minPhotoPercent!=null && Number(values.minPhotoPercent)!==query.minPhotoPercent) ||
       (values.photoReview!=null && values.photoReview!==query.photoReview);
+    setAsked(undefined);
     const showResults=results || newHeat || newCode || newPhotos || newSewer || newLayer || waterChanged || hydroChanged ||
       (theme==="drainage" && keepWater && panel==="results");
     changeQuery({...values,panel:showResults ? "results" : null,site:null,focus:null,address:null,addressUuid:null,
@@ -213,6 +219,10 @@ function DistrictView({data}:{data:SiteResults}) {
       requestAnimationFrame(()=>document.getElementById("selected-site")?.scrollIntoView({block:"start"}));
     }
   };
+  const ask=(text:string)=>{
+    setAsked(last=>({text,turn:(last?.turn??0)+1}));
+    if (panel!=="filters") toggle("filters");
+  };
   const selection=JSON.stringify(query);
   if ((theme==="heat" || wantsHeat) && !data.heatIndex) return <section className={styles.start} role="alert">
     <h1>Neighbourhood heat unavailable</h1>
@@ -226,6 +236,7 @@ function DistrictView({data}:{data:SiteResults}) {
         <div><h1>{data.release.district}</h1>
           <p aria-live="polite">{count ?? (
             filtered.error ? "Selection unavailable" : "Checking sites…")}</p></div>
+        <Ask ask={ask}/>
         <div className={styles.actions}>
           <label className={styles.selectTheme}><Layers3 size={17} aria-hidden/>
             <select aria-label="Map layer" value={theme} onChange={e=>setTheme(e.target.value as Theme)}>
@@ -238,6 +249,7 @@ function DistrictView({data}:{data:SiteResults}) {
             onClick={()=>toggle("export")}><Download size={16}/>Export</button>
         </div>
       </div>
+      <Starts data={data} query={visible} apply={apply}/>
       <FilterTags hydroIndex={data.hydroIndex} drainageIndex={data.drainageIndex} utilityIndex={data.utilityIndex} query={visible} remove={name=>name==="all" ? reset() : apply({[name]:null})}/>
       <SiteMap data={data} heatMetric={heatMetric} filterBlock={filterBlock} filtering={active && (theme!=="heat" || !!totals?.sites)} selection={current} selected={id} pick={n=>pick("vicmap-addr-"+n,undefined,false)}
         focus={params.get("focus")==="site"} theme={theme} query={query}
@@ -276,7 +288,7 @@ function DistrictView({data}:{data:SiteResults}) {
         {panel==="results" && byWater && data.drainageIndex &&
           <DrainageFilters index={data.drainageIndex} query={query} choose={(key,value)=>apply({[key]:value},true)}/>}
         {panel==="results" && query.utilityLayer && data.utilityIndex && <CrossingResults index={data.utilityIndex} query={query}/>}
-        {panel==="filters" ? <FilterPanel hydroIndex={data.hydroIndex} heatAvailable={!!data.heatIndex} drainageIndex={data.drainageIndex} utilityIndex={data.utilityIndex} key={selection} query={visible} study={study} sewerAvailable={data.sewerReviewAvailable} planning={data.planning} streetNames={data.streetNames} apply={apply}/> :
+        {panel==="filters" ? <FilterPanel hydroIndex={data.hydroIndex} heatAvailable={!!data.heatIndex} drainageIndex={data.drainageIndex} utilityIndex={data.utilityIndex} key={selection+(asked?.turn??"")} asked={asked?.text} query={visible} study={study} sewerAvailable={data.sewerReviewAvailable} planning={data.planning} streetNames={data.streetNames} apply={apply}/> :
           filtered.error ? <div role="alert"><p>{filtered.error}</p><div className={styles.inlineLinks}>
             <button onClick={filtered.retry}>Retry</button><button onClick={reset}>Reset to district</button></div></div> :
           current && current.totals.sites>0 ? <>

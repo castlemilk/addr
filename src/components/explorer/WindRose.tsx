@@ -30,7 +30,7 @@ export default function WindRose({station,bearing,choose}:{
   return <figure className={styles.rose}>
     <svg viewBox="-147 -147 294 294" role={choose ? "group" : "img"}
       aria-label={station.name+" wind rose, from true north clockwise. Outer ring "+scale+"% of reports including calm."}>
-      {[.25,.5,.75,1].map(f=><circle r={31+85*f} key={f} fill="none" stroke="#bed5d4" strokeDasharray={f===1 ? undefined : "2 3"}/>)}
+      {[.25,.5,.75,1].map(f=><circle r={31+85*f} key={f} fill="none" stroke="#dcdcec" strokeDasharray={f===1 ? undefined : "2 3"}/>)}
       {sectors.map((s,i)=>{
         const active=!!choose && sectorIndex(bearing)===i;
         const [x,y]=position(s.bearing,133);
@@ -48,15 +48,15 @@ export default function WindRose({station,bearing,choose}:{
           })}>
           <title>{description}</title>
           <path className={styles.sector} d={wedge(s.bearing,31,118,20.5)}/>
-          <path stroke="#c5d9d9" strokeDasharray="2 3" d={"M"+position(s.bearing,31)+"L"+position(s.bearing,116)}/>
+          <path stroke="#dcdcec" strokeDasharray="2 3" d={"M"+position(s.bearing,31)+"L"+position(s.bearing,116)}/>
           {parts}
-          {active && <rect x={x-14} y={y-11} width="28" height="22" rx="7" fill="#113f43"/>}
+          {active && <rect x={x-14} y={y-11} width="28" height="22" rx="7" fill="#1c1a45"/>}
           <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="610"
-            fill={active ? "#fff" : "#183d43"}>{downhill(s.bearing)}</text>
+            fill={active ? "#fff" : "#1c1a45"}>{downhill(s.bearing)}</text>
         </g>;
       })}
-      <circle r="30" fill="#f0f6f5"/>
-      <g textAnchor="middle" fill="#214e50">
+      <circle r="30" fill="#f2f1fb"/>
+      <g textAnchor="middle" fill="#1c1a45">
         <text y="-1" fontWeight="650" fontSize="13">{format(frequency(calm,count),"%")}</text>
         <text y="13" fontSize="11">Calm</text>
       </g>

@@ -69,7 +69,7 @@ export default function AreaMap({ rows, matches, selected, onSelect,unit,marker,
     const dpr=Math.min(2,window.devicePixelRatio||1);
     target.width=Math.round(width*dpr);target.height=Math.round(height*dpr);
     context.scale(dpr,dpr);
-    context.strokeStyle="#d4e3df";context.lineWidth=1;
+    context.strokeStyle="#dcdcec";context.lineWidth=1;
     const step=Math.max(32,metres*scale);
     context.beginPath();
     for(let x=width/2%step;x<width;x+=step){context.moveTo(x,18);context.lineTo(x,height-45);}

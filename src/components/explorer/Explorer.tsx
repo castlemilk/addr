@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ChartNoAxesCombined, Map as MapIcon } from "lucide-react";
+import { daylightFonts } from "@/lib/daylight-fonts";
 import { AddrMark } from "../shell/AddrMark";
 import AddressSearch from "../property/AddressSearch";
 import { changeQuery, comparisonFor, comparisonLink, metricLayer, resetFilters } from "@/lib/explorer/display";
@@ -127,8 +128,8 @@ export default function Explorer() {
   const currentSite=area ? picked?.uuid : (locality==="MOOROOLBARK" || official) ? profile.get("addressUuid")??undefined : undefined;
   const targetLayer = area ? metricLayer(metric) : layer;
   const map = area && !picked && id===null ? "/map" : "/map?"+target+(targetLayer==="street" ? "&street=1" : "");
-  return <div className={sites ? "explorer ex-sites" : history ? "explorer ex-history" :
-    area || design || scenarios ? "explorer" : "explorer ex-property"}>
+  return <div className={daylightFonts+(sites ? " explorer ex-sites" : history ? " explorer ex-history" :
+    area || design || scenarios ? " explorer" : " explorer ex-property")}>
     <header className="ex-header">
       <div className="ex-bounds">
         <div className="ex-identity"><Link href="/" aria-label="addr home"><AddrMark size={28}/>addr</Link>

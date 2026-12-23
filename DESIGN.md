@@ -76,8 +76,8 @@ Runtime ownership: `src/app/reviews/reviews.css`, `--review-*` variables, consum
 ### Daylight, the public palette
 
 `src/app/daylight.css` owns the public colours as `--addr-*` variables. The home
-page, suburbs, briefs, community, saved places and property reports use them. The
-site explorer and the map keep their own colours until they move over. Workbench screens keep the navy and cyan review palette.
+page, suburbs, briefs, community, saved places, property reports and every `/explore`
+view use them. The 3D map keeps its own colours until it moves over. Workbench screens keep the navy and cyan review palette.
 
 - Ink writes the text and fills the main button. Soft ink is for supporting text.
 - Sun marks what is selected. Put ink on it, never white, and never write in it on a light page.
@@ -165,6 +165,24 @@ browser, and the page says so first.
 - A home with a measured roof is drawn from its own model. One without shows a plain house icon.
 - Solar marks have no bar, because most are unchecked.
 - Suburbs show their own print. A street uses its suburb's.
+
+### Site explorer
+
+- The question comes first. `Ask` sits beside the district's name and count, and hands its text to the
+  filter panel already read. Nothing changes until "Apply filters", and a question that can't be read says so.
+- `Starts` holds ready searches under it. `startsFor` offers one only if the release has the layer it needs.
+  The one in use is yellow, and pressing it again clears it.
+- The map keeps its projection, picking and data. `paintDistrict` draws land with no reading in pale
+  lavender with faint lines, so "unknown" never reads as a low value.
+- Groups differ by pattern as well as colour, on the map and in its key: `markFor` in `src/lib/sites/map.ts`
+  decides. Service and sewer pins also differ by shape. Lines start once a lot is large enough to hold them.
+  Scales such as slope get darker from low to high.
+- The selected site has a yellow line inside an ink one, which stays visible over every layer.
+- All `/explore` views share the header, type and colours in `explore.css`. Colours that name a kind of
+  thing on a plan (trees, strips, roof, survey points) are unchanged. Photo tools use night navy, with
+  yellow for the earlier date and sky for the later one.
+
+Run `node scripts/test-sites-page.mjs` after changing it.
 
 ### Property report
 

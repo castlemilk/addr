@@ -22,15 +22,15 @@ export function GaugeLocator({data,change}:Props) {
     <div className={styles.locator}>
       <svg viewBox={`0 0 ${width} ${height}`} aria-hidden>
         <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-          <path d={paths.contours} stroke="#d0e2d6" strokeWidth="2"/>
+          <path d={paths.contours} stroke="#e4e3f1" strokeWidth="2"/>
           <path d={paths.roads} stroke="#fff" strokeWidth="6"/>
-          <path d={paths.arteries} stroke="#ccdcd5" strokeWidth="14"/>
+          <path d={paths.arteries} stroke="#dcdcec" strokeWidth="14"/>
           <path d={paths.arteries} stroke="#fff" strokeWidth="9"/>
           <path d={paths.streams} stroke="#aacfd5" strokeWidth="3"/>
           <path d={paths.creeks} stroke="#79b6c2" strokeWidth="5"/>
           <path d={paths.areas} fill="#76b7c8" fillRule="evenodd" stroke="#76b7c8" strokeWidth="1"/>
           {site.inside && active.inside && <line x1={site.x} x2={active.x} y1={site.y} y2={active.y}
-            strokeWidth="5" stroke="#07474a" strokeDasharray="7 11"/>}
+            strokeWidth="5" stroke="#1c1a45" strokeDasharray="7 11"/>}
         </g>
       </svg>
       <div className={styles.north} aria-hidden><Navigation2 size={14} fill="currentColor"/>N</div>
