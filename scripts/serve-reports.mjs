@@ -7,11 +7,12 @@ const [raw="3008",...rest]=process.argv.slice(2);
 const app=Number(raw);
 if (rest.length || !Number.isInteger(app) || app<1 || app>65535) throw new Error("Use task community:reports, or give the port addr runs on.");
 const {link,close,server}=await serve(open(),{app});
+// Ready to stop before it says how to, so a quick Ctrl-C closes it properly.
+server.once("close",()=>console.log("Reported posts are off."));
+for (const signal of ["SIGINT","SIGTERM"]) process.once(signal,()=>void close());
 console.log(`Reported posts are on for this computer only.
 
 Open this link on this computer. Anyone who has it here can hide and restore posts, so don’t share it.
 ${link}
 
 Press Ctrl-C to turn it off.`);
-server.once("close",()=>console.log("Reported posts are off."));
-for (const signal of ["SIGINT","SIGTERM"]) process.once(signal,()=>void close());
