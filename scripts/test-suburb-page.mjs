@@ -1,28 +1,9 @@
 // Renders the suburb page with complete and with missing evidence. The figures are made up
 // and stay in this file. Checks that every measure keeps its place and that a gap reads as a gap.
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-import path from "node:path";
-import { build } from "esbuild";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { page } from "./render-page.mjs";
 
-const shims={
-  "next/link":`import React from "react";export default ({prefetch,...p})=>React.createElement("a",p)`,
-  "next/image":`import React from "react";export default ({src,alt})=>React.createElement("img",{src,alt})`,
-  "next/navigation":`export const useSearchParams=()=>new URLSearchParams();export const useRouter=()=>({})`,
-  "next/font/google":`const font=()=>({variable:"font"});export const Funnel_Display=font,Funnel_Sans=font`,
-  evidence:`export const useEvidence=url=>({data:url && globalThis.suburbEvidence(url),pending:false,error:null,retry(){}})`,
-};
-const {outputFiles}=await build({entryPoints:["src/components/suburbs/Profile.tsx"],bundle:true,write:false,platform:"node",format:"cjs",
-  packages:"external",jsx:"automatic",alias:{"@":path.resolve("src")},outfile:"suburb-page.cjs",
-  loader:{".module.css":"local-css",".css":"empty"},plugins:[{name:"shims",setup(b) {
-    b.onResolve({filter:/^next\//},({path:id})=>({path:id,namespace:"shim"}));
-    b.onResolve({filter:/sites\/client$/},()=>({path:"evidence",namespace:"shim"}));
-    b.onLoad({filter:/.*/,namespace:"shim"},({path:id})=>({contents:shims[id],loader:"js",resolveDir:process.cwd()}));
-  }}]});
-const out={exports:{}};
-new Function("module","exports","require",outputFiles.find(f=>f.path.endsWith(".cjs")).text)(out,out.exports,createRequire(import.meta.url));
+const show=await page("src/components/suburbs/Profile.tsx");
 
 const place=(salCode,name,extra)=>({salCode,name,slug:name.toLowerCase(),state:"VIC",postcodes:["3999"],areaKm2:10,lat:-37,lon:145,bounds:[],
   population:null,medianAge:null,medianIncome:null,medianRent:null,price:null,period:null,frequency:null,growth:null,amenityScore:null,elevationM:null,
@@ -30,12 +11,7 @@ const place=(salCode,name,extra)=>({salCode,name,slug:name.toLowerCase(),state:"
 const release={version:"a".repeat(64),createdAt:"2026-01-01T00:00:00Z",geographicLocalities:2,sourceEntries:0,linkedPairs:0,sources:[]};
 const gaps={release,notes:[],similar:[],neighbours:[],market:[],amenities:{},census:{},elevation:{},hazards:{},planning:null,heat:null,listings:null,
   connectivity:null,council:null,benchmarks:null};
-function render(data) {
-  globalThis.suburbEvidence=url=>url.includes("boundary") || url.includes("properties") ? undefined : data;
-  const html=renderToStaticMarkup(createElement(out.exports.default,{s:data.suburb,scene:"21755"}));
-  assert(!/NaN|undefined|Infinity/.test(html),"No broken figure reaches the page");
-  return html;
-}
+const render=data=>show({s:data.suburb,scene:"21755"},url=>url.includes("boundary") || url.includes("properties") ? undefined : data);
 
 const empty=render({...gaps,suburb:place("29999","Gapton")});
 for (const id of ["population","homes","market","lifestyle","environment","planning","properties","compare"]) {

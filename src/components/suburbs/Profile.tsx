@@ -19,45 +19,20 @@ import LocalMap from "./LocalMap";
 import Market from "./Market";
 import Properties from "./Properties";
 import { SaveButton } from "./Saved";
+import { Bars,Figure,Share,known,type Value } from "./Figures";
+import shared from "./figures.module.css";
 import ui from "./profile.module.css";
-
-type Value=number|null|undefined;
-const known=(values:[string,Value][])=>values.filter((row):row is [string,number]=>row[1]!=null && row[1]>0);
-
-/** One bar split between parts of a whole. What the source leaves out stays blank, and the key says so. */
-function Share({label,parts,rest}:{label:string;parts:[string,Value][];rest:string}) {
-  const rows=known(parts);
-  const left=100-rows.reduce((sum,[,value])=>sum+value,0);
-  if (!rows.length) return null;
-  return <figure className={ui.share} aria-label={label}>
-    <div aria-hidden>{rows.map(([name,value],i)=><i key={name} data-part={i} style={{flexGrow:value}}/>)}
-      {left>.5 && <i data-part="rest" style={{flexGrow:left}}/>}</div>
-    <ul>{rows.map(([name,value],i)=><li key={name} data-part={i}><strong>{percent(value)}</strong> {name}</li>)}
-      {left>.5 && <li data-part="rest"><strong>{percent(left)}</strong> {rest}</li>}</ul>
-  </figure>;
-}
-
-function Bars({values}:{values:[string,Value][]}) {
-  return <dl className="su-bars">{values.map(([label,value])=><div key={label}>
-    <dt>{label}</dt><dd><span>{value!=null && <i style={{width:Math.max(0,Math.min(100,value))+"%"}}/>}</span>{percent(value)}</dd>
-  </div>)}</dl>;
-}
-
-function Figure({value,label,note}:{value:string;label:string;note:ReactNode}) {
-  return <div className={ui.figure} data-missing={value==="—"}>
-    <strong>{value==="—" ? "Not available" : value}</strong><span>{label}</span><small>{note}</small></div>;
-}
 
 function People({data:{suburb:s,census:c}}:{data:ProfileData}) {
   return <Section id="population" title="People" action={<p>2021 Census</p>}>
-    <div className={ui.figures}>
+    <div className={shared.figures}>
       <Figure value={number(s.medianAge)} label="is the median age" note="Half are younger, half are older"/>
       <Figure value={money(c.median_weekly_per_income)} label="a week is the median personal income"
         note={"Household: "+(s.medianIncome==null ? "not available" : money(s.medianIncome)+" a week")}/>
       <Figure value={s.population==null || !(s.areaKm2>0) ? "—" : number(s.population/s.areaKm2)} label="residents per km²"
         note={(s.population==null ? "No resident count" : count(s.population,"resident"))+" on "+unit(s.areaKm2," km²",2)}/>
     </div>
-    <div className={ui.pair}>
+    <div className={shared.pair}>
       <div><h3>Work and study</h3><Facts rows={[
         ["Bachelor’s degree or higher",percent(c.pct_bachelor_or_higher)],
         ["Labour force participation",percent(c.labour_force_participation_rate)],
@@ -84,7 +59,7 @@ function Homes({data:{census:c}}:{data:ProfileData}) {
   const heading=!most ? "How homes are held" : most[0]==="rented" ? "Renting is the most common" :
     most[0]==="owned outright" ? "Owning outright is the most common" : "Paying off a mortgage is the most common";
   return <Section id="homes" title="Homes" action={<p>{c.dwelling_count!=null ? count(c.dwelling_count,"dwelling")+" · " : ""}2021 Census</p>}>
-    <div className={ui.pair}>
+    <div className={shared.pair}>
       <div><h3>{heading}</h3>
         <Share label="How homes are held" rest="other or not stated" parts={held}/>
         {!most && <p className="su-note">Tenure is unavailable for this locality.</p>}</div>
@@ -117,7 +92,7 @@ function Lifestyle({data:{amenities:a,connectivity:c,suburb:s}}:{data:ProfileDat
       <Tile icon={Pill} label="Pharmacies" value={a.pharmacyCount}/>
       <Tile icon={BookOpen} label="Libraries" value={a.librariesCount}/>
     </ul>
-    <div className={ui.pair}>
+    <div className={shared.pair}>
       <div><h3>How far to the nearest</h3>
         <dl className={ui.near}>{near.map(([name,km])=><div key={name}><dt>{name}</dt>
           <dd><span aria-hidden>{km!=null && <i data-far={km>reach} style={{width:Math.max(2,Math.min(100,km/reach*100))+"%"}}/>}</span>{unit(km," km")}</dd></div>)}</dl>
@@ -145,7 +120,7 @@ function Climb({low,middle,high}:{low:Value;middle:Value;high:Value}) {
 function Environment({data:{suburb:s,hazards:h,heat,elevation:e}}:{data:ProfileData}) {
   const climb=e.elevationMinM!=null && e.elevationMaxM!=null && e.elevationMaxM>e.elevationMinM;
   return <Section id="environment" title="Land and nature">
-    <div className={ui.pair}>
+    <div className={shared.pair}>
       <div><h3>How the ground lies</h3>
         <Climb low={e.elevationMinM} middle={s.elevationM} high={e.elevationMaxM}/>
         <Facts rows={[
@@ -171,7 +146,7 @@ function Planning({data:{suburb:s,planning:p,council:c}}:{data:ProfileData}) {
   const authority=c?.website && /^https?:\/\//.test(c.website) ?
     <a href={c.website} target="_blank" rel="noreferrer" className="su-text">{c.displayName} <ArrowUpRight size={15}/></a> : c?.displayName;
   return <Section id="planning" title="Planning and council" action={authority}>
-    <div className={ui.pair}>
+    <div className={shared.pair}>
       <div><h3>What the land is zoned for</h3>
         {parts.length ? <>
           <Share label="Zone mix" rest="other zones or unmapped" parts={parts.slice(0,4).map(([k,v])=>[zone(k),v])}/>
