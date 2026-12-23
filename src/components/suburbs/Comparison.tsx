@@ -35,10 +35,19 @@ export default function Compare({codes,change,version,base,from=""}:{codes:strin
         </tr></thead>
         <tbody>
           <tr><th scope="row">Price period</th>{data.results.map(s=><td key={s.salCode}>{period(s)}</td>)}</tr>
-          {(Object.keys(measures) as Measure[]).map(k=><tr key={k}>
-            <th scope="row">{labels[k]??measures[k]}</th>
-            {data.results.map(s=><td key={s.salCode}>{metric(k,s[field[k]])}</td>)}
-          </tr>)}
+          {(Object.keys(measures) as Measure[]).map(k=>{
+            const top=Math.max(...data.results.map(s=>Math.abs(s[field[k]]??0)));
+            return <tr key={k}>
+              <th scope="row">{labels[k]??measures[k]}</th>
+              {data.results.map(s=>{
+                const value=s[field[k]];
+                // Prices from different periods don't share a scale.
+                const bar=value!=null && top>0 && (data.samePeriod || (k!=="price" && k!=="growth"));
+                return <td key={s.salCode}>{metric(k,value)}
+                  {bar && <i aria-hidden data-below={value<0} style={{width:Math.abs(value)/top*100+"%"}}/>}</td>;
+              })}
+            </tr>;
+          })}
           <tr><th scope="row">Dominant zone</th>{data.results.map(s=><td key={s.salCode}>{s.zone ? zone(s.zone) : "—"}</td>)}</tr>
           <tr><th scope="row">Mapped lots</th>{data.results.map(s=><td key={s.salCode}>{s.sites.toLocaleString("en-AU")}</td>)}</tr>
         </tbody></table>

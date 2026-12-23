@@ -103,6 +103,17 @@ A canvas under its links shows a Mooroolbark street that follows the sun of 15 J
 - With reduced motion the street stands still. It also stops while the footer is out of view.
 - The drawing code and its outlines load when the footer is close, not with the page.
 
+### Suburb page
+
+The suburb's own print leads, and fades into sky blue behind the name. Links to
+each section stay at the top of the window, with sun on the one in view. People,
+homes and prices come before land, planning and addresses.
+
+- One large figure per idea. Its label says what it means, and a small line says when.
+- A missing reading says "Not available" in an outlined tile. It is never a zero or a sample.
+- `Share` splits one bar between parts of a whole. What the source leaves out stays pale and is named in the key.
+- `Reel` in `src/components/shell/Reel.tsx` holds a row of places. It moves by drag, swipe, wheel, buttons or arrow keys.
+
 ## Typography
 
 Public pages in Daylight use Funnel Display for headings and figures, and Funnel
