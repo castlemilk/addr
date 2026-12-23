@@ -66,11 +66,11 @@ export default function Properties({profile:{suburb:s,release},boundary}:{profil
   const select=(uuid:string)=>change({selected:uuid,map:null,offset:null},"properties");
   const pick=(p:Point)=>p[3]>1 ? move({pin:p[0]}) : select(p[0]);
   const reset=()=>group({});
-  if (!s.addresses) return <Section title="Properties" id="properties">
+  if (!s.addresses) return <Section title="Properties" id="properties" tone="tint">
     <p className="su-note">No property register is installed for {s.name}. Its suburb profile and comparisons are available.</p>
     <Link prefetch={false} className="su-text" href="/suburbs?coverage=installed">Browse localities with property records <ArrowRight size={15}/></Link>
   </Section>;
-  return <Section id="properties" title="Properties" action={s.salCode==="21755" &&
+  return <Section id="properties" title="Properties" tone="tint" action={s.salCode==="21755" &&
     <Link className="su-button" prefetch={false} href={"/explore?view=sites&salCode="+s.salCode+(params.has("street")?"&streetName="+encodeURIComponent(params.get("street")!):"")}>
       Screen development sites <ArrowRight size={15}/></Link>}>
     <p>{count(s.addresses,"installed address","installed addresses")} · {number(s.analysed)} with lot measurements · {count(s.sites,"distinct parcel")}.

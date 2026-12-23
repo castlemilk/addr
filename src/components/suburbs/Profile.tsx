@@ -4,15 +4,16 @@ import { useEffect,useState,type ReactNode } from "react";
 import Link from "next/link";
 import BriefLink from "../brief/BriefLink";
 import Discuss from "../community/Discuss";
-import { ArrowRight,ArrowUpRight,BookOpen,Check,Pill,School,ShoppingBasket,Stethoscope,Trees,type LucideIcon } from "lucide-react";
+import { ArrowUpRight,BookOpen,Check,MapPinned,Pill,School,ShoppingBasket,Stethoscope,Trees,Wifi,type LucideIcon } from "lucide-react";
 import { useEvidence } from "@/lib/sites/client";
-import { count,growth,money,number,percent,period,unit,zone } from "@/lib/suburbs/format";
+import { count,growth,money,number,percent,period,portion,unit,zone } from "@/lib/suburbs/format";
 import { returnToSearch,suburbUrl } from "@/lib/suburbs/links";
-import { SCANNED } from "@/lib/scan/ladder";
+import { SCANNED,ladder } from "@/lib/scan/ladder";
 import { locationPath,stateNames,type Boundary,type Profile as ProfileData,type Suburb } from "@/lib/suburbs/types";
 import FromAbove from "../above/FromAbove";
 import { ForSale } from "../homes/Parts";
 import Reel from "../shell/Reel";
+import Rungs from "../views/Rungs";
 import { Facts,Failure,Loading,Section,Shell,Sources,useQuery } from "./Common";
 import Compare,{codesFrom,toggleCode} from "./Comparison";
 import LocalMap from "./LocalMap";
@@ -26,23 +27,25 @@ import shared from "./figures.module.css";
 import ui from "./profile.module.css";
 
 function People({data:{suburb:s,census:c}}:{data:ProfileData}) {
-  return <Section id="population" title="People" action={<p>2021 Census</p>}>
-    <div className={shared.figures}>
-      <Figure value={number(s.medianAge)} label="is the median age" note="Half are younger, half are older"/>
-      <Figure value={money(c.median_weekly_per_income)} label="a week is the median personal income"
-        note={"Household: "+(s.medianIncome==null ? "not available" : money(s.medianIncome)+" a week")}/>
-      <Figure value={s.population==null || !(s.areaKm2>0) ? "—" : number(s.population/s.areaKm2)} label="residents per km²"
-        note={(s.population==null ? "No resident count" : count(s.population,"resident"))+" on "+unit(s.areaKm2," km²",2)}/>
+  const density=s.population==null || !(s.areaKm2>0) ? "—" : number(s.population/s.areaKm2);
+  return <section id="population" className={"su-section "+ui.people} aria-label="People">
+    <h2 className="sr-only">People</h2>
+    <div className={shared.figures} data-lead>
+      <Figure value={number(s.population)} label={s.population===1 ? "person" : "people"} note="Census 2021"/>
+      <Figure value={number(s.medianAge)} label="is the median age" note="Census 2021"/>
+      <Figure value={money(s.medianIncome)} label="a week is the median household income" note="Census 2021"/>
+      <Figure value={density} label="residents per km²" note={"Across "+unit(s.areaKm2," km²",2)}/>
     </div>
     <div className={shared.pair}>
       <div><h3>Work and study</h3><Facts rows={[
         ["Bachelor’s degree or higher",percent(c.pct_bachelor_or_higher)],
         ["Labour force participation",percent(c.labour_force_participation_rate)],
         ["Unemployment",percent(c.unemployment_rate)],
+        ["Median personal income a week",money(c.median_weekly_per_income)],
       ]}/></div>
       <div><h3>Advantage and disadvantage</h3><Decile value={c.seifa_irsad_decile_aus}/></div>
     </div>
-  </Section>;
+  </section>;
 }
 
 function Decile({value}:{value:Value}) {
@@ -55,27 +58,27 @@ function Decile({value}:{value:Value}) {
   </>;
 }
 
+const ways:Record<string,string>={"owned outright":"own it outright","with a mortgage":"are paying it off",rented:"rent"};
 function Homes({data:{census:c}}:{data:ProfileData}) {
-  const held:[string,Value][]=[["owned outright",c.pct_owned_outright],["with a mortgage",c.pct_owned_mortgage],["rented",c.pct_rented]];
-  const [most]=known(held).sort((a,b)=>b[1]-a[1]);
-  const heading=!most ? "How homes are held" : most[0]==="rented" ? "Renting is the most common" :
-    most[0]==="owned outright" ? "Owning outright is the most common" : "Paying off a mortgage is the most common";
-  return <Section id="homes" title="Homes" action={<p>{c.dwelling_count!=null ? count(c.dwelling_count,"dwelling")+" · " : ""}2021 Census</p>}>
+  const held=known([["with a mortgage",c.pct_owned_mortgage],["owned outright",c.pct_owned_outright],["rented",c.pct_rented]]);
+  const [most]=[...held].sort((a,b)=>b[1]-a[1]);
+  const [built]=known([["separate houses",c.pct_separate_house],["flats and apartments",c.pct_flat_apartment]]).sort((a,b)=>b[1]-a[1]);
+  return <section className="su-section" id="homes" data-tone="tint" aria-label="Homes">
     <div className={shared.pair}>
-      <div><h3>{heading}</h3>
+      <div><h2>{most ? portion(most[1])+" "+ways[most[0]] : "How homes are held"}</h2>
         <Share label="How homes are held" rest="other or not stated" parts={held}/>
         {!most && <p className="su-note">Tenure is unavailable for this locality.</p>}</div>
-      <div><h3>What’s built, and who lives there</h3>
+      <div><h2>{built ? portion(built[1])+" are "+built[0] : "What’s built"}</h2>
         <Bars values={[["Separate houses",c.pct_separate_house],["Flats and apartments",c.pct_flat_apartment],
           ["One-person households",c.pct_lone_person_household],["Couples with children",c.pct_couple_with_children]]}/></div>
     </div>
-    <p className="su-meta">Dwelling type, tenure and household composition are separate measures. Only selected categories are shown.</p>
-  </Section>;
+    <p className="su-meta">Census 2021{c.dwelling_count!=null && ", "+count(c.dwelling_count,"dwelling")}. Dwelling type, tenure and household composition are separate measures. Only selected categories are shown.</p>
+  </section>;
 }
 
-function Tile({icon:Icon,label,value,note}:{icon:LucideIcon;label:string;value:Value;note?:string}) {
+function Tile({icon:Icon,label,value,note}:{icon:LucideIcon;label:string;value:ReactNode;note?:string}) {
   return <li data-missing={value==null}><Icon size={24} aria-hidden/><span>{label}</span>
-    <strong>{value==null ? "Not available" : number(value)}</strong>{note && <small>{note}</small>}</li>;
+    <strong>{value==null ? "Not available" : value}</strong>{note && <small>{note}</small>}</li>;
 }
 
 function Lifestyle({data:{amenities:a,connectivity:c,suburb:s}}:{data:ProfileData}) {
@@ -85,25 +88,23 @@ function Lifestyle({data:{amenities:a,connectivity:c,suburb:s}}:{data:ProfileDat
     .sort((x,y)=>(x[1]??Infinity)-(y[1]??Infinity));
   // The coast can be hundreds of kilometres away. Scale to the errands instead.
   const reach=Math.max(1,...near.filter(([name])=>name!=="Coast").map(([,km])=>km??0));
-  return <Section id="lifestyle" title="Day to day">
+  const total=(n:Value)=>n==null ? undefined : number(n);
+  return <Section id="lifestyle" title="Day to day" tone="tint" split>
+    <div className={ui.reach}><p>What’s mapped in the suburb. Check walking routes, school enrolment areas and broadband at your own address.</p>
+      <h3>How far to the nearest</h3>
+      <dl className={ui.near}>{near.map(([name,km])=><div key={name}><dt>{name}</dt>
+        <dd><span aria-hidden>{km!=null && <i data-far={km>reach} style={{width:Math.max(2,Math.min(100,km/reach*100))+"%"}}/>}</span>{unit(km," km")}</dd></div>)}</dl>
+      <p className="su-meta">Distances are suburb estimates.</p></div>
     <ul className={ui.tiles}>
-      <Tile icon={School} label="Schools" value={a.schoolsTotal} note={kinds.map(([name,n])=>number(n)+" "+name).join(", ")}/>
-      <Tile icon={ShoppingBasket} label="Supermarkets" value={a.supermarketsTotal}/>
-      <Tile icon={Trees} label="Parks" value={a.parksCount}/>
-      <Tile icon={Stethoscope} label="GP clinics" value={a.gpCount}/>
-      <Tile icon={Pill} label="Pharmacies" value={a.pharmacyCount}/>
-      <Tile icon={BookOpen} label="Libraries" value={a.librariesCount}/>
+      <Tile icon={School} label="Schools" value={total(a.schoolsTotal)} note={kinds.map(([name,n])=>number(n)+" "+name).join(", ")}/>
+      <Tile icon={ShoppingBasket} label="Supermarkets" value={total(a.supermarketsTotal)}/>
+      <Tile icon={Trees} label="Parks" value={total(a.parksCount)}/>
+      <Tile icon={BookOpen} label="Libraries" value={total(a.librariesCount)}/>
+      <Tile icon={Stethoscope} label="GP clinics" value={total(a.gpCount)}/>
+      <Tile icon={Pill} label="Pharmacies" value={total(a.pharmacyCount)}/>
+      <Tile icon={Wifi} label="NBN technology" value={c?.tech||undefined} note={c?.score==null ? undefined : "Connectivity score "+number(c.score)}/>
+      <Tile icon={MapPinned} label="Amenity density" value={s.amenityScore==null ? undefined : number(s.amenityScore,1)+" of 100"} note="How much is close by"/>
     </ul>
-    <div className={shared.pair}>
-      <div><h3>How far to the nearest</h3>
-        <dl className={ui.near}>{near.map(([name,km])=><div key={name}><dt>{name}</dt>
-          <dd><span aria-hidden>{km!=null && <i data-far={km>reach} style={{width:Math.max(2,Math.min(100,km/reach*100))+"%"}}/>}</span>{unit(km," km")}</dd></div>)}</dl>
-        <p className="su-meta">Distances are suburb estimates. Check routes, school enrolment areas and broadband at the address.</p></div>
-      <div><h3>Within reach and online</h3><Facts rows={[
-        ["Amenity density",unit(s.amenityScore," / 100")],
-        ["NBN technology",c?.tech],["Connectivity score",number(c?.score)],
-      ]}/></div>
-    </div>
   </Section>;
 }
 
@@ -227,35 +228,25 @@ function Body({data}:{data:ProfileData}) {
   return <>
     <nav className={"su-nav "+ui.jump} aria-label="Suburb profile">{sections.map(([id,name])=>
       <a key={id} href={"#"+id} aria-current={current===id ? "true" : undefined}>{name}</a>)}</nav>
-    <div className={"su-overview "+ui.overview}>
-      <div className="su-overview-map">
-        <LocalMap s={s} boundary={detail} version={version} neighbours={neighbours}/>
-      </div>
-      <div className="su-overview-info">
-        <div className="su-highlights">
-          <div><p>House median · {s.price==null ? "official" : period(s)}</p><strong>{s.price==null ? "Unavailable" : money(s.price)}</strong>
-            <small>{s.growth==null ? "Annual change unavailable" : growth(s.growth)+" in one year"}</small></div>
-          <div><p>Population</p><strong>{number(s.population)}</strong><small>2021 Census</small></div>
-          <div><p>Household income</p><strong>{money(s.medianIncome)}</strong><small>Per week · 2021</small></div>
-          <div><p>Median rent</p><strong>{money(s.medianRent)}</strong><small>Per week · 2021</small></div>
-        </div>
-        <div className="su-context">
-          <p>{s.zone ? zone(s.zone)+" is the largest mapped zone." : "Zone mix is unavailable."}
-            {data.census.pct_separate_house!=null && " Separate houses account for "+percent(data.census.pct_separate_house)+" of dwellings."}</p>
-          <p className="su-meta">{s.postcodes.length ? "Approximate postal areas · "+s.postcodes.join(", ") : "No postcode association available"}</p>
-          <p className="su-coverage">{s.addresses ? "Partial property register" : "Suburb profile only · no installed addresses"}</p>
-        </div>
-      </div>
-    </div>
+    {s.salCode===SCANNED && <Rungs steps={ladder} at={1}/>}
     <People data={data}/><Homes data={data}/>
     <Section id="market" title={s.price==null ? "Prices" : money(s.price)+" is the median house price"}
-      action={s.price!=null && <p>{period(s)}{s.growth!=null && " · "+growth(s.growth)+" in one year"}</p>}><Market data={data}/></Section>
+      action={s.price!=null && <p>{period(s)}{s.growth!=null && " · "+growth(s.growth)+" in one year"}. Half of the houses sold went for more than this, and half for less.</p>}><Market data={data}/></Section>
     <Lifestyle data={data}/><Environment data={data}/>
     {s.salCode===SCANNED && <FromAbove/>}
     <Planning data={data}/>
     <Properties profile={data} boundary={detail}/>
     <ForSale title={"For sale in "+s.name} choose={homes=>homes.filter(h=>h.place?.sal===s.salCode)}/>
-    <Section id="compare" title="Compare suburbs">
+    <Section id="compare" title="Beside its neighbours">
+      <div className={"su-overview "+ui.overview}>
+        <div className="su-overview-map"><LocalMap s={s} boundary={detail} version={version} neighbours={neighbours}/></div>
+        <div className="su-context">
+          <p>{s.zone ? zone(s.zone)+" is the largest mapped zone." : "Zone mix is unavailable."}
+            {data.census.pct_separate_house!=null && " Separate houses account for "+percent(data.census.pct_separate_house)+" of dwellings."}</p>
+          <p>{s.postcodes.length ? "Approximate postal areas · "+s.postcodes.join(", ") : "No postcode association available"}</p>
+          <p className="su-coverage">{s.addresses ? "Partial property register" : "Suburb profile only · no installed addresses"}</p>
+        </div>
+      </div>
       <Compare codes={codes} change={setCodes} base={s.salCode} version={version} from={from}/>
       <div className={ui.places}>
         <h3>Next door</h3>
@@ -278,11 +269,9 @@ function Head({s,scene,council,from}:{s:Suburb;scene:string;council?:string;from
   return <Masthead scene={scene} sal={s.salCode} title={s.name} text={facts.join(" · ")} trail={[
     ["Suburbs",returnToSearch(from)],[stateNames[s.state as keyof typeof stateNames]??s.state,"/suburbs?state="+s.state]]}>
     <div className="su-actions">
-      {s.addresses>0 && <a className="su-button su-primary" href="#properties">Browse {count(s.addresses,"address","addresses")} <ArrowRight size={16}/></a>}
-      <SaveButton item={{id:s.salCode,kind:"suburb",label:s.name+", "+s.state}}/>
+      <SaveButton primary item={{id:s.salCode,kind:"suburb",label:s.name+", "+s.state}}/>
       <BriefLink place={s.salCode}/>
       <Discuss includeUpdates place={s.salCode} label="Discuss suburb"/>
-      <a className="su-button" href="#compare">Compare suburbs</a>
     </div>
   </Masthead>;
 }

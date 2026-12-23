@@ -115,9 +115,9 @@ async function checkHeadingContrast(page) {
     await document.fonts.ready;
     return getComputedStyle(el).color.match(/\d+/g).slice(0,3).map(Number);
   });
-  await page.waitForSelector(".co-hero .co-view-print",{visible:true});
+  await page.waitForSelector(".co-hero button[aria-expanded]",{visible:true});
   const clear=await title.evaluate(el=>{
-    const button=el.closest(".co-hero").querySelector(".co-view-print").getBoundingClientRect();
+    const button=el.closest(".co-hero").querySelector("button[aria-expanded]").getBoundingClientRect();
     const text=document.createRange();
     text.selectNodeContents(el);
     return [...text.getClientRects()].every(line=>line.right<=button.left || line.top>=button.bottom);
@@ -144,23 +144,24 @@ async function checkHeadingContrast(page) {
 }
 
 async function checkLandscapes() {
-  const {page,go,size,shot,click,visible,ready,gone}=await visit(1440);
+  const {page,go,size,shot,click,visible,ready}=await visit(1440);
   const expand=async (sal,name)=>{
-    await click(".co-view-print");
-    await visible("dialog h2",name);
+    await click(".co-hero button[aria-expanded]");
+    await page.waitForSelector(".su-print",{visible:true});
+    assert.ok((await page.$eval(".su-print img",img=>img.alt)).endsWith(name));
     await page.waitForFunction(sal=>{
-      const img=document.querySelector("dialog .co-print img");
+      const img=document.querySelector(".su-print img");
       return img?.naturalWidth>0 && img.currentSrc.endsWith("/"+sal+".webp") &&
         img.clientWidth<=innerWidth && document.documentElement.scrollWidth<=innerWidth;
     },{},sal);
-    await visible("dialog figcaption","AI illustration");
+    await visible(".su-print figcaption","AI illustration");
     if (sal==="51248") {
-      await visible("dialog figcaption","former colour");
-      assert.equal(await page.$eval("dialog figcaption a",a=>new URL(a.href).hostname),"www.esperance.wa.gov.au");
-    } else assert.equal(await page.$("dialog figcaption a"),null);
+      await visible(".su-print figcaption","former colour");
+      assert.equal(await page.$eval(".su-print figcaption a",a=>new URL(a.href).hostname),"www.esperance.wa.gov.au");
+    } else assert.equal(await page.$(".su-print figcaption a"),null);
     await shot("full-print-"+sal);
-    await page.keyboard.press("Escape");
-    await gone("dialog");
+    await click(".co-hero button[aria-expanded]");
+    await page.waitForSelector(".su-print",{hidden:true});
   };
   const decoded=async path=>{
     // A fresh checkout has only the early prints. National batch files all
@@ -260,7 +261,6 @@ async function checkLandscapes() {
   await go(location("5d231741-7bdc-40ae-9645-de8db2bb10e8"));
   await visible("h1","Unit 1309");
   await decoded("/addr/community/neighbourhood.webp");
-  assert.equal(await page.$(".co-view-print"),null);
   await shot("landscape-fallback");
   await click(".co-locate");
   await ready(search);

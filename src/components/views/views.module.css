@@ -12,6 +12,7 @@
 .even { composes:two;grid-template-columns:minmax(0,1fr) minmax(0,1fr) }
 .three { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px clamp(24px,3vw,44px) }
 .stack { display:grid;gap:18px;align-content:start }
+.reading { font:600 30px/1.1 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.02em }
 .row { display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center }
 .tools { margin:20px 0 24px }
 .note { font-size:14px }
@@ -41,6 +42,16 @@
 .squares rect[data-level="3"] { fill:#ffd21f }
 .squares .chosen { fill:none;stroke:var(--addr-ink);stroke-width:.16 }
 .squares .home { fill:var(--addr-page);stroke:var(--addr-ink);stroke-width:.14 }
+.towers { --top:#3c9460;--right:#335f55;--left:#2d4a4e;display:block;width:100%;height:auto;border-radius:12px;touch-action:pan-y }
+.towers[data-kind=roofs] { --top:#e2583a;--right:#b34c42;--left:#7f3b4f }
+.towers .ground { fill:#d4ecab;stroke:var(--addr-sky);stroke-width:.7 }
+.towers .shade { fill:#82b79b }
+.towers g { cursor:pointer }
+.towers g path:nth-child(1) { fill:var(--left) }
+.towers g path:nth-child(2) { fill:var(--right) }
+.towers g path:nth-child(3) { fill:var(--top) }
+.towers g:hover { --top:#ffe682;--right:#d6a900;--left:#a67c00 }
+.towers g[data-on=true] { --top:var(--addr-sun);--right:#d6a900;--left:#a67c00 }
 .key { display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:14px;margin-top:12px;color:var(--addr-soft) }
 .key span { display:inline-flex;align-items:center;gap:7px }
 .key i { width:13px;height:13px;border-radius:3px;background:var(--fill) }
@@ -84,8 +95,8 @@
 .counts>div:first-child { border-top:0 }
 .counts dt { color:var(--addr-soft) }
 .counts dd { display:grid;grid-template-columns:minmax(0,1fr) 7ch;gap:10px;align-items:center;font-weight:600;text-align:right }
-.counts dd>span { height:12px }
-.counts dd i { display:block;height:100%;background:var(--addr-ink);border-radius:0 5px 5px 0 }
+.counts dd>span { height:18px }
+.counts dd i { display:block;height:100%;background:var(--addr-building-edge);border-radius:0 5px 5px 0 }
 
 .columns>p { min-height:36px }
 .columns>p strong { font:600 26px/1.1 var(--font-funnel-display),system-ui,sans-serif;color:var(--addr-ink);margin-right:6px }

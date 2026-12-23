@@ -6,6 +6,17 @@ import styles from "./views.module.css";
 export type MapSquare={x:number;y:number;name:string;value:number|null};
 const ways:Record<string,[number,number]>={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 
+/** The next square in an arrow key's direction, over a gap of up to five. -1 when there is none, undefined for another key. */
+export function beside(squares:{x:number;y:number}[],at:number,key:string) {
+  const way=ways[key],from=squares[at];
+  if (!way || !from) return undefined;
+  for (let step=1;step<6;step++) {
+    const next=squares.findIndex(s=>s.x===from.x+way[0]*step && s.y===from.y+way[1]*step);
+    if (next>=0) return next;
+  }
+  return -1;
+}
+
 /** A suburb as equal squares. Size and colour carry the same reading, from 0 to 1. A null reading is a small dot. */
 export default function SquareMap({squares,at,choose,pin,lit,label}:{
   squares:MapSquare[];at?:number;choose:(at:number)=>void;pin?:{x:number;y:number};lit?:(at:number)=>boolean;label:string;
@@ -25,14 +36,10 @@ export default function SquareMap({squares,at,choose,pin,lit,label}:{
     if (next>=0 && next!==at) choose(next);
   }
   function key(event:KeyboardEvent) {
-    const way=ways[event.key];
-    if (!way) return;
+    const next=beside(squares,at ?? 0,event.key);
+    if (next==null) return;
     event.preventDefault();
-    const from=current ?? squares[0];
-    for (let step=1;step<6;step++) {
-      const next=find(from.x+way[0]*step,from.y+way[1]*step);
-      if (next>=0) { choose(next); return; }
-    }
+    if (next>=0) choose(next);
   }
   const drop=()=>{held.current=false;};
   return <svg className={styles.squares} viewBox={[left,top,width,height].join(" ")} role="application" tabIndex={0}
