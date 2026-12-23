@@ -1,9 +1,9 @@
 .panel,.explore {
-  --area-ink: var(--map-ink, #143033);
-  --area-line: var(--map-line, #cfdedb);
-  --area-accent: var(--map-accent, #076e64);
-  --area-muted: var(--map-secondary, #526570);
-  --area-tint: var(--map-tint, #eaf6f4);
+  --area-ink: var(--map-ink, var(--addr-ink));
+  --area-line: var(--map-line, var(--addr-line));
+  --area-accent: var(--map-accent, var(--addr-ink));
+  --area-muted: var(--map-secondary, var(--addr-soft));
+  --area-tint: var(--map-tint, var(--addr-tint));
   color: var(--area-ink);
   line-height: 1.46;
   font-size: 13px;
@@ -40,7 +40,7 @@
 .panel p button,.sources a { text-decoration:underline; text-underline-offset:3px; }
 .sources summary { padding:11px 0; }
 .sources p { font-size:12px; max-width:90ch; }
-.explore { margin:20px 0; padding:18px 22px 6px; border:1px solid var(--area-line); border-radius:14px; background:#fff; }
+.explore { margin:20px 0; padding:18px 22px 6px; border:1px solid var(--area-line); border-radius:14px; background:var(--addr-page); }
 .explore h2 { font-size:19px; font-weight:620; margin:0 0 3px; }
 .links { margin-top:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:9px; }
 .links a { text-decoration:none; padding:10px 12px; }

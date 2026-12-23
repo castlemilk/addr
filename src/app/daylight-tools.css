@@ -1,0 +1,17 @@
+/* Working screens still use Tailwind's stock colours in their markup. Inside a Daylight tool those
+   names mean Daylight colours, so a class such as text-slate-500 needs no second version.
+   DESIGN.md, "Working tools", says when to use a class and when to use an --addr variable. */
+.daylight-tool {
+  --color-slate-50: #f8f7fd; --color-slate-100: #f2f1fb; --color-slate-200: #dcdcec; --color-slate-300: #c9c6e4;
+  --color-slate-400: #a19ecb; --color-slate-500: #5b5a82; --color-slate-600: #4a4878; --color-slate-700: #3d3a72;
+  --color-slate-800: #272357; --color-slate-900: #1c1a45; --color-slate-950: #131130;
+  --color-blue-50: #f2f1fb; --color-blue-200: #dcdcec; --color-blue-300: #b9b6e2; --color-blue-400: #bfe4ff;
+  --color-blue-500: #57539f; --color-blue-600: #1c1a45; --color-blue-700: #34316f; --color-blue-800: #8f8bc9;
+  --color-sky-300: #bfe4ff; --color-sky-400: #8fd0ff; --color-sky-500: #1f6fb2;
+  --color-cyan-200: #bfe4ff; --color-cyan-300: #8fd0ff; --color-cyan-400: #8fd0ff; --color-cyan-500: #1f6fb2; --color-cyan-600: #1f6fb2;
+  --color-cyan-700: #3d3a72; --color-cyan-900: #34316f; --color-cyan-950: #272357;
+  --color-teal-700: #1c1a45; --color-emerald-300: #8ee0b5; --color-emerald-400: #8ee0b5; --color-emerald-500: #2f8a63; --color-emerald-600: #1d6b4b;
+  --color-amber-400: #ffd21f; --color-amber-500: #e2583a;
+  font-family: var(--font-funnel-sans), system-ui, sans-serif;
+}
+.daylight-tool :is(h1, h2, h3) { font-family: var(--font-funnel-display), system-ui, sans-serif; letter-spacing: -.015em; }

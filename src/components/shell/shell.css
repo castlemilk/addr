@@ -13,6 +13,13 @@
 .workbench-link[aria-current="page"] { color: var(--review-text); box-shadow: inset 0 -2px var(--review-accent); }
 .workbench-link:focus-visible { outline: 2px solid var(--review-accent); outline-offset: -4px; border-radius: 6px; }
 .workbench-nav-light { --review-text: #202124; --review-muted: #5f6368; --review-accent: #0e7490; }
+/* A tool in Daylight. The marked workspace is a pill, as in the public header. */
+.workbench-bar-page { --review-text: var(--addr-ink); --review-muted: var(--addr-soft); --review-accent: var(--addr-ink); min-height: 60px; }
+.workbench-bar-page .workbench-wordmark { font: 700 27px/1 var(--font-funnel-display), system-ui, sans-serif; letter-spacing: -.03em; margin-right: 18px; }
+.workbench-bar-page .workbench-nav { font-family: var(--font-funnel-sans), system-ui, sans-serif; gap: 3px; }
+.workbench-bar-page .workbench-link { min-height: 38px; padding: 0 13px; border-radius: 30px; font-size: 14px; font-weight: 600; }
+.workbench-bar-page .workbench-link:hover { background: var(--addr-tint); }
+.workbench-bar-page .workbench-link[aria-current="page"] { background: var(--addr-action); color: var(--addr-on-action); box-shadow: none; }
 .workbench-header { min-height: 52px; padding: 0 24px; gap: 16px; }
 .workbench-header .review-header-actions { gap: 12px; }
 @media (max-width: 650px) {

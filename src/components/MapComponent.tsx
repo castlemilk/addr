@@ -1064,6 +1064,13 @@ export default function MapComponent({
             },
           }, beforeRoof);
         }
+        // White dashes on the planning edge tell it from the flood extent without relying on colour.
+        if (!sceneMap.getLayer("selected-property-planning")) {
+          sceneMap.addLayer({
+            id: "selected-property-planning", type: "line", source: sourceId, filter: ["==", ["get","role"], "flood_plan"],
+            paint: { "line-color": "#ffffff", "line-width": 1.8, "line-dasharray": [2.4, 2.4] },
+          }, beforeRoof);
+        }
       } finally {
         rendering = false;
       }

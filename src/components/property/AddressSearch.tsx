@@ -21,7 +21,6 @@ export type PropertyMode = "map" | "report" | "history";
 type SearchProps = {
   location?: Location | null;
   onSelect?: AddressSelection;
-  dark?: boolean;
   destination?: "community" | "brief";
   propertyMode?: PropertyMode;
   compact?: boolean;
@@ -142,7 +141,7 @@ function Suggestion({ result, distances }: { result:Choice; distances:boolean })
   </>;
 }
 
-export default function AddressSearch({ location, onSelect, dark, destination, propertyMode, compact, initialQuery = "", initialMatches }: SearchProps) {
+export default function AddressSearch({ location, onSelect, destination, propertyMode, compact, initialQuery = "", initialMatches }: SearchProps) {
   const router = useRouter();
   const community=destination==="community",brief=destination==="brief";
   const input = useRef<HTMLInputElement>(null);
@@ -236,7 +235,7 @@ export default function AddressSearch({ location, onSelect, dark, destination, p
     : results[0]?.suggestion ? "No exact match. Choose a similar result."
     : null;
   return <form role="search" aria-label={brief ? "Local brief search" : community ? "Community search" : "Property search"} method="get" action={brief ? "/brief" : community ? "/#community" : !onSelect ? "/" : undefined}
-    className={`${styles.search} ${hero ? styles.hero : ""} ${dark ? styles.dark : ""}`}
+    className={`${styles.search} ${hero ? styles.hero : ""}`}
     onBlur={event=>{ if (!event.currentTarget.contains(event.relatedTarget)) dismiss(); }}
     onSubmit={event=>{
       event.preventDefault();

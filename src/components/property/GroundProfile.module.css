@@ -1,7 +1,7 @@
 .profile {
-  --terrain-ink: var(--map-accent, #086b5d);
-  --secondary: var(--map-secondary, #526c70);
-  --ground-line: var(--map-line, #d0e2dd);
+  --terrain-ink: var(--map-accent, var(--addr-ink));
+  --secondary: var(--map-secondary, var(--addr-soft));
+  --ground-line: var(--map-line, var(--addr-line));
   font-variant-numeric: tabular-nums;
   min-width: 0;
 }
@@ -9,7 +9,7 @@
 .summary { padding-bottom:16px; border-bottom:1px solid var(--ground-line); }
 .summary span,.from,.note,.ends,.reading { font-size:13px; line-height:1.5; color:var(--secondary); }
 .summary b { display:flex; align-items:center; gap:3px; color:var(--terrain-ink); font-size:clamp(18px,1.7vw,25px); font-weight:620; letter-spacing:-.035em; }
-.switcher { margin-top:16px; border-radius:8px; padding:3px; background:#eff5f1; }
+.switcher { margin-top:16px; border-radius:8px; padding:3px; background:var(--addr-tint); }
 .switcher button { flex:1; min-height:36px; border-radius:6px; font-size:13px; font-weight:570; }
 .switcher button[aria-pressed="true"] { background:var(--terrain-ink); color:white; }
 .from { margin-top:16px; }
@@ -27,7 +27,7 @@
 .reading b,.note a { color:var(--terrain-ink); }
 .note { margin-top:6px; }
 .note a { text-decoration:underline; text-underline-offset:2px; }
-.profile[data-compact="true"] { margin:0 0 10px; padding:10px 12px; background:var(--map-ground, #eff6f4); border-radius:10px; border:1px solid var(--ground-line); }
+.profile[data-compact="true"] { margin:0 0 10px; padding:10px 12px; background:var(--map-ground, var(--addr-tint)); border-radius:10px; border:1px solid var(--ground-line); }
 .profile[data-compact="true"] .heading strong { font-size:21px; }
 .profile[data-compact="true"] .heading { margin:1px 0 6px; }
 .profile[data-compact="true"] .from { margin-top:0; }

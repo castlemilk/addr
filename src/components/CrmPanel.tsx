@@ -425,7 +425,7 @@ export default function CrmPanel({
     "w-full px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-slate-700 text-xs text-slate-100 focus:outline-none focus:border-blue-500";
 
   return (
-    <dialog ref={dialog} className="address-crm" aria-labelledby="crm-title" aria-describedby="crm-address"
+    <dialog ref={dialog} data-daylight="night" className="address-crm" aria-labelledby="crm-title" aria-describedby="crm-address"
       onCancel={event => { event.preventDefault(); if (!hasDrawing) onClose(); }}>
       <div className="crm-content">
         {/* Header */}

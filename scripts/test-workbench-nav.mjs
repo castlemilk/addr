@@ -19,6 +19,7 @@ const load = (file, extra = {}) => {
     if (id.endsWith('.css')) return {};
     if (id === 'next/link') return { __esModule: true, default: ({ href, children, onClick, ...rest }) => React.createElement('a', { href, 'data-guarded': onClick ? 'yes' : 'no', ...rest }, children) };
     if (id === 'next/navigation') return { usePathname: () => pathname };
+    if (id === './AddrMark') return { AddrMark: () => React.createElement('svg') };
     if (id === 'lucide-react') return { ChevronDown: () => React.createElement('svg'), Layers3: () => React.createElement('svg') };
     if (id === './WorkbenchNav') return extra.nav;
     return require(id);

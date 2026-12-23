@@ -224,7 +224,7 @@ export function meshBatches(plan: Pick<ModelPlan, "origin" | "roofs" | "objects"
     const pad=ground && foundation(ground,b.ring,building.eaveHeight);
     if (ground && !pad) continue;
     if (pad) info.ground=pad.base;
-    const color = roofColorFor(building.roofMaterial, selected ? 0x078879 : roofColour(lon, lat));
+    const color = roofColorFor(building.roofMaterial, selected ? 0xf4c21c : roofColour(lon, lat));
     add(info, selected ? "selection" : "roof", b.roof, color, selected ? selectedPhoto : scene ? photos.get(scene) : undefined);
     add(info, "wall", b.wall, selected ? 0xe8e6db : 0xd5d8d5,undefined,undefined,pad ? pad.min-.2 : undefined);
     if (selected || scene) counts.building = (counts.building ?? 0) + 1;

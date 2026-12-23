@@ -149,9 +149,6 @@ export function formatCount(value: number | null | undefined): string {
 /** Plain-words lines for the Property structures section, built by src/lib/address-enrichment.ts. */
 type EnrichmentCopy = { summary: string | null; roof: string | null; structures: { line: string; url: string | null; key: string }[]; solar: string | null; lot: string[]; allocation: string | null; reason: string; roofUrl: string | null };
 
-/** Dark-tone nav tokens for the sidebar's dark map mode (shell.css only scopes the light tone). */
-const DARK_NAV_TOKENS = { "--review-text": "#edf3f8", "--review-muted": "#a0b1c5", "--review-accent": "#67d7e7" } as React.CSSProperties;
-
 /** Copy the verified address and supported public layers. Private tools and other parameters stay local. */
 function LocationCopy({ value, link = false }: { value: string; link?: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -369,7 +366,7 @@ export default function Sidebar({
   const lookupMs = reverseResult?.execution_time_ms;
   const showLookupMs = !explicitlySelected && typeof lookupMs === "number" && Number.isFinite(lookupMs);
 
-  const iconButton = `inline-flex h-8 w-8 items-center justify-center rounded-md border transition ${
+  const iconButton = `inline-flex h-9 w-9 items-center justify-center rounded-full border transition ${
     isDark
       ? "bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700"
       : "bg-white hover:bg-slate-100 text-slate-700 border-slate-300"
@@ -379,7 +376,7 @@ export default function Sidebar({
       ? "bg-slate-800 hover:bg-slate-700 text-slate-100 border-slate-700"
       : "bg-white hover:bg-slate-50 text-slate-800 border-slate-300"
   }`;
-  const chip = `px-2 py-1 rounded-md border text-xs whitespace-nowrap transition ${
+  const chip = `px-3 py-1.5 rounded-full border text-xs whitespace-nowrap transition ${
     isDark
       ? "bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border-slate-700"
       : "bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 border-slate-200"
@@ -447,8 +444,8 @@ export default function Sidebar({
   return (
     <aside aria-label="Map sidebar" className="address-sidebar" inert={drawing}>
       <header className="address-header">
-          <div className="map-shell-nav min-w-0 flex-1" style={isDark ? DARK_NAV_TOKENS : undefined}>
-            <WorkbenchNav tone={isDark ? "dark" : "light"} current="map" />
+          <div className="map-shell-nav min-w-0 flex-1">
+            <WorkbenchNav tone="page" current="map" />
           </div>
           <div className="flex flex-none items-center gap-1.5">
             <a href={FIELDWORK_URL+recordQuery(verifiedAddress ? address?.uuid : undefined)} className="address-fieldwork" aria-label="Fieldwork" title="Open Fieldwork">
@@ -462,7 +459,7 @@ export default function Sidebar({
                 aria-label={isDark ? "Switch to light map" : "Switch to dark map"}
                 title={isDark ? "Switch to light map" : "Switch to dark map"}
               >
-                {isDark ? <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" /> : <Moon className="w-4 h-4 text-slate-600" aria-hidden="true" />}
+                {isDark ? <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
               </button>
             )}
             <button
@@ -472,13 +469,13 @@ export default function Sidebar({
               aria-label="Manage offline index"
               title="Manage offline index"
             >
-              <Database className="w-4 h-4 text-blue-600" aria-hidden="true" />
+              <Database className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
       </header>
       <div className="address-search">
         <AddressSearch key={quickSearch?.version} initialQuery={quickSearch?.query}
-          onSelect={onSelectCoordinates} location={selectedLocation} dark={isDark} />
+          onSelect={onSelectCoordinates} location={selectedLocation} />
       </div>
       <div className="address-panel" data-expanded={expanded}>
         <button type="button" className="address-handle" aria-expanded={expanded} aria-controls="property-panel"
@@ -497,7 +494,7 @@ export default function Sidebar({
         <div ref={content} id="property-panel" className="address-content">
         {/* Selected address card: the address is the page's only h1 */}
         {selectedLocation && (
-          <section aria-label="Selected address" aria-busy={isLoadingReverse} className={`border rounded-lg p-4 relative overflow-hidden ${
+          <section aria-label="Selected address" aria-busy={isLoadingReverse} className={`border p-4 relative overflow-hidden ${
             isDark
               ? "bg-slate-800/70 border-slate-700/80 text-white"
               : "bg-white border-slate-200 text-slate-900"
@@ -511,7 +508,7 @@ export default function Sidebar({
                 {address ? (
                   <div className="property-title">
                     <div aria-live="polite" aria-atomic="true">
-                    <h1 title={address.full_address} className={`text-[20px] font-semibold leading-snug ${isDark ? "text-white" : "text-slate-900"}`}>
+                    <h1 title={address.full_address} className="address-name">
                       {street}
                     </h1>
                     <p className={`mt-0.5 text-xs ${muted}`}>
@@ -558,8 +555,38 @@ export default function Sidebar({
                 { uuid: address.uuid, name: address.full_address, atPin: true })}>
               Choose from {addressCountAtPin} addresses at this point <ArrowRight size={14} aria-hidden/>
             </button>}
+            {/* What to open next. None of this waits on a later read, so it can sit above the layer toggles. */}
+            {address?.uuid && verifiedAddress && <nav className="address-next" aria-label="Open this property">
+              <Link prefetch={false} href={"/reports/"+encodeURIComponent(address.uuid)}><FileText size={19} aria-hidden/>Property report</Link>
+              <Link prefetch={false} href={historyLink(address)}><Images size={19} aria-hidden/>Photo history</Link>
+            </nav>}
+            <div className="address-actions">
+              {district && address ? <Link prefetch={false} href={`/mooroolbark/map?pfi=${address.id}`} className={quietButton}>
+                <Layers size={15} aria-hidden />District map
+              </Link> : <button
+                type="button"
+                onClick={() => address && onOpenCrm?.(address)}
+                disabled={!address || !verifiedAddress}
+                className={quietButton}
+                title="Edit CRM metadata, boundaries and POIs for this address"
+              >
+                <ShieldCheck className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+                <span>Address CRM</span>
+              </button>}
+              <button
+                type="button"
+                disabled={isLoadingReverse || !!lookupIssue}
+                onClick={() => onOpenDeep3D?.()}
+                className="address-inspect"
+                title="Open the 3D model for this site"
+              >
+                <Box className="w-4 h-4" aria-hidden="true" />
+                <span>Inspect in Deep 3D Studio</span>
+              </button>
+            </div>
             {address && !verifiedAddress && <p role="status" className="mt-3 text-xs">This result could not be matched to the local property register. Address-specific analysis and editing are unavailable.</p>}
             {address && verifiedAddress && <>
+              <h2 className="address-group">Show on the map</h2>
               <PinWarning check={pinCheck} address={address} map compare={!!surroundings?.summary} toggle={pinToggle}/>
               {elevation && onToggleLayer && <section className="property-terrain" aria-label="Land slope">
                 <div>
@@ -628,10 +655,6 @@ export default function Sidebar({
                 <Link prefetch={false} href={explorerLink(address, elevationVisible ? "elevation" : streetVisible ? "street" : undefined)}>
                   Explore property data <ArrowRight size={15} aria-hidden/>
                 </Link>
-                {address.uuid && <>
-                  <Link prefetch={false} href={"/reports/"+encodeURIComponent(address.uuid)}><FileText size={15} aria-hidden/>Property report</Link>
-                  <Link prefetch={false} href={historyLink(address)}><Images size={15} aria-hidden/>Photo history</Link>
-                </>}
                 <Discuss place={address.uuid} label="Discuss property" variant="map-discuss" requireKnown includeBrief/>
                 {comparison && <Link prefetch={false} href={designLink(address)}>Site design <ArrowRight size={15} aria-hidden/></Link>}
                 {(elevation || comparison) && <Link prefetch={false} href={scenarioLink(address,"flood")}>{comparison ? "Water level" : "Flood, heat & wind"} <ArrowRight size={15} aria-hidden/></Link>}
@@ -640,32 +663,6 @@ export default function Sidebar({
 
             {/* Primary action: the house review link owns analysis and training enrolment */}
             {address && verifiedAddress && !district && !isLoadingReverse && <HouseReviewLink key={address.id} addressId={address.id} dark={isDark} roofUrl={analysis?.doc?.allocation?.status === "matched" ? enrichment?.roofUrl : null}/>}
-
-            {/* Quiet pair: CRM editor and the Deep 3D Studio */}
-            <div className="address-actions">
-              {district && address ? <Link prefetch={false} href={`/mooroolbark/map?pfi=${address.id}`} className={quietButton}>
-                <Layers size={15} aria-hidden />District map
-              </Link> : <button
-                type="button"
-                onClick={() => address && onOpenCrm?.(address)}
-                disabled={!address || !verifiedAddress}
-                className={quietButton}
-                title="Edit CRM metadata, boundaries and POIs for this address"
-              >
-                <ShieldCheck className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-                <span>Address CRM</span>
-              </button>}
-              <button
-                type="button"
-                disabled={isLoadingReverse || !!lookupIssue}
-                onClick={() => onOpenDeep3D?.()}
-                className="address-inspect"
-                title="Open the 3D model for this site"
-              >
-                <Box className="w-4 h-4" aria-hidden="true" />
-                <span>Inspect in Deep 3D Studio</span>
-              </button>
-            </div>
 
             {/* Matched place (if the pin sits on a business) */}
             {place ? (
@@ -796,7 +793,7 @@ export default function Sidebar({
         )}
 
         {/* Map layers */}
-        <section className={`border rounded-lg p-3 ${
+        <section className={`border p-3 ${
           isDark
             ? "bg-slate-800/50 border-slate-700/60"
             : "bg-white border-slate-200"
@@ -804,7 +801,7 @@ export default function Sidebar({
           <h2 className={`flex items-center gap-2 text-sm font-semibold ${
             isDark ? "text-slate-100" : "text-slate-800"
           }`}>
-            <Layers className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
             Map layers
           </h2>
           <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
@@ -1038,7 +1035,7 @@ export default function Sidebar({
                 type="button"
                 onClick={handleStartIngest}
                 disabled={isIngesting}
-                className="px-4 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 disabled:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5 transition"
+                className="px-4 py-1.5 rounded-full address-inspect disabled:opacity-50 text-xs font-semibold flex items-center gap-1.5 transition"
               >
                 {isIngesting && <RefreshCw className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
                 <span>{isIngesting ? "Indexing region…" : "Start ingestion"}</span>
