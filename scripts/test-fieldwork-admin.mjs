@@ -9,10 +9,34 @@ const { correctionGroups, adminView, adminHref, ADMIN_VIEWS, decisions, dueLabel
 
 // Links people already have keep their meaning.
 for (const [search, view] of [["", "today"], ["?view=today", "today"], ["?properties=1&addressUuid=a", "readings"], ["?properties=1&view=people", "readings"],
-  ["?project=p&item=i", "photos"], ["?tag=x", "photos"], ["?view=photos", "photos"], ["?view=people", "people"], ["?view=exports", "exports"], ["?view=nope", "today"]]) {
+  ["?project=p&item=i", "photos"], ["?tag=x", "photos"], ["?view=photos", "photos"], ["?view=people", "people"], ["?view=exports", "exports"], ["?view=nope", "today"],
+  ["?view=addr", "addr"], ["?properties=1&quality=1&suburb=KILSYTH", "gaps"], ["?properties=1&suburbs=1", "gaps"], ["?properties=1&benchmark=1", "gaps"]]) {
   assert.equal(adminView(search), view, search || "no query");
 }
 for (const view of ADMIN_VIEWS) assert.equal(adminView(adminHref(view)), view, "every menu link opens its own page");
+
+// The addr group is there only when Fieldwork opens inside addr.
+const { adminMenu } = load("src/components/annotations/admin/menu.ts");
+const labels = inside => adminMenu(inside).flatMap(group => group.entries.map(entry => entry.label));
+assert.deepEqual(labels(false), ["Today", "Readings", "Photos", "Corrections", "People", "Exports and connections"]);
+assert.deepEqual(labels(true).filter(label => !labels(false).includes(label)), ["Where addr stands", "Review queues", "Scene review", "Processing", "Data gaps", "Training"]);
+
+// Where addr stands repeats addr's own counts. An absent count is left out, never shown as nothing.
+const { missing, scan, training, waiting } = load("src/lib/annotations/standing.ts");
+const queues = { calibration: { plan_id: "p", groups_total_by_band: { low: 9, high: 6 }, groups_reviewed_by_band: { low: 4, high: 6 } }, hidden: { count: null },
+  self_review: { outcomes: { candidate_ready: 0, needs_evidence: 7 } }, roof_review: { reviewed: 3, total: 11 }, checkpoints: [{ id: "CP 2", title: "Second pass", created_at: "2026-12-01" }] };
+assert.deepEqual(waiting(queues).rows.map(row => [row.id, row.left, row.of]), [["sample", 5, 15], ["training", 8, 11], ["evidence", 7, undefined]], "finished and unknown queues drop out");
+assert.equal(waiting(queues).latest.href, "/queues/checkpoints/CP%202");
+assert.deepEqual(waiting({ ...queues, calibration: null, roof_review: {} }).rows.map(row => row.id), ["evidence"]);
+for (const broken of [undefined, null, "down", []]) assert.deepEqual([waiting(broken), scan(broken), missing(broken), training(broken)], [{ rows: [], latest: undefined }, undefined, undefined, undefined]);
+const tiles = scan({ suburb: { run: "r", status: "running", total: 40, counts: { complete: 30, failed: 1, interrupted: 2, pending: 6, running: 1 } }, objects: { building: 90 }, counts: { low: 12 } });
+assert.deepEqual([tiles.done, tiles.total, tiles.share, tiles.trouble, tiles.queued, tiles.running, tiles.roofs, tiles.low], [30, 40, 75, 3, 6, 1, 90, 12]);
+assert.equal(scan({ suburb: null, objects: {}, counts: {} }), undefined);
+const holes = missing({ release: { geographicLocalities: 200, createdAt: "2026-12-01", coverage: { population: 190, price: 50, flood: 200 } }, refresh: { success: false, action: "export" } });
+assert.deepEqual(holes.rows.map(row => [row.id, row.missing, row.share]), [["price", 150, 75], ["population", 10, 5], ["flood", 0, 0]], "a reading addr never listed isn't called missing");
+assert.equal(holes.failed, "export");
+const kind = (name, train, validation) => ({ kind: name, pending: 1, withheld: 0, splits: { train: { images: train }, validation: { images: validation } } });
+assert.deepEqual(training({ classes: [kind("tree", 5, 2), kind("skylight", 1, 0), { kind: "car", splits: { train: {} } }], export_current: false }).rows.map(row => [row.kind, row.images]), [["skylight", 1], ["tree", 7]]);
 
 const now = new Date("2026-12-23T10:00:00");
 const check = (id, status, tags = [], updatedAt = "2026-12-22T00:00:00Z") => ({ id, status, tags, updatedAt });
@@ -64,7 +88,7 @@ const Frame = load("src/components/annotations/admin/AdminFrame.tsx").default;
 const draw = props => cheerio(renderToStaticMarkup(createElement(Frame, { view: "readings", go() {}, counts: { readings: 3 }, ...props }, "page")));
 const team = { uid: "u", workspace: { id: "t", name: "Field team", role: "editor" }, data: { teams: [{ id: "t", memberName: "Rae" }], members: [], events: [] } };
 let $ = draw({ account: team, mapHref: "/map" });
-assert.deepEqual($(".fa-rail nav a").map((_, a) => $(a).attr("title")).get(), ["Today", "Readings", "Photos", "Corrections", "People", "Exports and connections", "Open the map"]);
+assert.deepEqual($(".fa-rail nav a").map((_, a) => $(a).attr("title")).get(), [...labels(true), "Open the map"]);
 assert.equal($(".fa-rail nav a[aria-current=page]").text(), "Readings3");
 assert.match($(".fa-rail .fa-card").text(), /Field team.*Rae, editor/);
 assert.equal($(".fa-tabs > *").length, 5); assert.equal($(".fa-menu").length, 0);

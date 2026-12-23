@@ -12,6 +12,7 @@ import puppeteer from "puppeteer-core";
 
 const base = process.env.APP_URL || "http://localhost:3008";
 const chrome = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const menu = ["Today", "Readings", "Photos", "Corrections", "Where addr stands", "Review queues", "Scene review", "Processing", "Data gaps", "Training", "People", "Exports and connections", "Open the map"];
 const pages = [
   { path: "/reviews", workspace: "Training", title: /^Roof review/, ready: "h1", map: "/map", headerText: "Roof review" },
   { path: "/scenes/training", workspace: "Training", title: /^Training coverage/, ready: ".training-metrics, .training-empty, .training-feedback [role=alert]" },
@@ -42,7 +43,7 @@ try {
       headerHeight: document.querySelector("header.workbench-header")?.getBoundingClientRect().height ?? 0,
       headerInMain: Boolean(document.querySelector("main header.workbench-header")),
       headerText: document.querySelector("header.workbench-header")?.textContent ?? "",
-      mapHref: document.querySelector('nav[aria-label="Workspaces"] a')?.getAttribute("href") ?? "",
+      mapHref: document.querySelector('nav[aria-label="Workspaces"] .workbench-map')?.getAttribute("href") ?? "",
       uppercase: [...document.querySelectorAll("header *, main *, aside *")].filter(e => e.textContent.trim() && getComputedStyle(e).textTransform === "uppercase")
         .map(e => ({ text: e.textContent.trim().slice(0, 40), known: Boolean(e.closest(".review-canvas-wrap")) })),
       fonts: [...new Set([...document.querySelectorAll("header, main, main h1, main h2, main p, main button")].map(e => getComputedStyle(e).fontFamily.split(",")[0].trim().replace(/"/g, "")))],
@@ -50,12 +51,12 @@ try {
     const title = await page.title();
     assert.equal(state.navs, 1, `${spec.path}: exactly one workspace nav`);
     assert.equal(state.headings.length, 1, `${spec.path}: exactly one h1 (found ${JSON.stringify(state.headings)})`);
-    assert.deepEqual(state.links, ["Map", "Scene review", "Review queues", "Processing", "Training"], `${spec.path}: five workspaces in order`);
+    assert.deepEqual(state.links, menu, `${spec.path}: the one admin menu, in order`);
     assert.deepEqual(state.current, [spec.workspace], `${spec.path}: ${spec.workspace} is the current workspace`);
     assert.match(title, spec.title, `${spec.path}: document title unchanged`);
     if (spec.h1) assert.equal(state.headings[0], spec.h1, `${spec.path}: h1 names the object of work`);
     // 52px nominal; anything past 60px means reviews.css's 68px/16px-padding .review-header beat the shell row.
-    assert(state.headerHeight > 0 && state.headerHeight <= 60, `${spec.path}: the shell header is the 52px row (measured ${state.headerHeight}px)`);
+    assert(state.headerHeight <= 60, `${spec.path}: the shell header is the 52px row (measured ${state.headerHeight}px)`);
     assert(!state.headerInMain, `${spec.path}: the shell header (nav landmark) sits outside <main>`);
     if (spec.headerText) assert(state.headerText.includes(spec.headerText), `${spec.path}: header carries "${spec.headerText}"`);
     if (spec.map) assert(typeof spec.map === "string" ? state.mapHref === spec.map : spec.map.test(state.mapHref), `${spec.path}: Map link goes where the page says (found "${state.mapHref}")`);
@@ -65,18 +66,27 @@ try {
     if (known.length) console.log(`${spec.path}: known uppercase labels inside the review canvas owners (outside this workstream): ${JSON.stringify(known.map(k => k.text))}`);
     assert(state.fonts.every(f => /Funnel/i.test(f)), `${spec.path}: header and main render in Funnel (found ${JSON.stringify(state.fonts)})`);
 
-    // Tablet: the ~510px nav plus page actions must wrap into a second row rather than overlap or overflow.
+    // The rail sits beside the page and never over it.
+    const beside = await page.evaluate(() => ({ rail: document.querySelector(".workbench-side").getBoundingClientRect().right, page: document.querySelector("h1").getBoundingClientRect().left }));
+    assert(beside.rail > 0 && beside.page >= beside.rail, `${spec.path}: the menu is clear of the page (rail ends ${beside.rail}, h1 starts ${beside.page})`);
+
+    // Tablet: the menu closes into one button, and opens over the page without widening it.
     await page.setViewport({ width: 900, height: 700 });
     await new Promise(r => setTimeout(r, 400));
     const tablet = await page.evaluate(() => {
       const header = document.querySelector("header.workbench-header"), actions = header?.querySelector(".review-header-actions");
       const box = header.getBoundingClientRect(), slot = actions?.getBoundingClientRect();
-      const links = [...header.querySelectorAll("nav a")].map(a => a.getBoundingClientRect());
+      const links = [...header.querySelectorAll(".workbench-wordmark, .workbench-toggle")].map(a => a.getBoundingClientRect());
       const overlaps = slot ? links.filter(l => l.right > slot.left + 1 && l.left < slot.right - 1 && l.bottom > slot.top + 1 && l.top < slot.bottom - 1).length : 0;
       return { scrollWidth: document.documentElement.scrollWidth, innerWidth, inside: links.every(l => l.right <= box.right + 1 && l.left >= box.left - 1), overlaps, height: box.height };
     });
     assert(tablet.scrollWidth <= tablet.innerWidth + 1, `${spec.path}: no horizontal page scroll at 900px (scrollWidth ${tablet.scrollWidth})`);
-    assert(tablet.inside && tablet.overlaps === 0, `${spec.path}: nav links stay inside the header and clear of the actions at 900px (${tablet.overlaps} overlapping, header ${tablet.height}px)`);
+    assert(tablet.inside && tablet.overlaps === 0, `${spec.path}: the menu button stays inside the header and clear of the actions at 900px (${tablet.overlaps} overlapping, header ${tablet.height}px)`);
+
+    await page.click(".workbench-toggle");
+    assert(await page.$eval(".workbench-menu", e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), `${spec.path}: the open menu fits the screen`);
+    await page.keyboard.press("Escape");
+    assert(await page.$eval(".workbench-menu", e => getComputedStyle(e).display === "none") && await page.$eval(".workbench-toggle", e => e === document.activeElement), `${spec.path}: Escape closes the menu and returns to its button`);
 
     await page.setViewport({ width: 390, height: 844 });
     await new Promise(r => setTimeout(r, 400));

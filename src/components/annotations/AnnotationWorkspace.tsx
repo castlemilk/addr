@@ -24,9 +24,10 @@ import PropertyDesk from "./records/PropertyDesk";
 import { AccountContext, enterWorkspace, People, permissions, type Account } from "./Teams";
 import AdminFrame, { type AdminNav } from "./admin/AdminFrame";
 import Today from "./admin/Today";
+import Standing from "./admin/Standing";
 import Exports from "./admin/Exports";
 import Corrections from "./admin/Corrections";
-import { adminHref, adminView, decisions, readerFor, type AdminView } from "../../lib/annotations/admin";
+import { adminHref, adminView, decisions, readerFor, RUNNING_VIEWS, type AdminView } from "../../lib/annotations/admin";
 import { loadChecks } from "../../lib/records/checks";
 import type { FieldCheck } from "../../lib/records/types";
 
@@ -55,6 +56,8 @@ function ImageThumbnail({ source }: { source: Item["source"] }) {
 
 export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: string; localPort?: string } = {}) {
   const [view, setView] = useState<AdminView>("today");
+  // Readings and Data gaps are one part of Fieldwork, with one guard for unsaved work.
+  const desk = view === "readings" || view === "gaps";
   // PropertyDesk reads its address once, so a press of Readings in the menu starts it again.
   const [visit, setVisit] = useState(0);
   const [checks, setChecks] = useState<FieldCheck[]>();
@@ -255,7 +258,7 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
         try { linked = (await api.item(link.item)).item.projectId; }
         catch { setNotice(`The linked item “${link.item}” was not found on this server.`); }
       }
-      const asked = linked === factProject || linked === suburbProject ? "readings" : adminView(window.location.search);
+      const asked = linked === suburbProject ? "gaps" : linked === factProject ? "readings" : adminView(window.location.search);
       setView(asked);
       // Another connection's photos never stay open behind these pages.
       if (asked !== "photos") { setSession(null); setRecovery(null); setProjectId(""); setItems([]); setCursor(""); return; }
@@ -276,14 +279,14 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
   }, []);
   const [checkReads, setCheckReads] = useState(0);
   useEffect(() => {
-    if (!workspaceReady || view === "readings") return;
+    if (!workspaceReady || desk) return;
     // A service without the property adapter has no checks to wait for.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!checksEnabled) { setChecks([]); return; }
     const controller = new AbortController();
     readChecks(controller.signal);
     return () => controller.abort();
-  }, [workspaceReady, checksEnabled, view, readChecks, checkReads]);
+  }, [workspaceReady, checksEnabled, view, desk, readChecks, checkReads]);
 
   const show = useCallback((next: AdminView) => {
     if (next === "photos" && view === "photos") return;
@@ -480,11 +483,11 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
   } : undefined;
 
   const reader = readerFor(account?.workspace.role, account?.data, account?.workspace.id);
-  const nav: AdminNav = { view, account, mapHref, go: show, counts: checks && { readings: decisions(checks, reader) } };
+  const nav: AdminNav = { view: !mapHref && RUNNING_VIEWS.includes(view) ? desk ? "readings" : "today" : view, account, mapHref, go: show, counts: checks && { readings: decisions(checks, reader) } };
   if (accessRequired && hasTeamSelection() && !dirty && !drawing && !recovery) return <main className="fw-app">
     <section className="ft-denied" role="alert"><h2>Team access unavailable</h2>
       <p>Check your sign-in or ask the team owner to confirm your role. Your personal workspace is separate.</p>
-      <button className="fw-button fw-primary" onClick={()=>enterWorkspace("", view === "readings" || new URLSearchParams(window.location.search).has("properties") ? "?properties=1" : undefined)}>Open my workspace</button>
+      <button className="fw-button fw-primary" onClick={()=>enterWorkspace("", desk || new URLSearchParams(window.location.search).has("properties") ? "?properties=1" : undefined)}>Open my workspace</button>
       <button className="fw-button" disabled={loading} onClick={()=>void refresh()}>Retry</button>
     </section>
   </main>;
@@ -499,7 +502,7 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
   </>;
 
   const connection = modal === "connection" && <ConnectionDialog onClose={() => setModal(null)} onSave={() => { setModal(null); void refresh(); }} />;
-  if (view === "readings") return <AccountContext.Provider value={account && {...account, refreshMembers}}>
+  if (desk) return <AccountContext.Provider value={account && {...account, refreshMembers}}>
     <PropertyDesk key={visit} nav={nav} live={!!mapHref} enabled={checksEnabled} suburbEnabled={adapters.some(a=>a.id===suburbAdapter)} reconnect={refresh} />
     {connection}
   </AccountContext.Provider>;
@@ -508,6 +511,7 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
       <p>This Fieldwork service has no teams. Everyone who can sign in to it shares what’s here.</p></div></header></main>
       : view === "corrections" ? <Corrections enabled={checksEnabled} review={access.review} team={!!account?.workspace.role} live={!!mapHref} />
       : view === "exports" ? <Exports projects={[...recordProjects, ...projects]} account={account} live={!!mapHref} connect={() => setModal("connection")} />
+      : view === "addr" && mapHref ? <Standing />
       : <Today checks={checks} error={checksError} reader={reader} projects={projects} live={!!mapHref} retry={() => setCheckReads(value => value + 1)}
         openProject={id => { show("photos"); navigate(() => void openProject(id), "switch projects"); }} />}
     {connection}

@@ -143,9 +143,7 @@ function Queue({checks,live,onRefresh,openSaved,chosen,choose,panel}:QueueProps)
     <div className="pr-home-title">
       <div><h1>Readings</h1><p>{count ? `${count} ${count === 1 ? "address" : "addresses"} · ${order === "due" ? "Earliest due first" : "Latest changes first"}` :
         live ? "Find an address to check a reading or record a site visit." : "Open a property record downloaded from addr to start checking."}</p></div>
-      <div className="pr-actions">{live && <a href={recordQuery()+"&quality=1"} className="fw-button fw-primary"><MapPin size={15}/>Data quality</a>}
-        {live && <a href={recordQuery()+"&suburbs=1"} className="fw-button">Suburb data</a>}
-        {live && <a href={evaluationUrl} className="fw-button">Model accuracy</a>}
+      <div className="pr-actions">
         <button className="fw-button" onClick={onRefresh}><RotateCw size={14}/> Refresh</button>
         {live && !!checks.length && <button className="fw-button" onClick={scan}>{running ? "Stop scan" : "Check sources"}</button>}
         {!!checks.length && <button className="fw-button" disabled={exporting} onClick={async () => {
@@ -292,9 +290,10 @@ export default function PropertyDesk({live,enabled,suburbEnabled,nav,reconnect}:
   const record = loaded?.record;
   const quality=live && params.get("quality")==="1" && !record;
   const benchmark=live && params.get("benchmark")==="1" && !record;
+  const gaps=quality || benchmark || suburbs;
   const blocked = !(suburbs ? suburbEnabled : enabled) || !!loaded?.connectionIssue;
-  const board=!record && !suburbs && !quality && !benchmark && !blocked && !!chosen && !!loaded?.checks.some(c=>c.id===chosen);
-  const inside=!!record || quality || benchmark || suburbs || board;
+  const board=!record && !gaps && !blocked && !!chosen && !!loaded?.checks.some(c=>c.id===chosen);
+  const inside=!!record || gaps || board;
   function choose(id?:string) {
     if (!protect()) return;
     const href=id ? boardQuery(id) : recordQuery();
@@ -304,9 +303,9 @@ export default function PropertyDesk({live,enabled,suburbEnabled,nav,reconnect}:
   }
   // Only the whole queue can say how many checks wait for a decision. One address can't.
   const counts=loaded && !record && !suburbs && !blocked ? {...nav.counts,readings:decisions(loaded.checks,access)} : nav.counts;
-  return <AdminFrame {...nav} counts={counts} tight={inside} leave={run=>{if (protect()) run();}}><main className="fw-app pr-desk" data-board={board || undefined}>
+  return <AdminFrame {...nav} view={gaps ? "gaps" : "readings"} counts={counts} tight={inside} leave={run=>{if (protect()) run();}}><main className="fw-app pr-desk" data-board={board || undefined}>
     <header className="fw-topbar">
-      {inside && !board && <a className="fw-button fw-quiet pr-back" href={recordQuery()}><ArrowLeft size={15}/>All readings</a>}
+      {inside && !board && !gaps && <a className="fw-button fw-quiet pr-back" href={recordQuery()}><ArrowLeft size={15}/>All readings</a>}
       {live && !benchmark && <Lookup/>}
       <div className="fw-topbar-actions">
         {!live && <><input ref={file} hidden type="file" accept=".json,application/json" onChange={async e => {
@@ -321,6 +320,9 @@ export default function PropertyDesk({live,enabled,suburbEnabled,nav,reconnect}:
           <FileUp size={15}/>Open record</button></>}
       </div>
     </header>
+    {gaps && <nav className="fa-gaps" aria-label="Data gaps">
+      {([["Homes and blocks",recordQuery()+"&quality=1",quality],["Suburbs",recordQuery()+"&suburbs=1",suburbs],["Model accuracy",evaluationUrl,benchmark]] as const).map(([name,href,on])=>
+        <a key={name} href={href} aria-current={on ? "page" : undefined}>{name}</a>)}</nav>}
     {blocked && <p className="pr-warning" role="alert">{loaded?.connectionIssue || (suburbs ? "Suburb checks are unavailable on this Fieldwork connection." : "This Fieldwork service needs the property check adapter to save changes.")}
       <button className="fw-text-button" onClick={enabled ? reload : reconnect}>Reconnect</button></p>}
     {error && <p role="alert" className="pr-error">{error}<button aria-label="Dismiss" onClick={() => setError("")}><X size={15}/></button></p>}

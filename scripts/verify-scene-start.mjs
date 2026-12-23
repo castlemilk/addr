@@ -55,7 +55,7 @@ try {
   assert(await page.$('.scene-start a[href="/scenes/new"]'), "Capture map area is available while loading");
   assert(await page.$('.scene-start a[href="/map?selectScene=1"]'), "Choose on the map is available while loading");
   assert(await page.$('nav[aria-label="Workspaces"]'), "the shared workspace nav is the header");
-  assert.equal(await page.$eval('nav[aria-label="Workspaces"] a', a => a.getAttribute("href")), "/map", "without a scene the Map link goes to the plain map");
+  assert.equal(await page.$eval('nav[aria-label="Workspaces"] .workbench-map', a => a.getAttribute("href")), "/map", "without a scene the Map link goes to the plain map");
   assert.equal(await page.$eval('nav[aria-label="Workspaces"] a[aria-current="page"]', a => a.textContent), "Scene review");
 
   // 2. Empty result: named empty state, and the rail only now says there are no scenes.
@@ -121,7 +121,7 @@ try {
   // 6. Editor header: Map returns to the captured location; Scene actions keeps its items.
   await page.goto(`${base}/scenes?scene=house-30286&kind=building&status=all&object=37ff5c02f77869d5&layer=edited`, { waitUntil: "networkidle2", timeout: 120000 });
   await page.waitForSelector(".scene-svg");
-  const mapHref = await page.$eval('nav[aria-label="Workspaces"] a', a => a.getAttribute("href"));
+  const mapHref = await page.$eval('nav[aria-label="Workspaces"] .workbench-map', a => a.getAttribute("href"));
   assert(mapHref.startsWith("/map?lat="), `Map link returns to the captured location (got ${mapHref})`);
   assert(await page.$('nav[aria-label="Workspaces"] a[href="/scenes/processing"]') && await page.$('nav[aria-label="Workspaces"] a[href="/scenes/training"]'), "processing and training are nav links");
   assert.deepEqual(await h1s().then(list => list.length), 1, "exactly one h1 in the editor");
@@ -175,7 +175,7 @@ try {
   await new Promise(r => setTimeout(r, 300));
   assert.equal(new URL(page.url()).pathname, "/scenes", "a dirty draft blocks leaving through the nav");
   assert((await text(".scene-status-space")).includes("Save or discard this scene draft before leaving."), "the drafts message is the existing one");
-  await page.click('nav[aria-label="Workspaces"] a');
+  await page.click('nav[aria-label="Workspaces"] .workbench-map');
   assert.equal(new URL(page.url()).pathname, "/scenes", "the Map link is guarded too");
   // Forward would return to the hub entry; with a draft the scene stays, the message shows and the URL is restored.
   await page.goForward();

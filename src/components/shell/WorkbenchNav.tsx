@@ -33,12 +33,11 @@ export type WorkbenchNavProps = {
   hrefs?: Partial<Record<Workspace, string>>;
   /** Pages with drafts pass their existing guard so leaving is blocked with the page's own message. */
   onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void;
-  mobileMenu?: boolean;
   /** Override the workspace derived from the pathname. */
   current?: Workspace;
 };
 
-export function WorkbenchNav({ hrefs = {}, onNavigate, current, mobileMenu }: WorkbenchNavProps) {
+export function WorkbenchNav({ hrefs = {}, onNavigate, current }: WorkbenchNavProps) {
   const pathname = usePathname();
   const active = current ?? workspaceForPath(pathname);
   const [expanded, setExpanded] = useState(false);
@@ -63,7 +62,7 @@ export function WorkbenchNav({ hrefs = {}, onNavigate, current, mobileMenu }: Wo
         }
       }}>
       <Link className="workbench-wordmark" href="/" onClick={onNavigate} aria-label="addr home"><AddrMark size={26} />addr</Link>
-      {(mobileMenu || active === "map") && <button type="button" className="workbench-switch" aria-label="Switch workspace"
+      {active === "map" && <button type="button" className="workbench-switch" aria-label="Switch workspace"
         aria-expanded={expanded} onClick={() => setExpanded(value => !value)} ref={toggle}>
         <span>{WORKSPACES.find(space => space.key === active)?.label}</span><ChevronDown size={15} aria-hidden="true" />
       </button>}
