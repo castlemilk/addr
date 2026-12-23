@@ -23,37 +23,6 @@
 .brand { font-size: 32px; font-weight: 700; letter-spacing: -.064em; line-height: 1; }
 .platform .brand:hover { text-decoration: none; }
 
-.hero {
-  margin-top: calc(-1 * var(--nav-height)); padding-top: var(--nav-height);
-  background:radial-gradient(ellipse 49% 88% at 80% 60%,var(--addr-sky) 0,transparent 87%),var(--addr-page);
-  position: relative; border-bottom: 1px solid var(--line);
-}
-.hero::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background-image: radial-gradient(#7f7da861 1px, transparent 1px),
-    linear-gradient(#2b286814 1px, transparent 1px), linear-gradient(90deg,#2b286814 1px, transparent 1px);
-  background-size: 16px 16px, 80px 80px, 80px 80px;
-  background-position: 8px 8px, 0 0, 0 0;
-  mask-image: radial-gradient(ellipse 48% 85% at 77% 46%, black 38%, transparent 91%);
-}
-.hero .bounds {
-  position: relative; display: grid; grid-template-columns: 50% 50%;
-  align-items: center; padding-block: clamp(48px, 4.45vw, 78px);
-}
-.intro { position: relative; z-index: 9; }
-.intro aside { display:inline-block;max-width:100%;margin-bottom:18px;border-radius:22px;vertical-align:top;background:var(--addr-sun);color:var(--addr-on-sun);font-family:inherit }
-.intro aside a:focus-visible { outline-color:var(--addr-focus) }
-.intro aside a { padding:10px 15px;gap:8px;font-size:14px }
-.intro h1 {
-  font-weight: 600; font-size: clamp(48px, 5.55vw, 86px); line-height: 1.04; letter-spacing: -.035em;
-  text-wrap: balance;
-}
-.intro h1 em { font-style:normal;color:var(--addr-roof) }
-.intro p {
-  font-size: clamp(17px, 1.32vw, 20px); line-height: 1.5; letter-spacing: -.012em;
-  color: var(--body); margin-block: 15px 26px; max-width: min(90%, 46ch);text-wrap:pretty;
-}
-.intro form,.destinations { max-width: min(94%, 554px); }
 .platform main form {
   --paper: var(--addr-page);
   --ink: var(--addr-ink);
@@ -64,6 +33,7 @@
   --hover: var(--addr-tint);
   --lot: var(--addr-sky);
 }
+.destinations { max-width: min(94%, 554px); }
 .destinations {
   --gamma-ease-emphasized:cubic-bezier(.16,1,.3,1);
   --gamma-surface-2:var(--addr-tint);
@@ -228,10 +198,6 @@
 
 @media (max-width: 1050px) {
   .platform { --margin: 4vw; }
-  .hero .bounds { padding-block: 54px; }
-  .intro h1 { font-size: 5.9vw; }
-  .intro p { font-size: 17px; }
-  .intro form,.destinations { max-width:95% }
   .destinations button { font-size:13px;gap:5px }
   .model { width: 92%; }
   .inspection { gap: 5%; grid-template-columns: 53% 1fr; }
@@ -240,11 +206,6 @@
   .platform { --margin: max(22px, 5vw); --nav-height: 66px; }
   .brand { font-size: 28px; }
   .brand svg { width: 28px; }
-  .hero .bounds { grid-template-columns: 100%; text-align: center; padding-block: 60px; gap: 44px; }
-  .hero::before { mask-image: radial-gradient(ellipse 65% 45% at 50% 76%, black, transparent); }
-  .intro h1 { font-size: clamp(38px, 8.6vw, 60px); }
-  .intro p { margin: 14px auto 22px; max-width: 42ch; }
-  .intro form,.destinations { text-align: left; max-width: 520px; margin-inline: auto; }
   .model { width: min(92%, 510px); margin: 0 auto; }
   .layerPicker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-block: 22px 28px; border: 0; }
   .layerPicker button { border: 1px solid var(--line); border-radius: 6px; padding: 12px 4px; }
@@ -267,15 +228,12 @@
   .preview button, .preview figcaption { font-size: 12px; padding: 6px 9px; }
   .callout { font-size: 11px; padding: 6px 9px; }
   .callout[data-layer="buildings"] { left: 12%; }
-  .hero .bounds { padding-block: 34px; gap: 28px; }
-  .intro p { font-size: 16px; }
   .example { font-size: 13px; }
 }
 @media (max-width: 460px) {
   .layerPicker { grid-template-columns: repeat(2, 1fr); }
   .layerPicker button { font-size: 14px; }
   .callout svg { display: none; }
-  .intro h1 { font-size: 11.5vw; }
   .destinations { margin-bottom:10px }
   .destinations button { flex-direction:column;min-height:54px;font-size:12px;gap:3px }
   .destinations button svg { width:17px;height:17px }
@@ -286,7 +244,6 @@
 }
 
 @media (max-width: 860px) {
-  .hero { background: radial-gradient(ellipse 70% 44% at 66% 80%, var(--addr-sky), transparent 86%), var(--addr-page); }
 }
 @media (max-width: 480px) {
   .splitLine svg { width: 34px; height: 34px; padding: 7px; }

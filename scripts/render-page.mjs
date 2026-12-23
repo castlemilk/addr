@@ -18,7 +18,7 @@ const shims={
 
 export async function page(file) {
   const {outputFiles}=await build({entryPoints:[file],bundle:true,write:false,platform:"node",format:"cjs",
-    packages:"external",jsx:"automatic",alias:{"@":path.resolve("src")},outfile:"page.cjs",
+    packages:"external",jsx:"automatic",alias:{"@":path.resolve("src")},outfile:"page.cjs",external:["/addr/*"],
     loader:{".module.css":"local-css",".css":"empty"},plugins:[{name:"shims",setup(b) {
       b.onResolve({filter:/^next\//},({path:id})=>({path:id,namespace:"shim"}));
       b.onResolve({filter:/evidence-client$/},()=>({path:"evidence",namespace:"shim"}));

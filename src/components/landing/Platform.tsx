@@ -29,6 +29,13 @@ import { daylightFonts } from "@/lib/daylight-fonts";
 import { AddrMark } from "../shell/AddrMark";
 import SiteFooter from "../shell/SiteFooter";
 import LayerPreview from "./LayerPreview";
+import PlaceTrack from "./PlaceTrack";
+import Questions from "./Questions";
+import Suburbs,{ type Coverage } from "./Suburbs";
+import { landscapeSrc } from "@/lib/community/landscapes";
+import { places,placeSearch } from "@/lib/landing-places";
+import { stateNames } from "@/lib/suburbs/types";
+import front from "./front.module.css";
 import styles from "./platform.module.css";
 
 const sample = "/map?address="+SAMPLE_ADDRESS.id+"&addressUuid="+SAMPLE_ADDRESS.uuid;
@@ -89,7 +96,8 @@ function Brand() {
   return <Link className={styles.brand} href="/" aria-label="addr home"><AddrMark size={30} />addr</Link>;
 }
 
-export default function Platform({ street, nearby, slope, initialQuery, initialMatches, communityQuery, communities }: {
+export default function Platform({ street, nearby, slope, coverage, initialQuery, initialMatches, communityQuery, communities }: {
+  coverage?:Coverage;
   communityQuery?:string; communities?:Match[];
   street: StreetSample; nearby:NearbyExample[]; slope?:SampleSlope; initialQuery?:string; initialMatches?:Match[];
 }) {
@@ -97,6 +105,8 @@ export default function Platform({ street, nearby, slope, initialQuery, initialM
   const open=useSearchParams().get("open");
   const mode=open==="report" || open==="history" ? open : "map";
   const [index,select]=useState(0);
+  const [spot,visit]=useState(0);
+  const place=places[spot];
   const site=historyExamples[index];
   const example=mode==="history" ? {url:historyLink(site),label:"Compare photos of "+site.name}
     : mode==="report" ? {url:"/reports/"+site.uuid,label:"Read the report for "+site.name}
@@ -120,34 +130,32 @@ export default function Platform({ street, nearby, slope, initialQuery, initialM
     <div className={`${styles.platform} ${daylightFonts}`}>
       <LandingNav example={nearby[0]}><Brand /></LandingNav>
       <main>
-        <section id="search" className={styles.hero}>
-          <div className={styles.bounds}>
-            <div className={styles.intro}>
-              <WeeklyAlert/>
-              <h1>Get to know <br/><em>an address.</em></h1>
-              <p>{mode==="history" ? "Compare dated aerial photos of the same lot. Coverage varies by address." :
-                mode==="report" ? "Check land size, buildings, planning and nearby sales evidence for an Australian property." :
-                "Explore Australian homes and suburbs. Check the land, compare aerial photos and see what’s happening nearby."}</p>
-              <PropertyModes mode={mode} choose={changeMode}/>
-              <AddressSearch key={initialQuery} propertyMode={mode} initialQuery={initialQuery} initialMatches={initialMatches} />
-              <Link className={styles.example} href={example.url} prefetch={false}>
-                <span>{example.label}</span><ArrowUpRight size={15} aria-hidden />
-              </Link>
-            </div>
-            {mode==="history" ? <HistoryShowcase index={index} select={select}/> : <PropertyScan onLayer={chooseLayer} />}
+        <section id="search" className={front.hero} data-mode={mode}>
+          {mode!=="history" && <div className={front.view}>
+            <Image key={place.sal} src={landscapeSrc(place.sal)} alt={"Illustration of "+place.name+", "+stateNames[place.state]} fill sizes="100vw" preload={spot===0}/>
+            <p>Illustration, not a photo of {place.name}. <Link href={placeSearch(place.sal)} prefetch={false}>See the suburb</Link></p>
+          </div>}
+          <div className={front.say}>
+            <WeeklyAlert/>
+            <h1>{mode==="history" ? "See what changed on one block" : mode==="report" ? "Read up on any address" : "What’s it like in "+place.name+"?"}</h1>
+            <p>{mode==="history" ? "Compare dated aerial photos of the same lot. Coverage varies by address." :
+              mode==="report" ? "Check land size, buildings, planning and nearby sales evidence for an Australian property." :
+              "Look up any address, street or suburb in Australia. See its light, its land and its neighbours before you go."}</p>
+            <PropertyModes mode={mode} choose={changeMode}/>
+            <AddressSearch key={initialQuery} propertyMode={mode} initialQuery={initialQuery} initialMatches={initialMatches} />
+            <Link className={styles.example} href={example.url} prefetch={false}>
+              <span>{example.label}</span><ArrowUpRight size={15} aria-hidden />
+            </Link>
           </div>
+          {mode==="history" ? <div className={front.archive}><HistoryShowcase index={index} select={select}/></div> : <PlaceTrack at={spot} choose={visit}/>}
         </section>
-        <section id="community" className={styles.community} aria-labelledby="community-title">
-          <Image src="/addr/community/neighbourhood.webp" alt="" width={2173} height={724}
-            className={styles.street} sizes="(max-width: 760px) 100vw, 62vw" />
-          <div className={styles.bounds}>
-            <h2 id="community-title">Find your community</h2>
-            <p>Ask neighbours a question, share local news and follow council updates.</p>
-            <AddressSearch destination="community" key={communityQuery} initialQuery={communityQuery} initialMatches={communities} />
-          </div>
-        </section>
+        <Questions/>
         <section id="layers" className={`${styles.layers} ${styles.bounds}`} tabIndex={-1} aria-labelledby="layers-title">
-          <h2 id="layers-title">Explore the layers</h2>
+          <div className={front.scan} data-scan>
+            <div><h2 id="layers-title">Look under the picture</h2>
+              <p>Slide across the house to see it as addr measures it. Then pick a layer below to see what each one can tell you.</p></div>
+            <PropertyScan onLayer={chooseLayer} />
+          </div>
           <div className={styles.layerPicker} role="group" aria-label="Illustrated property layers">
             {layers.map(entry => <button key={entry.id} type="button" aria-pressed={active === entry.id}
               aria-controls="layer-inspection" onClick={() => chooseLayer(entry.id)}>
@@ -175,8 +183,18 @@ export default function Platform({ street, nearby, slope, initialQuery, initialM
             </div>
           </div>
         </section>
-        <NearbyShowcase examples={nearby}/>
         <StudioShowcase href={sample} slope={slope} showPhoto={!street.illustrated} />
+        <Suburbs coverage={coverage}/>
+        <section id="community" className={styles.community} aria-labelledby="community-title">
+          <Image src="/addr/community/neighbourhood.webp" alt="" width={2173} height={724}
+            className={styles.street} sizes="(max-width: 760px) 100vw, 62vw" />
+          <div className={styles.bounds}>
+            <h2 id="community-title">Find your community</h2>
+            <p>Ask neighbours a question, share local news and follow council updates.</p>
+            <AddressSearch destination="community" key={communityQuery} initialQuery={communityQuery} initialMatches={communities} />
+          </div>
+        </section>
+        <NearbyShowcase examples={nearby}/>
         <section id="scenarios" className={styles.bounds} aria-labelledby="scenario-examples">
           <ScenarioExamples landing/>
         </section>
