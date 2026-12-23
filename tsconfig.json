@@ -30,5 +30,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "data", "deploy/annotation/**", "apps/annotation-web/dist/**"]
+  "exclude": ["node_modules", "data", "docs/design/daylight/**", "deploy/annotation/**", "apps/annotation-web/dist/**"]
 }
