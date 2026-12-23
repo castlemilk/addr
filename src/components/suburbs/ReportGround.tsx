@@ -54,7 +54,7 @@ export default function GroundEvidence({property:p,href}:{property:Property;href
   const e=p.elevation;
   const way=downhill(e?.downhillBearing??null);
   const lines=e?.profiles.filter(line=>line.samples.length>1 && line.length>0)??[];
-  return <Section id="ground" title="Ground" action={e && <Link className="su-text su-screen" prefetch={false} href={href}>Inspect slope</Link>}>
+  return <Section id="ground" tone="tint" title="Ground" action={e && <Link className="su-text su-screen" prefetch={false} href={href}>Inspect slope</Link>}>
     <div className={shared.figures}>
       <Figure value={percent(e?.gradePercent)} label="Slope" note={way ? "Downhill to the "+way : e ? "No single downhill direction" : "No ground model at this address"}/>
       <Figure value={unit(p.metrics?.relief," m")} label="Ground relief" note="Between the lowest and highest ground on the lot"/>

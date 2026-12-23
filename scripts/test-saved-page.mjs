@@ -36,5 +36,5 @@ assert(row("Canopy").match(/width:/g).length===1,"Zero has no bar either");
 assert(!row("Solar marks in photos").includes("width:") && row("Frontage").match(/—/g).length===2 && !row("Frontage").includes("width:"));
 assert(full.includes('aria-label="The roof of 1 Example Street"') && full.includes('aria-label="No measured roof"'),"Only a measured roof is drawn");
 assert(full.includes("/addr/community/landscapes/20682.webp"),"A suburb shows its own print");
-assert(render([home(1)],undefined).includes("Choose two to four saved properties to compare."));
+assert(render([home(1)],undefined).includes("Save another to compare them"));
 console.log("Verified the saved page: homes, places and searches, with a comparison that never fills a gap.");
