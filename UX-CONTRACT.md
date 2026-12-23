@@ -13,6 +13,7 @@ Visual ownership is recorded in DESIGN.md. Domain sources are the CRM protobuf s
 | CRUD | review-feedback.ts and reviews route | CRM authorization and revisions | save, discard | scripts/test-reviews.mjs |
 | Dataset navigation | reviews/page.tsx | UX-CONTRACT.md | 20-row queue | filter, clear, URL selection |
 | Workspace navigation | WorkbenchNav / WorkbenchHeader (src/components/shell) | DESIGN.md App shell | dark, light tone; hrefs.map override | scripts/test-workbench-nav.mjs, scripts/verify-shell.mjs |
+| Fieldwork pages | AdminFrame (src/components/annotations/admin), adminView in lib/annotations/admin.ts | DESIGN.md | rail, icon rail, phone tabs; the page being left owns its unsaved-work guard | scripts/test-fieldwork-admin.mjs |
 | Review queues | app/queues (read-only routes under api/queues, api/checkpoints) | docs/roof-eyes.md | calibration, hidden-low, checkpoints | scripts/test-queues*.mjs, scripts/verify-queues.mjs |
 | Processing feed | api/scenes/processing ?part=summary/roofs/roof/hidden-low | docs/roof-eyes.md | summary-first, 20 s inventory TTL | scripts/test-processing-poll.mjs, scripts/test-processing-slice.mjs, scripts/verify-processing.mjs |
 

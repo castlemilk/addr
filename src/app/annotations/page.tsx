@@ -2,7 +2,7 @@ import { daylightFonts } from "../../lib/daylight-fonts";
 import AnnotationWorkspace from "../../components/annotations/AnnotationWorkspace";
 
 export const metadata = {
-  title: "Fieldwork | Property data and annotations",
+  title: "Fieldwork | Run addr and check its data",
   description: "Check property data, review changes and annotate places, scenes and imagery.",
 };
 

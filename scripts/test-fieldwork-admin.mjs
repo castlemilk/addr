@@ -1,0 +1,60 @@
+// Which page a Fieldwork link opens, and what Today says is waiting on each role. No server, no browser.
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { load as cheerio } from "cheerio";
+import { load } from "./property-layer-fixtures.mjs";
+
+const { adminView, adminHref, ADMIN_VIEWS, decisions, dueLabel, handedOut, readerFor, today } = load("src/lib/annotations/admin.ts");
+
+// Links people already have keep their meaning.
+for (const [search, view] of [["", "today"], ["?view=today", "today"], ["?properties=1&addressUuid=a", "readings"], ["?properties=1&view=people", "readings"],
+  ["?project=p&item=i", "photos"], ["?tag=x", "photos"], ["?view=photos", "photos"], ["?view=people", "people"], ["?view=exports", "exports"], ["?view=nope", "today"]]) {
+  assert.equal(adminView(search), view, search || "no query");
+}
+for (const view of ADMIN_VIEWS) assert.equal(adminView(adminHref(view)), view, "every menu link opens its own page");
+
+const now = new Date("2026-12-23T10:00:00");
+const check = (id, status, tags = [], updatedAt = "2026-12-22T00:00:00Z") => ({ id, status, tags, updatedAt });
+const checks = [
+  check("late", "unreviewed", ["owner:Jo", "due:2026-12-20"]),
+  check("soon", "unreviewed", ["owner:Rae", "due:2026-12-24"]),
+  check("shut", "unreviewed", ["owner:Jo", "closed", "due:2026-12-01"]),
+  check("decide", "in_review", ["owner:Rae", "due:2026-12-23"]),
+  check("other", "in_review", ["owner:Lee"]),
+  check("done", "approved", ["owner:Jo"]),
+  check("no", "rejected", ["owner:Rae"]),
+  check("old-no", "rejected", ["owner:Rae"], "2026-10-01T00:00:00Z"),
+];
+const reader = (role, name) => readerFor(role, { teams: [{ id: "t", memberName: name }], members: [], events: [] }, "t");
+const seen = (role, name) => Object.fromEntries(today(checks, reader(role, name), now).groups.map(group => [group.id, group.items.map(item => item.id)]));
+
+assert.deepEqual(seen("owner", "Jo"), { measure: ["late"], decide: ["decide", "other"] });
+assert.deepEqual(seen("reviewer", "Kit"), { decide: ["decide", "other"] });
+assert.deepEqual(seen("editor", "Rae"), { measure: ["soon"], refused: ["no"], waiting: ["decide"] }, "an editor never gets a decision to make");
+assert.deepEqual(seen("viewer", "Rae"), {}, "nothing is asked of a viewer, even one whose name is on a check");
+assert.deepEqual(seen(undefined, undefined), { measure: ["late", "soon"], decide: ["decide", "other"] }, "everything in a personal space is its owner's");
+assert.deepEqual(seen("editor", undefined), {}, "a member with no name is never handed somebody else's checks");
+const owner = today(checks, reader("owner", "Jo"), now);
+assert.equal(owner.needs, 3); assert.equal(owner.dueNow, 2, "late and due today, not tomorrow");
+assert.equal(today(checks, reader("editor", "Rae"), now).needs, 1, "a check with a reviewer needs nothing from its author");
+assert.equal(decisions(checks, reader("reviewer", "Kit")), 2); assert.equal(decisions(checks, reader("editor", "Rae")), 0);
+assert.deepEqual(handedOut(checks), [{ name: "Rae", count: 2 }, { name: "Jo", count: 1 }, { name: "Lee", count: 1 }], "decided and closed checks aren't open");
+const say = day => dueLabel(check("x", "unreviewed", day ? ["due:" + day] : []), now);
+assert.deepEqual([say("2026-12-23"), say("2026-12-22"), say("2026-12-20"), say("2026-12-24"), say("2027-01-09"), say(""), say("soon")],
+  ["Due today", "1 day late", "3 days late", "Due tomorrow", "Due 9 January", "", ""]);
+
+// The menu itself.
+globalThis.window = { location: { search: "" }, addEventListener() {}, removeEventListener() {} };
+const Frame = load("src/components/annotations/admin/AdminFrame.tsx").default;
+const draw = props => cheerio(renderToStaticMarkup(createElement(Frame, { view: "readings", go() {}, counts: { readings: 3 }, ...props }, "page")));
+const team = { uid: "u", workspace: { id: "t", name: "Field team", role: "editor" }, data: { teams: [{ id: "t", memberName: "Rae" }], members: [], events: [] } };
+let $ = draw({ account: team, mapHref: "/map" });
+assert.deepEqual($(".fa-rail nav a").map((_, a) => $(a).attr("title")).get(), ["Today", "Readings", "Photos", "People", "Exports and connections", "Open the map"]);
+assert.equal($(".fa-rail nav a[aria-current=page]").text(), "Readings3");
+assert.match($(".fa-rail .fa-card").text(), /Field team.*Rae, editor/);
+assert.equal($(".fa-tabs > *").length, 5); assert.equal($(".fa-menu").length, 0);
+$ = draw({});
+assert.match($(".fa-rail .fa-card").text(), /My own space.*Only you/);
+assert.equal($(".fa-map").length, 0, "standalone Fieldwork has no map to open");
+console.log("PASS Fieldwork links, Today by role, due dates and the menu");

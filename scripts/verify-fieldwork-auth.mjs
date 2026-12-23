@@ -77,9 +77,9 @@ try {
     await page.click(".fw-token-connection summary");
     await page.type('input[name="token"]',token);
     await page.click('.fw-token-connection button:not([type="button"])');
-    await page.waitForFunction(()=>document.body.innerText.includes("Create a project") && !document.body.innerText.includes("Sign in to Fieldwork"));
+    await page.waitForFunction(()=>!!document.querySelector(".fa-page h1") && !document.body.innerText.includes("Sign in to Fieldwork"));
     await page.reload();
-    await page.waitForFunction(()=>document.body.innerText.includes("Create a project") && !document.body.innerText.includes("Sign in to Fieldwork"));
+    await page.waitForFunction(()=>!!document.querySelector(".fa-page h1") && !document.body.innerText.includes("Sign in to Fieldwork"));
     assert.deepEqual(errors,[]);
     console.log(`PASS ${configured ? "configured Google button" : "unconfigured fallback"}, workspace token login and reload`);
     await context.close();

@@ -1,7 +1,7 @@
 "use client";
 
-import { useContext, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, Download, FileUp, FolderOpen, Layers3, ListFilter, MapPin, RotateCw, Search, Settings2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ChevronRight, Download, FileUp, ListFilter, MapPin, RotateCw, Search, X } from "lucide-react";
 import { api, apiError } from "../../../lib/annotations/api";
 import { STATUSES } from "../../../lib/annotations/model";
 import { downloadJson } from "../../../lib/annotations/drafts";
@@ -13,7 +13,9 @@ import { useSourceScan } from "./useSourceScan";
 import Coverage from "./Coverage";
 import QualityDashboard from "./QualityDashboard";
 import SuburbDashboard from "./SuburbDashboard";
-import { AccountContext, TeamButton } from "../Teams";
+import AdminFrame, { type AdminNav } from "../admin/AdminFrame";
+import { decisions } from "../../../lib/annotations/admin";
+import { useAccess } from "../Teams";
 import Benchmark from "./Benchmark";
 import { measureUrl } from "../../../lib/records/measurement";
 import { recordWorkspace } from "../../../lib/records/device";
@@ -118,7 +120,7 @@ function Queue({checks,live,onRefresh,openSaved}:{checks:FieldCheck[];live:boole
   const count = new Set(checks.map(c => c.source.uuid)).size;
   return <section className="pr-home" aria-label="Property review queue">
     <div className="pr-home-title">
-      <div><h1>Property data</h1><p>{count ? `${count} ${count === 1 ? "address" : "addresses"} · ${order === "due" ? "Earliest due first" : "Latest changes first"}` :
+      <div><h1>Readings</h1><p>{count ? `${count} ${count === 1 ? "address" : "addresses"} · ${order === "due" ? "Earliest due first" : "Latest changes first"}` :
         live ? "Find an address to check a reading or record a site visit." : "Open a property record downloaded from addr to start checking."}</p></div>
       <div className="pr-actions">{live && <a href={recordQuery()+"&quality=1"} className="fw-button fw-primary"><MapPin size={15}/>Data quality</a>}
         {live && <a href={recordQuery()+"&suburbs=1"} className="fw-button">Suburb data</a>}
@@ -219,8 +221,8 @@ function Queue({checks,live,onRefresh,openSaved}:{checks:FieldCheck[];live:boole
   </section>;
 }
 
-export default function PropertyDesk({live,enabled,suburbEnabled,settings,reconnect,teams}:{live:boolean;enabled:boolean;suburbEnabled:boolean;settings:()=>void;reconnect:()=>void;teams:()=>void}) {
-  const account=useContext(AccountContext);
+export default function PropertyDesk({live,enabled,suburbEnabled,nav,reconnect}:{live:boolean;enabled:boolean;suburbEnabled:boolean;nav:AdminNav;reconnect:()=>void}) {
+  const access=useAccess();
   const [params,setParams] = useState(() => new URLSearchParams(window.location.search));
   const suburbs=live && (params.get("suburbs")==="1" || params.get("project")===suburbProject);
   const [snapshot,setSnapshot] = useState<PropertyRecord>();
@@ -269,13 +271,14 @@ export default function PropertyDesk({live,enabled,suburbEnabled,settings,reconn
   const quality=live && params.get("quality")==="1" && !record;
   const benchmark=live && params.get("benchmark")==="1" && !record;
   const blocked = !(suburbs ? suburbEnabled : enabled) || !!loaded?.connectionIssue;
-  return <main className="fw-app pr-desk">
+  const inside=!!record || quality || benchmark || suburbs;
+  // Only the whole queue can say how many checks wait for a decision. One address can't.
+  const counts=loaded && !record && !suburbs && !blocked ? {...nav.counts,readings:decisions(loaded.checks,access)} : nav.counts;
+  return <AdminFrame {...nav} counts={counts} tight={inside} leave={run=>{if (protect()) run();}}><main className="fw-app pr-desk">
     <header className="fw-topbar">
-      <a className="fw-brand" href={window.location.pathname} title="Annotation workspace"><Layers3 size={21} strokeWidth={1.8}/>Fieldwork</a>
-      <a className="pr-breadcrumb" href={recordQuery()}><FolderOpen size={15}/>Property data</a>
+      {inside && <a className="fw-button fw-quiet pr-back" href={recordQuery()}><ArrowLeft size={15}/>All readings</a>}
       {live && !benchmark && <Lookup/>}
       <div className="fw-topbar-actions">
-        <TeamButton account={account} disabled={busy} open={()=>{if (protect()) teams();}}/>
         {!live && <><input ref={file} hidden type="file" accept=".json,application/json" onChange={async e => {
           const source = e.target.files?.[0];e.target.value = "";
           if (!source) return;
@@ -286,16 +289,8 @@ export default function PropertyDesk({live,enabled,suburbEnabled,settings,reconn
           } catch(err) {setError(failureMessage(err));}
         }}/><button className="fw-button fw-primary" disabled={busy} onClick={() => { if (protect()) file.current?.click(); }}>
           <FileUp size={15}/>Open record</button></>}
-        <a className="fw-button fw-quiet pr-back" href={record || quality || benchmark || suburbs ? recordQuery() : window.location.pathname}>
-          <ArrowLeft size={15}/>{record || quality || benchmark || suburbs ? "Queue" : "Annotations"}</a>
-        <button aria-label="Connection settings" className="fw-icon-button" disabled={busy}
-          onClick={() => { if (protect()) settings(); }}><Settings2 size={17}/></button>
       </div>
     </header>
-    {account?.workspace.role && <div className="ft-strip">
-      <strong>{account.workspace.name} · {account.workspace.role}</strong>
-      <span>{account.workspace.role==="viewer" ? "Read only" : account.workspace.role==="editor" ? "Submit observations for review" : "Review access"}</span>
-    </div>}
     {blocked && <p className="pr-warning" role="alert">{loaded?.connectionIssue || (suburbs ? "Suburb checks are unavailable on this Fieldwork connection." : "This Fieldwork service needs the property check adapter to save changes.")}
       <button className="fw-text-button" onClick={enabled ? reload : reconnect}>Reconnect</button></p>}
     {error && <p role="alert" className="pr-error">{error}<button aria-label="Dismiss" onClick={() => setError("")}><X size={15}/></button></p>}
@@ -319,5 +314,5 @@ export default function PropertyDesk({live,enabled,suburbEnabled,settings,reconn
             (!draft && check.status==="unreviewed" && !check.tags.includes("closed") ? "&planned=1" : ""));
           else setSelected(check);
         }}/></div>}
-  </main>;
+  </main></AdminFrame>;
 }
