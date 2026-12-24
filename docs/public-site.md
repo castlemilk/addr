@@ -6,9 +6,10 @@
 task public:build
 task public:test
 task public:verify
+task public:start
 ```
 
-The last command starts the build on an invented release in a temporary directory. It asks for every page, route, file and property read in the repo and checks that everything outside the list gets a 404. It uses HTTP only, so look at the pages in a browser too.
+`verify` starts the build on an invented release in a temporary directory. It asks for every page, route, file and property read in the repo and checks that everything outside the list gets a 404. It uses HTTP only, so look at the pages in a browser too: `start` runs them at `http://localhost:3018` with the suburb release this copy has.
 
 A normal build works as before. The public build goes to `.next-public`, so neither overwrites the other.
 
