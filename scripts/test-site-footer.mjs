@@ -28,6 +28,7 @@ const { default: SiteFooter } = load('src/components/shell/SiteFooter.tsx', {
   '@/lib/daylight-fonts': { daylightFonts: 'fonts' },
   '@/lib/homes/client': { useHomeCount: () => 1 },
   './AddrMark': load('src/components/shell/AddrMark.tsx'),
+  './Company': load('src/components/shell/Company.tsx', { 'lucide-react': { ArrowUpRight: Icon } }),
 });
 
 const html = renderToStaticMarkup(React.createElement(SiteFooter));
@@ -44,6 +45,8 @@ for (const href of links.filter(href => href.startsWith('/'))) {
 for (const href of ['/suburbs', '/community', '/map', '/explore?view=area', '/#search']) assert(links.includes(href), `${href} stays in the footer`);
 assert(!/data-prefetch="(?!false)/.test(html.replace(/<a [^>]*aria-label="addr home"[^>]*>/, '')), 'the footer prefetches nothing');
 assert(html.includes('<canvas aria-hidden="true">') && html.includes('aria-label="Pause the footer picture"') && html.includes('aria-label="Hour of the day"'), 'keyboard controls');
+
+assert.match(html, /<a [^>]*href="https:\/\/beneb\.systems"[^>]*><span>A <b>Beneb<\/b> company<\/span>/, 'the footer says who makes addr');
 
 const own = renderToStaticMarkup(React.createElement(SiteFooter, { onFindAddress: () => {} }));
 assert(own.includes('href="#search"') && !own.includes('href="/#search"'), 'the home page keeps its own address link');
