@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { australian, categories, eventDay, measures, stages, type Category, type Observation, type Update } from "../../src/lib/updates/model";
 export { australian, eventDay };
 import { resolvePlace } from "../../src/lib/community/places";
+import { publicMode } from "../../src/lib/public/mode";
 import { councilsFor, resolveTarget, type Target } from "../../src/lib/updates/scope";
 
 export type Source={
@@ -42,8 +43,10 @@ export function day(value:unknown) {
 function targets(places:unknown) {
   check(Array.isArray(places) && places.length>0 && places.length<=32,"Supply 1–32 locations");
   const entries=new Map<string,Target>();
-  for (const key of places) {
-    const target=resolveTarget(text(key,160));
+  for (const place of places) {
+    const key=text(place,160);
+    // The public release has no streets, so a notice for one is shown for its suburb.
+    const target=resolveTarget(publicMode() ? key.replace(/^(\d{5}):.*$/,"$1") : key);
     entries.set(target.scope.key,target);
   }
   return [...entries.values()].sort((a,b)=>a.scope.key.localeCompare(b.scope.key));

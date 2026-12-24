@@ -1,4 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
+import { publicMode } from "../../src/lib/public/mode";
+import { held } from "../public/people";
 import { batch, check } from "./normalize";
 import type { Channel } from "./sources";
 import { previous, store } from "./storage";
@@ -34,7 +36,7 @@ export async function refresh(db:DatabaseSync,channel:Channel,due=false,request=
   const {source,feed,minutes}=channel;
   // Consumer Affairs Victoria requests visits between 03:00 and 08:45 UTC.
   const utc=new Date();
-  if (feed==="https://www.consumer.vic.gov.au/latest-news" &&
+  if (feed?.startsWith("https://www.consumer.vic.gov.au/") &&
     (utc.getUTCHours()<3 || utc.getUTCHours()*60+utc.getUTCMinutes()>=525)) return {outsideVisitHours:true};
   const prior=previous(db,source);
   if (due && prior.success && Date.now()-prior.success<minutes*60_000) return {deferred:true};
@@ -80,7 +82,7 @@ export async function refresh(db:DatabaseSync,channel:Channel,due=false,request=
       });
     }
     const {items,skipped}=parsed;
-    const rows=batch(source,items);
+    const rows=batch(source,items).filter(({update})=>!publicMode() || !held(source.id,update));
     const counts=store(db,source,prior,{rows,skipped,etag,modified});
     return {...counts,skipped};
   } catch (error) {

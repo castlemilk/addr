@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUpRight, MessageCircleQuestion, MessagesSquare, MapPin
 import { current, placeUrl, threadUrl, updatesUrl } from "@/lib/community/model";
 import { questionUrl, type Brief, type Highlight, type Review } from "@/lib/brief/model";
 import { count, money, number } from "@/lib/suburbs/format";
-import { categories, describe, eventDay, stages, type History } from "@/lib/updates/model";
+import { categories, creditLine, describe, eventDay, stages, type History } from "@/lib/updates/model";
 import Avatar, { Handle } from "../community/Avatar";
 import { useRead } from "../community/client";
 import { deadline } from "../community/Sources";
@@ -244,7 +244,7 @@ export function Highlights({brief,labels,review}:Props) {
         <a href={item.url} target="_blank" rel="noreferrer" {...openChanged(labels[item.id],review)}>{item.title} <ArrowUpRight size={14}/></a>
         <p>{item.publisher}{item.reviewedOn ? " · Reviewed by addr "+date(item.reviewedOn) :
           item.checked && " · Last import "+date(item.checked)}{item.reference && " · "+item.reference}</p>
-        {item.credit && <p>{item.credit.replace("{year}",eventDay(item)?.slice(0,4)??"")}</p>}
+        {item.credit && <p>{creditLine(item.credit,eventDay(item)?.slice(0,4),item.checked)}</p>}
       </div>)}
     </details>
   </>;

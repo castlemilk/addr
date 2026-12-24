@@ -3,9 +3,12 @@ import { parseArgs } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { withReader } from "../../src/lib/updates/database";
 import { builtins, configured, manual } from "./sources";
-import { rematchCouncils, writer } from "./storage";
+import { prune, rematchCouncils, writer } from "./storage";
 import { refresh } from "./refresh";
+import { held } from "../public/people";
+import { publicSource } from "../public/sources";
 import { check } from "./normalize";
+import { publicMode } from "../../src/lib/public/mode";
 
 const usage=`task updates -- refresh [--source ID] [--due] [--sources feeds.json]
 task updates -- import items.json
@@ -45,6 +48,7 @@ async function main() {
   const [operation,file]=positionals;
   if (values.help || !operation) return console.log(usage);
   if (operation==="status") return status();
+  check(!publicMode() || (operation==="refresh" && !values.sources),"The public site only takes the sources in scripts/public/sources.ts");
   if (operation==="rematch-councils") {
     check(positionals.length===1 && !values.source && !values.sources && !values.due,usage);
     const sources=builtins().map(channel=>channel.source);
@@ -61,6 +65,7 @@ async function main() {
   check(channels.length>0,"Unknown source");
   const db=writer();
   try {
+    if (publicMode()) for (const id of prune(db,publicSource,held)) console.log(id,"removed");
     for (const channel of channels) {
       try {
         const result=await refresh(db,channel,values.due,fetchSource);
