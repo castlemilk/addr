@@ -21,6 +21,7 @@ A normal build works as before. The public build goes to `.next-public`, so neit
 | `/suburbs`, `/suburbs/<state>`, `/suburbs/<state>/<suburb>` | Suburbs |
 | `/news` | Official notices and figures, for the country or one place. Reading only |
 | `/brief`, `/brief/weekly` | Local brief and weekly digest |
+| `/privacy`, `/terms`, `/credits` | Privacy, terms, and the credit and licence for every source |
 | `/api/brief`, `/api/updates`, `/api/suburbs/map` | Reads behind those pages. The map has no address pins or lot outlines |
 | `/api/v1/suburbs`, `/api/v1/suburbs/<code>`, `/api/v1/suburbs/<code>/boundary`, `/api/v1/compare/suburbs` | Suburb reads from the Go service |
 
@@ -66,6 +67,12 @@ News keeps to the sources in [`scripts/public/sources.ts`](../scripts/public/sou
 | | RBA cash rate: outside the RBA's open licence |
 | | The Conversation, ACT Government, WA Acts, Building Codes Board, Housing Supply Council and infrastructure ministers: terms unclear or don't allow this use |
 
+## Privacy, terms and credits
+
+The privacy page describes what the code does. `scripts/test-public-pages.mjs` fails if a public page starts to keep something new in the browser, or uses cookies, location or a tracking call. `verify` checks that no page sets a cookie. If either fails, change the page as well as the code.
+
+The credits page is built from the installed release and news archive, so a new source shows up with its credit. The wording each source asks for is in `scripts/public/release.ts` and `scripts/updates/sources.ts`.
+
 ## What stops a launch
 
 The Melbourne Water flood study may not leave the computer that holds it. Nothing on the public site reads it, and the files may not be on the server either. The site looks through its data folders before it answers anything, and won't start if it finds:
@@ -74,6 +81,7 @@ The Melbourne Water flood study may not leave the computer that holds it. Nothin
 - `analysis-local.sqlite`, or any other database whose release record names a study, whatever the file is called
 - a database it can't open, because there's no telling what it holds
 - a setting that opens private data
+- a gap in [`src/lib/public/owner.ts`](../src/lib/public/owner.ts): the legal name, contact address, governing law, host, how long the host keeps records, and the date the terms start
 
 It can't see inside an archive, so don't copy one to the server. To check more than the data folders, before or after copying:
 

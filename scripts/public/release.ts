@@ -10,7 +10,6 @@ type Json=Record<string,unknown>;
 type Credit={read:string;attribution:string;licence:string;url:string};
 
 const abs="https://www.abs.gov.au/";
-const cc4="https://creativecommons.org/licenses/by/4.0/";
 /**
  * The sources that may be published, with the credit each asks for. `read` is the licence note the terms were checked
  * against, in scripts/suburbs/evidence.py. If that note changes, publishing stops until someone reads the terms again.
@@ -42,7 +41,6 @@ export const credits:Record<string,Credit>={
   vg_sa:{read:"CC BY",attribution:"South Australian Valuer-General, metropolitan quarterly house medians",licence:"CC BY",
     url:"https://data.sa.gov.au/data/dataset/metro-median-house-sales"},
 };
-export const licences:Record<string,string>={"CC BY 4.0":cc4,"ODbL":"https://opendatacommons.org/licenses/odbl/1-0/","CC0 1.0":"https://creativecommons.org/publicdomain/zero/1.0/"};
 
 // Flood, bushfire and zoning are confirmed for Victoria only. Elsewhere each state has terms of its own to settle.
 const settled=(state:string)=>state==="VIC";

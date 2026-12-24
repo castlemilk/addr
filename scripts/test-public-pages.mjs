@@ -20,6 +20,9 @@ const {outputFiles}=await build({stdin:{resolveDir:process.cwd(),loader:"ts",con
   export { isPublic } from "./src/lib/public/routes";
   export { paths } from "./src/lib/suburbs/links";
   export * as links from "./src/components/public/links";
+  export { owner,unanswered } from "./src/lib/public/owner";
+  export { licences } from "./src/lib/public/credits";
+  export { credits } from "./scripts/public/release";
   export { front } from "./src/lib/public/front";
   export { readBrief,readWeek } from "./src/lib/brief/read";
   export { readUpdates } from "./src/lib/updates/read";
@@ -68,6 +71,9 @@ try {
     "suburb news":await show("news/News.tsx",place(vale.sal)),
     brief:await show("brief/LocalBrief.tsx",{},{query:"place="+vale.sal,saved:[]}),
     digest:await show("brief/WeeklyDigest.tsx",{},{saved,week:[lib.readWeek(vale.sal)]}),
+    privacy:await show("../app/privacy/page.public.tsx",{}),
+    terms:await show("../app/terms/page.public.tsx",{}),
+    credits:await show("../app/credits/page.public.tsx",{}),
     "empty digest":await show("brief/WeeklyDigest.tsx",{},{saved:[],week:[]}),
   };
 
@@ -101,6 +107,28 @@ try {
   assert(pages.brief.includes("What’s changing in Fixture Vale") && pages.brief.includes("Fixture works in the suburb"));
   assert(pages.digest.includes("Fixture works in the suburb") && !pages.digest.includes("Discussions"));
   assert(pages["empty digest"].includes("Choose your first place"));
+
+  // Every source is credited, with a link to its licence, and each publisher in the news.
+  for (const {attribution,licence} of Object.values(lib.credits)) {
+    assert(pages.credits.includes(attribution),attribution);
+    for (const name of licence.split(", ")) assert(pages.credits.includes('href="'+lib.licences[name]+'"'),name);
+  }
+  assert(pages.credits.includes("Fixture credit. CC BY 4.0.") && pages.credits.includes("ACARA doesn’t endorse"));
+  // The gaps only the owner can fill are marked on the page until they are, and they stop a launch.
+  for (const gap of lib.unanswered()) assert((pages.privacy+pages.terms).includes("[to be added: "+gap+"]"),gap);
+  assert.deepEqual(lib.unanswered(Object.fromEntries(Object.keys(lib.owner).map(key=>[key,"x"]))),[]);
+  assert.match(readFileSync("src/lib/public/start.ts","utf8"),/problems\.push\(\.\.\.unanswered\(\)/);
+  // What the privacy page says about storage and tracking, against the code the public pages can reach.
+  const {metafile}=await build({entryPoints:["src/app/page.public.tsx","src/app/news/page.public.tsx","src/app/brief/page.public.tsx","src/app/brief/weekly/page.public.tsx","src/app/suburbs/page.public.tsx","src/app/suburbs/[state]/[slug]/page.public.tsx"],
+    bundle:true,write:false,metafile:true,outdir:"/unused",platform:"node",format:"esm",jsx:"automatic",packages:"external",loader:{".css":"empty",".module.css":"empty"},
+    plugins:[{name:"public",setup(b) {b.onResolve({filter:/^@\/components\/public\/(?:held|shell)$/},({path:id})=>({path:path.resolve(id.replace("@/","src/")+".public.tsx")}));}}]});
+  const stores=new Set(),reached=Object.keys(metafile.inputs).filter(file=>file.startsWith("src/"));
+  for (const file of reached) {
+    const code=readFileSync(file,"utf8");
+    for (const [,key] of code.matchAll(/"(addr:[a-z:0-9-]+)"/g)) stores.add(key);
+    assert(!/document\.cookie|sessionStorage|indexedDB|sendBeacon|geolocation/.test(code),file);
+  }
+  assert.deepEqual([...stores].sort(),["addr:private:brief-pilot:1","addr:private:shortlist:1","addr:private:weekly:1"],"The privacy page lists what a browser keeps");
 
   const catalog=JSON.parse(readFileSync("src/gen/property/v1/catalog.json","utf8"));
   for (const [id,route] of Object.entries(lib.paths)) assert.equal(catalog.operations.find(o=>o.operationId===id).path,route);

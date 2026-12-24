@@ -15,6 +15,9 @@ export const publicPages={
   "/suburbs/[state]":exact("/suburbs/[a-zA-Z]{2,3}"),
   "/suburbs/[state]/[slug]":exact("/suburbs/[a-zA-Z]{2,3}/"+place),
   "/news":exact("/news"),
+  "/privacy":exact("/privacy"),
+  "/terms":exact("/terms"),
+  "/credits":exact("/credits"),
   "/brief":exact("/brief"),
   "/brief/weekly":exact("/brief/weekly"),
 };
