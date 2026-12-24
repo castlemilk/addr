@@ -11,7 +11,10 @@ const folder=mkdtempSync(path.join(tmpdir(),"addr-public-data-")),at=name=>path.
 // The public setting is read when the code runs, so one bundle serves both kinds of site.
 const {outputFiles}=await build({stdin:{resolveDir:process.cwd(),loader:"ts",contents:`
   export { credits,publicProfile,publicSummary,publish } from "./scripts/public/release";
+  export { accuses } from "./scripts/public/people";
   export { publicSource } from "./scripts/public/sources";
+  export { lawChanges } from "./scripts/updates/news";
+  export { refresh } from "./scripts/updates/refresh";
   export { builtins } from "./scripts/updates/sources";
   export { prune,store,previous,writer } from "./scripts/updates/storage";
   export { batch } from "./scripts/updates/normalize";
@@ -93,6 +96,39 @@ try {
   assert.deepEqual(lib.prune(archive,lib.publicSource),["council-vic"]);
   assert.deepEqual(archive.prepare("SELECT DISTINCT source FROM items").all().map(r=>r.source),["abs"]);
   assert.equal(archive.prepare("SELECT count(*) AS n FROM locations").get().n,archive.prepare("SELECT count(*) AS n FROM locations JOIN items ON id=item").get().n);
+
+  // Nobody a government has acted against. The headlines are made up, in the forms regulators and ministers use.
+  const about=(title,category="news",summary)=>lib.accuses({title,category,summary});
+  for (const title of ["Estate agent charged over trust fund misuse","Example agency fined for underquoting","Agents accused of rental bidding",
+    "Builder to face court on multiple charges","VCAT cancels licence of Sample Vale agent","Company to pay $20,000 and change its practices",
+    "Conveyancer's licence cancelled over client funds","Unlicensed building works costs Example Person $57,100","REAL ESTATE AGENT BANNED FOR LIFE",
+    "Real estate agent ordered to pay more than $22,000","First prosecution under building law","Example Pty Ltd - Public warning","Supreme Court orders second shutdown"])
+    assert(about(title),title);
+  assert(about("Notice","news","A builder allegedly took deposits."));
+  for (const title of ["Two bridge upgrades a step closer","$10 million commitment for a community hub","More than 1,200 homes declared State Significant",
+    "Wattle Court footpath","Tennis court upgrade","Planning permit process for up to four dwellings","Australia’s population up 1.4% in June"]) assert(!about(title),title);
+  assert(!about("Building Legislation (Enforcement) Amendment Act 2026","legislation"));
+
+  const feed=(name,items)=>`<?xml version="1.0"?><rss version="2.0"><channel><title><![CDATA[Consumer Affairs Victoria - ${name}]]></title>${items.map(title=>
+    `<item><title><![CDATA[${title}]]></title><pubDate><![CDATA[Wed, 26 Nov 2025 01:25:00]]></pubDate><link><![CDATA[https://www.consumer.vic.gov.au/latest-news/a]]></link></item>`).join("")}</channel></rss>`;
+  const base="https://www.consumer.vic.gov.au/RSS.aspx?RssType=legislationupdates";
+  assert.deepEqual(lib.lawChanges(feed("Legislation updates",["New rights for renters","Unrelated change"]),base),
+    [{url:"https://www.consumer.vic.gov.au/latest-news/a",title:"New rights for renters",publishedOn:"2025-11-26"}]);
+  throws(()=>lib.lawChanges(feed("News alerts",["New rights for renters"]),base),/Not the law changes feed/);
+  throws(()=>lib.lawChanges("<html>Sorry</html>",base),/Not the law changes feed/);
+
+  assert.match(readFileSync("scripts/updates/sources.ts","utf8"),/publicMode\(\) \? \[outlet\("vic-consumer-law"/);
+
+  // A refresh drops one, and the next clears what an earlier version let in.
+  const notices=[["Example agency fined","fined"],["New homes approved","homes"]].map(([title,path])=>({title,url:"https://example.org/"+path}));
+  await lib.refresh(archive,{source,minutes:0,parse:()=>({items:notices,skipped:0})});
+  const titles=()=>archive.prepare("SELECT document FROM items").all().map(row=>JSON.parse(row.document).title).sort();
+  assert.deepEqual(titles(),["New homes approved","Works"]);
+  lib.store(archive,source,lib.previous(archive,source),{rows:lib.batch(source,notices),skipped:0});
+  assert.equal(titles().length,3);
+  lib.prune(archive,lib.publicSource,lib.accuses);
+  assert.deepEqual(titles(),["New homes approved","Works"]);
+  assert.equal(archive.prepare("SELECT count(*) AS n FROM locations WHERE item NOT IN (SELECT id FROM items)").get().n,0);
   archive.close();
   assert(lib.withReader(open=>open!==null));
   delete process.env.ADDR_PUBLIC;
@@ -101,7 +137,7 @@ try {
   process.env.ADDR_PUBLIC="1";
   throws(()=>lib.withReader(()=>1),/Not a public archive/);
   throws(()=>lib.writer(),/folder of their own/);
-  for (const id of ["council-vic","region-vic-east","council-yarra-ranges","melbourne-permits","cash-rate","conversation-housing","act-ministers","building-codes","infrastructure","housing","wa-acts","anything-new"])
+  for (const id of ["vic-consumer","council-vic","region-vic-east","council-yarra-ranges","melbourne-permits","cash-rate","conversation-housing","act-ministers","building-codes","infrastructure","housing","wa-acts","anything-new"])
     assert(!lib.publicSource(id),id);
   for (const id of ["abs","abs-approvals","rba","sro","vic-rents","maroondah-works"]) assert(lib.publicSource(id),id);
   // Every name on the list is a source addr really has, and each says whose it is.

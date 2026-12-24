@@ -7,7 +7,7 @@ import { check, link, object, prepareSource, type Source } from "./normalize";
 import { permitFeed, permits, permitTable } from "./permits";
 import regions from "./regions.json";
 import supplemental from "./council-feeds.json";
-import { analysis, bulletin, canberra, infrastructureNews, projects, queensland, rate } from "./news";
+import { analysis, bulletin, canberra, infrastructureNews, lawChanges, projects, queensland, rate } from "./news";
 import { rentCatalogue, rentRelease } from "./rents";
 import { release, statistics, type Statistic } from "./statistics";
 import victoria from "./victoria.json";
@@ -108,6 +108,10 @@ function news() {
       async (body,url,read)=>results(await queensland(body,url,read)),{version:2,readsDetails:true}),
     outlet("vic-consumer","Consumer Affairs Victoria","VIC","https://www.consumer.vic.gov.au/latest-news",
       "© State of Victoria (Consumer Affairs Victoria). CC BY 4.0.",(body,base)=>bulletin("consumer",body,base)),
+    // The public site takes this in place of the list above, which names people in court cases.
+    ...(publicMode() ? [outlet("vic-consumer-law","Consumer Affairs Victoria · Law changes","VIC",
+      "https://www.consumer.vic.gov.au/resources-and-tools/legislation","© State of Victoria (Consumer Affairs Victoria). CC BY 4.0.",
+      lawChanges,"https://www.consumer.vic.gov.au/RSS.aspx?RssType=legislationupdates","legislation")] : []),
     outlet("cash-rate","Reserve Bank of Australia · Cash rate","AU","https://www.rba.gov.au/statistics/cash-rate/",
       "© Reserve Bank of Australia. CC BY 4.0. Target rates from the decision table.",rate,undefined,"data"),
   ];
