@@ -1,0 +1,43 @@
+# The public site
+
+`ADDR_PUBLIC=1` builds a separate copy of addr that has the suburb pages and nothing else. The working tools, the property pages, the maps and the community aren't switched off in it. They aren't in it.
+
+```sh
+task public:build
+task public:test
+task public:verify
+task public:start
+```
+
+`verify` starts the build on an invented release in a temporary directory. It asks for every page, route, file and property read in the repo and checks that everything outside the list gets a 404. It uses HTTP only, so look at the pages in a browser too: `start` runs them at `http://localhost:3018` with the suburb release this copy has.
+
+A normal build works as before. The public build goes to `.next-public`, so neither overwrites the other.
+
+## What is open
+
+| Address | What it is |
+| --- | --- |
+| `/`, `/suburbs`, `/suburbs/<state>`, `/suburbs/<state>/<suburb>` | Suburbs |
+| `/brief`, `/brief/weekly` | Local brief and weekly digest |
+| `/api/brief`, `/api/updates`, `/api/suburbs/map` | Reads behind those pages. The map has no address pins or lot outlines |
+| `/api/v1/suburbs`, `/api/v1/suburbs/<code>`, `/api/v1/suburbs/<code>/boundary`, `/api/v1/compare/suburbs` | Suburb reads from the Go service |
+
+Only `GET` and `HEAD` are answered. There is nothing on the public site to post to.
+
+## How it stays closed
+
+Each layer refuses by itself, and each is a list of what is open rather than what is shut.
+
+1. **The build.** Next only compiles files that end in `.public.tsx` or `.public.ts`. A new page or route stays out until someone adds that file beside it.
+2. **The request check.** `src/proxy.public.ts` runs before every request, images and files included, and compares it with `src/lib/public/routes.ts`. The image resizer's target is checked the same way.
+3. **The Go service.** With `ADDR_PUBLIC=1` it mounts four suburb reads over `GET`. The RPC paths that MCP clients use, the catalogue, and the geo, tile and CRM stores aren't there. It only listens on the same computer, and it won't start with a setting that opens private data.
+
+`scripts/test-public-mode.mjs` fails if the build and the list disagree, or if the website and the Go service do.
+
+## Open a new page
+
+1. Check that everything on it may be published.
+2. Add `page.public.tsx` beside the page, with `export { default } from "./page"` or a version of its own.
+3. Name it in `src/lib/public/routes.ts`, with any read it needs.
+4. For a property read, also name it in `internal/property/public.go`.
+5. Run the three commands above.

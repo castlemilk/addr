@@ -1,16 +1,33 @@
 import type { NextConfig } from "next";
 import artwork from "./src/lib/community/artwork.json";
+import { publicFiles, publicProperty } from "./src/lib/public/routes";
+
+// ADDR_PUBLIC=1 builds the public site: suburbs and local news, with every working tool left out.
+// See docs/public-site.md. It is a separate build, so the two never overwrite each other.
+const isPublic = process.env.ADDR_PUBLIC === "1";
 
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_ADDR_PUBLIC: isPublic ? "1" : "" },
+  ...(isPublic && {
+    distDir: ".next-public",
+    typescript: { tsconfigPath: "tsconfig.public.json" },
+    // Next only sees files with these endings. A page or route without a `.public` file is never compiled,
+    // so a new one stays out until someone adds it on purpose.
+    pageExtensions: ["public.tsx", "public.ts"],
+    poweredByHeader: false,
+  }),
   allowedDevOrigins: ["127.0.0.1"],
   images: {
     remotePatterns: [new URL("/addr/community/landscapes/*.webp", artwork.origin)],
     maximumRedirects: 0,
+    ...(isPublic && { localPatterns: [...publicFiles, "/_next/static/media/**"].map(pathname => ({ pathname, search: "" })) }),
   },
   // Keep same-origin links in Explorer. The Go service owns both transports.
   async rewrites() {
-    const port = process.env.ADDR_PROPERTY_PORT || process.env.SERVER_PORT || "8085";
+    // The public service has a port of its own, so both copies can run on one computer.
+    const port = process.env.ADDR_PROPERTY_PORT || (isPublic ? "8087" : process.env.SERVER_PORT || "8085");
     const origin = `http://127.0.0.1:${port}`;
+    if (isPublic) return Object.keys(publicProperty).map(source => ({ source, destination: origin + source }));
     return [
       { source: "/api/v1/:path*", destination: `${origin}/api/v1/:path*` },
       { source: "/property.v1.PropertyService/:rpc", destination: `${origin}/property.v1.PropertyService/:rpc` },
