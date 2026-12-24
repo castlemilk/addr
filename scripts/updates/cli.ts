@@ -13,6 +13,7 @@ import { publicMode } from "../../src/lib/public/mode";
 const usage=`task updates -- refresh [--source ID] [--due] [--sources feeds.json]
 task updates -- import items.json
 task updates -- rematch-councils
+task updates -- prune
 task updates -- status`;
 function read(file:string) {
   const info=statSync(file);
@@ -48,6 +49,13 @@ async function main() {
   const [operation,file]=positionals;
   if (values.help || !operation) return console.log(usage);
   if (operation==="status") return status();
+  if (operation==="prune") {
+    check(publicMode() && positionals.length===1 && !values.source && !values.sources && !values.due,"Only the public site's archive is pruned: task public:news -- prune");
+    const db=writer();
+    try { for (const id of prune(db,publicSource,held)) console.log(id,"removed"); }
+    finally { db.close(); }
+    return;
+  }
   check(!publicMode() || (operation==="refresh" && !values.sources),"The public site only takes the sources in scripts/public/sources.ts");
   if (operation==="rematch-councils") {
     check(positionals.length===1 && !values.source && !values.sources && !values.due,usage);

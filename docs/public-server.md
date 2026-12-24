@@ -5,7 +5,7 @@ The [public site](public-site.md) can run in two ways. Deephost is the one addr 
 | | Deephost | A Linux server |
 | --- | --- | --- |
 | What you send | One image with the site, the suburb data and a copy of the news | An archive of the site, and the suburb data by itself |
-| News | Refreshed every 15 minutes. A new copy of the site starts again from the news in its image | Kept on the server's disk, with a daily copy |
+| News | Refreshed every 15 minutes. A new copy of the site starts from the news kept in a bucket, or from the news in its image if it has none | Kept on the server's disk, with a daily copy |
 | New suburb data | A new image | One file, with no restart |
 | A copy only you can open | Yes, behind Deephost's sign-in | Through a tunnel |
 
@@ -75,11 +75,26 @@ Deephost gives a running image one processor, 512 MB of memory and 64 MB in `/tm
 
 ### What a restart loses
 
-Suburb data is in the image, so nothing. `/tmp` is emptied, so the news goes back to the copy in the image, and a refresh starts within a minute. Notices that came in since that image was built and have already left their source's page are gone, and a notice's "first seen" day can move. Build a new image now and then to keep the copy fresh. If the news archive needs to last, it needs a storage bucket, which addr doesn't use yet.
+Suburb data is in the image, so nothing. `/tmp` is emptied, so the news goes back to the copy in the image, and a refresh starts within a minute. Notices that came in since that image was built and have already left their source's page are gone, and a notice's "first seen" day can move. Build a new image now and then to keep the copy fresh, or keep the news in a bucket.
+
+### Keep the news over a restart
+
+In the app's page on Deephost, under **Storage**, attach a bucket and name its binding `news`. The person who runs that Deephost may have to allow the app to have one first. Attaching it starts the app again with the bucket's name and an identity that can open only that bucket, so there's no key to look after.
+
+[`news-store.mjs`](../deploy/deephost/news-store.mjs) then keeps one file there, `updates.sqlite`:
+
+- **At the start**, the site opens with the kept news, after today's rules have taken out anything they hold back. An empty bucket is filled from the image.
+- **After each refresh**, a clean copy is saved if anything changed.
+- **If the bucket doesn't answer** within 15 seconds, the site starts with the news in the image and saves nothing. Once the bucket answers, that copy of the site stops, and Deephost starts one with the kept news.
+- **If the kept file is damaged or isn't the public site's**, it's left as it is and the image's news is used.
+
+Two copies of the site can run for a moment while a new version starts. The last one to save wins, and the next refresh catches up.
+
+Each save replaces the file, so the bucket holds one copy and no history. Without a bucket, everything works as before. This has been tested with a stand-in for the storage, not with a real bucket.
 
 ### What hasn't been tried
 
-The image was built and run on Linux with Deephost's limits and invented data, and with no way to reach the news sources. It has never run on Deephost itself, with the real suburb release or with a full news refresh.
+Keeping the news in a real bucket, a visit from the public, and a name of its own.
 
 ## On a Linux server
 
