@@ -1,10 +1,10 @@
+import "../../../suburbs.css";
 import { notFound } from "next/navigation";
 import Above,{type Depth} from "@/components/above/Above";
 import { squareAt } from "@/lib/scan/squares";
 import { snapshot } from "@/lib/suburbs/database";
 import { searchSuburbs } from "@/lib/suburbs/search";
 import { measures,type Measure } from "@/lib/suburbs/types";
-import "../../../suburbs.css";
 
 export const dynamic="force-dynamic";
 export const metadata={title:"Mooroolbark from above | addr",description:"Roofs and trees across Mooroolbark, one square of aerial photo at a time."};

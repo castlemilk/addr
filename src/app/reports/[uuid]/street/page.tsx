@@ -1,6 +1,6 @@
+import "../../../suburbs/suburbs.css";
 import { notFound } from "next/navigation";
 import Beside from "@/components/beside/Beside";
-import "../../../suburbs/suburbs.css";
 
 export const dynamic="force-dynamic";
 export const metadata={title:"Beside its street | addr",robots:{index:false,follow:false}};

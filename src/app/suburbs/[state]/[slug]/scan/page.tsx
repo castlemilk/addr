@@ -1,8 +1,8 @@
+import "../../../suburbs.css";
 import { notFound } from "next/navigation";
 import Scan from "@/components/above/Scan";
 import { districtTotals } from "@/lib/mooroolbark";
 import { recorded,zoneName,type Coverage } from "@/lib/scan/record";
-import "../../../suburbs.css";
 
 export const dynamic="force-dynamic";
 export const metadata={title:"From photos to roofs | addr",description:"How far addr’s scan of Mooroolbark has got, and how sure it is of each roof."};

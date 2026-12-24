@@ -1,9 +1,9 @@
+import "./suburbs.css";
 import type { Metadata } from "next";
 import Directory from "@/components/suburbs/Directory";
 import { Shell } from "@/components/suburbs/Common";
 import PageNote from "@/components/shell/PageNote";
 import { snapshot } from "@/lib/suburbs/database";
-import "./suburbs.css";
 
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Explore Australian suburbs | addr",description:"Explore ABS localities, official house medians, population, amenities, planning and available properties."};

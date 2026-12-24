@@ -1,6 +1,6 @@
+import "../../suburbs/suburbs.css";
 import { notFound } from "next/navigation";
 import Home from "@/components/homes/Home";
-import "../../suburbs/suburbs.css";
 
 export const metadata={title:"Home for sale | addr",robots:{index:false,follow:false}};
 export default async function HomePage({params}:{params:Promise<{id:string}>}) {

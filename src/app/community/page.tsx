@@ -1,5 +1,5 @@
-import Community from "@/components/community/Community";
 import "../suburbs/suburbs.css";
+import Community from "@/components/community/Community";
 import "./community.css";
 import "./updates.css";
 import "./topics.css";

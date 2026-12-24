@@ -1,3 +1,4 @@
+import "../../suburbs.css";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { snapshot,suburbBySlug } from "@/lib/suburbs/database";
@@ -6,7 +7,6 @@ import { EvidenceError } from "@/lib/explorer/evidence-error";
 import { Shell } from "@/components/suburbs/Common";
 import PageNote from "@/components/shell/PageNote";
 import Profile from "@/components/suburbs/Profile";
-import "../../suburbs.css";
 
 export const dynamic="force-dynamic";
 type Context={params:Promise<{state:string;slug:string}>};
