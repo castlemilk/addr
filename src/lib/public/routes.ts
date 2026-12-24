@@ -26,6 +26,8 @@ export const publicData={
   "/api/brief":exact("/api/brief"),
   "/api/updates":exact("/api/updates"),
   "/api/suburbs/map":exact("/api/suburbs/map"),
+  /** For the host. It says whether this copy works, and nothing else. */
+  "/health":exact("/health"),
 };
 
 /** Reads the Go service answers. It has the same list, in internal/property/public.go. */

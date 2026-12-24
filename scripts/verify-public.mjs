@@ -59,7 +59,7 @@ try {
   // Everything a visitor should get.
   const pages=["/","/suburbs","/suburbs?state=VIC",vale,"/suburbs/act/"+places[2].slug,"/news","/news?place=29991","/brief?place=29991","/brief/weekly","/privacy","/terms","/credits"];
   const reads=["/api/v1/suburbs?q=fixture&limit=5","/api/v1/suburbs/29991","/api/v1/suburbs/80991","/api/v1/suburbs/29991/boundary","/api/v1/compare/suburbs?codes=29991,29992",
-    "/api/brief?place=29991","/api/brief?place=29991&view=week","/api/updates?place=29991"];
+    "/api/brief?place=29991","/api/brief?place=29991&view=week","/api/updates?place=29991","/health"];
   const {version}=(await (await ask(reads[0])).json()).release;
   reads.push(...["part=VIC","part=ACT","context=29991","measure=population","measure=price&q=fixture"].map(q=>"/api/suburbs/map?version="+version+"&"+q));
   const seen=new Map();
@@ -120,6 +120,20 @@ try {
   const outside=Object.values(networkInterfaces()).flat().find(i=>!i.internal && i.family==="IPv4")?.address;
   if (outside) assert.equal((await fetch("http://"+outside+":"+web+"/suburbs",{headers:{"x-forwarded-for":"127.0.0.1","x-addr-here":"1"}})).status,403,"The preview answered another address");
 
+  // A trial starts with the owner's words still missing, and asks search engines to stay away.
+  const port=await free(),trial=start("localhost",port,{ADDR_PUBLIC_TRIAL:"1"});
+  let tried;
+  for (let i=0;i<80 && !tried?.ok && trial.exitCode==null;i++) {
+    await delay(250);
+    tried=await fetch("http://localhost:"+port+"/health").catch(()=>undefined);
+  }
+  assert(tried?.ok,"The trial didn’t start\n"+trial.text);
+  assert.equal(tried.headers.get("x-robots-tag"),"noindex");
+  assert.equal((await fetch("http://localhost:"+port+"/")).headers.get("x-robots-tag"),"noindex");
+  assert.equal((await fetch("http://localhost:"+port+"/reports")).status,404);
+  assert.equal((await ask("/")).headers.get("x-robots-tag"),null);
+  trial.kill();
+
   // Without the preview setting, an invented copy of the flood study stops the launch.
   mkdirSync(path.join(folder,"updates"),{recursive:true});
   writeFileSync(path.join(folder,"updates","analysis-local.sqlite"),"");
@@ -127,8 +141,12 @@ try {
   assert.equal(await new Promise((done,fail)=>{stopped.on("exit",done);delay(20_000,undefined,{ref:false}).then(()=>fail(Error("The site started beside the study")));}),1,stopped.text);
   assert.match(stopped.text,/didn’t start[^]*analysis-local\.sqlite/);
   // The words only the owner can add. Once they are in owner.ts, this stops asking.
-  const said=readFileSync("src/lib/public/owner.ts","utf8").split("owner:Owner=")[1];
-  if (said.includes("host:\"\"")) assert.match(stopped.text,/still need the hosting company/);
+  const said=readFileSync("src/lib/public/owner.ts","utf8").split("owner:Owner=")[1].split("};")[0];
+  if (said.includes(":\"\"")) assert.match(stopped.text,/pages still need /);
+  // A trial forgives those words and not the study.
+  const beside=start("localhost",await free(),{ADDR_PUBLIC_TRIAL:"1"});
+  assert.equal(await new Promise((done,fail)=>{beside.on("exit",done);delay(20_000,undefined,{ref:false}).then(()=>fail(Error("The trial started beside the study")));}),1,beside.text);
+  assert.match(beside.text,/didn’t start[^]*analysis-local\.sqlite/);
   console.log("PASS public site: "+seen.size+" pages and reads answered, "+refused+" requests refused.");
 } finally {
   for (const child of children) child.kill();

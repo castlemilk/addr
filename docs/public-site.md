@@ -9,7 +9,7 @@ task public:verify
 task public:start
 ```
 
-`build` also packs the site into `dist/public/`, as one archive a server can run without the repo. [Run the public site on a server](public-server.md) has the rest: setup, updates, news, backups and the way back.
+`build` also packs the site into `dist/public/`, as one archive a server can run without the repo. `task public:image` puts the site and its public data in one image. [Put the public site online](public-server.md) has the rest: Deephost first, and a plain Linux server as the other way.
 
 `verify` starts that package on an invented release in a temporary directory. It asks for every page, route, file and property read in the repo and checks that everything outside the list gets a 404. It uses HTTP only, so look at the pages in a browser too: `start` previews them at `http://localhost:3018` with the suburb release this copy has. A preview answers no other device.
 
@@ -25,6 +25,7 @@ A normal build works as before. The public build goes to `.next-public`, so neit
 | `/brief`, `/brief/weekly` | Local brief and weekly digest |
 | `/privacy`, `/terms`, `/credits` | Privacy, terms, and the credit and licence for every source |
 | `/api/brief`, `/api/updates`, `/api/suburbs/map` | Reads behind those pages. The map has no address pins or lot outlines |
+| `/health` | For the host: whether this copy works, and nothing else |
 | `/api/v1/suburbs`, `/api/v1/suburbs/<code>`, `/api/v1/suburbs/<code>/boundary`, `/api/v1/compare/suburbs` | Suburb reads from the Go service |
 
 Only `GET` and `HEAD` are answered. There is nothing on the public site to post to.
@@ -88,7 +89,7 @@ The Melbourne Water flood study may not leave the computer that holds it. Nothin
 - `analysis-local.sqlite`, or any other database whose release record names a study, whatever the file is called
 - a database it can't open, because there's no telling what it holds
 - a setting that opens private data
-- a gap in [`src/lib/public/owner.ts`](../src/lib/public/owner.ts): who runs addr and how to reach them, the governing law, the host, how long the host keeps records, and the date the terms start. The last three are still open
+- a gap in [`src/lib/public/owner.ts`](../src/lib/public/owner.ts): who runs addr and how to reach them, the governing law, the host, how long records of visits are kept, and the date the terms start. The last two are still open
 
 It can't see inside an archive, so don't copy one to the server. To check more than the data folders, before or after copying:
 
@@ -98,7 +99,9 @@ task public:check -- /folder/on/the/server
 
 If a server ever starts without running the check, the site answers every request with an error instead of opening.
 
-`task public:start` skips this check, because the computer you preview on may hold the study. It sets `ADDR_PUBLIC_PREVIEW=1`, which makes the site refuse every other device. Never set it on a server.
+`ADDR_PUBLIC_TRIAL=1` forgives the last kind, the owner's gaps, and nothing else. It is for a copy behind a sign-in, so you can look at it on the real host before those words are settled. The gaps show as marks on the privacy and terms pages, and every answer asks search engines to stay away. Never open a trial to the public.
+
+`task public:start` skips the whole check, because the computer you preview on may hold the study. It sets `ADDR_PUBLIC_PREVIEW=1`, which makes the site refuse every other device. Never set it on a server.
 
 ## Open a new page
 

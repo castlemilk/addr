@@ -7,8 +7,11 @@ import { publicFiles, publicProperty } from "./src/lib/public/routes";
 // See docs/public-site.md. It is a separate build, so the two never overwrite each other.
 const isPublic = process.env.ADDR_PUBLIC === "1";
 
+// The public service has a port of its own, so both copies can run on one computer.
+const propertyOrigin = `http://127.0.0.1:${process.env.ADDR_PROPERTY_PORT || (isPublic ? "8087" : process.env.SERVER_PORT || "8085")}`;
+
 const nextConfig: NextConfig = {
-  env: { NEXT_PUBLIC_ADDR_PUBLIC: isPublic ? "1" : "" },
+  env: { NEXT_PUBLIC_ADDR_PUBLIC: isPublic ? "1" : "", ...(isPublic && { ADDR_PROPERTY_ORIGIN: propertyOrigin }) },
   ...(isPublic && {
     distDir: ".next-public",
     typescript: { tsconfigPath: "tsconfig.public.json" },
@@ -32,13 +35,13 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [new URL("/addr/community/landscapes/*.webp", artwork.origin)],
     maximumRedirects: 0,
+    // A host with little room to write sets how much of it resized pictures may take.
+    ...(Number(process.env.ADDR_PICTURE_CACHE_MB) > 0 && { maximumDiskCacheSize: Number(process.env.ADDR_PICTURE_CACHE_MB) * 1e6 }),
     ...(isPublic && { localPatterns: [...publicFiles, "/_next/static/media/**"].map(pathname => ({ pathname, search: "" })) }),
   },
   // Keep same-origin links in Explorer. The Go service owns both transports.
   async rewrites() {
-    // The public service has a port of its own, so both copies can run on one computer.
-    const port = process.env.ADDR_PROPERTY_PORT || (isPublic ? "8087" : process.env.SERVER_PORT || "8085");
-    const origin = `http://127.0.0.1:${port}`;
+    const origin = propertyOrigin;
     if (isPublic) return Object.keys(publicProperty).map(source => ({ source, destination: origin + source }));
     // The service answers whoever this server passes on, and it may hold the private flood study. So only a request
     // from this computer goes through (src/lib/local). Suburb reads and address search have no study in them.

@@ -14,7 +14,10 @@ const git=(...args)=>execFileSync("git",args,{encoding:"utf8"}).trim();
 const built=".next-public/standalone";
 for (const file of [built+"/server.js","bin/geoserver","bin/property-evidence.cjs"]) if (!existsSync(file)) throw Error("Build the public site first. "+file+" is missing");
 
-const commit=git("rev-parse","--short=12","HEAD"),changed=git("status","--porcelain","--untracked-files=no") ? "-changed" : "";
+// An image is built from committed files without the repo's history, so its build is told the commit.
+const told=process.env.ADDR_COMMIT;
+if (told && !/^[0-9a-f]{12}$/.test(told)) throw Error("ADDR_COMMIT isn’t a commit");
+const commit=told || git("rev-parse","--short=12","HEAD"),changed=!told && git("status","--porcelain","--untracked-files=no") ? "-changed" : "";
 const name="addr-public-"+commit+changed,out=path.join("dist/public",name);
 rmSync(out,{recursive:true,force:true});
 mkdirSync(path.join(out,"bin"),{recursive:true});

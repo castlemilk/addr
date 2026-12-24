@@ -24,7 +24,7 @@ export default function Privacy() {
     </Part>
     <Part title="Other companies">
       <ul>
-        <li>The server is hosted by {said("host")}. The host can see network traffic to it and keeps its own records for {said("records")}.</li>
+        <li>The server is hosted by {said("host")}. The network in front of it may record your internet address and what you asked for. Those records are kept for {said("records")}.</li>
         <li>Suburb pictures come from addr’s picture store, which runs on Cloudflare. Some load straight from there, so Cloudflare sees your internet address and which picture it was. Cloudflare has servers in many countries.</li>
         <li>News, sources and council links open other websites. Their own privacy rules apply there.</li>
       </ul>

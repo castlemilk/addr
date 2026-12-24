@@ -18,7 +18,9 @@ export default function proxy(request:NextRequest) {
     // A server action is a POST, already refused. Its header has no use on a read.
     const headers=new Headers(request.headers);
     headers.delete("next-action");
-    return NextResponse.next({request:{headers}});
+    const response=NextResponse.next({request:{headers}});
+    if (process.env.ADDR_PUBLIC_TRIAL==="1") response.headers.set("X-Robots-Tag","noindex");
+    return response;
   }
   const page=(request.method==="GET" || request.method==="HEAD") && !pathname.startsWith("/api/") &&
     request.headers.get("accept")?.includes("text/html");
