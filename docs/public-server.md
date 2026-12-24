@@ -45,8 +45,10 @@ If some news sources don't answer, `task public:news` says so and fails, and kee
 deephost registry login --org <organisation>
 docker push <registry>/<organisation>/addr:<commit>
 deephost deploy --image <registry>/<organisation>/addr:<commit> --org <organisation> \
-  --name addr --port 8080 --health-path /health --env ADDR_PUBLIC_TRIAL=1
+  --name addr --port 8080 --health-path /health --env ADDR_PUBLIC_TRIAL=1 --no-wait
 ```
+
+With `--no-wait` it prints the release and the address straight away. Without it, the command also checks the address itself, which needs a Deephost that can look behind its own sign-in. Watch the release in the app's page on Deephost instead, and open the address once it's ready.
 
 A new app on Deephost asks for a sign-in from your organisation, so only its members can open the address it prints. Check that in a private window before you share it. `ADDR_PUBLIC_TRIAL=1` lets the site start while [`src/lib/public/owner.ts`](../src/lib/public/owner.ts) still has gaps.
 
