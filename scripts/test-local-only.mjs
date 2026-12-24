@@ -106,4 +106,10 @@ try {
 const pins=text=>[...text.matchAll(/"([0-9a-f]{64})"/g)].map(m=>m[1]);
 assert.deepEqual(pins(readFileSync("src/lib/public/launch.ts","utf8")),pins(readFileSync("scripts/ml/flood_study.py","utf8").split("PINS = {")[1].split("}")[0]));
 assert.match(readFileSync("src/lib/public/start.ts","utf8"),/process\.exit\(1\)/);
+// If the start-up hook goes missing, as it does from Next's own standalone folder, the site opens nothing.
+const guard=/process\.env\.ADDR_PUBLIC_READY/;
+assert.match(readFileSync("src/lib/public/start.ts","utf8"),guard);
+const proxy=readFileSync("src/proxy.public.ts","utf8");
+assert.match(proxy,guard);assert(proxy.search(guard)<proxy.indexOf("isPublic(request"));
+assert.match(readFileSync("scripts/public/package.mjs","utf8"),/instrumentation\.js\.nft\.json/);
 console.log("PASS local only: property reads stay on this computer, and the flood study stops a launch");

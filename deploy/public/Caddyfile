@@ -1,0 +1,15 @@
+{
+	# Caddy notes a failed request with the visitor's address. Leave those notes out.
+	log default {
+		exclude http.log.error http.handlers.reverse_proxy
+	}
+}
+
+# Change the name to the site's own domain. Caddy gets and renews its certificate.
+addr.example {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy localhost:3018
+	# There is no `log` here on purpose. A request log would keep each visitor's internet address and what they looked
+	# at, and the privacy page says addr doesn't. Change that page first if this ever changes.
+}

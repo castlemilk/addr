@@ -9,7 +9,9 @@ task public:verify
 task public:start
 ```
 
-`verify` starts the build on an invented release in a temporary directory. It asks for every page, route, file and property read in the repo and checks that everything outside the list gets a 404. It uses HTTP only, so look at the pages in a browser too: `start` previews them at `http://localhost:3018` with the suburb release this copy has. A preview answers no other device.
+`build` also packs the site into `dist/public/`, as one archive a server can run without the repo. [Run the public site on a server](public-server.md) has the rest: setup, updates, news, backups and the way back.
+
+`verify` starts that package on an invented release in a temporary directory. It asks for every page, route, file and property read in the repo and checks that everything outside the list gets a 404. It uses HTTP only, so look at the pages in a browser too: `start` previews them at `http://localhost:3018` with the suburb release this copy has. A preview answers no other device.
 
 A normal build works as before. The public build goes to `.next-public`, so neither overwrites the other.
 
@@ -93,6 +95,8 @@ It can't see inside an archive, so don't copy one to the server. To check more t
 ```sh
 task public:check -- /folder/on/the/server
 ```
+
+If a server ever starts without running the check, the site answers every request with an error instead of opening.
 
 `task public:start` skips this check, because the computer you preview on may hold the study. It sets `ADDR_PUBLIC_PREVIEW=1`, which makes the site refuse every other device. Never set it on a server.
 
