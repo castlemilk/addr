@@ -41,7 +41,7 @@ for (const text of ["$600,000 is the median house price","+1.5% in one year","2 
   "2 government, 1 Catholic","GP clinics","Pharmacies","Libraries","Parks","Supermarkets","Train station","Secondary school","Hospital","Coast","NBN technology","FTTP",
   "Connectivity score","Amenity density","lowest","highest","Tree cover","Vegetation cover","Surface heat excess","Flood planning","Bushfire prone","Permanent water",
   "All 5 zones","Heritage area","Mapped heritage items","Council area share","Median height control","Median minimum lot","Median floor space ratio","Fill Council",
-  "Partial property register","Save suburb","Local brief","Discuss suburb","See the whole picture","AI illustration","Beside its neighbours","Nextby","Likely","ABS locality 29998"]) assert(full.includes(text),"Keeps "+text);
+  "Partial property register","Save suburb","Local brief","Discuss suburb","the whole picture","AI illustration","Beside its neighbours","Nextby","Likely","ABS locality 29998"]) assert(full.includes(text),"Keeps "+text);
 for (const [n,words] of [[96,"Nearly all"],[80,"Most"],[53,"More than half"],[50,"About half"],[46,"Nearly half"],[41,"41%"],[33,"About a third"],[25,"About a quarter"],[10,"10%"]])
   assert(render({...gaps,suburb:place("29995","Shareton"),census:{pct_rented:n}}).includes(words+" rent"),n+" reads as "+words);
 assert(full.includes('aria-label="Compare Nextby"'),"Each neighbour can join the comparison");

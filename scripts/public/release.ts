@@ -68,7 +68,7 @@ export function publicProfile(evidence:Json,state:string):Json {
     census:pick(evidence.census,`population median_age median_weekly_hhd_income median_weekly_per_income median_weekly_rent median_monthly_mortgage
       pct_owned_outright pct_owned_mortgage pct_rented dwelling_count pct_born_overseas pct_english_only pct_low_personal_income pct_high_personal_income
       unemployment_rate labour_force_participation_rate pct_bachelor_or_higher pct_separate_house pct_flat_apartment pct_couple_with_children
-      pct_lone_person_household fetched_at`),
+      pct_lone_person_household seifa_irsad_decile_aus fetched_at`),
     council:evidence.council==null ? null : Object.fromEntries(Object.entries(pick(evidence.council,
       "lga share overlaps areaSqkm centroidLat centroidLon displayName dwellings kind name state stateCode website")!).filter(([,value])=>value!=null)),
     market:(evidence.market as Json[]|null ?? []).filter(row=>row.source==="vg_vic" || row.source==="vg_sa")

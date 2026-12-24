@@ -28,6 +28,7 @@
 .credit button { min-height:38px;padding-inline:14px;border-radius:99px;font-size:14px;font-weight:600 }
 .credit button:hover { background:#34316f }
 .masthead .credit button:focus-visible { outline-color:#ffd21f;outline-offset:-3px }
+.short { display:none }
 .whole { background:var(--addr-tint) }
 .whole img { display:block;width:100%;height:auto }
 .whole figcaption { padding:12px var(--side);color:var(--addr-soft);font-size:15px }
@@ -40,7 +41,9 @@
   .masthead.masthead { flex-direction:column;min-height:0 }
   .view { position:relative;inset:auto;width:100%;height:240px }
   .say { align-self:stretch;min-width:0;max-width:none;padding:18px 16px 26px;border-radius:0 }
-  .masthead .credit { top:190px;right:8px;bottom:auto }
+  .masthead .credit { top:190px;right:16px;bottom:auto }
+  .long { display:none }
+  .short { display:inline }
   .masthead .say h1 { max-width:none }
 }
 @media print {

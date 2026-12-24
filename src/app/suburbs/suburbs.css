@@ -116,6 +116,11 @@
 .su th .su-icon { vertical-align:middle }
 .su .su-compare-table :is(th,td) { min-width:176px }
 .su .su-compare-table tr>:first-child { position:sticky;left:0;min-width:140px;background:var(--paper);border-right:1px solid var(--edge) }
+/* On a phone each cross sits under its suburb's name, all on one line. */
+@media (max-width:760px) {
+  .su .su-compare-table thead th { vertical-align:bottom }
+  .su .su-compare-table th .su-icon { display:flex;margin-left:-10px }
+}
 .su-compare { padding:20px;border:1px solid var(--edge);background:white;border-radius:12px;margin-bottom:18px }
 .su-picker { width:min(100%,376px);position:relative }
 .su-matches { display:grid;background:white;border:1px solid var(--edge);border-radius:8px;max-height:256px;overflow:auto;margin-top:4px;position:absolute;z-index:10;width:100%;box-shadow:0 8px 24px #1c1a4512 }
