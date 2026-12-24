@@ -80,6 +80,7 @@
   .columns { grid-template-columns:minmax(0,1fr) 285px;gap:26px }
 }
 @media(max-width:740px){
+  .form select { font-size:16px }
   .columns { display:flex;flex-direction:column;gap:24px;margin-top:20px }
   .side { display:contents }
   .side .alertPanel { order:-1 }

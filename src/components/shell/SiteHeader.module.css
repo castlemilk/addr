@@ -28,6 +28,12 @@
   .saved,.tools { margin-left:auto }
   .tools+.saved { margin-left:0 }
 }
+/* Four pages fit on most phones. On the narrowest the last one can still slide clear of the fade. */
+@media (max-width:400px) {
+  .nav { gap:0;margin-inline:-9px -10px;mask-image:linear-gradient(90deg,#000 calc(100% - 14px),#0003) }
+  .nav::after { content:"";flex:0 0 14px }
+  .nav a { padding-inline:9px }
+}
 /* An address search needs the width of a phone. */
 @media (max-width:620px) {
   .tools:has([role=search]) { order:4;flex:1 0 100% }

@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { publicSite } from "@/lib/public/mode";
 import { Discuss } from "@/components/public/held";
-import { ArrowRight, Check, ChevronRight, MapPinned, Plus, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, ChevronRight, MapPinned, Plus, SlidersHorizontal, X } from "lucide-react";
 import { useEvidence } from "@/lib/evidence-client";
 import { context,count,metric,number,period } from "@/lib/suburbs/format";
 import { amend,overviewKeys,searchKeys,searchUrl,suburbPath,subset,type Patch } from "@/lib/suburbs/links";
@@ -107,7 +107,9 @@ export default function Directory({release}:{release:Release}) {
       text={<>{localities==null ? "Suburbs, towns and localities" : count(localities,"suburb, town and locality","suburbs, towns and localities")}, each with its own page.</>}
       trail={place ? [["Australia","/suburbs"]] : []}>
       <div className={ui.search}><SearchBox label="Search suburbs" value={params.get("q")??""} placeholder="Suburb, postcode or SAL code"
-        onChange={q=>move({q,bbox:null})}/></div>
+        onChange={q=>move({q,bbox:null})}/>
+        {params.get("q") && <a className={ui.found} href="#list">{data.error ? "Search isn’t working. See more" : !matches ? "Searching…" :
+          matches.page.total ? count(matches.page.total,"match","matches")+". See the list" : "No matches. Change the search"}<ArrowDown size={16} aria-hidden/></a>}</div>
       <div className="su-actions">
         <button className="su-button su-primary" aria-expanded={compare} onClick={()=>setCompare(!compare)}>
           {compare ? "Close comparison" : "Compare"+(codes.length ? " ("+codes.length+")" : "")}</button>
@@ -128,7 +130,7 @@ export default function Directory({release}:{release:Release}) {
     </div>
     {filters && <Filters apply={move} measure={measure} key={["min","max","postcode","coverage","sort",measure].map(k=>params.get(k)).join("/")}/>}
     <div className={"su-discovery "+ui.discovery}>
-      <div className="su-list">
+      <div className="su-list" id="list">
         <div className="su-list-head"><strong aria-live="polite">{matches ? count(matches.page.total,"locality","localities") : "Localities"}</strong><span>{measures[measure]}</span></div>
         {data.pending && <Loading text="Finding suburbs…"/>}
         {data.error && <Failure message={data.error} retry={data.retry}/>}
