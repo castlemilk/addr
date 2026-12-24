@@ -52,6 +52,26 @@ export function bulletin(page:keyof typeof pages,body:string,base:string) {
   return items;
 }
 
+/**
+ * Consumer Affairs Victoria's feed of law changes. Its other news is mostly court cases and fines, and its labels don't
+ * say which: some cases are only "News alerts". The feed's name is checked, in case the site ever answers with another.
+ */
+export function lawChanges(xml:string,base:string):Input[] {
+  check(!/<!DOCTYPE|<!ENTITY/i.test(xml),"Invalid XML feed");
+  const $=load(xml,{xml:true});
+  check(clean($("rss > channel > title").text())==="Consumer Affairs Victoria - Legislation updates","Not the law changes feed");
+  const nodes=$("rss > channel > item");
+  check(nodes.length>0 && nodes.length<=100,"Missing or unexpected law changes");
+  return nodes.toArray().flatMap(node=>{
+    const field=(name:string)=>clean($(node).children(name).first().text());
+    const title=field("title"),href=field("link");
+    // The time has no zone and no am or pm, so only its day is used.
+    const date=/^[A-Z][a-z]{2}, (\d{2} [A-Z][a-z]{2} \d{4}) \d{2}:\d{2}:\d{2}$/.exec(field("pubDate"));
+    check(title && href && date,"Incomplete law change");
+    return market.test(title) || building.test(title) ? [{url:new URL(href,base).href,title,publishedOn:calendar(date[1])}] : [];
+  });
+}
+
 function statements(body:string) {
   const $=load(body);
   const articles=$('script[type="application/ld+json"]').toArray()
