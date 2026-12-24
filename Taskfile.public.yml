@@ -1,0 +1,22 @@
+version: '3'
+
+# The public site. See docs/public-site.md.
+tasks:
+  build:
+    desc: Build the public site, its suburb reader and its service, without any working tool
+    env:
+      ADDR_PUBLIC: "1"
+    cmds:
+      - pnpm build
+      - task: :build:server
+      - task: :build:property-reader
+
+  test:
+    desc: Check that every page, route, file and property read outside the public list is refused
+    cmds:
+      - node scripts/test-public-mode.mjs
+
+  verify:
+    desc: Start the built public site on an invented release and ask it for everything over HTTP, with no browser
+    cmds:
+      - node scripts/verify-public.mjs

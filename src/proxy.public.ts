@@ -1,0 +1,25 @@
+import { NextResponse,type NextRequest } from "next/server";
+import { isPublic } from "@/lib/public/routes";
+
+// Runs before every request to a public build, files and images included. It has no `matcher` on purpose:
+// a matcher is a list of what to check, and a new route left off it would be open.
+export default function proxy(request:NextRequest) {
+  const {pathname,searchParams}=request.nextUrl;
+  if (isPublic(request.method,pathname,searchParams)) {
+    // A server action is a POST, already refused. Its header has no use on a read.
+    const headers=new Headers(request.headers);
+    headers.delete("next-action");
+    return NextResponse.next({request:{headers}});
+  }
+  const page=(request.method==="GET" || request.method==="HEAD") && !pathname.startsWith("/api/") &&
+    request.headers.get("accept")?.includes("text/html");
+  // No route has this name, so Next answers with the site's own missing page and a 404. Start the server on
+  // `localhost` or 0.0.0.0. Next writes 127.0.0.1 as localhost here, then takes its own address for another site.
+  if (page) {
+    const missing=request.nextUrl.clone();
+    missing.pathname="/_missing";
+    missing.search="";
+    return NextResponse.rewrite(missing);
+  }
+  return NextResponse.json({message:"This isn’t part of the public site."},{status:404,headers:{"Cache-Control":"no-store"}});
+}

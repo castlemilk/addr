@@ -2,6 +2,7 @@ version: '3'
 
 includes:
   rooftam: ./Taskfile.rooftam.yml
+  public: ./Taskfile.public.yml
 
 dotenv: ['.env.local', '.env']
 
@@ -163,6 +164,7 @@ tasks:
   test:reviews:
     desc: Verify review validation, atomic feedback storage, and stale-save protection
     cmds:
+      - task: public:test
       - node scripts/test-reviews.mjs
       - node scripts/test-roof-geometry.mjs
       - node scripts/test-roof-surface.mjs

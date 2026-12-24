@@ -63,6 +63,13 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return err
 	}
 
+	public := getenv("ADDR_PUBLIC") == "1"
+	if public {
+		if err := checkPublic(fs, getenv); err != nil {
+			return err
+		}
+		*propertiesOnly = true
+	}
 	if *propertiesOnly && *bindHost == "" {
 		*bindHost = "127.0.0.1"
 	}
@@ -109,7 +116,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	root := http.NewServeMux()
 	explorer := property.NewExplorer(*propertyWorker)
 	defer explorer.Close()
-	if err := property.Mount(root, explorer); err != nil {
+	mount := property.Mount
+	if public {
+		mount = property.MountPublic
+	}
+	if err := mount(root, explorer); err != nil {
 		return fmt.Errorf("initializing property service: %w", err)
 	}
 
@@ -182,7 +193,12 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		MaxAge:         7200,
 	})
 
-	root.Handle("/", corsHandler.Handler(mux))
+	if public {
+		// The website is the only caller, on the same computer. No other origin needs an answer.
+		root.Handle("/", mux)
+	} else {
+		root.Handle("/", corsHandler.Handler(mux))
+	}
 	// Wrap in h2c (HTTP/2 cleartext) for gRPC, Connect, and HTTP/1.1
 	h2Handler := h2c.NewHandler(root, &http2.Server{})
 
@@ -197,7 +213,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 
 	serverErr := make(chan error, 1)
 	go func() {
-		slog.Info("starting Connect-Go server", "address", server.Addr, "properties_only", *propertiesOnly)
+		slog.Info("starting Connect-Go server", "address", server.Addr, "properties_only", *propertiesOnly, "public", public)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serverErr <- err
 		}

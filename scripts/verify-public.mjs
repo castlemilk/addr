@@ -1,0 +1,91 @@
+// Starts the built public site on an invented release and asks it for everything in the repo over HTTP. No browser.
+//   ADDR_PUBLIC=1 pnpm build && task build:server build:property-reader && node scripts/verify-public.mjs
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync,mkdtempSync,readdirSync,readFileSync,rmSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { places,release,secrets } from "./public-fixture.mjs";
+
+for (const file of [".next-public/BUILD_ID","bin/geoserver","bin/property-evidence.cjs"]) assert(existsSync(file),"Build "+file+" first");
+const folder=mkdtempSync(path.join(tmpdir(),"addr-public-")),children=[];
+const free=()=>new Promise(done=>{const s=createServer().listen(0,"127.0.0.1",()=>{const {port}=s.address();s.close(()=>done(port));});});
+const run=(command,args,env)=>{
+  const child=spawn(command,args,{env:{PATH:process.env.PATH,HOME:process.env.HOME,NEXT_TELEMETRY_DISABLED:"1",ADDR_PUBLIC:"1",ADDR_SUBURBS_DIR:path.join(folder,"suburbs"),
+    ADDR_UPDATES_DIR:path.join(folder,"updates"),ADDR_COMMUNITY_DIR:path.join(folder,"community"),...env},stdio:["ignore","pipe","pipe"]});
+  child.text="";
+  for (const pipe of [child.stdout,child.stderr]) pipe.on("data",data=>{child.text+=data;});
+  children.push(child);
+  return child;
+};
+const walk=at=>readdirSync(at,{withFileTypes:true}).flatMap(e=>e.isDirectory() ? walk(path.join(at,e.name)) : path.join(at,e.name));
+
+try {
+  release(path.join(folder,"suburbs"));
+  // The build fixes the service's port, so the check has to use the same one.
+  const manifest=readFileSync(".next-public/routes-manifest.json","utf8");
+  const web=await free(),service=/http:\/\/127\.0\.0\.1:(\d+)\/api\/v1\/suburbs"/.exec(manifest)[1];
+  const site="http://localhost:"+web;
+  run("bin/geoserver",["-port",service],{});
+  const next=run("node_modules/.bin/next",["start","-H","localhost","-p",String(web)],{});
+  for (let i=0;;i++) {
+    if (await fetch(site+"/api/v1/suburbs?q=fixture").then(r=>r.ok,()=>false)) break;
+    if (i>80 || next.exitCode!=null) throw Error("The public site didn’t start\n"+children.map(c=>c.text).join("\n"));
+    await delay(250);
+  }
+  const ask=(url,init)=>fetch(url.startsWith("http") ? url : site+url,{redirect:"manual",...init});
+  const html={headers:{accept:"text/html"}};
+  const vale="/suburbs/vic/"+places[0].slug;
+
+  // Everything a visitor should get.
+  const pages=["/","/suburbs","/suburbs?state=VIC",vale,"/suburbs/act/"+places[2].slug,"/brief?place=29991","/brief/weekly"];
+  const reads=["/api/v1/suburbs?q=fixture&limit=5","/api/v1/suburbs/29991","/api/v1/suburbs/80991","/api/v1/suburbs/29991/boundary","/api/v1/compare/suburbs?codes=29991,29992",
+    "/api/brief?place=29991","/api/brief?place=29991&view=week","/api/updates?place=29991"];
+  const {version}=(await (await ask(reads[0])).json()).release;
+  reads.push(...["part=VIC","part=ACT","context=29991","measure=population","measure=price&q=fixture"].map(q=>"/api/suburbs/map?version="+version+"&"+q));
+  const seen=new Map();
+  for (const url of [...pages,...reads,"/icon.svg","/favicon.ico","/addr/spots/bench.webp"]) {
+    let r=await ask(url,pages.includes(url) ? html : undefined);
+    if (r.status===307) r=await ask(new URL(r.headers.get("location"),site).href,html);
+    assert.equal(r.status,200,url+" "+r.status);
+    if (!/image/.test(r.headers.get("content-type"))) seen.set(url,await r.text());
+  }
+  assert(seen.get(vale).includes(places[0].name));
+
+  // Everything else in the repo, by every method that could change something.
+  const catalog=JSON.parse(readFileSync("src/gen/property/v1/catalog.json","utf8"));
+  const open=/^\/(?:$|suburbs$|suburbs\/\[state\](?:\/\[slug\])?$|brief(?:\/weekly)?$|api\/(?:brief|updates|suburbs\/map)$)/;
+  const routes=[...new Set(walk("src/app").filter(f=>/\/(?:page|route)\.tsx?$/.test(f)).map(f=>"/"+path.relative("src/app",path.dirname(f))))];
+  const held=[...routes.filter(r=>!open.test(r)).map(r=>r.replace("[state]","vic").replace("[slug]",places[0].slug).replaceAll(/\[\w+\]/g,"example")),
+    ...catalog.operations.filter(o=>!["suburbs","suburbProfile","suburbBoundary","compareSuburbs"].includes(o.operationId))
+      .map(o=>o.path.replace("{sal}","29991").replace("{key}","00000000-0000-4000-8000-000000000001").replace("{layer}","roofs")),
+    ...catalog.operations.map(o=>o.procedure),
+    ...walk("public").map(f=>"/"+path.relative("public",f)).filter(f=>!/^\/addr\/(?:spots|community\/(?:landscapes|neighbourhood))/.test(f)),
+    "/api/suburbs/map?version="+version+"&sal=29991","/api/suburbs/map?version="+version+"&sal=29991&outlines=144,-38,146,-37",
+    "/_next/image?w=640&q=75&url=%2Faddr%2Faerial.webp","/_next/image?w=640&q=75&url=%2Fapi%2Fscenes%2Fimage%3Fid%3D1","/tiles/1/1/1.pbf","/healthz","/%61pi/ingest"];
+  let refused=0;
+  const queue=held.flatMap(url=>["GET","POST"].map(method=>[url,method])).concat([...open.source ? pages.concat(reads) : []].map(url=>[url,"POST"]));
+  await Promise.all(Array.from({length:8},async ()=>{
+    for (let job;(job=queue.pop());) {
+      const [url,method]=job;
+      const r=await ask(url,{method,headers:{accept:"text/html","next-action":"0".repeat(40)},...(method==="POST" && {body:"{}"})});
+      assert.equal(r.status,404,method+" "+url+" answered "+r.status);
+      refused++;
+    }
+  }));
+
+  // The missing page is addr's own, and a missing suburb is still a 404.
+  const missing=await ask("/reports",html);
+  assert.equal(missing.status,404);
+  assert((await missing.text()).includes("Nothing at this address"));
+  assert.equal((await ask("/suburbs/vic/nowhere",html)).status,404);
+  // Private rows are in the fixture. The address list has no way out.
+  for (const [url,text] of seen) assert(!text.includes(secrets.street),url+" shows an address");
+  assert(!existsSync(path.join(folder,"community")),"The site made a community database");
+  console.log("PASS public site: "+seen.size+" pages and reads answered, "+refused+" requests refused.");
+} finally {
+  for (const child of children) child.kill();
+  rmSync(folder,{recursive:true,force:true});
+}
