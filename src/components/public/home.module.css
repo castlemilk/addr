@@ -8,7 +8,8 @@
 .news li { display:grid;grid-template-columns:126px minmax(0,1fr);gap:8px 28px;padding-block:22px;border-top:1.5px solid var(--addr-line) }
 .news li:first-child { padding-top:0;border-top:0 }
 .news h3 { margin-block:6px 8px;font:600 22px/1.25 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.02em;text-wrap:pretty }
-.news h3 svg { display:inline;vertical-align:-.09em }
+.news h3 a { display:inline }
+.news h3 svg { display:inline;margin-left:4px;vertical-align:-.09em }
 .news h3 a:hover { text-decoration:underline;text-underline-offset:4px }
 .news small { display:block;color:var(--addr-soft);font-size:14px;line-height:1.4 }
 .follow { grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:center;border-top:1.5px solid var(--addr-line) }

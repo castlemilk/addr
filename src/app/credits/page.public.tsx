@@ -1,9 +1,9 @@
+import "../suburbs/suburbs.css";
 import type { Metadata } from "next";
 import Words,{ Part } from "@/components/public/Words";
 import styles from "@/components/public/words.module.css";
 import { printNotes } from "@/lib/community/landscapes";
 import { dataCredits,licences,newsCredits } from "@/lib/public/credits";
-import "../suburbs/suburbs.css";
 
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Data credits | addr",description:"Where addr’s figures, maps, news and pictures come from, and the licence for each."};

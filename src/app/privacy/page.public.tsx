@@ -1,8 +1,8 @@
+import "../suburbs/suburbs.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Words,{ Contact,Part,Runner } from "@/components/public/Words";
 import { said } from "@/lib/public/owner";
-import "../suburbs/suburbs.css";
 
 export const metadata:Metadata={title:"Privacy | addr",description:"What addr does with information about you. There are no accounts, no ads and no tracking."};
 

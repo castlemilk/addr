@@ -1,13 +1,20 @@
 // Renders each public page from an invented release that went through the real publishing step, then checks every link
 // on it opens and nothing held shows. HTTP is checked in verify-public.mjs, and nothing here runs a browser.
 import assert from "node:assert/strict";
-import { mkdtempSync,readFileSync,rmSync } from "node:fs";
+import { mkdtempSync,readdirSync,readFileSync,rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { build } from "esbuild";
 import { page } from "./render-page.mjs";
 import { news,places,release,secrets } from "./public-fixture.mjs";
+
+// A component's own styles only win over the shared suburb styles when the page loads the shared file first.
+for (const file of readdirSync("src/app",{recursive:true}).filter(f=>f.endsWith(".tsx"))) {
+  const imports=readFileSync(path.join("src/app",file),"utf8").match(/^import .*$/gm) ?? [];
+  const shared=imports.findIndex(l=>l.endsWith('suburbs.css";')),component=imports.findIndex(l=>l.includes('"@/components/'));
+  assert(shared<0 || component<0 || shared<component,file+" loads suburbs.css after a component");
+}
 
 process.env.ADDR_PUBLIC="1";
 const folder=mkdtempSync(path.join(tmpdir(),"addr-public-pages-"));

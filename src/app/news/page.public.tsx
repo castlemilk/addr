@@ -1,10 +1,10 @@
+import "../suburbs/suburbs.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import News from "@/components/news/News";
 import { current } from "@/lib/community/model";
 import { resolvePlace } from "@/lib/community/places";
 import { EvidenceError } from "@/lib/explorer/evidence-error";
-import "../suburbs/suburbs.css";
 
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"News | addr",description:"Notices, rules and housing figures from Australian governments and councils, by suburb."};

@@ -1,8 +1,8 @@
 "use client";
 
+import "./suburbs/suburbs.css";
 import { Shell } from "@/components/suburbs/Common";
 import PageNote from "@/components/shell/PageNote";
-import "./suburbs/suburbs.css";
 
 export default function PageError({reset}:{error:Error&{digest?:string};reset:()=>void}) {
   return <Shell active=""><main className="su-width">

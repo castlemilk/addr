@@ -1,7 +1,7 @@
-import { notFound } from "next/navigation";
-import Report from "@/components/suburbs/Report";
 import "../../explore/explore.css";
 import "../../suburbs/suburbs.css";
+import { notFound } from "next/navigation";
+import Report from "@/components/suburbs/Report";
 
 export const dynamic="force-dynamic";
 export const metadata={title:"Property report | addr",robots:{index:false,follow:false}};
