@@ -32,7 +32,7 @@ export default function Privacy() {
     </Part>
     <Part title="People in the news">
       <p>News items are titles, short summaries and links from governments and councils. They can name people in public roles. addr leaves out building permits and other notices that point to a home.</p>
-      <p>addr also leaves out news about a person or business accused, fined or taken to court. It takes only law changes from Consumer Affairs Victoria, and checks the words of headlines from everyone else. That check can miss one. If you see one, write to the address below.</p>
+      <p>addr tries to leave out news about a person or business accused, fined or taken to court. From Consumer Affairs Victoria it takes only law changes. From sites that cover all government news, it takes only headlines about subjects such as planning, new homes, tax, grants and public works. It then checks the words of every headline. This is automatic, so one can still get through. If you see one, write to the address below.</p>
     </Part>
     <Part title="Questions and corrections">
       <p>addr is run by <Runner/>. Write to <Contact/> to ask what addr holds, to correct something or to complain. Your email address and what you write reach <Runner/> when you do. If the answer doesn’t settle it, you can go to the <a href="https://www.oaic.gov.au/privacy/privacy-complaints" target="_blank" rel="noreferrer">Office of the Australian Information Commissioner</a>.</p>
