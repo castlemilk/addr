@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { publicSite } from "@/lib/public/mode";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, MessageCircleQuestion, MessagesSquare, MapPin } from "lucide-react";
 import { current, placeUrl, threadUrl, updatesUrl } from "@/lib/community/model";
@@ -229,7 +230,7 @@ export function Highlights({brief,labels,review}:Props) {
   return <>
     <div className={styles.columns}>
       <div>{brief.highlights && <Notices brief={brief} labels={labels} review={review}/>}
-        {brief.conversations && <Discussions brief={brief} labels={labels} review={review}/>}
+        {brief.conversations && !publicSite && <Discussions brief={brief} labels={labels} review={review}/>}
       </div>
       <Housing brief={brief} labels={labels} review={review}/>
     </div>

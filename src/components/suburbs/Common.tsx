@@ -7,9 +7,10 @@ import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Search, X } fr
 import { briefUrl } from "@/lib/brief/model";
 import { daylightFonts } from "@/lib/daylight-fonts";
 import WeeklyAlert from "../brief/WeeklyAlert";
-import SiteFooter from "../shell/SiteFooter";
+import { publicSite } from "@/lib/public/mode";
+import { SiteFooter } from "@/components/public/shell";
 import SiteHeader,{ type Page } from "../shell/SiteHeader";
-import { useEvidence } from "@/lib/sites/client";
+import { useEvidence } from "@/lib/evidence-client";
 import { amend, searchUrl, type Patch } from "@/lib/suburbs/links";
 import { date, number } from "@/lib/suburbs/format";
 import { locationPath, type Release,type Results,type Suburb } from "@/lib/suburbs/types";
@@ -32,7 +33,7 @@ export function useQuery() {
 export function Shell({children,active="Suburbs",tools,briefPlace}:{
   children:ReactNode;active?:string;tools?:ReactNode;briefPlace?:string;
 }) {
-  const here=(active==="Weekly digest" ? "Local brief" : active) as Page;
+  const here=(active==="Weekly digest" && !publicSite ? "Local brief" : active) as Page;
   return <><div className={(active==="Community"?"su su-community ":active==="Property"?"su su-property ":"su ")+daylightFonts}>
     <SiteHeader active={here} tools={tools} brief={briefPlace ? briefUrl(briefPlace) : undefined}/>
     {active!=="Weekly digest" && <WeeklyAlert/>}
@@ -93,7 +94,7 @@ export function Section({title,id,children,action,tone,split}:{title:string;id?:
 export function Sources({release}:{release:Release}) {
   return <details className="su-sources">
     <summary>Sources and coverage · snapshot {date(release.createdAt)}</summary>
-    <p>{number(release.geographicLocalities)} geographic localities · {number(release.sourceEntries)} address records · {number(release.linkedPairs)} linked pairs.</p>
+    <p>{number(release.geographicLocalities)} geographic localities{!publicSite && " · "+number(release.sourceEntries)+" address records · "+number(release.linkedPairs)+" linked pairs"}.</p>
     <div className="su-table-wrap"><table><thead><tr><th>Source</th><th>Vintage</th><th>Records</th><th>Terms</th></tr></thead>
       <tbody>{release.sources.map(s=><tr key={s.id}>
         <td>{/^https?:\/\//.test(s.url) ? <a target="_blank" rel="noreferrer" href={s.url}>{s.attribution}</a> : s.attribution}</td>

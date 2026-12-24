@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { publicSite } from "@/lib/public/mode";
 import { count,date,growth,money,number,period } from "@/lib/suburbs/format";
 import type { Profile } from "@/lib/suburbs/types";
 import { Facts } from "./Common";
@@ -63,14 +64,14 @@ export default function Market({data}:{data:Profile}) {
       <HouseMedians data={data}/>
     </div>
     <div className="su-block">
-      <h3>Housing costs and supply</h3>
+      <h3>{publicSite ? "Housing costs" : "Housing costs and supply"}</h3>
       <Facts rows={[
         ["Median weekly rent · 2021",money(s.medianRent)],
         ["Median monthly mortgage · 2021",money(data.census.median_monthly_mortgage)],
-        ["Observed listings",listings ? number(listings.observed_listings) : "Unavailable"],
-        ["Listing snapshot",listings ? date(listings.snapshot_date) : "—"],
+        ...(publicSite ? [] : [["Observed listings",listings ? number(listings.observed_listings) : "Unavailable"],
+          ["Listing snapshot",listings ? date(listings.snapshot_date) : "—"]] as [string,string][]),
       ]}/>
-      <p className="su-meta">Rent and mortgage figures come from the Census. Listing counts cover observed ads only. Counts below three are withheld.</p>
+      <p className="su-meta">Rent and mortgage figures come from the Census.{!publicSite && " Listing counts cover observed ads only. Counts below three are withheld."}</p>
       <p className="su-meta">A suburb median describes a market. Individual properties need separate sales evidence.</p>
     </div>
   </div>;

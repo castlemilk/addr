@@ -17,10 +17,13 @@ const shims={
     export const useEvidence=url=>({data:url && globalThis.pageEvidence(url),pending:false,error:null,retry(){}})`,
 };
 
-export async function page(file,name="default") {
+/** `site:"public"` renders the page as a public build would, with its held parts swapped out. */
+export async function page(file,name="default",{site}={}) {
+  const open=site==="public";
   const {outputFiles}=await build({entryPoints:[file],bundle:true,write:false,platform:"node",format:"cjs",
-    packages:"external",jsx:"automatic",alias:{"@":path.resolve("src")},outfile:"page.cjs",external:["/addr/*"],
+    packages:"external",jsx:"automatic",define:{"process.env.NEXT_PUBLIC_ADDR_PUBLIC":JSON.stringify(open ? "1" : "")},alias:{"@":path.resolve("src")},outfile:"page.cjs",external:["/addr/*"],
     loader:{".module.css":"local-css",".css":"empty"},plugins:[{name:"shims",setup(b) {
+      if (open) b.onResolve({filter:/^@\/components\/public\/(?:held|shell)$/},({path:id})=>({path:path.resolve(id.replace("@/","src/")+".public.tsx")}));
       b.onResolve({filter:/^next\//},({path:id})=>({path:id,namespace:"shim"}));
       b.onResolve({filter:/evidence-client$/},()=>({path:"evidence",namespace:"shim"}));
       // Community reads go through its own hook, so the first render would only ever show it loading.

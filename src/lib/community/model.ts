@@ -1,3 +1,4 @@
+import { publicSite } from "../public/mode";
 import type { Entry, Updates } from "../updates/model";
 
 export const animals = ["Koala", "Galah", "Wombat", "Fairy-wren", "Kangaroo", "Platypus", "Cockatoo", "Possum"] as const;
@@ -139,6 +140,7 @@ export function placeUrl(key:string) {
   return !key || key==="AU" ? "/community" : "/community?"+new URLSearchParams({place:key});
 }
 export function updatesUrl(place:string,following=false) {
+  if (publicSite) return place==="AU" ? "/news" : "/news?"+new URLSearchParams({place});
   const params=new URLSearchParams({view:"updates"});
   if (following) params.set("following","1");
   else if (place!=="AU") params.set("place",place);

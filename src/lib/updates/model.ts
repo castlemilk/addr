@@ -69,7 +69,7 @@ export function publisherDay(url:string,now=Date.now()) {
 /** A publisher's credit line. `{year}` is when the item came out, and `{checked}` is when addr last read the source. */
 export function creditLine(credit:string,year:string|undefined,checked:number|null|undefined) {
   const read=checked ? new Intl.DateTimeFormat("en-AU",{day:"numeric",month:"long",year:"numeric",timeZone:"Australia/Sydney"}).format(checked) : "the date shown";
-  return credit.replace("{year}",year ?? "").replace("{checked}",read);
+  return credit.replace(" {year}",year ? " "+year : "").replace("{checked}",read);
 }
 export const eventDay=(update:Update)=>update.updatedOn??update.publishedOn??update.registeredOn??update.issuedOn;
 export type Publisher = {

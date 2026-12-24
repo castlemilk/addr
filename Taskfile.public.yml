@@ -8,6 +8,8 @@ tasks:
       ADDR_PUBLIC: "1"
     cmds:
       - pnpm build
+      # Every build points the shared type file at itself. Point it back, so type checks still cover the whole app.
+      - ADDR_PUBLIC= ./node_modules/.bin/next typegen
       - task: :build:server
       - task: :build:property-reader
 
@@ -17,6 +19,7 @@ tasks:
       - node scripts/test-public-mode.mjs
       - node --experimental-strip-types scripts/test-local-only.mjs
       - node --experimental-strip-types scripts/test-public-data.mjs
+      - node --experimental-strip-types scripts/test-public-pages.mjs
 
   verify:
     desc: Start the built public site on an invented release and ask it for everything over HTTP, with no browser

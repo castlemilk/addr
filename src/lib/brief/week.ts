@@ -1,9 +1,12 @@
+import { publicSite } from "../public/mode";
 import type { Category, Scope, Update } from "../updates/model";
 import type { Conversation, Question } from "./model";
 
 export const weeklyUrl="/brief/weekly";
-export const groups={projects:"Local notices",housing:"Housing",discussions:"Discussions"} as const;
-export type Group=keyof typeof groups;
+const topics={projects:"Local notices",housing:"Housing",discussions:"Discussions"} as const;
+export type Group=keyof typeof topics;
+/** What a digest can hold. The public site has no discussions. */
+export const groups:Partial<typeof topics>=publicSite ? {projects:topics.projects,housing:topics.housing} : topics;
 export type Bulletin={
   id:string;
   url:string;
@@ -36,7 +39,7 @@ export type Week={
   held:number;
 };
 export type Settings={weekday:number; groups:Group[]; council:boolean};
-export const defaultSettings:Settings={weekday:1,groups:["projects","housing","discussions"],council:true};
+export const defaultSettings:Settings={weekday:1,groups:Object.keys(groups) as Group[],council:true};
 export const weekdays=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 
 // Use date-only Sydney days for the weekly period, including DST transitions.

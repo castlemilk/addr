@@ -90,3 +90,18 @@ export function release(folder) {
   writeFileSync(path.join(folder,"current.json"),JSON.stringify({active:version}));
   return version;
 }
+
+/** A few invented notices, put in through the same steps as real ones. `lib` holds the updates code under test. */
+export function news(lib) {
+  const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Australia/Sydney",year:"numeric",month:"2-digit",day:"2-digit"}).format(Date.now());
+  const db=lib.writer();
+  try {
+    for (const [id,name,key,items] of [
+      ["sro","Fixture revenue office","VIC",[{title:"Fixture notice for the state",url:"https://example.org/state",publishedOn:today,summary:"An invented notice."}]],
+      ["maroondah-works","Fixture Shire","LGA:29999",[{title:"Fixture works in the suburb",url:"https://example.org/works",publishedOn:today,places:["29991:MADE UP STREET"]}]],
+    ]) {
+      const source={id,name,url:"https://example.org/"+id,category:key==="VIC" ? "news" : "works",manual:false,config:"fixture",credit:"Fixture credit {year}. CC BY 4.0.",targets:[lib.resolveTarget(key)]};
+      lib.store(db,source,lib.previous(db,source),{rows:lib.batch(source,items),skipped:0});
+    }
+  } finally { db.close(); }
+}

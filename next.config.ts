@@ -16,6 +16,9 @@ const nextConfig: NextConfig = {
     // so a new one stays out until someone adds it on purpose.
     pageExtensions: ["public.tsx", "public.ts"],
     poweredByHeader: false,
+    // The pages both sites share take their held parts from these two files. Here they get the public ones.
+    turbopack: { resolveAlias: Object.fromEntries(["held", "shell"].map(name =>
+      ["@/components/public/" + name, "./src/components/public/" + name + ".public.tsx"])) },
   }),
   allowedDevOrigins: ["127.0.0.1"],
   images: {
