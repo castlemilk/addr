@@ -30,6 +30,9 @@ assert(row("Filltown").includes("<img") && !row("Gapton").includes("<img"),"A lo
 
 const victoria=render("state=VIC&measure=growth&compare=20682&pick=20682");
 for (const text of ["<h1>Victoria</h1>","120 suburbs, towns and localities","Discuss VIC","Compare (1)",'data-below="true"',"Open suburb"]) assert(victoria.includes(text),"Shows "+text);
+// On a phone the list is a long way below the search, so the search says what it found and leads to it.
+assert(render("q=fill").includes('href="#list">4 matches. See the list') && render("q=fill").includes('id="list"'),"A search leads to its list");
+assert(!full.includes('href="#list"'),"No link without a search");
 const none=render("q=zzz",{...list,results:[],measured:0,page:{...list.page,total:0}});
-assert(none.includes("No matching localities") && none.includes("Reset search") && none.includes("No localities to count."),"An empty search says so");
+assert(none.includes("No matching localities") && none.includes("Reset search") && none.includes("No matches. Change the search") && none.includes("No localities to count."),"An empty search says so");
 console.log("Verified the suburbs map and list: every control, shared scales, and gaps that read as gaps.");

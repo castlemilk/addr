@@ -4,6 +4,7 @@
 .search { width:min(100%,520px);margin-top:24px }
 .search :global(.su-search) { min-height:56px;padding-inline:18px;border-radius:99px }
 .search input { font-size:17px }
+.found { display:none }
 
 .states { display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:10px;margin-block:18px 24px }
 .states button { display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:6px;padding:6px 6px 9px;border-radius:16px;text-align:left }
@@ -36,6 +37,8 @@
   .page.page :global(.su-title) { min-height:0 }
   .tools.tools { grid-template-columns:1fr auto }
   .discovery.discovery { height:auto }
+  /* The list is below the map here, so the search says what it found and leads there. */
+  .found { display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:6px;font-weight:600;text-decoration:underline;text-underline-offset:4px }
   .row a>span:first-child { width:52px;height:42px }
 }
 @media (prefers-reduced-motion:reduce) {

@@ -32,19 +32,27 @@ export function MapFrame({label,bounds,initial,changed,national=false,children,o
 }) {
   const node=useRef<HTMLDivElement>(null);
   const [frame,setFrame]=useState<Frame>();
-  const [failed,setFailed]=useState(false);
+  const [failed,setFailed]=useState(false),[one,setOne]=useState(false);
   const start=useRef({bounds,initial});
   const update=useRef(changed);
   useEffect(()=>{update.current=changed;},[changed]);
   useEffect(()=>{
     const slot=node.current!;
     let closed=false;
-    let map:LeafletMap|undefined,observer:ResizeObserver|undefined;
+    let map:LeafletMap|undefined,observer:ResizeObserver|undefined,rest:ReturnType<typeof setTimeout>|undefined;
+    // On a touch screen one finger scrolls the page past the map, and two move and zoom it.
+    const touch=matchMedia("(pointer:coarse)").matches;
+    const swipe=({touches}:TouchEvent)=>{
+      clearTimeout(rest);
+      setOne(touches.length===1);
+      rest=setTimeout(()=>setOne(false),1200);
+    };
+    if (touch) slot.addEventListener("touchmove",swipe,{passive:true});
     import("leaflet").then(L=>{
       if (closed) return;
       const instance=L.map(slot,{attributionControl:false,zoomControl:false,zoomSnap:.25,zoomDelta:1,
         zoomAnimation:false,fadeAnimation:false,preferCanvas:true, minZoom:national ? 2 : 3,maxZoom:national ? 16 : 21,
-        maxBounds:[[-67,65],[18,193]],maxBoundsViscosity:.9,scrollWheelZoom:national,keyboard:true});
+        maxBounds:[[-67,65],[18,193]],maxBoundsViscosity:.9,scrollWheelZoom:national,dragging:!touch,keyboard:true});
       map=instance;
       const v=position(start.current.initial);
       if (v) instance.setView([v.lat,v.lng],v.zoom,{animate:false});
@@ -57,7 +65,7 @@ export function MapFrame({label,bounds,initial,changed,national=false,children,o
       instance.on("moveend",()=>update.current?.(currentView(instance)));
       setFrame({map:instance,L});
     }).catch(()=>{if (!closed) setFailed(true);});
-    return ()=>{closed=true;observer?.disconnect();map?.off();map?.remove();};
+    return ()=>{closed=true;clearTimeout(rest);slot.removeEventListener("touchmove",swipe);observer?.disconnect();map?.off();map?.remove();};
   },[national]);
 
   return <div className={"su-map"+(national?" su-national":"")}>
@@ -65,6 +73,7 @@ export function MapFrame({label,bounds,initial,changed,national=false,children,o
     {failed ? <p className="su-map-warning">Map unavailable. Use the list to explore.</p> :
       frame ? <>
         {children(frame)}
+        <p className="su-fingers" data-on={one} aria-hidden>Use two fingers to move the map</p>
         <button type="button" className="su-fit" title="Fit map" aria-label="Fit map" onClick={()=>{
           fit(frame.map,bounds,national?24:32,national?11:16);
           onReset?.();
