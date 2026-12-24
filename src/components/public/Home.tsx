@@ -52,7 +52,7 @@ function News({news}:{news:Front["news"]}) {
       <p>Notices, rules and figures from the people who publish them, each with its date and a link to the original.</p>
       <Link className={styles.button} href="/news" prefetch={false}><Newspaper size={18} aria-hidden/>All news</Link></div>
     {news.length>0 && <ul>{news.map(item=><li key={item.id}>
-      <When day={eventDay(item) ?? item.firstSeen} label={eventDay(item) ? "" : "First seen"}/>
+      <When day={eventDay(item) ?? item.reviewedOn ?? item.firstSeen} label={eventDay(item) ? "" : item.reviewedOn ? "Reviewed" : "First seen"}/>
       <div><small>{item.publisher ?? item.from?.name} · {categories[item.category]}</small>
         <h3><a href={item.url} target="_blank" rel="noreferrer">{item.title} <ArrowUpRight size={18} aria-label="Open original"/></a></h3>
         {item.from?.credit && <small>{creditLine(item.from.credit,eventDay(item)?.slice(0,4),item.from.success)}</small>}</div></li>)}</ul>}
