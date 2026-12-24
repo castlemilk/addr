@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { daylightFonts } from "@/lib/daylight-fonts";
 import { AddrMark } from "../shell/AddrMark";
+import Company from "../shell/Company";
 import { footer } from "./links";
 import styles from "./Footer.module.css";
 
@@ -13,6 +14,6 @@ export default function Footer() {
       {footer.map(([name,links])=><nav key={name} aria-label={name}><strong>{name}</strong>
         {links.map(([label,href])=><Link key={href} href={href} prefetch={false}>{label}</Link>)}</nav>)}
     </div>
-    <p className={styles.note}>Coverage varies by place. A gap means addr has no record, not that there’s nothing there.</p>
+    <div className={styles.end}><p>Coverage varies by place. A gap means addr has no record, not that there’s nothing there.</p><Company/></div>
   </footer>;
 }
