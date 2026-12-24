@@ -16,7 +16,8 @@
 .footer nav strong { margin-bottom:6px;font:600 19px/1.2 var(--font-funnel-display),system-ui,sans-serif }
 .footer nav a { display:flex;align-items:center;min-height:32px;font-size:16px }
 .footer nav a:hover { text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px }
-.note { margin-top:18px;padding-top:14px;border-top:1.5px solid var(--addr-line);font-size:14px;line-height:1.45;color:var(--addr-soft) }
+.end { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 32px;margin-top:18px;padding-top:14px;border-top:1.5px solid var(--addr-line) }
+.end p { flex:1 1 420px;max-width:96ch;font-size:14px;line-height:1.45;color:var(--addr-soft) }
 
 /* Nothing on the picture says that it moves. The controls appear once one has focus. */
 .controls {
@@ -37,6 +38,7 @@
   .footer { min-height:0;grid-template-rows:auto 330px }
   .text { padding-top:36px }
   .columns { gap:22px 18px }
+  .end p { flex-basis:100% }
   .footer nav a { min-height:44px }
 }
 @media print {

@@ -8,6 +8,7 @@ import { useHomeCount } from "@/lib/homes/client";
 import { daylightFonts } from "@/lib/daylight-fonts";
 import type { StreetPicture } from "@/lib/footer/picture";
 import { AddrMark } from "./AddrMark";
+import Company from "./Company";
 import styles from "./SiteFooter.module.css";
 
 const groups:[string,[string,string][]][]=[
@@ -115,8 +116,9 @@ export default function SiteFooter({ onFindAddress }:{ onFindAddress?:(event:Mou
             : <Link key={href} href={href} prefetch={false}>{label}</Link>)}
         </nav>)}
       </div>
-      <p className={styles.note}>Coverage varies by location. Model measurements are estimates. The picture repeats estimated
+      <div className={styles.end}><p>Coverage varies by location. Model measurements are estimates. The picture repeats estimated
         roof and tree outlines from two Mooroolbark blocks, with the sun of 15 January. Vicmap © State of Victoria (DTP), CC BY 4.0.</p>
+        <Company/></div>
     </div>
     <div className={styles.controls}>
       <button type="button" disabled={still} onClick={()=>setPaused(!paused)} aria-label={moving ? "Pause the footer picture" : "Play the footer picture"}>

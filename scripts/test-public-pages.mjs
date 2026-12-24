@@ -77,6 +77,8 @@ try {
     "empty digest":await show("brief/WeeklyDigest.tsx",{},{saved:[],week:[]}),
   };
 
+  for (const [name,html] of Object.entries(pages)) assert.match(html,/href="https:\/\/beneb\.systems"[^>]*><span>A <b>Beneb<\/b> company<\/span>/,name);
+
   const opens=href=>{
     const url=new URL(href.replaceAll("&amp;","&"),"http://addr.example/");
     return url.origin!=="http://addr.example" || lib.isPublic("GET",url.pathname,url.searchParams);

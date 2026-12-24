@@ -8,6 +8,7 @@
 .footer nav a { display:flex;align-items:center;min-height:44px;font-size:16px }
 .footer nav a:hover { text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px }
 .footer a:focus-visible { outline:3px solid var(--addr-focus);outline-offset:3px;border-radius:4px }
-.note { margin-top:clamp(28px,4vw,56px);padding-top:16px;border-top:1.5px solid var(--addr-line);font-size:14px;color:var(--addr-soft) }
+.end { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 32px;margin-top:clamp(28px,4vw,56px);padding-top:16px;border-top:1.5px solid var(--addr-line) }
+.end p { flex:0 1 66ch;font-size:14px;line-height:1.45;color:var(--addr-soft) }
 @media (min-width:761px) { .footer nav a { min-height:34px } }
 @media print { .footer { display:none } }
