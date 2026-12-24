@@ -62,10 +62,13 @@ task public:news -- status
 
 News keeps to the sources in [`scripts/public/sources.ts`](../scripts/public/sources.ts), in an archive of its own. A source taken off that list is removed from the archive at the next refresh. A notice about a street is shown for its suburb.
 
+A headline from any source that says someone was accused, fined, banned or taken to court is left out, and removed if an earlier refresh let it in. [`scripts/public/people.ts`](../scripts/public/people.ts) has the words it looks for. It drops some harmless headlines, and it can miss one in words it doesn't know, so don't use it to open a source that mostly publishes these.
+
 | Shown | Held, and why |
 | --- | --- |
-| ABS releases and series, RBA media releases, Homes Victoria rents, NSW and Queensland government news, NSW Planning, Consumer Affairs Victoria, State Revenue Office, Federal Register of Legislation | Council News Wire: a relay, so each council's terms would need checking |
+| ABS releases and series, RBA media releases, Homes Victoria rents, NSW and Queensland government news, NSW Planning, Consumer Affairs Victoria’s law changes, State Revenue Office, Federal Register of Legislation | Council News Wire: a relay, so each council's terms would need checking |
 | Project links on council and state pages, chosen and described by addr | City of Melbourne permits: they name addresses |
+| | The rest of Consumer Affairs Victoria's news: mostly court cases and fines, with labels that don't always say so |
 | | RBA cash rate: outside the RBA's open licence |
 | | The Conversation, ACT Government, WA Acts, Building Codes Board, Housing Supply Council and infrastructure ministers: terms unclear or don't allow this use |
 
