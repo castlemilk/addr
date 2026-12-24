@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Words,{ Part } from "@/components/public/Words";
+import Words,{ Contact,Part,Runner } from "@/components/public/Words";
 import { said } from "@/lib/public/owner";
 import "../suburbs/suburbs.css";
 
@@ -34,7 +34,7 @@ export default function Privacy() {
       <p>News items are titles, short summaries and links from governments and councils. They can name people in public roles. addr leaves out building permits and other notices that point to a home.</p>
     </Part>
     <Part title="Questions and corrections">
-      <p>addr is run by {said("name")}. Write to {said("contact")} to ask what addr holds, to correct something or to complain. If the answer doesn’t settle it, you can go to the <a href="https://www.oaic.gov.au/privacy/privacy-complaints" target="_blank" rel="noreferrer">Office of the Australian Information Commissioner</a>.</p>
+      <p>addr is run by <Runner/>. Write to <Contact/> to ask what addr holds, to correct something or to complain. Your email address and what you write reach <Runner/> when you do. If the answer doesn’t settle it, you can go to the <a href="https://www.oaic.gov.au/privacy/privacy-complaints" target="_blank" rel="noreferrer">Office of the Australian Information Commissioner</a>.</p>
       <p>If this page changes, the new version will be here with its date. The <Link href="/terms">terms</Link> cover the use of the site.</p>
     </Part>
   </Words>;

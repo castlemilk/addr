@@ -117,6 +117,9 @@ try {
   // The gaps only the owner can fill are marked on the page until they are, and they stop a launch.
   for (const gap of lib.unanswered()) assert((pages.privacy+pages.terms).includes("[to be added: "+gap+"]"),gap);
   assert.deepEqual(lib.unanswered(Object.fromEntries(Object.keys(lib.owner).map(key=>[key,"x"]))),[]);
+  // Both pages name who runs the site, link to them, and say how to write to them.
+  for (const page of [pages.privacy,pages.terms]) for (const part of ['href="'+lib.owner.site+'"',">"+lib.owner.name+"</a>",'href="mailto:'+lib.owner.contact+'"'])
+    assert(page.includes(part),part);
   assert.match(readFileSync("src/lib/public/start.ts","utf8"),/problems\.push\(\.\.\.unanswered\(\)/);
   // What the privacy page says about storage and tracking, against the code the public pages can reach.
   const {metafile}=await build({entryPoints:["src/app/page.public.tsx","src/app/news/page.public.tsx","src/app/brief/page.public.tsx","src/app/brief/weekly/page.public.tsx","src/app/suburbs/page.public.tsx","src/app/suburbs/[state]/[slug]/page.public.tsx"],

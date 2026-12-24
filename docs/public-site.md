@@ -81,7 +81,7 @@ The Melbourne Water flood study may not leave the computer that holds it. Nothin
 - `analysis-local.sqlite`, or any other database whose release record names a study, whatever the file is called
 - a database it can't open, because there's no telling what it holds
 - a setting that opens private data
-- a gap in [`src/lib/public/owner.ts`](../src/lib/public/owner.ts): the legal name, contact address, governing law, host, how long the host keeps records, and the date the terms start
+- a gap in [`src/lib/public/owner.ts`](../src/lib/public/owner.ts): who runs addr and how to reach them, the governing law, the host, how long the host keeps records, and the date the terms start. The last three are still open
 
 It can't see inside an archive, so don't copy one to the server. To check more than the data folders, before or after copying:
 
