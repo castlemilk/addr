@@ -12,12 +12,17 @@ COPY gen gen
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /geoserver ./cmd/server
 
-# The picture resizer has a part for each kind of computer, so the website is built on the kind that runs it.
-FROM node:26.13.1-slim AS site
+# The website is built on this computer's own kind of processor, so a Mac doesn't have to imitate the server's. Only the
+# picture resizer has a part for each kind, and it comes along for both.
+FROM --platform=$BUILDPLATFORM node:26.13.1-slim AS site
+ARG TARGETARCH
 WORKDIR /src
 ENV NEXT_TELEMETRY_DISABLED=1 ADDR_PUBLIC=1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN npm install --global "$(node -p 'require("./package.json").packageManager')" && pnpm install --frozen-lockfile
+RUN npm install --global "$(node -p 'require("./package.json").packageManager')" \
+ && case "$TARGETARCH" in amd64) cpu=x64;; *) cpu="$TARGETARCH";; esac \
+ && pnpm install --frozen-lockfile --os=linux --libc=glibc --cpu=current --cpu="$cpu" \
+ && ls -d node_modules/.pnpm/@img+sharp-linux-"$cpu"@*
 COPY . .
 COPY --from=service /geoserver bin/geoserver
 # Deephost gives a running image 64 MB to write in, so resized pictures may take 16 of it.
@@ -26,6 +31,8 @@ RUN ADDR_PICTURE_CACHE_MB=16 pnpm build \
  && pnpm exec esbuild scripts/property-evidence.ts --bundle --platform=node --format=cjs --external:sharp --outfile=bin/property-evidence.cjs \
  && ADDR_COMMIT="$ADDR_COMMIT" node scripts/public/package.mjs \
  && mv "$(readlink -f dist/public/latest)" /addr \
+ && case "$TARGETARCH" in amd64) cpu=x64;; *) cpu="$TARGETARCH";; esac \
+ && ls /addr/node_modules/.pnpm/@img+sharp-linux-"$cpu"@*/node_modules/@img/sharp-linux-"$cpu"/lib/*.node \
  && rm -rf /addr/.next-public/cache && ln -s /tmp/next /addr/.next-public/cache
 COPY --from=data . /addr/public-data
 RUN cd /addr && node bin/check.cjs public-data

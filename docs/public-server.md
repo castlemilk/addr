@@ -21,7 +21,7 @@ visitor → Deephost → website :8080 → suburb reads 127.0.0.1:8087
 
 ### Build the image
 
-On the computer that has the full suburb release, with Docker running and your changes committed:
+On the computer that has the full suburb release, with Docker running and your changes committed. A separate, clean copy of the repo works too: name the full release and the folder to fill, `task public:data -- <full release> data/public/suburbs`.
 
 ```sh
 task public:data                 # the publishable part of the suburb release
@@ -33,7 +33,9 @@ task public:image -- <registry>/<organisation>/addr
 
 The build is sent two things: the files committed at that commit, and a folder with the one suburb release and the news. It can't see the rest of this folder, so the flood study can't get in. It also looks for the study before it finishes. **The suburb release must be the public one.** The full release is refused.
 
-The image is for linux/amd64. On a Mac with Apple silicon it builds through emulation, which is slow.
+The image is for linux/amd64. Another kind of computer, such as a Mac with Apple silicon, can build it without imitating one.
+
+If some news sources don't answer, `task public:news` says so and fails, and keeps what it did read. That's fine for an image: `task public:image` prints how many notices go in, and the running site tries the sources again.
 
 ### Send it and start a private trial
 
@@ -43,8 +45,10 @@ The image is for linux/amd64. On a Mac with Apple silicon it builds through emul
 deephost registry login --org <organisation>
 docker push <registry>/<organisation>/addr:<commit>
 deephost deploy --image <registry>/<organisation>/addr:<commit> --org <organisation> \
-  --name addr --port 8080 --health-path /health --env ADDR_PUBLIC_TRIAL=1
+  --name addr --port 8080 --health-path /health --env ADDR_PUBLIC_TRIAL=1 --no-wait
 ```
+
+With `--no-wait` it prints the release and the address straight away. Without it, the command also checks the address itself, which needs a Deephost that can look behind its own sign-in. Watch the release in the app's page on Deephost instead, and open the address once it's ready.
 
 A new app on Deephost asks for a sign-in from your organisation, so only its members can open the address it prints. Check that in a private window before you share it. `ADDR_PUBLIC_TRIAL=1` lets the site start while [`src/lib/public/owner.ts`](../src/lib/public/owner.ts) still has gaps.
 
