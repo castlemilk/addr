@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import {mkdir,readFile,writeFile,rm} from "node:fs/promises";
+import { needsData } from "./needs-data.mjs";
+
+needsData("data/scenes/roof_training_250-29790/latest.json");
 const base=process.env.APP_URL||"http://localhost:3008";
 const id=`qa_scene_address_${Date.now()}`,directory=`data/scenes/${id}`;
 await mkdir(`${directory}/models`,{recursive:true});

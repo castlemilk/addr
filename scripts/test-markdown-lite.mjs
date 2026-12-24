@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { missingData } from './needs-data.mjs';
 
 const require = createRequire(import.meta.url);
 const source = readFileSync('src/lib/markdown-lite.ts', 'utf8');
@@ -84,7 +85,9 @@ assert.equal(html('# <h1>'), '<h2>&lt;h1&gt;</h2>');
 
 // The real checkpoint reports parse without throwing and keep their tables and lists.
 for (const id of ['CP1', 'CP2', 'CP2-CALIB']) {
-  const real = parse(readFileSync(`data/references/eyes-checkpoints/${id}/REVIEW.md`, 'utf8'));
+  const report = `data/references/eyes-checkpoints/${id}/REVIEW.md`;
+  if (missingData(report)) continue;
+  const real = parse(readFileSync(report, 'utf8'));
   const types = new Set(real.map(b => b.type));
   assert(types.has('h1') && types.has('h2') && types.has('p') && types.has('table'), `${id}: ${[...types]}`);
   const rendered = renderToStaticMarkup(React.createElement('div', null, ...render(real)));
