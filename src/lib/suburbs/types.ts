@@ -59,6 +59,8 @@ export const measures = {
   growth:"Annual price change", amenities:"Amenity score", elevation:"Median elevation",
   flood:"Flood planning area", bushfire:"Bushfire-prone area", planning:"Zoning coverage", properties:"Installed addresses",
 } as const;
+/** What the public map can colour by. The rest is confirmed for Victoria alone, or counts private records. */
+export const publicMeasures = ["population","income","rent","price","growth","amenities","elevation"] as const;
 export type Measure = keyof typeof measures;
 export const field = {
   population:"population", income:"medianIncome", rent:"medianRent", price:"price", growth:"growth",

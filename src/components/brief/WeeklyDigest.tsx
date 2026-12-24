@@ -9,7 +9,7 @@ import {
 import { briefUrl, questionUrl, type Question } from "@/lib/brief/model";
 import { collect, cycle, groups, shift, weekdays, type Bulletin, type Group, type Settings } from "@/lib/brief/week";
 import { reminder } from "@/lib/brief/calendar";
-import { australian, categories } from "@/lib/updates/model";
+import { australian, categories, creditLine } from "@/lib/updates/model";
 import { count } from "@/lib/suburbs/format";
 import { Loading, Shell } from "../suburbs/Common";
 import Masthead from "../suburbs/Masthead";
@@ -135,7 +135,7 @@ function Story({item,baseline,questions}:{item:Bulletin;baseline?:number;questio
       {item.reference && <span>{item.reference}</span>}
     </div>}
     {!discussion && (item.credit || item.checked) && <details><summary>Source details</summary>
-      {item.credit && <p>{item.credit.replace("{year}",item.day.slice(0,4))}</p>}
+      {item.credit && <p>{creditLine(item.credit,item.day.slice(0,4),item.checked)}</p>}
       {item.checked && <p>Last import {day.format(item.checked)}</p>}
     </details>}
     {questions.length===1 && <Discuss question={questions[0]}/>}

@@ -34,6 +34,36 @@ Each layer refuses by itself, and each is a list of what is open rather than wha
 
 `scripts/test-public-mode.mjs` fails if the build and the list disagree, or if the website and the Go service do.
 
+## What data it holds
+
+The full suburb release also has addresses, lots, listing counts and state records whose terms aren't settled. The public site won't open it. It reads a copy that holds only what may be published:
+
+```sh
+task public:data      # data/suburbs → data/public/suburbs
+task public:news      # refreshes data/public/updates
+task public:news -- status
+```
+
+[`scripts/public/release.ts`](../scripts/public/release.ts) names every table, field and source that goes in, with the credit each source asks for. If the licence note for a source changes in the full release, the copy stops until someone reads the terms again.
+
+| Goes in | Stays behind |
+| --- | --- |
+| Census, ABS boundaries, postcodes and councils | Addresses, lots, sales and anything measured on them |
+| Victorian and South Australian house medians | Shorted's listing counts and neighbourhood labels |
+| Counts of schools, shops and parks from OpenStreetMap and ACARA | Flood, bushfire and zoning outside Victoria |
+| NBN coverage, elevation, water seen by satellite | NSW planning controls |
+| Flood, bushfire, zoning and heritage in Victoria | |
+| Tree cover and heat in Melbourne, 2018 | |
+
+News keeps to the sources in [`scripts/public/sources.ts`](../scripts/public/sources.ts), in an archive of its own. A source taken off that list is removed from the archive at the next refresh. A notice about a street is shown for its suburb.
+
+| Shown | Held, and why |
+| --- | --- |
+| ABS releases and series, RBA media releases, Homes Victoria rents, NSW and Queensland government news, NSW Planning, Consumer Affairs Victoria, State Revenue Office, Federal Register of Legislation | Council News Wire: a relay, so each council's terms would need checking |
+| Project links on council and state pages, chosen and described by addr | City of Melbourne permits: they name addresses |
+| | RBA cash rate: outside the RBA's open licence |
+| | The Conversation, ACT Government, WA Acts, Building Codes Board, Housing Supply Council and infrastructure ministers: terms unclear or don't allow this use |
+
 ## What stops a launch
 
 The Melbourne Water flood study may not leave the computer that holds it. Nothing on the public site reads it, and the files may not be on the server either. The site looks through its data folders before it answers anything, and won't start if it finds:

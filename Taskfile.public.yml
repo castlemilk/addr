@@ -16,11 +16,26 @@ tasks:
     cmds:
       - node scripts/test-public-mode.mjs
       - node --experimental-strip-types scripts/test-local-only.mjs
+      - node --experimental-strip-types scripts/test-public-data.mjs
 
   verify:
     desc: Start the built public site on an invented release and ask it for everything over HTTP, with no browser
     cmds:
       - node scripts/verify-public.mjs
+
+  data:
+    desc: "Copy the publishable part of the suburb release to data/public/suburbs. Other folders: task public:data -- from to"
+    cmds:
+      - pnpm exec esbuild scripts/public/data.ts --bundle --platform=node --format=cjs --packages=external --outfile=.run/public-data.cjs --log-level=warning
+      - node .run/public-data.cjs {{.CLI_ARGS}}
+
+  news:
+    desc: "Refresh the public site's own news archive, or see its state: task public:news -- status"
+    env:
+      ADDR_PUBLIC: "1"
+    cmds:
+      - pnpm exec esbuild scripts/updates/cli.ts --bundle --platform=node --format=cjs --packages=external --outfile=.run/public-news.cjs --log-level=warning
+      - node .run/public-news.cjs {{.CLI_ARGS | default "refresh"}}
 
   check:
     desc: "Look for the private flood study before a launch: task public:check -- /folder/on/the/server"

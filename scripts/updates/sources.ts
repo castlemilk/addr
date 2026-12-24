@@ -12,6 +12,8 @@ import { rentCatalogue, rentRelease } from "./rents";
 import { release, statistics, type Statistic } from "./statistics";
 import victoria from "./victoria.json";
 import notices from "./yarra-ranges.json";
+import { publicMode } from "../../src/lib/public/mode";
+import { publicSource } from "../public/sources";
 import { projectSources } from "../../src/lib/updates/local-projects";
 
 type ReadPage=(url:string)=>Promise<string>;
@@ -113,6 +115,11 @@ function news() {
 
 const registerUrl="https://api.prod.legislation.gov.au/v1/Versions?$select=titleId,name,registeredAt,registerId,compilationNumber&$orderby=registeredAt%20desc&$top=500";
 export function builtins():Channel[] {
+  const all=installed();
+  return publicMode() ? all.filter(({source})=>publicSource(source.id)) : all;
+}
+
+function installed():Channel[] {
   let lookup:ReturnType<typeof councilDirectory>|undefined;
   const council=(state:string,local?:{code?:string;slug:string;name:string})=>{
     const slug=local?.slug??state.toLowerCase();
@@ -141,7 +148,7 @@ export function builtins():Channel[] {
     html("housing","National Housing Supply and Affordability Council","https://nhsac.gov.au/news","AU","news",
       "© Commonwealth of Australia. CC BY 4.0."),
     channel({id:"federal-register",name:"Federal Register of Legislation",url:"https://www.legislation.gov.au/",
-      category:"legislation",places:["AU"],credit:"Australian Government, Federal Register of Legislation. Selected housing, construction and environment registrations."},
+      category:"legislation",places:["AU"],credit:"Based on content from the Federal Register of Legislation at {checked}. For the latest information on Australian Government legislation please go to https://www.legislation.gov.au. CC BY 4.0. Selected by addr."},
       registerUrl,body=>results(register(body))),
     channel({id:"wa-acts",name:"WA Legislation",url:"https://www.legislation.wa.gov.au/legislation/statutes.nsf/feeds.html",
       category:"legislation",places:["WA"],credit:"Parliamentary Counsel’s Office of Western Australia. Selected Acts as passed."},
@@ -150,7 +157,7 @@ export function builtins():Channel[] {
     html("abs","Australian Bureau of Statistics","https://www.abs.gov.au/media-centre/media-releases","AU","market",
       "© Commonwealth of Australia, Australian Bureau of Statistics. CC BY 4.0."),
     html("rba","Reserve Bank of Australia","https://www.rba.gov.au/media-releases/","AU","market",
-      "© Reserve Bank of Australia. CC BY 4.0."),
+      "Source: Reserve Bank of Australia {year}. CC BY 4.0."),
     html("sro","State Revenue Office Victoria","https://www.sro.vic.gov.au/news","VIC","news",
       "© State of Victoria (State Revenue Office). CC BY 4.0."),
     html("nsw","NSW Planning","https://www.planning.nsw.gov.au/news","NSW","planning",

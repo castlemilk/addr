@@ -7,6 +7,7 @@ import { createServer } from "node:net";
 import { networkInterfaces,tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { build } from "esbuild";
 import { places,release,secrets } from "./public-fixture.mjs";
 
 for (const file of [".next-public/BUILD_ID","bin/geoserver","bin/property-evidence.cjs"]) assert(existsSync(file),"Build "+file+" first");
@@ -23,7 +24,10 @@ const run=(command,args,env)=>{
 const walk=at=>readdirSync(at,{withFileTypes:true}).flatMap(e=>e.isDirectory() ? walk(path.join(at,e.name)) : path.join(at,e.name));
 
 try {
-  release(path.join(folder,"suburbs"));
+  release(path.join(folder,"full"));
+  const {outputFiles}=await build({entryPoints:["scripts/public/release.ts"],bundle:true,write:false,format:"esm",platform:"node",packages:"external"});
+  const {publish}=await import("data:text/javascript,"+encodeURIComponent(outputFiles[0].text));
+  await publish(path.join(folder,"full"),path.join(folder,"suburbs"));
   // The build fixes the service's port, so the check has to use the same one.
   const manifest=readFileSync(".next-public/routes-manifest.json","utf8");
   const web=await free(),service=/http:\/\/127\.0\.0\.1:(\d+)\/api\/v1\/suburbs"/.exec(manifest)[1];
@@ -83,8 +87,9 @@ try {
   assert.equal(missing.status,404);
   assert((await missing.text()).includes("Nothing at this address"));
   assert.equal((await ask("/suburbs/vic/nowhere",html)).status,404);
-  // Private rows are in the fixture. The address list has no way out.
-  for (const [url,text] of seen) assert(!text.includes(secrets.street),url+" shows an address");
+  // The full release these came from holds each of these. None may show.
+  for (const [url,text] of seen) for (const [name,secret] of Object.entries(secrets)) assert(!text.toLowerCase().includes(String(secret).toLowerCase()),url+" shows "+name);
+  for (const measure of ["flood","planning","properties"]) assert.equal((await ask("/api/suburbs/map?version="+version+"&measure="+measure)).status,400,measure);
   assert(!existsSync(path.join(folder,"community")),"The site made a community database");
   const outside=Object.values(networkInterfaces()).flat().find(i=>!i.internal && i.family==="IPv4")?.address;
   if (outside) assert.equal((await fetch("http://"+outside+":"+web+"/suburbs",{headers:{"x-forwarded-for":"127.0.0.1","x-addr-here":"1"}})).status,403,"The preview answered another address");
