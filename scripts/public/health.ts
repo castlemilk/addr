@@ -14,7 +14,7 @@ async function ask(url:string,wanted:number,holds?:string) {
 }
 async function main() {
   await Promise.all([ask("/",200,"addr"),ask("/suburbs",200,"</html>"),ask("/news",200,"</html>"),ask("/privacy",200,"</html>"),
-    ask("/api/updates",200,"results"),ask("/api/ingest",404),ask("/reports",404),ask("/api/v1/sites",404)]);
+    ask("/api/updates",200,"results"),ask("/health",200,"true"),ask("/api/ingest",404),ask("/reports",404),ask("/api/v1/sites",404)]);
   const found=await ask("/api/v1/suburbs?limit=1",200,"salCode");
   const sal=found && /"salCode":"(\d{5})"/.exec(found)?.[1];
   if (sal) await Promise.all([ask("/api/v1/suburbs/"+sal,200,"census"),ask("/api/brief?place="+sal,200,"facts")]);

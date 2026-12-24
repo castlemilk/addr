@@ -11,19 +11,19 @@ export type Owner={
   law:string;
   /** Who hosts the server, and the city it is in. */
   host:string;
-  /** How long the host keeps its own network records, in words from its policy. */
+  /** How long the host, and any gateway in front of the site, keep records of visits, such as "seven days". */
   records:string;
   /** The day these pages take effect, as YYYY-MM-DD. */
   from:string;
 };
 export const owner:Owner={
   name:"Gamma Systems Pty Ltd",site:"https://beneb.systems",contact:"ben@beneb.systems",law:"Victoria",
-  host:"",records:"",from:"",
+  host:"Vultr, in Sydney, Australia",records:"",from:"",
 };
 
 const asks:Record<keyof Owner,string>={
   name:"the legal name of whoever runs addr",site:"their website",contact:"a contact email address",law:"the state whose law applies",
-  host:"the hosting company and city",records:"how long the host keeps network records",from:"the date these pages take effect",
+  host:"the hosting company and city",records:"how long the network in front of the site keeps records of visits",from:"the date these pages take effect",
 };
 export const unanswered=(o:Owner=owner)=>(Object.keys(asks) as (keyof Owner)[]).filter(key=>!o[key].trim()).map(key=>asks[key]);
 /** The answer, or a plain mark that one is still needed. */

@@ -1,6 +1,85 @@
-# Run the public site on a server
+# Put the public site online
 
-One Linux server with its own disk runs the whole [public site](public-site.md): the website, the suburb reads behind it, the news refresh and a daily copy of the news archive. Nothing here depends on one host. There are no keys or passwords, because the site needs none.
+The [public site](public-site.md) can run in two ways. Deephost is the one addr uses. A plain Linux server is the way to go if Deephost doesn't suit.
+
+| | Deephost | A Linux server |
+| --- | --- | --- |
+| What you send | One image with the site, the suburb data and a copy of the news | An archive of the site, and the suburb data by itself |
+| News | Refreshed every 15 minutes. A new copy of the site starts again from the news in its image | Kept on the server's disk, with a daily copy |
+| New suburb data | A new image | One file, with no restart |
+| A copy only you can open | Yes, behind Deephost's sign-in | Through a tunnel |
+
+## On Deephost
+
+One container runs everything. [`deploy/deephost/start.mjs`](../deploy/deephost/start.mjs) starts the suburb reads and the website, refreshes the news, and stops the lot if either service stops, so that Deephost starts a new copy.
+
+```text
+visitor → Deephost → website :8080 → suburb reads 127.0.0.1:8087
+                        ├─ public data, read-only, in the image
+                        └─ news and resized pictures, in /tmp
+```
+
+### Build the image
+
+On the computer that has the full suburb release, with Docker running and your changes committed:
+
+```sh
+task public:data                 # the publishable part of the suburb release
+task public:news                 # a first copy of the news
+task public:image -- <registry>/<organisation>/addr
+```
+
+`deephost registry info --org <organisation>` prints the registry's address. The image's tag is the commit it was built from.
+
+The build is sent two things: the files committed at that commit, and a folder with the one suburb release and the news. It can't see the rest of this folder, so the flood study can't get in. It also looks for the study before it finishes. **The suburb release must be the public one.** The full release is refused.
+
+The image is for linux/amd64. On a Mac with Apple silicon it builds through emulation, which is slow.
+
+### Send it and start a private trial
+
+[Install the Deephost command](https://github.com/castlemilk/deephost-cli). Then:
+
+```sh
+deephost registry login --org <organisation>
+docker push <registry>/<organisation>/addr:<commit>
+deephost deploy --image <registry>/<organisation>/addr:<commit> --org <organisation> \
+  --name addr --port 8080 --health-path /health --env ADDR_PUBLIC_TRIAL=1
+```
+
+A new app on Deephost asks for a sign-in from your organisation, so only its members can open the address it prints. Check that in a private window before you share it. `ADDR_PUBLIC_TRIAL=1` lets the site start while [`src/lib/public/owner.ts`](../src/lib/public/owner.ts) still has gaps.
+
+### Open it to everyone
+
+1. Fill the gaps in `owner.ts`, commit, and build and push a new image.
+2. Deploy it with `--env ADDR_PUBLIC_TRIAL=0`. Deephost keeps earlier settings that a deploy doesn't mention, so leaving it out would keep the trial on. The site now starts only if nothing is missing.
+3. Give it a name of its own with `--domain <name>`, and point that name at Deephost as its guide says.
+4. In the app's settings on Deephost, change who can open it to **Public**.
+
+### Change something
+
+| To | Do this |
+| --- | --- |
+| Put up a new version, or new suburb data | Build, push and deploy a new image |
+| Go back to the version before | In the app's releases on Deephost, roll back to the earlier one. It is started and checked before visitors reach it. It brings back that version's data and settings too |
+| Take it offline now | Change who can open it back to your organisation |
+
+After you've been back to an earlier version, check that its `ADDR_PUBLIC_TRIAL` is what you expect.
+
+### What it needs
+
+Deephost gives a running image one processor, 512 MB of memory and 64 MB in `/tmp`, and the rest of the disk can't be written. With those limits and 15,303 invented suburbs in 259 MB of data, the site was ready in under a second and used about 330 MB at most while it answered 16 requests at a time. Resized pictures may take 16 MB of `/tmp`.
+
+### What a restart loses
+
+Suburb data is in the image, so nothing. `/tmp` is emptied, so the news goes back to the copy in the image, and a refresh starts within a minute. Notices that came in since that image was built and have already left their source's page are gone, and a notice's "first seen" day can move. Build a new image now and then to keep the copy fresh. If the news archive needs to last, it needs a storage bucket, which addr doesn't use yet.
+
+### What hasn't been tried
+
+The image was built and run on Linux with Deephost's limits and invented data, and with no way to reach the news sources. It has never run on Deephost itself, with the real suburb release or with a full news refresh.
+
+## On a Linux server
+
+One Linux server with its own disk runs the whole site: the website, the suburb reads behind it, the news refresh and a daily copy of the news archive. Nothing here depends on one host. There are no keys or passwords, because the site needs none.
 
 ```text
 visitor → Caddy :443 → website localhost:3018 → suburb reads 127.0.0.1:8087
@@ -17,12 +96,12 @@ visitor → Caddy :443 → website localhost:3018 → suburb reads 127.0.0.1:808
 
 The website, the suburb reads and their worker used about 250 MB of memory together on a small invented release. A build used 1.6 GB. Allow 2 GB to run the site and 4 GB to build on the same server.
 
-## Before the first launch
+### Before the first launch
 
 - Fill the gaps in [`src/lib/public/owner.ts`](../src/lib/public/owner.ts). The site won't start until you do.
 - Run `task public:data` on the computer that has the full suburb release. **Copy nothing from `data/` to the server except the one file that makes.** The flood study, and anything made from it, stays on that computer.
 
-## Set up the server
+### Set up the server
 
 Use a current Ubuntu or Debian. As an administrator:
 
@@ -39,7 +118,7 @@ Use a current Ubuntu or Debian. As an administrator:
    install -d -o addr -g addr -m 750 /srv/addr/data/updates /srv/addr/backups
    ```
 
-## Build a version
+### Build a version
 
 The package runs on the kind of computer that built it, so build on Linux. That can be the server itself or another one, in a clean copy of the repo:
 
@@ -50,7 +129,7 @@ task public:verify    # starts that package on invented data and asks it for eve
 
 A name that ends in `-changed` was built from files that aren't committed. Don't install one. The Mac you work on can build and preview the site, but that package won't run on the server.
 
-## Install it the first time
+### Install it the first time
 
 Copy the package, and the suburb release that `data/public/suburbs/current.json` calls `active`, to the server. Then on the server:
 
@@ -71,7 +150,7 @@ systemctl reload caddy                 # this is what puts it online
 
 Leave the last two until you've looked at the site through a tunnel, `ssh -L 3018:localhost:3018 <server>`, at `http://localhost:3018`.
 
-## Change something
+### Change something
 
 | To | Run on the server |
 | --- | --- |
@@ -87,7 +166,7 @@ If a new version changes a file in `deploy/`, copy it into place again and run `
 
 Old versions stay until you remove them. Keep the live one and the one before it, which `status` names. The same goes for old files in `data/suburbs/releases`.
 
-## News
+### News
 
 `addr-news.timer` starts a refresh every 15 minutes. Each source has its own times, so most runs read only a few. A source that fails keeps what it had and is tried again at the next run, and the rest carry on.
 
@@ -99,7 +178,7 @@ cd /srv/addr/current && sudo -u addr ADDR_PUBLIC=1 ADDR_SUBURBS_DIR=/srv/addr/da
 
 `status` fails when no source has been read for a day. One failed source doesn't fail the timer, so look at the second command now and then.
 
-## Backups
+### Backups
 
 The code is in the repo and the suburb data is on the computer that made it. Only the news archive exists nowhere else, and most of it could be read again from the sources.
 
@@ -120,7 +199,7 @@ systemctl start addr-web addr-news.timer
 
 To start again on a new server, follow this page from the top and put the last copy back before you start the news timer.
 
-## If something is wrong
+### If something is wrong
 
 | What you see | Look at |
 | --- | --- |
@@ -129,10 +208,10 @@ To start again on a new server, follow this page from the top and put the last c
 | The browser can't connect | `systemctl status caddy`, then the domain's address record and the firewall |
 | You need it offline now | `systemctl stop caddy` |
 
-## Visitor records
+### Visitor records
 
-Caddy, the website and the suburb reads don't log requests, and the privacy page says so. Caddy would note a failed request with the visitor's address, so `Caddyfile` leaves those notes out. If you turn on a request log anywhere, analytics or a service in front of the site, change the privacy page first.
+Caddy, the website and the suburb reads don't log a visitor's address or page, and the privacy page says so. Caddy would note a failed request with the visitor's address, so `Caddyfile` leaves those notes out. If you turn on a request log anywhere, analytics or a service in front of the site, change the privacy page first.
 
-## What hasn't been tried
+### What hasn't been tried
 
 This was written and tested without a server. The install and rollback script, the package and the backup ran on Linux with invented suburb data, and `systemd-analyze verify` accepts the units. The Caddyfile, the units running for real, the certificate and a full news refresh from the live sources still need a first run.

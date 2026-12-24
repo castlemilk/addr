@@ -122,7 +122,7 @@ try {
   // Both pages name who runs the site, link to them, and say how to write to them.
   for (const page of [pages.privacy,pages.terms]) for (const part of ['href="'+lib.owner.site+'"',">"+lib.owner.name+"</a>",'href="mailto:'+lib.owner.contact+'"'])
     assert(page.includes(part),part);
-  assert.match(readFileSync("src/lib/public/start.ts","utf8"),/problems\.push\(\.\.\.unanswered\(\)/);
+  assert.match(readFileSync("src/lib/public/start.ts","utf8"),/const gaps=unanswered\(\)[^]*ADDR_PUBLIC_TRIAL==="1"[^]*else problems\.push\(\.\.\.gaps\)/);
   // What the privacy page says about storage and tracking, against the code the public pages can reach.
   const {metafile}=await build({entryPoints:["src/app/page.public.tsx","src/app/news/page.public.tsx","src/app/brief/page.public.tsx","src/app/brief/weekly/page.public.tsx","src/app/suburbs/page.public.tsx","src/app/suburbs/[state]/[slug]/page.public.tsx"],
     bundle:true,write:false,metafile:true,outdir:"/unused",platform:"node",format:"esm",jsx:"automatic",packages:"external",loader:{".css":"empty",".module.css":"empty"},

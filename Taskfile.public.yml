@@ -22,6 +22,7 @@ tasks:
       - node --experimental-strip-types scripts/test-public-data.mjs
       - node --experimental-strip-types scripts/test-public-pages.mjs
       - node scripts/test-public-server.mjs
+      - node scripts/test-public-image.mjs
 
   verify:
     desc: "Start the built public site on an invented release and ask it for everything over HTTP, with no browser. Another package: task public:verify -- dist/public/<name>"
@@ -47,6 +48,21 @@ tasks:
     cmds:
       - pnpm exec esbuild scripts/public/check.ts --bundle --platform=node --format=cjs --packages=external --outfile=.run/public-check.cjs --log-level=warning
       - node .run/public-check.cjs {{.CLI_ARGS}}
+
+  image:
+    desc: "Build one linux/amd64 image of the site and its public data, for a host that runs images: task public:image -- <registry>/<organisation>/addr"
+    vars:
+      COMMIT:
+        sh: git rev-parse --short=12 HEAD
+      IMAGE: '{{.CLI_ARGS | default "addr-public"}}:{{.COMMIT}}'
+    cmds:
+      - pnpm exec esbuild scripts/public/image-cli.ts --bundle --platform=node --format=cjs --packages=external --outfile=.run/public-image.cjs --log-level=warning
+      - node .run/public-image.cjs
+      # The build is sent committed files and that one folder of data. It never sees this folder, so a private file here can't get in.
+      - >-
+        git archive --format=tar HEAD | docker build --platform linux/amd64 --file deploy/deephost/Dockerfile
+        --build-arg ADDR_COMMIT={{.COMMIT}} --build-context data=dist/public/image-data --tag {{.IMAGE}} -
+      - echo "Built {{.IMAGE}}. To send it to the registry, docker push {{.IMAGE}}"
 
   start:
     desc: Preview the built public site on this computer, at http://localhost:3018. No other device can open it
