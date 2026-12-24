@@ -18,6 +18,9 @@ assert.match(last,/HOSTNAME=0\.0\.0\.0/);
 assert.doesNotMatch(steps,/ADDR_PUBLIC_(?:PREVIEW|TRIAL)/);
 assert.doesNotMatch(readFileSync("deploy/deephost/start.mjs","utf8"),/ADDR_PUBLIC_(?:PREVIEW|TRIAL)/);
 const node=readFileSync(".nvmrc","utf8").trim();
+// The last stage is the only one for the server's kind of processor, and it runs nothing while it is built.
+assert.equal(steps.match(/^FROM --platform=\$BUILDPLATFORM /gm).length,2);
+assert.doesNotMatch(last,/^RUN /m);
 for (const [,image] of steps.matchAll(/^FROM (?:--\S+ )?(node:\S+)/gm)) assert.equal(image,"node:"+node+"-slim","The image and .nvmrc use the same Node");
 const go=/^go (\d+\.\d+)/m.exec(readFileSync("go.mod","utf8"))[1];
 assert(steps.includes(" golang:"+go+"-alpine "),"The image builds with go.mod's Go");
@@ -44,10 +47,10 @@ try {
   Object.assign(process.env,{ADDR_PUBLIC:"1",ADDR_SUBURBS_DIR:at("suburbs"),ADDR_UPDATES_DIR:at("updates")});
   news(loaded.exports);
   writeFileSync(at("suburbs","note.txt"),"something else in the folder");
-  assert.deepEqual(await gather(at("suburbs"),at("updates"),at("data")),{active:version,news:true});
+  assert.deepEqual(await gather(at("suburbs"),at("updates"),at("data")),{active:version,places:3,news:{notices:2,sources:2,failed:0}});
   const files=readdirSync(at("data"),{recursive:true,withFileTypes:true}).filter(e=>e.isFile()).map(e=>path.relative(at("data"),path.join(e.parentPath,e.name))).sort();
   assert.deepEqual(files,["suburbs/current.json","suburbs/releases/"+version+".sqlite","updates/updates.sqlite"]);
-  assert.deepEqual(await gather(at("suburbs"),at("nowhere"),at("data")),{active:version,news:false});
+  assert.deepEqual(await gather(at("suburbs"),at("nowhere"),at("data")),{active:version,places:3,news:null});
   // The full release has addresses in it. It is refused by its record, whatever it is called.
   const {createHash}=await import("node:crypto"),full=readFileSync(at("full/releases",readdirSync(at("full/releases"))[0]));
   const name=createHash("sha256").update(full).digest("hex");

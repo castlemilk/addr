@@ -21,7 +21,7 @@ visitor → Deephost → website :8080 → suburb reads 127.0.0.1:8087
 
 ### Build the image
 
-On the computer that has the full suburb release, with Docker running and your changes committed:
+On the computer that has the full suburb release, with Docker running and your changes committed. A separate, clean copy of the repo works too: name the full release and the folder to fill, `task public:data -- <full release> data/public/suburbs`.
 
 ```sh
 task public:data                 # the publishable part of the suburb release
@@ -33,7 +33,9 @@ task public:image -- <registry>/<organisation>/addr
 
 The build is sent two things: the files committed at that commit, and a folder with the one suburb release and the news. It can't see the rest of this folder, so the flood study can't get in. It also looks for the study before it finishes. **The suburb release must be the public one.** The full release is refused.
 
-The image is for linux/amd64. On a Mac with Apple silicon it builds through emulation, which is slow.
+The image is for linux/amd64. Another kind of computer, such as a Mac with Apple silicon, can build it without imitating one.
+
+If some news sources don't answer, `task public:news` says so and fails, and keeps what it did read. That's fine for an image: `task public:image` prints how many notices go in, and the running site tries the sources again.
 
 ### Send it and start a private trial
 
