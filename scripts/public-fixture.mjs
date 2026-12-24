@@ -62,7 +62,7 @@ export function release(folder) {
     db.prepare("INSERT INTO profile VALUES(?,?)").run(p.sal,JSON.stringify({
       amenities:{schoolsTotal:3,schoolsGov:2,schoolsCatholic:1,schoolsIndependent:0,supermarketsTotal:1,parksCount:8,librariesCount:1,gpCount:2,pharmacyCount:1,nearestTrainKm:2,
         nearestSecondaryKm:3,nearestSupermarketKm:1,nearestHospitalKm:9,distToCoastKm:80,colesCount:1},
-      connectivity:{score:70,tech:"FTTP"},census:{population:summary.population,median_age:40,median_weekly_hhd_income:1500,median_weekly_rent:350,pct_separate_house:90,pct_flat_apartment:5,
+      connectivity:{score:70,tech:"FTTP"},census:{population:summary.population,median_age:40,median_weekly_hhd_income:1500,median_weekly_rent:350,pct_separate_house:90,seifa_irsad_decile_aus:7,pct_flat_apartment:5,
         pct_owned_outright:35,pct_owned_mortgage:41,pct_rented:20,dwelling_count:400,fetched_at:"2026-01-01"},
       council:{lga:vic ? "29999" : "89399",share:1,displayName:vic ? "Fixture Shire" : "Fixture Territory",name:"Fixture",kind:"council",state:p.state,stateCode:p.state,website:"https://council.example"},
       market:p.price ? [["2024-12-31",p.price/1.02,null],["2025-12-31",p.price,2]].map(([period,value,growth])=>({period,value:Math.round(value),source:"vg_vic",licence:"CC-BY-4.0",fetchedAt:"2026-01-01",frequency:"A",preliminary:false,growth})) : [],

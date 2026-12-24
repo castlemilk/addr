@@ -52,6 +52,7 @@ try {
     for (const value of [row.flood,row.bushfire,row.planning,evidence.planning,evidence.hazards.floodSource,evidence.heat]) assert.equal(value!=null,vic,"Victoria alone");
     assert.equal(row.properties,0);
     assert(evidence.listings===null && evidence.benchmarks===null && evidence.hazards.permanentWaterSharePct===.5 && evidence.census.population>0);
+    assert.equal(evidence.census.seifa_irsad_decile_aus,7,"The page shows this ranking, so the public copy keeps it");
   }
   db.close();
   // A field nobody has read about stays behind.

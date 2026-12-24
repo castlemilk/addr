@@ -58,6 +58,8 @@
 .places [role=scrollbar] span>span { font-size:17px }
 
 @media (max-width:760px) {
+  .jump.jump { margin-block:8px 0 }
+  .people.people.people { padding-top:22px }
   .overview :global(.su-overview-map) { min-height:320px }
   .overview,.page :global(.su-split) { grid-template-columns:minmax(0,1fr) }
 }

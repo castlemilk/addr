@@ -29,7 +29,7 @@ export default function Masthead({scene,sal,id,title,text,trail=[],path,classNam
       {children}
     </div>
     <p className={ui.credit}><span>AI illustration of the wider area</span>
-      <button type="button" aria-expanded={whole} aria-controls={print} onClick={()=>show(!whole)}>{whole ? "Hide the whole picture" : "See the whole picture"}</button></p>
+      <button type="button" aria-expanded={whole} aria-controls={print} onClick={()=>show(!whole)}>{whole ? "Hide " : "See "}<span className={ui.long}>the whole picture</span><span className={ui.short}>it all</span></button></p>
   </header>
   <figure id={print} className={"su-print "+ui.whole} hidden={!whole}>
     {whole && <Image alt={"Regional landscape illustration for "+title} src={landscapeSrc(plate)} unoptimized width={1536} height={512}/>}
