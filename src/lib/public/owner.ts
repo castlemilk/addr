@@ -3,7 +3,9 @@
 export type Owner={
   /** The person or company that runs addr, as it should appear in the terms, with an ABN if there is one. */
   name:string;
-  /** An address people can write to about privacy, corrections and takedowns. */
+  /** Its own website. The name links there. */
+  site:string;
+  /** An email address people can write to about privacy, corrections and takedowns. */
   contact:string;
   /** The state or territory whose law covers the terms, in words. */
   law:string;
@@ -14,10 +16,13 @@ export type Owner={
   /** The day these pages take effect, as YYYY-MM-DD. */
   from:string;
 };
-export const owner:Owner={name:"",contact:"",law:"",host:"",records:"",from:""};
+export const owner:Owner={
+  name:"Gamma Systems Pty Ltd",site:"https://beneb.systems",contact:"ben@beneb.systems",law:"Victoria",
+  host:"",records:"",from:"",
+};
 
 const asks:Record<keyof Owner,string>={
-  name:"the legal name of whoever runs addr",contact:"a contact address",law:"the state whose law applies",
+  name:"the legal name of whoever runs addr",site:"their website",contact:"a contact email address",law:"the state whose law applies",
   host:"the hosting company and city",records:"how long the host keeps network records",from:"the date these pages take effect",
 };
 export const unanswered=(o:Owner=owner)=>(Object.keys(asks) as (keyof Owner)[]).filter(key=>!o[key].trim()).map(key=>asks[key]);

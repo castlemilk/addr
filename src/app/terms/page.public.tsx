@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Words,{ Part } from "@/components/public/Words";
+import Words,{ Contact,Part,Runner } from "@/components/public/Words";
 import { said } from "@/lib/public/owner";
 import "../suburbs/suburbs.css";
 
@@ -8,7 +8,7 @@ export const metadata:Metadata={title:"Terms | addr",description:"The terms for 
 
 export default function Terms() {
   return <Words dated title="Terms" lead="addr is a free place to read about Australian suburbs. Using it means you accept these terms.">
-    <Part title="Who runs it"><p>addr is run by {said("name")}. You can write to {said("contact")}.</p></Part>
+    <Part title="Who runs it"><p>addr is run by <Runner/>. You can write to <Contact/>.</p></Part>
     <Part title="Information, not advice">
       <p>addr gathers public records and official figures. It gives general information. It isn’t a valuation, and it isn’t financial, legal, planning, building or insurance advice.</p>
       <p>Before you buy, rent, build or insure, check with the council, the publisher and someone qualified to advise you.</p>
@@ -28,11 +28,11 @@ export default function Terms() {
       <p>Please don’t try to break the site, get around its limits, or send it so many requests that it stops working for others.</p>
     </Part>
     <Part title="If something goes wrong">
-      <p>Australian Consumer Law gives you rights that these terms can’t take away. Beyond those rights, addr is offered as it is. {said("name")} doesn’t promise that it’s complete, current or always available, and isn’t liable for a loss that comes from relying on it.</p>
-      <p>If you see a mistake, or something that shouldn’t be here, write to {said("contact")}.</p>
+      <p>Australian Consumer Law gives you rights that these terms can’t take away. Beyond those rights, addr is offered as it is. <Runner/> doesn’t promise that it’s complete, current or always available, and isn’t liable for a loss that comes from relying on it.</p>
+      <p>If you see a mistake, or something that shouldn’t be here, write to <Contact/>.</p>
     </Part>
     <Part title="Changes and law">
-      <p>These terms can change. The new version will be here with its date. The law of {said("law")} applies.</p>
+      <p>These terms can change. The new version will be here with its date. The law of {said("law")}, Australia, applies.</p>
       <p>The <Link href="/privacy">privacy page</Link> says what happens to information about you.</p>
     </Part>
   </Words>;

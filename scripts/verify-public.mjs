@@ -128,7 +128,7 @@ try {
   assert.match(stopped.text,/didn’t start[^]*analysis-local\.sqlite/);
   // The words only the owner can add. Once they are in owner.ts, this stops asking.
   const said=readFileSync("src/lib/public/owner.ts","utf8").split("owner:Owner=")[1];
-  if (/^\{name:""/.test(said)) assert.match(stopped.text,/still need the legal name/);
+  if (said.includes("host:\"\"")) assert.match(stopped.text,/still need the hosting company/);
   console.log("PASS public site: "+seen.size+" pages and reads answered, "+refused+" requests refused.");
 } finally {
   for (const child of children) child.kill();
