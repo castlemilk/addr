@@ -30,7 +30,7 @@ function People({data:{suburb:s,census:c}}:{data:ProfileData}) {
       <Figure value={number(s.population)} label={s.population===1 ? "person" : "people"} note="Census 2021"/>
       <Figure value={number(s.medianAge)} label="is the median age" note="Census 2021"/>
       <Figure value={money(s.medianIncome)} label="a week is the median household income" note="Census 2021"/>
-      <Figure value={density} label="residents per km²" note={"Across "+unit(s.areaKm2," km²",2)}/>
+      <Figure value={density} label="residents per km²" note={s.areaKm2==null ? undefined : "Across "+unit(s.areaKm2," km²",2)}/>
     </div>
     <div className={shared.pair}>
       <div><h3>Work and study</h3><Facts rows={[
@@ -132,8 +132,8 @@ function Environment({data:{suburb:s,hazards:h,heat,elevation:e}}:{data:ProfileD
       </div>
       <div><h3>Mapped area</h3><Bars values={[
         ["Flood planning",s.floodPercent],["Bushfire prone",s.bushfirePercent],["Permanent water",h.permanentWaterSharePct],
-      ]}/><p className="su-meta">{h.floodSource??(publicSite ? "addr shows flood planning areas for Victoria only." : "No flood planning layer available.")}</p>
-        <p className="su-meta">{h.bushfireSource??(publicSite ? "addr shows bushfire prone areas for Victoria only." : "No bushfire layer available.")}</p>
+      ]}/><p className="su-meta">{h.floodSource??(publicSite && s.state!=="VIC" ? "addr shows flood planning areas for Victoria only." : "No flood planning layer available.")}</p>
+        <p className="su-meta">{h.bushfireSource??(publicSite && s.state!=="VIC" ? "addr shows bushfire prone areas for Victoria only." : "No bushfire layer available.")}</p>
         <p className="su-note">These shares describe the whole locality. Check the parcel, drainage and official advice for site-specific exposure.</p>
       </div>
     </div>
@@ -262,7 +262,7 @@ function Body({data}:{data:ProfileData}) {
 }
 
 function Head({s,scene,council,from}:{s:Suburb;scene:string;council?:string;from:string|null}) {
-  const facts=[council,unit(s.areaKm2," km²",2),s.postcodes[0] && "Postcode "+s.postcodes[0],"ABS locality "+s.salCode].filter(Boolean);
+  const facts=[council,s.areaKm2!=null && unit(s.areaKm2," km²",2),s.postcodes[0] && "Postcode "+s.postcodes[0],"ABS locality "+s.salCode].filter(Boolean);
   return <Masthead scene={scene} sal={s.salCode} title={s.name} text={facts.join(" · ")} trail={[
     ["Suburbs",returnToSearch(from)],[stateNames[s.state as keyof typeof stateNames]??s.state,"/suburbs?state="+s.state]]}>
     <div className="su-actions">

@@ -1,6 +1,6 @@
 /* A strip of sun sits under the name and rises behind it when the link is pointed at or focused. */
 .company {
-  flex:none;display:inline-flex;align-items:center;gap:10px;min-height:44px;color:var(--addr-ink);text-decoration:none;
+  flex:none;display:inline-flex;align-items:center;gap:10px;min-height:44px;white-space:nowrap;color:var(--addr-ink);text-decoration:none;
   font:600 20px/1 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.02em;
 }
 .company b {
@@ -8,7 +8,7 @@
   background:linear-gradient(var(--addr-sun),var(--addr-sun)) 0 100%/100% .22em no-repeat;
   transition:background-size .22s cubic-bezier(.2,.8,.2,1),color .12s;
 }
-.company i { display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--addr-action);color:var(--addr-on-action);transition:transform .22s cubic-bezier(.2,.8,.2,1) }
+.company i { flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--addr-action);color:var(--addr-on-action);transition:transform .22s cubic-bezier(.2,.8,.2,1) }
 .company:is(:hover,:focus-visible) b { background-size:100% 100%;color:var(--addr-on-sun) }
 .company:hover i { transform:translate(2px,-2px) }
 .company:focus-visible { outline:3px solid var(--addr-focus);outline-offset:3px;border-radius:4px }
