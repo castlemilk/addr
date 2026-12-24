@@ -11,7 +11,7 @@ const folder=mkdtempSync(path.join(tmpdir(),"addr-public-data-")),at=name=>path.
 // The public setting is read when the code runs, so one bundle serves both kinds of site.
 const {outputFiles}=await build({stdin:{resolveDir:process.cwd(),loader:"ts",contents:`
   export { credits,publicProfile,publicSummary,publish } from "./scripts/public/release";
-  export { accuses } from "./scripts/public/people";
+  export { accuses,held } from "./scripts/public/people";
   export { publicSource } from "./scripts/public/sources";
   export { lawChanges } from "./scripts/updates/news";
   export { refresh } from "./scripts/updates/refresh";
@@ -109,6 +109,16 @@ try {
     "Wattle Court footpath","Tennis court upgrade","Planning permit process for up to four dwellings","Australia’s population up 1.4% in June"]) assert(!about(title),title);
   assert(!about("Building Legislation (Enforcement) Amendment Act 2026","legislation"));
 
+  // A source that covers every subject shows only the kinds addr needs, so wording the check doesn't know stays out too.
+  for (const id of ["nsw-government","nsw","qld-government","sro"]) {
+    assert(lib.publicSource(id),id);
+    for (const title of ["Sample agency representative exits industry for six months","Bandit caught in Fair Trade dragnet","Example Pty Ltd inspected","Building sites on notice",
+      "Fined builder leaves 20 new homes unfinished"]) assert(lib.held(id,{title,category:"news"}),title);
+    for (const title of ["Rezoning to unlock hundreds more homes","Example Road upgrade complete","Changes to state taxes December 2026","$50 million funding package for a sample suburb","Draft regional plan open for comment",
+      "650 new homes fast tracked across a sample region","New rent bidding rules start today"]) assert(!lib.held(id,{title,category:"news"}),title);
+  }
+  assert(!lib.held("abs",{title:"Household wealth falls 1.4% in the September quarter",category:"market"}));
+
   const feed=(name,items)=>`<?xml version="1.0"?><rss version="2.0"><channel><title><![CDATA[Consumer Affairs Victoria - ${name}]]></title>${items.map(title=>
     `<item><title><![CDATA[${title}]]></title><pubDate><![CDATA[Wed, 26 Nov 2025 01:25:00]]></pubDate><link><![CDATA[https://www.consumer.vic.gov.au/latest-news/a]]></link></item>`).join("")}</channel></rss>`;
   const base="https://www.consumer.vic.gov.au/RSS.aspx?RssType=legislationupdates";
@@ -126,7 +136,7 @@ try {
   assert.deepEqual(titles(),["New homes approved","Works"]);
   lib.store(archive,source,lib.previous(archive,source),{rows:lib.batch(source,notices),skipped:0});
   assert.equal(titles().length,3);
-  lib.prune(archive,lib.publicSource,lib.accuses);
+  lib.prune(archive,lib.publicSource,lib.held);
   assert.deepEqual(titles(),["New homes approved","Works"]);
   assert.equal(archive.prepare("SELECT count(*) AS n FROM locations WHERE item NOT IN (SELECT id FROM items)").get().n,0);
   archive.close();

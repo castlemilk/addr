@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { publicMode } from "../../src/lib/public/mode";
-import { accuses } from "../public/people";
+import { held } from "../public/people";
 import { batch, check } from "./normalize";
 import type { Channel } from "./sources";
 import { previous, store } from "./storage";
@@ -82,7 +82,7 @@ export async function refresh(db:DatabaseSync,channel:Channel,due=false,request=
       });
     }
     const {items,skipped}=parsed;
-    const rows=batch(source,items).filter(({update})=>!publicMode() || !accuses(update));
+    const rows=batch(source,items).filter(({update})=>!publicMode() || !held(source.id,update));
     const counts=store(db,source,prior,{rows,skipped,etag,modified});
     return {...counts,skipped};
   } catch (error) {
