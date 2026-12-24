@@ -108,7 +108,8 @@ try {
   const names=readFileSync("scripts/public/sources.ts","utf8").match(/new Set\(\[([^]*?)\]\)/)[1].match(/"[a-z-]+"/g).map(n=>n.slice(1,-1));
   const code=["scripts/updates/sources.ts","scripts/updates/yarra-ranges.json","scripts/updates/victoria.json","src/lib/updates/local-projects.ts"].map(f=>readFileSync(f,"utf8")).join("\n");
   for (const name of names) assert(new RegExp('(?:id"?: ?|html\\(|outlet\\(|consultation\\()"'+name+'"').test(code),name);
-  assert.match(lib.creditLine("Read at {checked}, {year}","2026",Date.UTC(2026,11,1)),/^Read at 1 December 2026, 2026$/);
+  assert.match(lib.creditLine("Read at {checked}, {year}.","2026",Date.UTC(2026,11,1)),/^Read at 1 December 2026, 2026\.$/);
+  assert.equal(lib.creditLine("Department {year}. CC BY",undefined,0),"Department. CC BY");
   assert(!existsSync(at("community")));
   console.log("PASS public data: private fields, listings and unsettled records stay behind, and news keeps to its list");
 } finally {

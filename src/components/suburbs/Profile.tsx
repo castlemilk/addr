@@ -3,24 +3,20 @@
 import { useEffect,useState,type ReactNode } from "react";
 import Link from "next/link";
 import BriefLink from "../brief/BriefLink";
-import Discuss from "../community/Discuss";
 import { ArrowUpRight,BookOpen,Check,MapPinned,Pill,School,ShoppingBasket,Stethoscope,Trees,Wifi,type LucideIcon } from "lucide-react";
-import { useEvidence } from "@/lib/sites/client";
+import { useEvidence } from "@/lib/evidence-client";
 import { count,growth,money,number,percent,period,portion,unit,zone } from "@/lib/suburbs/format";
 import { returnToSearch,suburbUrl } from "@/lib/suburbs/links";
-import { SCANNED,ladder } from "@/lib/scan/ladder";
+import { publicSite } from "@/lib/public/mode";
 import { locationPath,stateNames,type Boundary,type Profile as ProfileData,type Suburb } from "@/lib/suburbs/types";
-import FromAbove from "../above/FromAbove";
-import { ForSale } from "../homes/Parts";
+import { Above,Discuss,ForSale,Ladder,Properties } from "@/components/public/held";
 import Reel from "../shell/Reel";
-import Rungs from "../views/Rungs";
 import { Facts,Failure,Loading,Section,Shell,Sources,useQuery } from "./Common";
 import Compare,{codesFrom,toggleCode} from "./Comparison";
 import LocalMap from "./LocalMap";
 import Market from "./Market";
 import Masthead from "./Masthead";
 import Print from "./Print";
-import Properties from "./Properties";
 import { SaveButton } from "./Saved";
 import { Bars,Figure,Share,known,type Value } from "./Figures";
 import shared from "./figures.module.css";
@@ -136,8 +132,8 @@ function Environment({data:{suburb:s,hazards:h,heat,elevation:e}}:{data:ProfileD
       </div>
       <div><h3>Mapped area</h3><Bars values={[
         ["Flood planning",s.floodPercent],["Bushfire prone",s.bushfirePercent],["Permanent water",h.permanentWaterSharePct],
-      ]}/><p className="su-meta">{h.floodSource??"No flood planning layer available."}</p>
-        <p className="su-meta">{h.bushfireSource??"No bushfire layer available."}</p>
+      ]}/><p className="su-meta">{h.floodSource??(publicSite ? "addr shows flood planning areas for Victoria only." : "No flood planning layer available.")}</p>
+        <p className="su-meta">{h.bushfireSource??(publicSite ? "addr shows bushfire prone areas for Victoria only." : "No bushfire layer available.")}</p>
         <p className="su-note">These shares describe the whole locality. Check the parcel, drainage and official advice for site-specific exposure.</p>
       </div>
     </div>
@@ -156,7 +152,7 @@ function Planning({data:{suburb:s,planning:p,council:c}}:{data:ProfileData}) {
           {parts.length>4 && <details><summary>All {number(parts.length)} zones</summary><Bars values={parts.map(([k,v])=>[zone(k),v])}/></details>}
         </> : <p className="su-note">{p && s.planningCoverage!=null && s.planningCoverage<50 ?
             "Less than half the locality has zoning coverage. Zone mix and heritage shares are withheld." :
-            "No zone composition is available. Check the relevant council’s planning map."}</p>}
+            (publicSite && s.state!=="VIC" ? "addr shows zoning for Victoria only. " : "No zone composition is available. ")+"Check the relevant council’s planning map."}</p>}
         <p className="su-meta">Shares use the whole locality. Unmapped land stays unknown.</p>
       </div>
       <div><h3>Controls and heritage</h3>
@@ -189,8 +185,9 @@ function Places({title,places,codes,toggle}:{title:string;places:Suburb[];codes:
   </Reel>;
 }
 
-const sections=[["population","People"],["homes","Homes"],["market","Prices"],["lifestyle","Day to day"],["environment","Land and nature"],
+const every=[["population","People"],["homes","Homes"],["market","Prices"],["lifestyle","Day to day"],["environment","Land and nature"],
   ["planning","Planning"],["properties","Addresses"],["compare","Compare"]] as const;
+const sections=every.filter(([id])=>id!=="properties" || !publicSite);
 
 /** The section that crosses the upper third of the window. */
 function useSectionInView() {
@@ -228,12 +225,12 @@ function Body({data}:{data:ProfileData}) {
   return <>
     <nav className={"su-nav "+ui.jump} aria-label="Suburb profile">{sections.map(([id,name])=>
       <a key={id} href={"#"+id} aria-current={current===id ? "true" : undefined}>{name}</a>)}</nav>
-    {s.salCode===SCANNED && <Rungs steps={ladder} at={1}/>}
+    <Ladder sal={s.salCode}/>
     <People data={data}/><Homes data={data}/>
     <Section id="market" title={s.price==null ? "Prices" : money(s.price)+" is the median house price"}
       action={s.price!=null && <p>{period(s)}{s.growth!=null && " · "+growth(s.growth)+" in one year"}. Half of the houses sold went for more than this, and half for less.</p>}><Market data={data}/></Section>
     <Lifestyle data={data}/><Environment data={data}/>
-    {s.salCode===SCANNED && <FromAbove/>}
+    <Above sal={s.salCode}/>
     <Planning data={data}/>
     <Properties profile={data} boundary={detail}/>
     <ForSale title={"For sale in "+s.name} choose={homes=>homes.filter(h=>h.place?.sal===s.salCode)}/>
@@ -244,7 +241,7 @@ function Body({data}:{data:ProfileData}) {
           <p>{s.zone ? zone(s.zone)+" is the largest mapped zone." : "Zone mix is unavailable."}
             {data.census.pct_separate_house!=null && " Separate houses account for "+percent(data.census.pct_separate_house)+" of dwellings."}</p>
           <p>{s.postcodes.length ? "Approximate postal areas · "+s.postcodes.join(", ") : "No postcode association available"}</p>
-          <p className="su-coverage">{s.addresses ? "Partial property register" : "Suburb profile only · no installed addresses"}</p>
+          {!publicSite && <p className="su-coverage">{s.addresses ? "Partial property register" : "Suburb profile only · no installed addresses"}</p>}
         </div>
       </div>
       <Compare codes={codes} change={setCodes} base={s.salCode} version={version} from={from}/>

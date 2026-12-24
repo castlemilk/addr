@@ -4,11 +4,12 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync } from "node:fs";
 import { createServer } from "node:net";
+import { createRequire } from "node:module";
 import { networkInterfaces,tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { build } from "esbuild";
-import { places,release,secrets } from "./public-fixture.mjs";
+import { news,places,release,secrets } from "./public-fixture.mjs";
 
 for (const file of [".next-public/BUILD_ID","bin/geoserver","bin/property-evidence.cjs"]) assert(existsSync(file),"Build "+file+" first");
 const folder=mkdtempSync(path.join(tmpdir(),"addr-public-")),children=[];
@@ -25,9 +26,16 @@ const walk=at=>readdirSync(at,{withFileTypes:true}).flatMap(e=>e.isDirectory() ?
 
 try {
   release(path.join(folder,"full"));
-  const {outputFiles}=await build({entryPoints:["scripts/public/release.ts"],bundle:true,write:false,format:"esm",platform:"node",packages:"external"});
-  const {publish}=await import("data:text/javascript,"+encodeURIComponent(outputFiles[0].text));
-  await publish(path.join(folder,"full"),path.join(folder,"suburbs"));
+  const {outputFiles}=await build({stdin:{resolveDir:process.cwd(),loader:"ts",contents:`
+    export { publish } from "./scripts/public/release";
+    export { batch } from "./scripts/updates/normalize";
+    export { store,previous,writer } from "./scripts/updates/storage";
+    export { resolveTarget } from "./src/lib/updates/scope";`},bundle:true,write:false,format:"cjs",platform:"node",packages:"external"});
+  const loaded={exports:{}};
+  new Function("module","exports","require",outputFiles[0].text)(loaded,loaded.exports,createRequire(path.resolve("package.json")));
+  await loaded.exports.publish(path.join(folder,"full"),path.join(folder,"suburbs"));
+  Object.assign(process.env,{ADDR_PUBLIC:"1",ADDR_SUBURBS_DIR:path.join(folder,"suburbs"),ADDR_UPDATES_DIR:path.join(folder,"updates")});
+  news(loaded.exports);
   // The build fixes the service's port, so the check has to use the same one.
   const manifest=readFileSync(".next-public/routes-manifest.json","utf8");
   const web=await free(),service=/http:\/\/127\.0\.0\.1:(\d+)\/api\/v1\/suburbs"/.exec(manifest)[1];
@@ -46,7 +54,7 @@ try {
   const vale="/suburbs/vic/"+places[0].slug;
 
   // Everything a visitor should get.
-  const pages=["/","/suburbs","/suburbs?state=VIC",vale,"/suburbs/act/"+places[2].slug,"/brief?place=29991","/brief/weekly"];
+  const pages=["/","/suburbs","/suburbs?state=VIC",vale,"/suburbs/act/"+places[2].slug,"/news","/news?place=29991","/brief?place=29991","/brief/weekly"];
   const reads=["/api/v1/suburbs?q=fixture&limit=5","/api/v1/suburbs/29991","/api/v1/suburbs/80991","/api/v1/suburbs/29991/boundary","/api/v1/compare/suburbs?codes=29991,29992",
     "/api/brief?place=29991","/api/brief?place=29991&view=week","/api/updates?place=29991"];
   const {version}=(await (await ask(reads[0])).json()).release;
@@ -59,10 +67,11 @@ try {
     if (!/image/.test(r.headers.get("content-type"))) seen.set(url,await r.text());
   }
   assert(seen.get(vale).includes(places[0].name));
+  assert(seen.get("/").includes("Fixture notice for the state") && seen.get("/api/updates?place=29991").includes("Fixture works in the suburb"));
 
   // Everything else in the repo, by every method that could change something.
   const catalog=JSON.parse(readFileSync("src/gen/property/v1/catalog.json","utf8"));
-  const open=/^\/(?:$|suburbs$|suburbs\/\[state\](?:\/\[slug\])?$|brief(?:\/weekly)?$|api\/(?:brief|updates|suburbs\/map)$)/;
+  const open=/^\/(?:$|suburbs$|suburbs\/\[state\](?:\/\[slug\])?$|news$|brief(?:\/weekly)?$|api\/(?:brief|updates|suburbs\/map)$)/;
   const routes=[...new Set(walk("src/app").filter(f=>/\/(?:page|route)\.tsx?$/.test(f)).map(f=>"/"+path.relative("src/app",path.dirname(f))))];
   const held=[...routes.filter(r=>!open.test(r)).map(r=>r.replace("[state]","vic").replace("[slug]",places[0].slug).replaceAll(/\[\w+\]/g,"example")),
     ...catalog.operations.filter(o=>!["suburbs","suburbProfile","suburbBoundary","compareSuburbs"].includes(o.operationId))
@@ -71,6 +80,11 @@ try {
     ...walk("public").map(f=>"/"+path.relative("public",f)).filter(f=>!/^\/addr\/(?:spots|community\/(?:landscapes|neighbourhood))/.test(f)),
     "/api/suburbs/map?version="+version+"&sal=29991","/api/suburbs/map?version="+version+"&sal=29991&outlines=144,-38,146,-37",
     "/_next/image?w=640&q=75&url=%2Faddr%2Faerial.webp","/_next/image?w=640&q=75&url=%2Fapi%2Fscenes%2Fimage%3Fid%3D1","/tiles/1/1/1.pbf","/healthz","/%61pi/ingest"];
+  // The browser code has no property, working tool or real home in it either.
+  for (const file of walk(".next-public/static")) if (/\.(?:js|css)$/.test(file)) {
+    const code=readFileSync(file,"utf8");
+    for (const word of ["Cambridge Road","/api/community","/api/homes","/api/explore","/api/v1/properties","/api/scenes","arcgisonline","mt1.google"]) assert(!code.includes(word),file+" holds "+word);
+  }
   let refused=0;
   const queue=held.flatMap(url=>["GET","POST"].map(method=>[url,method])).concat([...open.source ? pages.concat(reads) : []].map(url=>[url,"POST"]));
   await Promise.all(Array.from({length:8},async ()=>{

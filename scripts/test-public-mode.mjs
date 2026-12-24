@@ -69,7 +69,7 @@ for (const target of ["/%61pi/ingest","/api/ingest/","/API/ingest","//api/ingest
   "/_next/image","/_next/image?url=/api/scenes/image?id=1","/_next/image?url=/addr/spots/bench.webp&url=/addr/aerial.webp",
   "/_next/image?url=http://127.0.0.1:8085/api/v1","/_next/image?url="+origin+"/other.webp","/_next/image?url="+origin+".example/addr/community/landscapes/21755.webp",
   "/.env","/data/updates/updates.sqlite"]) assert(!open(target),target);
-for (const target of ["/","/suburbs/VIC","/suburbs/vic/st-kilda?from=q%3Dst&compare=21755,21354","/brief?place=21755","/api/v1/suburbs?q=perth",
+for (const target of ["/","/suburbs/VIC","/news?place=21755","/suburbs/vic/st-kilda?from=q%3Dst&compare=21755,21354","/brief?place=21755","/api/v1/suburbs?q=perth",
   "/_next/static/chunks/0-a_b~c.js","/_next/image?url="+origin+"/addr/community/landscapes/21755.webp&w=640&q=75","/favicon.ico","/icon.svg"]) assert(open(target),target);
 assert(open("/","HEAD"));
 

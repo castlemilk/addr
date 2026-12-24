@@ -3,12 +3,13 @@
 import { useRef,useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import Discuss from "../community/Discuss";
+import { publicSite } from "@/lib/public/mode";
+import { Discuss } from "@/components/public/held";
 import { ArrowRight, Check, ChevronRight, MapPinned, Plus, SlidersHorizontal, X } from "lucide-react";
-import { useEvidence } from "@/lib/sites/client";
+import { useEvidence } from "@/lib/evidence-client";
 import { context,count,metric,number,period } from "@/lib/suburbs/format";
 import { amend,overviewKeys,searchKeys,searchUrl,suburbPath,subset,type Patch } from "@/lib/suburbs/links";
-import { field,measures,stateNames,states,type MapRow,type Measure,type Release,type Results,type Suburb } from "@/lib/suburbs/types";
+import { field,measures,publicMeasures,stateNames,states,type MapRow,type Measure,type Release,type Results,type Suburb } from "@/lib/suburbs/types";
 import { landscapeSrc } from "@/lib/community/landscapes";
 import Atlas from "./Atlas";
 import { Failure,Loading,Pages,SearchBox,Section,Shell,Sources,useQuery } from "./Common";
@@ -21,6 +22,8 @@ import shared from "./figures.module.css";
 import ui from "./directory.module.css";
 import type { View } from "./MapFrame";
 
+const choices=(publicSite ? publicMeasures : Object.keys(measures)) as readonly Measure[];
+
 function Filters({apply,measure}:{apply:(p:Patch)=>void;measure:Measure}) {
   const {params}=useQuery();
   return <form className="su-filters" onSubmit={e=>{
@@ -32,7 +35,7 @@ function Filters({apply,measure}:{apply:(p:Patch)=>void;measure:Measure}) {
     <label>Maximum<input name="max" type="number" step="any" placeholder="Any" defaultValue={params.get("max")??""}/></label>
     <label>Postcode<input name="postcode" inputMode="numeric" placeholder="Any" pattern="[0-9]{4}" maxLength={4} defaultValue={params.get("postcode")??""}/></label>
     <label>Coverage<select name="coverage" defaultValue={params.get("coverage")??""}>
-      <option value="">All localities</option><option value="installed">With addresses</option><option value="profile">Profiles only</option>
+      <option value="">All localities</option>{!publicSite && <><option value="installed">With addresses</option><option value="profile">Profiles only</option></>}
       <option value="measured">Known {measures[measure].toLowerCase()}</option><option value="missing">Unknown {measures[measure].toLowerCase()}</option>
     </select></label>
     <label>Order<select name="sort" defaultValue={params.get("sort")??""}>
@@ -73,7 +76,7 @@ export default function Directory({release}:{release:Release}) {
   const [hover,highlight]=useState<string>();
   const state=params.get("state")?.toUpperCase()??"";
   const raw=params.get("measure")??"population";
-  const measure=Object.hasOwn(measures,raw) ? raw as Measure : "population";
+  const measure=choices.some(m=>m===raw) ? raw as Measure : "population";
   const active=["min","max","coverage","postcode","sort"].filter(k=>params.has(k)).length;
   const [filters,setFilters]=useState(!!active);
   const [compare,setCompare]=useState(false);
@@ -108,7 +111,7 @@ export default function Directory({release}:{release:Release}) {
       <div className="su-actions">
         <button className="su-button su-primary" aria-expanded={compare} onClick={()=>setCompare(!compare)}>
           {compare ? "Close comparison" : "Compare"+(codes.length ? " ("+codes.length+")" : "")}</button>
-        <SaveButton item={{id:"search:"+saved,kind:"search",label:savedName,query:saved.toString()}}/>
+        {!publicSite && <SaveButton item={{id:"search:"+saved,kind:"search",label:savedName,query:saved.toString()}}/>}
         <Discuss includeUpdates place={state||"AU"} label={"Discuss "+(state||"Australia")}/>
       </div>
     </Masthead>
@@ -120,7 +123,7 @@ export default function Directory({release}:{release:Release}) {
           <option value="">Australia</option>{states.map(s=><option key={s}>{s}</option>)}</select></label>
       <label className="su-control"><span>Colour by</span>
         <select aria-label="Colour by" value={measure} onChange={e=>move({measure:e.target.value,min:null,max:null})}>
-          {Object.entries(measures).map(([value,text])=><option key={value} value={value}>{text}</option>)}</select></label>
+          {choices.map(value=><option key={value} value={value}>{measures[value]}</option>)}</select></label>
       <button className="su-button" aria-expanded={filters} onClick={()=>setFilters(!filters)}><SlidersHorizontal size={15}/>Filters{active?" · "+active:""}</button>
     </div>
     {filters && <Filters apply={move} measure={measure} key={["min","max","postcode","coverage","sort",measure].map(k=>params.get(k)).join("/")}/>}
@@ -158,7 +161,7 @@ export default function Directory({release}:{release:Release}) {
             parts={[["of "+count(matches.page.total,"locality","localities")+(matches.page.total===1 ? " has" : " have")+" a figure",matches.measured/matches.page.total*100]]}/> :
             <p className="su-note">{data.pending ? "Counting…" : matches?.page.total ? "No locality in this list has a figure." : "No localities to count."}</p>}
           {matches && <p className="su-meta">{number(matches.measured)} with data. A place without a figure stays grey on the map.</p>}</div>
-        <div className={ui.known}><Figure value={number(release.coverage.installed)} label="localities with addresses to browse" note={"Of "+number(release.geographicLocalities)+". Address coverage is partial."}/></div>
+        {!publicSite && <div className={ui.known}><Figure value={number(release.coverage.installed)} label="localities with addresses to browse" note={"Of "+number(release.geographicLocalities)+". Address coverage is partial."}/></div>}
       </div>
     </Section>
     <Sources release={release}/>

@@ -1,0 +1,13 @@
+.footer { padding:clamp(40px,5vw,72px) max(16px,4vw,calc((100vw - 1376px)/2)) 32px;background:var(--addr-sky);color:var(--addr-ink);font-family:var(--font-funnel-sans),system-ui,sans-serif }
+.columns { display:flex;flex-wrap:wrap;gap:32px clamp(40px,8vw,120px) }
+.columns>div { flex:1 1 280px }
+.columns p { max-width:26ch;margin-top:14px;font-size:18px;font-weight:500;line-height:1.4;color:var(--addr-soft) }
+.brand { display:inline-flex;align-items:center;gap:8px;font:700 32px/1 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.045em }
+.footer nav { display:grid;align-content:start }
+.footer nav strong { margin-bottom:6px;font:600 19px/1.2 var(--font-funnel-display),system-ui,sans-serif }
+.footer nav a { display:flex;align-items:center;min-height:44px;font-size:16px }
+.footer nav a:hover { text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px }
+.footer a:focus-visible { outline:3px solid var(--addr-focus);outline-offset:3px;border-radius:4px }
+.note { margin-top:clamp(28px,4vw,56px);padding-top:16px;border-top:1.5px solid var(--addr-line);font-size:14px;color:var(--addr-soft) }
+@media (min-width:761px) { .footer nav a { min-height:34px } }
+@media print { .footer { display:none } }

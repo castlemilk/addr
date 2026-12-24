@@ -1,5 +1,8 @@
-import { propertyOperation } from "../property-links";
 import { locationPath,type Suburb } from "./types";
+
+// Written out so a suburb page doesn't carry the whole property catalogue. scripts/test-public-pages.mjs checks them against it.
+const reads="/api/v1/suburbs";
+export const paths={suburbs:reads,suburbProfile:reads+"/{sal}",suburbBoundary:reads+"/{sal}/boundary",suburbProperties:reads+"/{sal}/properties",compareSuburbs:"/api/v1/compare/suburbs"};
 
 export type Params=Pick<URLSearchParams,"get">;
 export type Patch=Record<string,string|number|boolean|null|undefined>;
@@ -41,11 +44,11 @@ export function returnToSuburb(s:Pick<Suburb,"state"|"slug">,uuid:string,origin:
   return withQuery(locationPath(s),q)+"#properties";
 }
 export function suburbUrl(operation:"suburbProfile"|"suburbProperties"|"suburbBoundary",sal:string,params=new URLSearchParams()) {
-  return withQuery(propertyOperation(operation).path.replace("{sal}",encodeURIComponent(sal)),params);
+  return withQuery(paths[operation].replace("{sal}",encodeURIComponent(sal)),params);
 }
 export function searchUrl(params:URLSearchParams) {
-  return withQuery(propertyOperation("suburbs").path,params);
+  return withQuery(paths.suburbs,params);
 }
 export function compareUrl(codes:string[],version?:string) {
-  return withQuery(propertyOperation("compareSuburbs").path,amend(new URLSearchParams(),{codes:codes.join(","),version}));
+  return withQuery(paths.compareSuburbs,amend(new URLSearchParams(),{codes:codes.join(","),version}));
 }

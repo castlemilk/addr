@@ -17,7 +17,9 @@ A normal build works as before. The public build goes to `.next-public`, so neit
 
 | Address | What it is |
 | --- | --- |
-| `/`, `/suburbs`, `/suburbs/<state>`, `/suburbs/<state>/<suburb>` | Suburbs |
+| `/` | The public front page, [`src/components/public/Home.tsx`](../src/components/public/Home.tsx) |
+| `/suburbs`, `/suburbs/<state>`, `/suburbs/<state>/<suburb>` | Suburbs |
+| `/news` | Official notices and figures, for the country or one place. Reading only |
 | `/brief`, `/brief/weekly` | Local brief and weekly digest |
 | `/api/brief`, `/api/updates`, `/api/suburbs/map` | Reads behind those pages. The map has no address pins or lot outlines |
 | `/api/v1/suburbs`, `/api/v1/suburbs/<code>`, `/api/v1/suburbs/<code>/boundary`, `/api/v1/compare/suburbs` | Suburb reads from the Go service |
@@ -87,4 +89,6 @@ task public:check -- /folder/on/the/server
 2. Add `page.public.tsx` beside the page, with `export { default } from "./page"` or a version of its own.
 3. Name it in `src/lib/public/routes.ts`, with any read it needs.
 4. For a property read, also name it in `internal/property/public.go`.
-5. Run the three commands above.
+5. Put a part that both sites show differently in `src/components/public/`. `held.tsx` and `shell.tsx` hold the local parts, and a public build takes the `.public.tsx` file beside each. A small difference in wording can check `publicSite` in place.
+6. Add the page to `scripts/test-public-pages.mjs`. It follows every link on it and looks for anything held.
+7. Run the three commands above.

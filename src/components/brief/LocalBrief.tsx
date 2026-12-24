@@ -6,11 +6,13 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Bookmark, BookmarkCheck, CalendarDays, CheckCheck, ChevronDown, Clock3, Newspaper, RefreshCw } from "lucide-react";
 import { weeklyUrl } from "@/lib/brief/week";
 import { briefUrl, changes, versions, type Brief } from "@/lib/brief/model";
+import { originalLandscape } from "@/lib/community/landscapes";
 import { current, placeLabel } from "@/lib/community/model";
 import { SAMPLE_ADDRESS } from "@/lib/explorer/street";
 import { count } from "@/lib/suburbs/format";
 import { useRead } from "../community/client";
-import AddressSearch from "../property/AddressSearch";
+import { publicSite } from "@/lib/public/mode";
+import { AddressSearch } from "@/components/public/held";
 import { Failure, Loading, Shell } from "../suburbs/Common";
 import Masthead from "../suburbs/Masthead";
 import { isPlace, useShortlist, type SavedItem } from "../suburbs/Saved";
@@ -42,7 +44,7 @@ function Edition({data,list,example,reload,pending}:{
   return <>
     <Masthead id="brief-title" scene={location.landscape} sal={suburb.key}
       title={"What’s changing "+(kind==="address" ? "at " : kind==="street" ? "on " : "in ")+place.label}
-      text="Local notices, housing figures and what neighbours are asking, each with its source and date."
+      text={"Local notices"+(publicSite ? " and housing figures" : ", housing figures and what neighbours are asking")+", each with its source and date."}
       path={<div className={styles.locality}>
         {example && !saved && <span>Example</span>}
         {place.level!=="suburb" && <Link href={briefUrl(suburb.key)} prefetch={false}>{suburb.label}, </Link>}
@@ -90,7 +92,7 @@ function Reader({list}:{list:List}) {
   // Pin this tab's starting place. Removing a save or opening another tab
   // must not silently change the address someone is reading.
   const [initial]=useState(()=>places[0]?.id);
-  const key=params.get("place")??initial??SAMPLE_ADDRESS.uuid;
+  const key=params.get("place")??initial??(publicSite ? originalLandscape : SAMPLE_ADDRESS.uuid);
   const example=!params.has("place") && !initial;
   const {data,pending,error,reload}=useRead<Brief>("/api/brief?"+new URLSearchParams({place:key}));
   return <>

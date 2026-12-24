@@ -16,8 +16,8 @@ import { distinct, shift, type Bulletin, type Week } from "./week";
 import { weeklyGroup } from "./relevance";
 import type { Brief, Highlight, LocalFacts, Question } from "./model";
 
-// A read must not create the community database. The public site has no
-// community, so it never opens one, even where a file is left on the server.
+// A read must not create the community database. The public site returns before
+// this, and never opens one even where a file is left on the server.
 function discussions() {
   const file=communityFile();
   return !publicMode() && existsSync(file) ? new DatabaseSync(file,{readOnly:true}) : undefined;
@@ -182,6 +182,7 @@ export function readWeek(key:string,now=Date.now()):Week {
   } catch {
     // A failed archive check is distinct from a quiet week.
   }
+  if (publicMode()) return {...week,threads:[]};
   let db:DatabaseSync|undefined;
   try {
     db=discussions();
@@ -215,6 +216,8 @@ export function readBrief(key:string,now=Date.now()):Brief {
   } catch {
     // Keep public discussions usable during an archive outage.
   }
+  // Community is closed there, so a notice comes without a question to post.
+  if (publicMode()) return {...brief,conversations:[]};
   let db:DatabaseSync|undefined;
   try {
     db=discussions();
