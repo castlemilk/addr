@@ -57,11 +57,11 @@ export function writer() {
 }
 
 /** Drops what earlier rules let in. The archive should never hold more than its sources and `held` allow today. */
-export function prune(db:DatabaseSync,allowed:(id:string)=>boolean,held:(update:Update)=>boolean=()=>false) {
-  const document=(row:Record<string,unknown>):Update=>JSON.parse(String(row.document));
-  const items=[...db.prepare("SELECT id,document FROM items").all().filter(row=>held(document(row))).map(row=>row.id),
-    // An earlier wording can say more than the current one.
-    ...db.prepare("SELECT item,document FROM history").all().filter(row=>held(document(row))).map(row=>row.item)] as string[];
+export function prune(db:DatabaseSync,allowed:(id:string)=>boolean,held:(source:string,update:Update)=>boolean=()=>false) {
+  // An earlier wording can say more than the current one.
+  const items=db.prepare(`SELECT id,source,document FROM items UNION ALL
+    SELECT id,source,h.document FROM history h JOIN items ON id=item`).all()
+    .filter(row=>held(String(row.source),JSON.parse(String(row.document)))).map(row=>String(row.id));
   const gone=db.prepare("SELECT id FROM sources").all().map(row=>String(row.id)).filter(id=>!allowed(id));
   transaction(db,()=>{
     for (const id of new Set(items)) {

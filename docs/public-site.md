@@ -57,7 +57,9 @@ task public:news -- status
 
 News keeps to the sources in [`scripts/public/sources.ts`](../scripts/public/sources.ts), in an archive of its own. A source taken off that list is removed from the archive at the next refresh. A notice about a street is shown for its suburb.
 
-A headline from any source that says someone was accused, fined, banned or taken to court is left out, and removed if an earlier refresh let it in. [`scripts/public/people.ts`](../scripts/public/people.ts) has the words it looks for. It drops some harmless headlines, and it can miss one in words it doesn't know, so don't use it to open a source that mostly publishes these.
+The NSW and Queensland government sites, NSW Planning and the State Revenue Office cover every subject, and none labels its news about people a regulator has acted against. A headline from them is shown only if it matches a kind addr needs: planning and approvals, new homes, tax and grants, rules for renting and building, or public works. Everything else stays out, so some useful items do too.
+
+Behind that, a headline from any source that says someone was accused, fined, banned or taken to court is left out. Both are in [`scripts/public/people.ts`](../scripts/public/people.ts), and each refresh removes what an earlier version let in. Neither can promise that nothing gets through. For a source that mostly publishes these, read a feed of another kind or leave it out.
 
 | Shown | Held, and why |
 | --- | --- |

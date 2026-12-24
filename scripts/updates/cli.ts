@@ -5,7 +5,7 @@ import { withReader } from "../../src/lib/updates/database";
 import { builtins, configured, manual } from "./sources";
 import { prune, rematchCouncils, writer } from "./storage";
 import { refresh } from "./refresh";
-import { accuses } from "../public/people";
+import { held } from "../public/people";
 import { publicSource } from "../public/sources";
 import { check } from "./normalize";
 import { publicMode } from "../../src/lib/public/mode";
@@ -65,7 +65,7 @@ async function main() {
   check(channels.length>0,"Unknown source");
   const db=writer();
   try {
-    if (publicMode()) for (const id of prune(db,publicSource,accuses)) console.log(id,"removed");
+    if (publicMode()) for (const id of prune(db,publicSource,held)) console.log(id,"removed");
     for (const channel of channels) {
       try {
         const result=await refresh(db,channel,values.due,fetchSource);
