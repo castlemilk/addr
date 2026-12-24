@@ -3,11 +3,14 @@ package main
 import (
 	"context"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestPublicRefusesPrivateSettings(t *testing.T) {
+	t.Chdir(t.TempDir())
 	// A regression in the guard must not leave this test serving forever.
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -31,5 +34,17 @@ func TestPublicRefusesPrivateSettings(t *testing.T) {
 	// It needs no geo, tile or CRM store, and starts on this computer alone.
 	if err := start(map[string]string{"DB_PATH": "/nowhere/missing.db"}); err != nil {
 		t.Errorf("public start: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(studyIndex), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(studyIndex, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := start(map[string]string{}); err == nil || !strings.Contains(err.Error(), "flood study") {
+		t.Errorf("beside the study: got %v", err)
+	}
+	if err := start(map[string]string{"ADDR_PUBLIC_PREVIEW": "1"}); err != nil {
+		t.Errorf("preview: %v", err)
 	}
 }

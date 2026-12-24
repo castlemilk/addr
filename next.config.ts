@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import artwork from "./src/lib/community/artwork.json";
+import { HERE } from "./src/lib/local/here";
 import { publicFiles, publicProperty } from "./src/lib/public/routes";
 
 // ADDR_PUBLIC=1 builds the public site: suburbs and local news, with every working tool left out.
@@ -28,9 +29,15 @@ const nextConfig: NextConfig = {
     const port = process.env.ADDR_PROPERTY_PORT || (isPublic ? "8087" : process.env.SERVER_PORT || "8085");
     const origin = `http://127.0.0.1:${port}`;
     if (isPublic) return Object.keys(publicProperty).map(source => ({ source, destination: origin + source }));
+    // The service answers whoever this server passes on, and it may hold the private flood study. So only a request
+    // from this computer goes through (src/lib/local). Suburb reads and address search have no study in them.
+    const suburb = ["", "/boundary", "/properties"].map(rest => ["/api/v1/suburbs/:sal(\\d{5})" + rest, "/api/v1/suburbs/:sal" + rest]);
+    const open = [...["/api/v1/search", "/api/v1/suburbs", "/api/v1/compare/suburbs"].map(source => [source, source]), ...suburb];
+    const local = ["/api/v1/:path*", "/property.v1.PropertyService/:rpc"];
     return [
-      { source: "/api/v1/:path*", destination: `${origin}/api/v1/:path*` },
-      { source: "/property.v1.PropertyService/:rpc", destination: `${origin}/property.v1.PropertyService/:rpc` },
+      ...open.map(([source, target]) => ({ source, destination: origin + target })),
+      ...local.map(source => ({ source, destination: origin + source, has: [{ type: "header" as const, key: HERE, value: "1" }] })),
+      ...local.map(source => ({ source, destination: "/api/local-only" })),
     ];
   },
   serverExternalPackages: ["node:sqlite"],

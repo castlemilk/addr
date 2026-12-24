@@ -2,9 +2,9 @@
 //   ADDR_PUBLIC=1 pnpm build && task build:server build:property-reader && node scripts/verify-public.mjs
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync,mkdtempSync,readdirSync,readFileSync,rmSync } from "node:fs";
+import { existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+import { networkInterfaces,tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { places,release,secrets } from "./public-fixture.mjs";
@@ -28,8 +28,10 @@ try {
   const manifest=readFileSync(".next-public/routes-manifest.json","utf8");
   const web=await free(),service=/http:\/\/127\.0\.0\.1:(\d+)\/api\/v1\/suburbs"/.exec(manifest)[1];
   const site="http://localhost:"+web;
-  run("bin/geoserver",["-port",service],{});
-  const next=run("node_modules/.bin/next",["start","-H","localhost","-p",String(web)],{});
+  // A preview, because this computer may hold the study. It listens to everyone and answers only this computer.
+  const preview={ADDR_PUBLIC_PREVIEW:"1"};
+  run("bin/geoserver",["-port",service],preview);
+  const next=run("node_modules/.bin/next",["start","-H","0.0.0.0","-p",String(web)],preview);
   for (let i=0;;i++) {
     if (await fetch(site+"/api/v1/suburbs?q=fixture").then(r=>r.ok,()=>false)) break;
     if (i>80 || next.exitCode!=null) throw Error("The public site didn’t start\n"+children.map(c=>c.text).join("\n"));
@@ -84,6 +86,15 @@ try {
   // Private rows are in the fixture. The address list has no way out.
   for (const [url,text] of seen) assert(!text.includes(secrets.street),url+" shows an address");
   assert(!existsSync(path.join(folder,"community")),"The site made a community database");
+  const outside=Object.values(networkInterfaces()).flat().find(i=>!i.internal && i.family==="IPv4")?.address;
+  if (outside) assert.equal((await fetch("http://"+outside+":"+web+"/suburbs",{headers:{"x-forwarded-for":"127.0.0.1","x-addr-here":"1"}})).status,403,"The preview answered another address");
+
+  // Without the preview setting, an invented copy of the flood study stops the launch.
+  mkdirSync(path.join(folder,"updates"),{recursive:true});
+  writeFileSync(path.join(folder,"updates","analysis-local.sqlite"),"");
+  const stopped=run("node_modules/.bin/next",["start","-H","localhost","-p",String(await free())],{});
+  assert.equal(await new Promise((done,fail)=>{stopped.on("exit",done);delay(20_000,undefined,{ref:false}).then(()=>fail(Error("The site started beside the study")));}),1,stopped.text);
+  assert.match(stopped.text,/didn’t start[^]*analysis-local\.sqlite/);
   console.log("PASS public site: "+seen.size+" pages and reads answered, "+refused+" requests refused.");
 } finally {
   for (const child of children) child.kill();

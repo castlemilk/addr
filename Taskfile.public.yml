@@ -15,16 +15,23 @@ tasks:
     desc: Check that every page, route, file and property read outside the public list is refused
     cmds:
       - node scripts/test-public-mode.mjs
+      - node --experimental-strip-types scripts/test-local-only.mjs
 
   verify:
     desc: Start the built public site on an invented release and ask it for everything over HTTP, with no browser
     cmds:
       - node scripts/verify-public.mjs
 
+  check:
+    desc: "Look for the private flood study before a launch: task public:check -- /folder/on/the/server"
+    cmds:
+      - node scripts/public-launch.mjs {{.CLI_ARGS}}
+
   start:
-    desc: Run the built public site on this computer, at http://localhost:3018
+    desc: Preview the built public site on this computer, at http://localhost:3018. No other device can open it
     env:
       ADDR_PUBLIC: "1"
+      ADDR_PUBLIC_PREVIEW: "1"
     cmds:
       - |
         ./bin/geoserver -port 8087 &
