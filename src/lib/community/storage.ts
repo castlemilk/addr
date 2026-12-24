@@ -92,6 +92,13 @@ const personas=`
 ALTER TABLE posts ADD COLUMN persona TEXT;
 PRAGMA user_version=3;`;
 
+// Which hour of the day a thread is about. An addition beside the numbered schema, so an earlier
+// copy of the app can still open this database.
+const hours=`CREATE TABLE IF NOT EXISTS hours(
+  thread INTEGER PRIMARY KEY REFERENCES posts,
+  hour INTEGER NOT NULL CHECK(hour BETWEEN 0 AND 23)
+);`;
+
 // All callbacks here are synchronous. No authentication work or network
 // requests should hold the SQLite writer lock.
 export function transaction<T>(db:DatabaseSync, run:()=>T):T {
@@ -130,6 +137,7 @@ export function database() {
       if (version===0 || version===1) db.exec(citations);
       if (version===0 || version===1 || version===2) db.exec(personas);
       else if (version!==3) throw new Error("Unsupported community database");
+      db.exec(hours);
     });
     connection?.db.close();
     connection={file,db};

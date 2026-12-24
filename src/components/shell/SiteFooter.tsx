@@ -4,19 +4,21 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from "react";
 import { Pause, Play } from "lucide-react";
 import { FIELDWORK_URL } from "@/lib/fieldwork-url";
+import { useHomeCount } from "@/lib/homes/client";
 import { daylightFonts } from "@/lib/daylight-fonts";
 import type { StreetPicture } from "@/lib/footer/picture";
 import { AddrMark } from "./AddrMark";
+import Company from "./Company";
 import styles from "./SiteFooter.module.css";
 
 const groups:[string,[string,string][]][]=[
   ["Look up",[["Find an address","/#search"],["Property reports","/?open=report#search"],
-    ["Photo history","/?open=history#search"],["Property map","/map"],["Saved places","/reports"]]],
-  ["Suburbs",[["Suburb profiles","/suburbs"],["Mooroolbark","/mooroolbark"],["Local brief","/brief"],
+    ["How a roof is measured","/measured"],["Photo history","/?open=history#search"],["Property map","/map"],["Saved places","/reports"]]],
+  ["Suburbs",[["Suburb profiles","/suburbs"],["Mooroolbark from above","/suburbs/vic/mooroolbark/above"],["Mooroolbark register","/mooroolbark"],["Local brief","/brief"],
     ["Weekly digest","/brief/weekly"],["Community","/community"]]],
-  ["Plan",[["Site explorer","/explore?view=sites"],["Compare properties","/explore?view=area"],
+  ["Plan",[["Find sites","/explore?view=sites"],["Compare properties","/explore?view=area"],
     ["Property explorer","/explore"],["Fieldwork",FIELDWORK_URL]]],
-  ["On the home page",[["Data layers","/#layers"],["3D Studio","/#studio"],["Heat, wind and flooding","/#scenarios"]]],
+  ["Look around",[["Everything addr does","/everything"],["Data layers","/#layers"],["3D Studio","/#studio"],["Heat, wind and flooding","/#scenarios"]]],
 ];
 
 const START=15.5;
@@ -41,6 +43,7 @@ export default function SiteFooter({ onFindAddress }:{ onFindAddress?:(event:Mou
   const box=useRef<HTMLElement>(null),text=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null);
   const picture=useRef<StreetPicture>(undefined);
   const drag=useRef<{ x:number;y:number;hour:number;active:boolean }>(undefined);
+  const homes=useHomeCount();
   const [hour,setHour]=useState(START);
   const [night,setNight]=useState(false);
   const [paused,setPaused]=useState(false);
@@ -108,13 +111,14 @@ export default function SiteFooter({ onFindAddress }:{ onFindAddress?:(event:Mou
         </div>
         {groups.map(([name,links])=><nav key={name} aria-label={name}>
           <strong>{name}</strong>
-          {links.map(([label,href])=>href==="/#search" && onFindAddress
+          {(homes && name==="Look up" ? [...links,["Homes for sale","/homes"]] : links).map(([label,href])=>href==="/#search" && onFindAddress
             ? <a key={href} href="#search" onClick={onFindAddress}>{label}</a>
             : <Link key={href} href={href} prefetch={false}>{label}</Link>)}
         </nav>)}
       </div>
-      <p className={styles.note}>Coverage varies by location. Model measurements are estimates. The picture repeats estimated
+      <div className={styles.end}><p>Coverage varies by location. Model measurements are estimates. The picture repeats estimated
         roof and tree outlines from two Mooroolbark blocks, with the sun of 15 January. Vicmap © State of Victoria (DTP), CC BY 4.0.</p>
+        <Company/></div>
     </div>
     <div className={styles.controls}>
       <button type="button" disabled={still} onClick={()=>setPaused(!paused)} aria-label={moving ? "Pause the footer picture" : "Play the footer picture"}>

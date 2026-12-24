@@ -1,0 +1,18 @@
+[Unit]
+Description=addr news refresh
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=addr
+WorkingDirectory=/srv/addr/current
+Environment=ADDR_PUBLIC=1 ADDR_SUBURBS_DIR=/srv/addr/data/suburbs ADDR_UPDATES_DIR=/srv/addr/data/updates
+# Reads only the sources whose time has come. One that fails keeps its old items and is tried again next time.
+ExecStart=/usr/bin/env node bin/news.cjs refresh --due
+SuccessExitStatus=1
+TimeoutStartSec=15min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full

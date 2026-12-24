@@ -417,10 +417,7 @@ try {
   await page.goto(`${base}/?address=29790`, { waitUntil: "networkidle2" });
   await waitForMap();
   assert.equal(new URL(page.url()).pathname, "/map", "legacy property links redirect");
-  await page.tap(button("Switch workspace"));
-  await wait(".workbench-nav");
-  await page.keyboard.press("Escape");
-  await page.waitForSelector(".workbench-nav", { hidden: true });
+  assert.equal(await page.$eval('.su-head [aria-current="page"]', link => link.textContent), "Map");
   await shot("phone-map");
   await page.tap(".address-handle");
   await wait(".property-estimates");

@@ -1,0 +1,13 @@
+.note { display:flex;align-items:center;flex-wrap:wrap;gap:20px clamp(28px,5vw,72px);margin-block:clamp(8px,2vw,28px);padding:clamp(24px,4.5vw,64px);
+  border-radius:0 36px 36px 36px;background:var(--addr-tint);color:var(--addr-ink);font-family:var(--font-funnel-sans),system-ui,sans-serif }
+.note img { width:clamp(150px,20vw,260px);height:auto }
+.note>div { flex:1 1 300px;min-width:0 }
+.note.note :is(h1,h2) { font:600 clamp(30px,3.6vw,52px)/1.06 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.03em;text-wrap:balance }
+.text { max-width:54ch;margin-top:14px;color:var(--addr-soft);font-size:clamp(16px,1.25vw,18px);line-height:1.5 }
+.text p+p { margin-top:10px }
+.go { display:flex;flex-wrap:wrap;gap:10px;margin-top:24px }
+.go :is(a,button) { display:inline-flex;align-items:center;min-height:48px;padding:11px 22px;border:1px solid var(--addr-edge);border-radius:99px;
+  background:var(--addr-page);color:var(--addr-ink);font-size:16px;font-weight:600;cursor:pointer }
+.go>:first-child { border-color:var(--addr-action);background:var(--addr-action);color:var(--addr-on-action) }
+.go>:first-child:hover { background:var(--addr-action-hover) }
+.go :is(a,button):focus-visible { outline:3px solid var(--addr-focus);outline-offset:3px }

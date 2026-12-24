@@ -1,25 +1,28 @@
 "use client";
 
-import { useContext, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, Download, FileUp, FolderOpen, Layers3, ListFilter, MapPin, RotateCw, Search, Settings2, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, ChevronRight, Download, FileUp, ListFilter, MapPin, RotateCw, Search, X } from "lucide-react";
 import { api, apiError } from "../../../lib/annotations/api";
 import { STATUSES } from "../../../lib/annotations/model";
 import { downloadJson } from "../../../lib/annotations/drafts";
 import { importSnapshot } from "../../../lib/records/snapshot";
-import { loadChecks, loadSuburbChecks, overdue, inspectPropertyDrafts, statusLabel, tagValue } from "../../../lib/records/checks";
+import { loadChecks, loadSuburbChecks, overdue, inspectPropertyDrafts, sentBack, shownStatus, statusLabel, tagValue } from "../../../lib/records/checks";
 import { loadRecord, recordQuery } from "../../../lib/records/client";
 import { factAdapter, factProject, suburbProject, type FieldCheck, type PropertyRecord } from "../../../lib/records/types";
 import { useSourceScan } from "./useSourceScan";
 import Coverage from "./Coverage";
 import QualityDashboard from "./QualityDashboard";
 import SuburbDashboard from "./SuburbDashboard";
-import { AccountContext, TeamButton } from "../Teams";
+import AdminFrame, { type AdminNav } from "../admin/AdminFrame";
+import { decisions } from "../../../lib/annotations/admin";
+import { useAccess } from "../Teams";
 import Benchmark from "./Benchmark";
 import { measureUrl } from "../../../lib/records/measurement";
 import { recordWorkspace } from "../../../lib/records/device";
 import CopyRecovery from "./CopyRecovery";
 import { evaluationUrl } from "../../../lib/records/evaluation";
 import AddressBook from "./AddressBook";
+import { boardQuery, BoardList, CheckPanel } from "./CheckBoard";
 import "./records.css";
 
 type Place = {uuid:string; name:string; sharedBoundary?:boolean};
@@ -87,7 +90,10 @@ function followUp(item:FieldCheck) {
   return item.tags.includes("closed") ? "" : tagValue(item,"due");
 }
 
-function Queue({checks,live,onRefresh,openSaved}:{checks:FieldCheck[];live:boolean;onRefresh:()=>void;openSaved:(item:FieldCheck,draft?:boolean)=>void}) {
+type QueueProps={checks:FieldCheck[];live:boolean;onRefresh:()=>void;openSaved:(item:FieldCheck,draft?:boolean)=>void;
+  /** The check open beside the list. Without one the queue is a table across the page. */
+  chosen?:string; choose:(id?:string)=>void; panel:(check:FieldCheck,previous?:string,next?:string)=>ReactNode};
+function Queue({checks,live,onRefresh,openSaved,chosen,choose,panel}:QueueProps) {
   const [scope]=useState(recordWorkspace);
   const [copies,setCopies]=useState(inspectPropertyDrafts);
   const drafts=copies?.drafts ?? [];
@@ -100,29 +106,46 @@ function Queue({checks,live,onRefresh,openSaved}:{checks:FieldCheck[];live:boole
   const [order,setOrder] = useState("recent");
   const [problem,setProblem] = useState("");
   const [exporting,setExporting] = useState(false);
+  const back = checks.filter(sentBack).length;
   const stats = [
     ["all","All checks",checks.length],
     ["unreviewed","Planned",checks.filter(c => c.status === "unreviewed" && !c.tags.includes("closed")).length],
-    ["in_review","In review",checks.filter(c => c.status === "in_review").length],
+    ["in_review","In review",checks.filter(c => c.status === "in_review" && !sentBack(c)).length],
+    ...(back ? [["sent_back","Sent back",back] as const] : []),
     ["due","Due now",checks.filter(overdue).length],
     ["flag","Flagged",checks.filter(c => c.tags.includes("flag")).length],
     ["approved","Approved",checks.filter(c => c.status === "approved").length],
-  ] as const;
+  ] as (readonly [string,string,number])[];
   const matches = checks.filter(c => (!dimension || c.source.dimension === dimension)
-    && (filter === "all" || filter === (c.tags.includes("closed") ? "closed" : c.status) || (filter === "due" && overdue(c)) || (filter === "flag" && c.tags.includes("flag"))
+    && (filter === "all" || filter === (c.tags.includes("closed") ? "closed" : shownStatus(c)) || (filter === "due" && overdue(c)) || (filter === "flag" && c.tags.includes("flag"))
       || (filter === "stale" && progress?.results[c.id] === "Source changed")
       || (filter === "unknown" && progress?.results[c.id] === "Unavailable"))
     && query.trim().toLowerCase().split(/\s+/).every(term => [c.title,c.source.key,...c.tags].join(" ").toLowerCase().includes(term)));
   if (order === "due") matches.sort((a,b)=>(followUp(a) || "z").localeCompare(followUp(b) || "z"));
   const rows = queueRows(matches,grouped);
   const count = new Set(checks.map(c => c.source.uuid)).size;
-  return <section className="pr-home" aria-label="Property review queue">
+  const picked = chosen && checks.find(c=>c.id===chosen);
+  if (picked) {
+    // Keep the open check in sight when it no longer matches, for example just after it was approved.
+    const order = matches.some(c=>c.id===chosen) ? matches : [picked,...matches];
+    const at = order.indexOf(picked);
+    return <div className="rb">
+      <BoardList rows={order.slice(Math.max(0,at-60),Math.max(0,at-60)+120)} total={order.length} chosen={picked.id} choose={choose}>
+        <label className="pr-input"><Search size={16}/><input type="search" placeholder="Address, field, owner or tag" aria-label="Filter saved checks"
+          value={query} onChange={e => setQuery(e.target.value)}/></label>
+        <select aria-label="Check status" value={filter} onChange={e => setFilter(e.target.value)}>
+          {stats.map(([value,title,n])=><option key={value} value={value}>{title} ({n})</option>)}
+          {!stats.some(([value])=>value===filter) && <option value={filter}>Filtered in the table</option>}
+        </select>
+      </BoardList>
+      {panel(picked,order[at-1]?.id,order[at+1]?.id)}
+    </div>;
+  }
+  return <div className="pr-home-scroll"><section className="pr-home" aria-label="Property review queue">
     <div className="pr-home-title">
-      <div><h1>Property data</h1><p>{count ? `${count} ${count === 1 ? "address" : "addresses"} · ${order === "due" ? "Earliest due first" : "Latest changes first"}` :
+      <div><h1>Readings</h1><p>{count ? `${count} ${count === 1 ? "address" : "addresses"} · ${order === "due" ? "Earliest due first" : "Latest changes first"}` :
         live ? "Find an address to check a reading or record a site visit." : "Open a property record downloaded from addr to start checking."}</p></div>
-      <div className="pr-actions">{live && <a href={recordQuery()+"&quality=1"} className="fw-button fw-primary"><MapPin size={15}/>Data quality</a>}
-        {live && <a href={recordQuery()+"&suburbs=1"} className="fw-button">Suburb data</a>}
-        {live && <a href={evaluationUrl} className="fw-button">Model accuracy</a>}
+      <div className="pr-actions">
         <button className="fw-button" onClick={onRefresh}><RotateCw size={14}/> Refresh</button>
         {live && !!checks.length && <button className="fw-button" onClick={scan}>{running ? "Stop scan" : "Check sources"}</button>}
         {!!checks.length && <button className="fw-button" disabled={exporting} onClick={async () => {
@@ -176,7 +199,7 @@ function Queue({checks,live,onRefresh,openSaved}:{checks:FieldCheck[];live:boole
       </select>
       <select aria-label="Check status" value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="all">All checks</option>{STATUSES.map(s => <option key={s.value} value={s.value}>{statusLabel(s.value)}</option>)}
-        <option value="flag">Flagged</option><option value="due">Due now</option><option value="closed">Closed plans</option>
+        <option value="sent_back">Sent back</option><option value="flag">Flagged</option><option value="due">Due now</option><option value="closed">Closed plans</option>
         {progress && <><option value="stale">Source changed</option><option value="unknown">Unavailable</option></>}
       </select>
       {!!checks.length && <select aria-label="Sort checks" value={order} onChange={e=>setOrder(e.target.value)}>
@@ -197,7 +220,7 @@ function Queue({checks,live,onRefresh,openSaved}:{checks:FieldCheck[];live:boole
             const latest = group.reduce((a,b)=>(a.updatedAt || "")>(b.updatedAt || "") ? a : b);
             const changed = group.filter(i=>progress?.results[i.id]==="Source changed").length;
             const due = group.filter(overdue).length;
-            return <button key={c.source.uuid} className="pr-queue-row" onClick={() => openSaved(next || c)}>
+            return <button key={c.source.uuid} className="pr-queue-row" onClick={() => choose((next || c).id)}>
               <span><strong>{c.source.address.split(",")[0]}</strong><small>{c.source.address.split(",").slice(1).join(",")}</small></span>
               <span>{group.length} {group.length===1 ? "check" : "checks"}<small>{[...new Set(group.map(i=>i.source.dimension))].join(", ")}</small></span>
               <span>{next ? tagValue(next,"owner") || "Unassigned" : "No date set"}<small className={due ? "pr-due" : ""}>{next && followUp(next)}</small></span>
@@ -205,25 +228,26 @@ function Queue({checks,live,onRefresh,openSaved}:{checks:FieldCheck[];live:boole
               <span>{latest.updatedAt && new Date(latest.updatedAt).toLocaleDateString("en-AU")}</span><ChevronRight size={16}/>
             </button>;
           }
-          return <button key={c.id} className="pr-queue-row" onClick={() => openSaved(c)}>
+          return <button key={c.id} className="pr-queue-row" onClick={() => choose(c.id)}>
           <span><strong>{c.source.address.split(",")[0]}</strong><small>{c.source.address.split(",").slice(1).join(",")}</small></span>
           <span>{c.source.label}<small>{c.source.subject} · {c.source.dimension}</small></span>
           <span>{tagValue(c,"owner") || "Unassigned"}<small className={overdue(c) ? "pr-due" : ""}>{followUp(c) || "No date set"}</small></span>
-          <span><span className="pr-status" data-status={c.status}>{statusLabel(c.status,c.tags)}</span>{c.tags.includes("flag") && <small>Flagged</small>}{c.tags.includes("holdout") && <small>Held out</small>}{c.tags.includes("applied:"+c.source.uuid) && <small>Applied</small>}
+          <span><span className="pr-status" data-status={shownStatus(c)}>{statusLabel(c.status,c.tags)}</span>{c.tags.includes("flag") && <small>Flagged</small>}{c.tags.includes("holdout") && <small>Held out</small>}{c.tags.includes("applied:"+c.source.uuid) && <small>Applied</small>}
             {progress?.results[c.id] && <small className={progress.results[c.id]==="Source changed"?"pr-due":""}>{progress.results[c.id]}</small>}</span>
           <span>{c.updatedAt && new Date(c.updatedAt).toLocaleDateString("en-AU")}<small>Revision {c.revision}</small></span><ChevronRight size={16}/>
         </button>;
         })}
         {rows.length>limit && <button className="fw-button" onClick={() => setLimit(n => n+40)}>Show more ({rows.length-limit})</button>}
       </div>}
-  </section>;
+  </section></div>;
 }
 
-export default function PropertyDesk({live,enabled,suburbEnabled,settings,reconnect,teams}:{live:boolean;enabled:boolean;suburbEnabled:boolean;settings:()=>void;reconnect:()=>void;teams:()=>void}) {
-  const account=useContext(AccountContext);
+export default function PropertyDesk({live,enabled,suburbEnabled,nav,reconnect}:{live:boolean;enabled:boolean;suburbEnabled:boolean;nav:AdminNav;reconnect:()=>void}) {
+  const access=useAccess();
   const [params,setParams] = useState(() => new URLSearchParams(window.location.search));
   const suburbs=live && (params.get("suburbs")==="1" || params.get("project")===suburbProject);
   const [snapshot,setSnapshot] = useState<PropertyRecord>();
+  const [chosen,setChosen] = useState(() => params.get("check") || undefined);
   const [selected,setSelected] = useState<FieldCheck>();
   const [loaded,setLoaded] = useState<Loaded>();
   const [refresh,setRefresh] = useState(0);
@@ -268,14 +292,24 @@ export default function PropertyDesk({live,enabled,suburbEnabled,settings,reconn
   const record = loaded?.record;
   const quality=live && params.get("quality")==="1" && !record;
   const benchmark=live && params.get("benchmark")==="1" && !record;
+  const gaps=quality || benchmark || suburbs;
   const blocked = !(suburbs ? suburbEnabled : enabled) || !!loaded?.connectionIssue;
-  return <main className="fw-app pr-desk">
+  const board=!record && !gaps && !blocked && !!chosen && !!loaded?.checks.some(c=>c.id===chosen);
+  const inside=!!record || gaps || board;
+  function choose(id?:string) {
+    if (!protect()) return;
+    const href=id ? boardQuery(id) : recordQuery();
+    // Back returns to the table, not through every check that was opened.
+    if (id && !chosen) window.history.pushState(null,"",href); else window.history.replaceState(null,"",href);
+    setChosen(id);
+  }
+  // Only the whole queue can say how many checks wait for a decision. One address can't.
+  const counts=loaded && !record && !suburbs && !blocked ? {...nav.counts,readings:decisions(loaded.checks,access)} : nav.counts;
+  return <AdminFrame {...nav} view={gaps ? "gaps" : "readings"} counts={counts} tight={inside} leave={run=>{if (protect()) run();}}><main className="fw-app pr-desk" data-board={board || undefined}>
     <header className="fw-topbar">
-      <a className="fw-brand" href={window.location.pathname} title="Annotation workspace"><Layers3 size={21} strokeWidth={1.8}/>Fieldwork</a>
-      <a className="pr-breadcrumb" href={recordQuery()}><FolderOpen size={15}/>Property data</a>
+      {inside && !board && !gaps && <a className="fw-button fw-quiet pr-back" href={recordQuery()}><ArrowLeft size={15}/>All readings</a>}
       {live && !benchmark && <Lookup/>}
       <div className="fw-topbar-actions">
-        <TeamButton account={account} disabled={busy} open={()=>{if (protect()) teams();}}/>
         {!live && <><input ref={file} hidden type="file" accept=".json,application/json" onChange={async e => {
           const source = e.target.files?.[0];e.target.value = "";
           if (!source) return;
@@ -286,16 +320,11 @@ export default function PropertyDesk({live,enabled,suburbEnabled,settings,reconn
           } catch(err) {setError(failureMessage(err));}
         }}/><button className="fw-button fw-primary" disabled={busy} onClick={() => { if (protect()) file.current?.click(); }}>
           <FileUp size={15}/>Open record</button></>}
-        <a className="fw-button fw-quiet pr-back" href={record || quality || benchmark || suburbs ? recordQuery() : window.location.pathname}>
-          <ArrowLeft size={15}/>{record || quality || benchmark || suburbs ? "Queue" : "Annotations"}</a>
-        <button aria-label="Connection settings" className="fw-icon-button" disabled={busy}
-          onClick={() => { if (protect()) settings(); }}><Settings2 size={17}/></button>
       </div>
     </header>
-    {account?.workspace.role && <div className="ft-strip">
-      <strong>{account.workspace.name} · {account.workspace.role}</strong>
-      <span>{account.workspace.role==="viewer" ? "Read only" : account.workspace.role==="editor" ? "Submit observations for review" : "Review access"}</span>
-    </div>}
+    {gaps && <nav className="fa-gaps" aria-label="Data gaps">
+      {([["Homes and blocks",recordQuery()+"&quality=1",quality],["Suburbs",recordQuery()+"&suburbs=1",suburbs],["Model accuracy",evaluationUrl,benchmark]] as const).map(([name,href,on])=>
+        <a key={name} href={href} aria-current={on ? "page" : undefined}>{name}</a>)}</nav>}
     {blocked && <p className="pr-warning" role="alert">{loaded?.connectionIssue || (suburbs ? "Suburb checks are unavailable on this Fieldwork connection." : "This Fieldwork service needs the property check adapter to save changes.")}
       <button className="fw-text-button" onClick={enabled ? reload : reconnect}>Reconnect</button></p>}
     {error && <p role="alert" className="pr-error">{error}<button aria-label="Dismiss" onClick={() => setError("")}><X size={15}/></button></p>}
@@ -312,12 +341,16 @@ export default function PropertyDesk({live,enabled,suburbEnabled,settings,reconn
       blocked ? <div className="pr-empty"><h2>Review queue unavailable</h2>
         <p>{live ? "Look up an address to inspect its source readings, or reconnect to see saved work." :
           "Reconnect to see your saved checks."}</p></div> :
-      <div className="pr-home-scroll">{!live && (selected || params.has("addressUuid") || params.has("item")) &&
+      <>{!live && !board && (selected || params.has("addressUuid") || params.has("item")) &&
         <p className="pr-warning">Open the full addr JSON record for {selected?.source.address || "this address"} to compare the saved check with current source data.</p>}
-        <Queue checks={loaded.checks} live={live} onRefresh={reload} openSaved={(check,draft) => {
+        <Queue checks={loaded.checks} live={live} onRefresh={reload} chosen={board ? chosen : undefined} choose={choose}
+          panel={(check,previous,next)=><CheckPanel key={check.source.uuid} {...{check,live,previous,next}} blocked={blocked} choose={choose} back={()=>choose()}
+            leave={href=>{if (protect()) window.location.assign(href);}} onDirty={setDirty} onBusy={setBusy}
+            onSaved={item=>setLoaded(now=>now && {...now,checks:now.checks.map(old=>old.id===item.id ? item : old)})}/>}
+          openSaved={(check,draft) => {
           if (live) window.location.assign(recordQuery(check.source.uuid,check.source.key)+"&item="+encodeURIComponent(check.id)+
             (!draft && check.status==="unreviewed" && !check.tags.includes("closed") ? "&planned=1" : ""));
           else setSelected(check);
-        }}/></div>}
-  </main>;
+        }}/></>}
+  </main></AdminFrame>;
 }

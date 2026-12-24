@@ -1,9 +1,10 @@
 import { closeSync, mkdirSync, openSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { updatesFile } from "../../src/lib/updates/database";
+import { publicArchive, updatesFile } from "../../src/lib/updates/database";
 import { transaction } from "../../src/lib/community/storage";
 import { words } from "../../src/lib/suburbs/database";
+import { publicMode } from "../../src/lib/public/mode";
 import type { Update } from "../../src/lib/updates/model";
 import { councilDirectory, newswire } from "./councils";
 import { australian, eventDay, normalize, type Row, type Source } from "./normalize";
@@ -44,11 +45,36 @@ export function writer() {
     db.exec("PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL");
     transaction(db,()=>{
       const version=db.prepare("PRAGMA user_version").get()?.user_version;
-      if (version===0) db.exec(schema);
+      if (version===0) db.exec(schema+(publicMode() ? "PRAGMA application_id="+publicArchive+";" : ""));
       else if (version!==1) throw new Error("Unsupported updates database");
+      // Either kind of refresh would mix sources the other keeps out.
+      if (publicMode()!==(db.prepare("PRAGMA application_id").get()?.application_id===publicArchive)) {
+        throw new Error("The public site and the full copy each need an updates folder of their own");
+      }
     });
     return db;
   } catch (error) { db.close();throw error; }
+}
+
+/** Drops what earlier rules let in. The archive should never hold more than its sources and `held` allow today. */
+export function prune(db:DatabaseSync,allowed:(id:string)=>boolean,held:(source:string,update:Update)=>boolean=()=>false) {
+  // An earlier wording can say more than the current one.
+  const items=db.prepare(`SELECT id,source,document FROM items UNION ALL
+    SELECT id,source,h.document FROM history h JOIN items ON id=item`).all()
+    .filter(row=>held(String(row.source),JSON.parse(String(row.document)))).map(row=>String(row.id));
+  const gone=db.prepare("SELECT id FROM sources").all().map(row=>String(row.id)).filter(id=>!allowed(id));
+  transaction(db,()=>{
+    for (const id of new Set(items)) {
+      for (const table of ["locations","history"]) db.prepare("DELETE FROM "+table+" WHERE item=?").run(id);
+      db.prepare("DELETE FROM items WHERE id=?").run(id);
+    }
+    for (const id of gone) {
+      for (const table of ["locations","history"]) db.prepare("DELETE FROM "+table+" WHERE item IN (SELECT id FROM items WHERE source=?)").run(id);
+      db.prepare("DELETE FROM items WHERE source=?").run(id);
+      db.prepare("DELETE FROM sources WHERE id=?").run(id);
+    }
+  });
+  return gone;
 }
 
 export function previous(db:DatabaseSync,source:Source) {

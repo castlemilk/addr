@@ -62,12 +62,12 @@ export function useShortlist() {
   return {items:items??empty,ready:items!==null,toggle,review,error};
 }
 
-export function SaveButton({item}:{item:SavedItem}) {
+export function SaveButton({item,primary=false}:{item:SavedItem;primary?:boolean}) {
   const {items,toggle,error}=useShortlist();
   const saved=items.some(v=>v.id===item.id);
   const label=item.kind==="address" ? "property" : isPlace(item) ? item.kind : "search";
   return <div className="su-save">
-    <button className="su-button" title="Saved only in this browser" aria-pressed={saved} onClick={()=>toggle(item)}>
+    <button className={"su-button"+(primary ? " su-primary" : "")} title="Saved only in this browser" aria-pressed={saved} onClick={()=>toggle(item)}>
       {saved ? <BookmarkCheck size={16}/> : <Bookmark size={16}/>}{saved ? "Saved" : "Save "+label}
     </button>
     {error && <p role="alert">{error}</p>}

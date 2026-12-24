@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { page } from "./render-page.mjs";
 
 globalThis.pageQuery="";
+const css=name=>readFileSync(`src/app/map/${name}.css`,"utf8");
 const show=await page("src/components/Sidebar.tsx");
 const uuid="00000000-0000-4000-8000-000000000001";
 const address={id:1,uuid,full_address:"1 EXAMPLE STREET, FILLTOWN VIC 3999",suburb:"FILLTOWN",state:"VIC",postcode:"3999",lat:-37.1,lon:145.1,distance_meters:4.2};
@@ -25,11 +26,18 @@ for (const text of ["Address CRM","Explore property data","Property outlines","L
 assert.equal(light.match(/<h1/g).length,1);
 assert(light.includes('href="/reports/'+uuid+'"') && light.includes("Switch to dark map") && render({isDarkMode:true}).includes("Switch to light map"));
 
+// Layers sit in groups by subject. A group starts open, so no switch is hidden, and counts what is on the map.
+const context={enabled:["parcels","lines"],caption:"2 shown",summary:undefined,toggle:quiet,showAll:quiet,select:quiet};
+const layered=render({propertyMapping:{...mapping,elevation:{grade:8.4}},hiddenLayers:["elevation"],surroundings:context}),groups=layered.split('<details class="layer-group" open="">').slice(1);
+assert.equal(groups.length,4);
+assert(/^<summary>[^]*?Ground<span>None on<[^]*?Elevation[^]*?8\.4% slope/.test(groups[0]) && /^<summary>[^]*?Land and roads<span>2 on<[^]*?Parcels and roads/.test(groups[2]));
+assert(css("map").includes(".layer-group:not(:has(> div > *)) { display: none; }"),"A group with nothing in it stays away");
+
 const point=render({reverseResult:{...result,address:null,nearby_addresses:[]},propertyMapping:null,verifiedAddress:false});
 assert(point.includes("No registered address point within 300 m of the pin.") && !point.includes("Property report") && !point.includes("Show on the map"));
 assert(/<button[^>]*disabled[^>]*>[^]{0,900}?Address CRM/.test(point),"No address, no record to edit");
 
 // Dark map turns the shared palette, so the panel must not carry colours of its own.
-const css=readFileSync("src/app/map/map.css","utf8"),block=css.slice(css.indexOf(".address-app {"),css.indexOf("width: 100%;"));
+const sheet=css("map"),block=sheet.slice(sheet.indexOf(".address-app {"),sheet.indexOf("width: 100%;"));
 assert(!/#[0-9a-f]{3}/i.test(block) && readFileSync("src/app/map/page.tsx","utf8").includes('data-daylight={isDarkMode ? "night" : undefined}'));
 console.log("Verified the map panel: address first, then what to open, then the layer switches.");

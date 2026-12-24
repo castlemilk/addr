@@ -1,46 +1,32 @@
-.fw-app .ft-switch span { display:block; max-width:180px; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
-.ft-dialog { margin:auto; padding:0; background:#fff; color:#163940; border:none; border-radius:13px; width:min(94vw,585px);
-  max-height:91dvh; box-shadow:0 13px 75px #001c2852; font-size:13px; overflow:hidden }
-.ft-dialog[open] { display:flex; flex-direction:column }
-.ft-dialog::backdrop { background:#072833a1 }
-.ft-dialog header,.ft-dialog footer,.ft-account { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:15px 21px }
-.ft-dialog header { border-bottom:1px solid #dde7e7 }
-.ft-dialog footer { border-top:1px solid #dde7e7; color:#086456; font-size:12px; background:#fbfdfd }
-.ft-dialog footer [role=alert] { color:#9b3524 }
-.ft-dialog h2 { font-size:20px; font-weight:640; letter-spacing:-.5px }
-.ft-dialog h3 { font-size:16px; font-weight:630; margin:22px 0 6px }
-.ft-body { overflow:auto; overscroll-behavior:contain; padding:16px 21px 10px }
-.ft-body p { color:#536b72; font-size:13px; line-height:1.5; margin:8px 0 }
-.ft-account { background:#f1f7f7; padding:11px 13px; font-size:12px; border-radius:7px; color:#446168 }
-.ft-account strong { display:block; color:#17373d; margin-top:4px; font-family:monospace; font-size:12px }
-.ft-body :where(span,strong,small,h3) { min-width:0; overflow-wrap:anywhere }
-.ft-body small { display:block; font-size:11px; color:#536b72; margin-top:2px }
-.ft-body nav { margin:14px 0 }
-.ft-row { display:flex; align-items:center; width:100%; padding:10px; gap:9px; border-block-start:1px solid #e0e9e9; text-align:left }
-.ft-row span:first-child { margin-right:auto }
-.ft-body nav button:hover { background:#f1f8f7 }
-.ft-body nav button[aria-current=true] { color:#056155; background:#e5f5ee; opacity:1 }
-.ft-body details { padding:14px 0; border-top:1px solid #dde7e7 }
-.ft-body summary { font-size:13px; font-weight:580; cursor:pointer; color:#11665e }
-.ft-body fieldset { display:grid; gap:12px; margin:14px 0 0; padding:0; border:0; min-width:0 }
-.ft-body label { display:grid; gap:5px; color:#3a5c61; min-width:0; font-size:12px }
-.ft-body :is(select,input) { border:1px solid #c8dadc; color:#153237; border-radius:6px; padding:7px 9px; font-size:13px;
-  min-width:0; background:white; width:100%; min-height:36px }
-.ft-body .ft-row select { width:138px; flex:none }
-.ft-body fieldset p { margin:0 }
-.ft-body fieldset button { justify-self:start }
-.ft-pair { display:grid; grid-template-columns:1fr 1fr; gap:12px }
-.ft-history div { padding:10px 0; line-height:1.5; font-size:12px }
-.ft-denied { margin:18vh auto; width:min(92vw,460px); padding:22px; background:white; color:#17373d; border:1px solid #d9e5e6; border-radius:9px }
+/* People: members, roles and the spaces an account can open. The page frame and its buttons are in admin/admin.css. */
+.ft-body p { overflow-wrap:anywhere; }
+.ft-row { display:flex; align-items:center; gap:10px; width:100%; min-height:56px; padding:9px 8px; border:0; border-top:1.5px solid var(--fa-line); background:none; color:inherit; text-align:left; }
+.ft-row > span:first-child { flex:1; min-width:0; }
+.ft-row :is(strong,small) { display:block; overflow-wrap:anywhere; }
+.ft-row strong { font-weight:600; }
+.ft-body nav button:hover:not(:disabled) { background:var(--fa-tint); }
+.ft-body nav button[aria-current=true] { background:light-dark(#fff0b3,#43390d); cursor:default; }
+.ft-body details { border-top:1.5px solid var(--fa-line); padding:6px 0; }
+.ft-body summary { min-height:44px; padding:10px 0; font-weight:600; cursor:pointer; }
+.ft-body fieldset { display:grid; gap:14px; min-width:0; margin:12px 0 10px; padding:0; border:0; }
+.ft-body fieldset p { padding:0; }
+.ft-body fieldset button { justify-self:start; }
+.ft-body label { display:grid; gap:5px; min-width:0; font-size:14px; font-weight:600; }
+.ft-body :is(select,input) { width:100%; min-width:0; min-height:42px; padding:7px 11px; border:1.5px solid light-dark(#8b88b3,#9697d5); border-radius:10px; background:light-dark(#fff,#131130); color:var(--fa-ink); font:400 16px/1.4 inherit; font-family:inherit; }
+.ft-body .ft-row select { width:150px; flex:none; }
+.ft-pair { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.ft-account { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:9px; padding:12px 14px; border-radius:0 14px 14px 14px; background:var(--fa-tint); color:var(--fa-soft); font-size:14px; }
+.ft-account span { min-width:0; }
+.ft-account strong { display:block; margin-top:2px; color:var(--fa-ink); font-size:14px; font-weight:600; overflow-wrap:anywhere; }
+.ft-history div { padding:9px 0; border-top:1.5px solid var(--fa-line); }
+.ft-history :is(strong,small) { display:block; } .ft-history strong { font-weight:500; }
+.ft-scroll { overflow-x:auto; margin-top:6px; }
+.ft-roles { width:100%; border-collapse:collapse; font-size:14px; }
+.ft-roles :is(th,td) { padding:8px 5px; text-align:center; font-weight:500; }
+.ft-roles tbody th { padding-left:0; text-align:left; }
+.ft-roles tbody tr > * { border-top:1.5px solid var(--fa-line); }
+.ft-roles thead th { color:var(--fa-soft); font-size:13px; } .ft-roles [data-mine] { color:var(--fa-ink); font-weight:600; box-shadow:inset 0 -4px 0 var(--fa-sun); }
+.ft-roles td svg { display:inline-block; color:light-dark(#1d6b4b,#85e1b4); }
+.ft-denied { margin:18vh auto; width:min(92vw,460px); padding:22px; background:light-dark(#fff,#131130); color:light-dark(#1a1841,#f1f2fe); border:1px solid light-dark(#d8d7ea,#444279); border-radius:9px }
 .ft-denied p { margin:14px 0; line-height:1.55 }
-@media (max-width:1000px) { .fw-app .ft-switch span { max-width:112px } }
-@media (max-width:780px) {
-  .fw-app .ft-switch span { display:none }
-  .ft-dialog { max-height:96dvh }
-  .ft-row { flex-wrap:wrap; padding:10px 2px }
-  .ft-body section .ft-row span:first-child { flex:1 0 100% }
-  .ft-pair { grid-template-columns:1fr }
-}
-.ft-strip { display:flex; align-items:center; flex-wrap:wrap; gap:4px 14px; font-size:12px; flex:none; padding:7px 18px;
-  color:#1d6659; background:#e7f6f2; border-bottom:1px solid #c6e8df }
-.ft-strip strong { overflow-wrap:anywhere }
+@media (max-width:780px) { .ft-pair { grid-template-columns:1fr } .ft-members .ft-row { flex-wrap:wrap } .ft-members .ft-row > span:first-child { flex:1 0 100% } }

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { needsData } from "./needs-data.mjs";
+
+needsData("data/scenes/mooroolbark-50011498-17-118446-80409/latest.json");
 
 const base = process.env.APP_URL || "http://localhost:3008";
 const id = `qa_address_resolution_${Date.now()}`;

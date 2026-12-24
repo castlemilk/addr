@@ -40,7 +40,7 @@ export default function PropertyEvidence({data,layer,roof}:{data:PropertyData;la
       <h2>{title}</h2>
       <p>{description}</p>
       <div className="ex-evidence-links">
-        {district && <Link href={siteUrl}>View in site explorer <ArrowUpRight size={15}/></Link>}
+        {district && <Link href={siteUrl}>View in Find sites <ArrowUpRight size={15}/></Link>}
         {tab==="flood" && !address.uuid.startsWith("vicmap-addr-") && <Link href={mapLink(data)+"&flood=1"}>See on 3D map <ArrowUpRight size={15}/></Link>}
         {tab!=="roof" && <Link href={scenarioLink(address,heat ? "heat" : "flood")+(heat ? "&daylight=addedShade" : "")}>
           {heat ? "Tree shade hours" : "Water scenario"}<ArrowUpRight size={15}/></Link>}

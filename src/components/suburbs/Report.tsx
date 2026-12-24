@@ -5,9 +5,12 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import BriefLink from "../brief/BriefLink";
 import Discuss from "../community/Discuss";
+import { updatesUrl } from "@/lib/community/model";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight,Box,ChartNoAxesCombined,CloudRain,Download,Images,LandPlot,MapPin,Mountain,Plug,Printer,ScanSearch,Search,Scan,Sun,TreePine,Ruler,type LucideIcon } from "lucide-react";
+import { ArrowRight,Box,ChartNoAxesCombined,CloudRain,Download,Images,LandPlot,MapPin,Mountain,Plug,Newspaper,Printer,ScanSearch,Search,Scan,Sun,TreePine,Ruler,type LucideIcon } from "lucide-react";
 import AddressSearch from "../property/AddressSearch";
+import { ForSale } from "../homes/Parts";
+import { near } from "@/lib/homes/client";
 import { historyLink } from "@/lib/history/links";
 import type { HistoryPacket } from "@/lib/history/types";
 import PhotoPreview from "../explorer/PhotoPreview";
@@ -21,7 +24,7 @@ import { designLink,explorerLink } from "@/lib/explorer/street";
 import { addressParts,download,mapLink } from "@/lib/explorer/display";
 import type { PropertyData } from "@/lib/explorer/types";
 import type { Design } from "@/lib/design/types";
-import type { Profile,Properties,Valuation } from "@/lib/suburbs/types";
+import { locationPath,type Profile,type Properties,type Valuation } from "@/lib/suburbs/types";
 import { count,date,money,number,percent,streetLabel,unit } from "@/lib/suburbs/format";
 import { profileKeys,returnToSuburb,suburbUrl,subset } from "@/lib/suburbs/links";
 import Plan from "../explorer/Plan";
@@ -30,7 +33,9 @@ import { SaveButton } from "./Saved";
 import { Figure,Share } from "./Figures";
 import { Benchmarks,GreenEvidence,RainEvidence,RoofEvidence,SiteEvidence,ValueEvidence,useReportRoof,type Property } from "./ReportEvidence";
 import GroundEvidence from "./ReportGround";
+import Daylight from "./Daylight";
 import { TurningRoof } from "./RoofDrawing";
+import Rungs,{type Rung} from "../views/Rungs";
 import shared from "./figures.module.css";
 
 const Studio=dynamic(()=>import("../Deep3DStudio"),{ssr:false,loading:()=> <Loading text="Opening 3D Studio…"/>});
@@ -81,13 +86,17 @@ function Inspection({address,data,pending}:{address:NonNullable<Property["addres
   </div>;
 }
 
-type Answer={id:string;icon:LucideIcon;name:string;text?:string|null;pending?:boolean};
+type Answer={id:string;icon:LucideIcon;name:string;text?:string|null;pending?:boolean;from:string;estimate?:boolean};
 
 /** One line per part of the report. A part with nothing to say still has its place. */
 function Answers({rows}:{rows:Answer[]}) {
-  return <ul className={ui.answers+" su-screen"} aria-label="The short answers">{rows.map(({id,icon:Icon,name,text,pending})=>
-    <li key={id+name} data-missing={!text}><a href={"#"+id}><Icon size={22} aria-hidden/><strong>{name}</strong>
-      <span>{text || (pending ? "Checking…" : "Not available")}</span></a></li>)}</ul>;
+  const words=["No","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve"],known=rows.filter(r=>r.text).length;
+  return <div className={"su-screen "+ui.short}>
+    <h2>{known ? words[known]+(known===1 ? " thing" : " things")+" to know about it" : "What addr looks for"}</h2>
+    <p>The short answer first. Open one for the drawings, the sources and what’s still unknown.</p>
+    <ul className={ui.answers} aria-label="The short answers">{rows.map(({id,icon:Icon,name,text,pending,from,estimate})=>
+      <li key={id+name} data-missing={!text}><a href={"#"+id}><Icon size={22} aria-hidden/><strong>{name}</strong>
+        <span>{text || (pending ? "Checking…" : "Not available")}</span>{text && <small data-estimate={estimate}>{from}</small>}</a></li>)}</ul></div>;
 }
 
 function summary(p:Property,roofM2?:number|null,faces?:number) {
@@ -136,43 +145,57 @@ function Body({p}:{p:Property}) {
   const providers=[...new Set(p.serviceAreas?.areas.filter(a=>a.relation!=="nearby").map(a=>a.name))];
   const nearbyLot=sites.data?.nearby?.metrics?.area?.median;
   const answers:Answer[]=[
-    {id:"land",icon:LandPlot,name:"Land",text:p.metrics?.lot!=null && unit(p.metrics.lot," m²")+(p.metrics.built!=null ? ", "+percent(p.metrics.built)+" built on" : "")+"."},
-    {id:"ground",icon:Mountain,name:"Ground",text:p.elevation && "Slopes "+percent(p.elevation.gradePercent)+(way ? ", down to the "+way : "")+"."},
-    {id:"roof",icon:Sun,name:"Roof and sun",pending:model.pending,text:light && unit(light.total," m²")+" gets four hours of sun or more on 15 July."},
-    {id:"rain",icon:CloudRain,name:"Rain on the roof",pending:model.pending,text:planM2!=null && "10 mm of rain puts "+number(planM2*10)+" L on it."},
-    {id:"trees",icon:TreePine,name:"Trees",text:p.metrics?.canopy!=null && percent(p.metrics.canopy)+" of the lot is under tree crowns."},
-    {id:"trees",icon:Ruler,name:"Street edge",text:strip?.strip && "The nature strip on "+streetLabel(strip.name)+" is "+unit(strip.strip.widthM," m")+" wide."},
-    {id:"services",icon:Scan,name:"Planning",pending:design.pending,text:zones.length>0 && zones.join(", ")+(p.planning ? ". "+percent(p.planning.percent)+" of the lot is in flood planning controls." : ".")},
-    {id:"services",icon:Plug,name:"Services",text:providers.length>0 && providers.join(" and ")+"."},
-    {id:"history",icon:Images,name:"Photo history",pending:detail.pending,text:packet?.panel && history && percent(history.coveragePercent)+" of the lot is on both dates."},
-    {id:value.data ? "value" : "overview",icon:ChartNoAxesCombined,name:"Value",pending:value.pending,text:value.data && (value.data.available ?
+    {id:"land",icon:LandPlot,name:"Land",from:"Mapped lot outline",text:p.metrics?.lot!=null && unit(p.metrics.lot," m²")+(p.metrics.built!=null ? ", "+percent(p.metrics.built)+" built on" : "")+"."},
+    {id:"ground",icon:Mountain,name:"Ground",from:"Elevation model",estimate:true,text:p.elevation && "Slopes "+percent(p.elevation.gradePercent)+(way ? ", down to the "+way : "")+"."},
+    {id:"roof",icon:Sun,name:"Roof and sun",from:"addr roof model",estimate:true,pending:model.pending,text:light && unit(light.total," m²")+" gets four hours of sun or more on 15 July."},
+    {id:"rain",icon:CloudRain,name:"Rain on the roof",from:"addr roof model",estimate:true,pending:model.pending,text:planM2!=null && "10 mm of rain puts "+number(planM2*10)+" L on it."},
+    {id:"trees",icon:TreePine,name:"Trees",from:"addr tree scan",estimate:true,text:p.metrics?.canopy!=null && percent(p.metrics.canopy)+" of the lot is under tree crowns."},
+    {id:"trees",icon:Ruler,name:"Street edge",from:"Road reserve and photos",estimate:true,text:strip?.strip && "The nature strip on "+streetLabel(strip.name)+" is "+unit(strip.strip.widthM," m")+" wide."},
+    {id:"services",icon:Scan,name:"Planning",from:"Planning map",pending:design.pending,text:zones.length>0 && zones.join(", ")+(p.planning ? ". "+percent(p.planning.percent)+" of the lot is in flood planning controls." : ".")},
+    {id:"services",icon:Plug,name:"Services",from:"Service area maps",text:providers.length>0 && providers.join(" and ")+"."},
+    {id:"history",icon:Images,name:"Photo history",from:"Dated aerial photos",pending:detail.pending,text:packet?.panel && history && percent(history.coveragePercent)+" of the lot is on both dates."},
+    {id:value.data ? "value" : "overview",icon:ChartNoAxesCombined,name:"Value",from:"Official sales evidence",pending:value.pending,text:value.data && (value.data.available ?
       money(value.data.lowAud)+" to "+money(value.data.highAud)+"." : "No price. There aren’t enough sales to compare.")},
-    {id:profile.data ? "benchmarks" : "land",icon:Search,name:"Nearby",pending:sites.pending,text:nearbyLot!=null && "The middle lot within 500 m is "+unit(nearbyLot," m²")+"."},
+    {id:profile.data ? "benchmarks" : "land",icon:Search,name:"Nearby",from:"Mapped lots",pending:sites.pending,text:nearbyLot!=null && "The middle lot within 500 m is "+unit(nearbyLot," m²")+"."},
   ].map(row=>({...row,text:row.text || undefined}));
   return <main className={"su-width su-profile su-report "+ui.report} ref={report}>
     <header className={"su-title "+ui.masthead} data-roof={!!mesh}>
       <div className={ui.intro}>
-        <div className="su-crumb">{s && <Back href={returnToSuburb(s,uuid,origin)}>{s.name} properties</Back>}
-          <Link prefetch={false} href={target}>Open in Explorer</Link></div>
+        <div className="su-crumb">{s && <><Back href={returnToSuburb(s,uuid,origin)}>{s.name} properties</Back>
+          <Link prefetch={false} href={"/reports/"+uuid+"/street"}>Its street</Link></>}</div>
         <h1>{street}</h1>
         <p><MapPin size={16} aria-hidden/>{place} <span>Property report</span></p>
         <p className={ui.lead}>{summary(p,planM2,estimated?.catchment.facets.length)}</p>
         <div className="su-actions">
-          <SaveButton item={{kind:"address",id:uuid,label:street+", "+place}}/>
-          <button className="su-button su-primary" disabled={pending || !!expired} onClick={()=>{if (report.current) exportReport(report.current,uuid);}}><Download size={16}/>Download</button>
-          <button className="su-button" disabled={pending || !!expired} onClick={()=>window.print()}><Printer size={16}/>Print</button>
-          {s && <BriefLink place={uuid}/>}
-          {s && <Discuss includeUpdates place={uuid} label="Discuss property"/>}
+          <SaveButton primary item={{kind:"address",id:uuid,label:street+", "+place}}/>
+          <button className={"su-button su-download"} disabled={pending || !!expired} onClick={()=>{if (report.current) exportReport(report.current,uuid);}}><Download size={16}/>Download</button>
+          {s && <Discuss place={uuid} label="Discuss property"/>}
+        </div>
+        <div className={"su-actions "+ui.more}>
+          <button className="su-text" disabled={pending || !!expired} onClick={()=>window.print()}><Printer size={16}/>Print</button>
+          {s && <><BriefLink place={uuid} className="su-text"/><Link className="su-text" prefetch={false} href={updatesUrl(uuid)}><Newspaper size={16}/>Updates</Link></>}
+          <Link className="su-text" prefetch={false} href={target}><Box size={16}/>Open in Explorer</Link>
         </div>
       </div>
       {mesh && <TurningRoof model={mesh} name={street}/>}
     </header>
+    <div className={"su-screen "+ui.rungs}><Rungs at={s ? 3 : 0} steps={[...(s ? [["/suburbs","Australia","Every suburb"],[locationPath(s),s.name,"One suburb"],
+      ["/reports/"+address.uuid+"/street","Its street","Beside the neighbours"]] as Rung[] : []),["/reports/"+address.uuid,street,"One home"],
+      ["/measured","A roof up close","How one gets measured"]]}/></div>
     <ReportNav ready={!pending} photos={packet?.panel ? photos : undefined} hasValue={!!value.data} hasBenchmarks={!!profile.data}/>
     {expired?.error ? <Failure message={expired.error}/> :
       !!unavailable.length && <p className="su-note" role="alert">Some evidence is unavailable. Only the sections that loaded are included.
       <button className="su-text" onClick={()=>unavailable.forEach(r=>r.retry())}>Try again</button></p>}
     {p.warnings.map(w=><p className="su-note" key={w}>{w}</p>)}
-    <div id="overview" className={ui.gallery}>
+    <div id="overview" className={ui.opening}>
+      <div className={shared.figures} data-lead>
+        <Figure value={unit(p.metrics?.lot," m²")} label="of land" note={p.pinCount>1 ? "Shared by "+number(p.pinCount)+" addresses" : "Mapped lot outline"}/>
+        <Figure value={model.pending ? "…" : unit(planM2," m²")} label="under roof" note={planM2!=null && p.metrics?.lot && p.pinCount<=1 ? percent(Math.round(planM2/p.metrics.lot*100))+" of the block, by addr’s roof model" : "addr’s roof model"}/>
+        <Figure value={percent(p.metrics?.canopy)} label="under tree crowns" note="addr’s tree scan"/>
+      </div>
+    </div>
+    <Answers rows={answers}/>
+    <Section title="From above" tone="tint"><div className={ui.gallery}>
       <Inspection address={address} data={detail.data} pending={detail.pending}/>
       {detail.pending ? <div className={ui.checking} role="status">
         <Images size={26} aria-hidden/>Checking photo coverage…
@@ -195,8 +218,7 @@ function Body({p}:{p:Property}) {
         {packet?.installed && <Link prefetch={false} className="su-text su-screen"
           href="/explore?view=sites&theme=photos&minPhotoPercent=0&panel=results">Find sites with both dates <ArrowRight size={16}/></Link>}
       </section>}
-    </div>
-    <Answers rows={answers}/>
+    </div></Section>
     <Section id="land" title="Land and buildings" action={p.links?.design && <Link className="su-text su-screen" prefetch={false} href={designLink(address)}>Test a footprint</Link>}>
       <div className={shared.figures}>
         <Figure value={unit(p.metrics?.lot," m²")} label="Land area" note={p.pinCount>1 ? "Shared by "+number(p.pinCount)+" registered addresses" : "From the mapped lot outline"}/>
@@ -217,12 +239,15 @@ function Body({p}:{p:Property}) {
     </Section>
     <GroundEvidence property={p} href={target+"&layer=elevation"}/>
     <RoofEvidence property={p} model={model} href={target+"&layer=roofs"} span={roof?.width && roof.length ? [["Roof model span",unit(roof.width," m")+" × "+unit(roof.length," m")]] : []}/>
+    <Daylight property={p} model={estimated}/>
     <RainEvidence model={model} design={design.data} storms={p.links?.rainfall && p.links.design ? designLink(address)+"&tool=storms" : undefined}/>
     <GreenEvidence property={p}/>
     <SiteEvidence property={p} profile={profile.data} design={design.data}/>
     {value.pending && <Loading text="Checking sales evidence…"/>}
     {value.data ? <ValueEvidence value={value.data} profile={profile.data}/> : value.error && <p className="su-note">Valuation evidence unavailable.</p>}
     {profile.data && <Benchmarks property={p} profile={profile.data} nearby={sites.data?.nearby}/>}
+    <ForSale title="This home is for sale" choose={homes=>homes.filter(h=>h.property===uuid || h.property===p.identity?.peer?.uuid)}/>
+    <ForSale title="For sale nearby" limit={3} choose={homes=>homes.filter(h=>h.property!==uuid && h.property!==p.identity?.peer?.uuid && near(address,h.at)<=2000).sort((a,b)=>near(address,a.at)-near(address,b.at))}><p className="su-meta">Within 2 km, nearest first.</p></ForSale>
     <Section title="Recorded observations" id="observations" action={<Link prefetch={false} className="su-text su-screen" href="/reports">Saved comparisons</Link>}>
       {p.saved.length ? <Facts rows={p.saved.map(f=>[f.name,typeof f.value==="number" ? unit(f.value,f.unit?" "+f.unit:"",2) : String(f.value)])}/> :
         <p>No dated property observations are installed.</p>}

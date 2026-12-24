@@ -5,6 +5,7 @@ import { citation, current, threadUrl, type Place } from "../community/model";
 import { publicHeadlines } from "../community/read";
 import { linked } from "../community/citations";
 import { communityFile } from "../community/storage";
+import { publicMode } from "../public/mode";
 import { recentRecords, suggestions } from "../community/suggestions";
 import { bad, snapshot, suburbByCode, words } from "../suburbs/database";
 import { period } from "../suburbs/format";
@@ -14,6 +15,13 @@ import { australian, eventDay } from "../updates/model";
 import { distinct, shift, type Bulletin, type Week } from "./week";
 import { weeklyGroup } from "./relevance";
 import type { Brief, Highlight, LocalFacts, Question } from "./model";
+
+// A read must not create the community database. The public site returns before
+// this, and never opens one even where a file is left on the server.
+function discussions() {
+  const file=communityFile();
+  return !publicMode() && existsSync(file) ? new DatabaseSync(file,{readOnly:true}) : undefined;
+}
 
 function localityFacts(sal:string):LocalFacts {
   const {db,release}=snapshot();
@@ -174,10 +182,10 @@ export function readWeek(key:string,now=Date.now()):Week {
   } catch {
     // A failed archive check is distinct from a quiet week.
   }
+  if (publicMode()) return {...week,threads:[]};
   let db:DatabaseSync|undefined;
   try {
-    const file=communityFile();
-    if (existsSync(file)) db=new DatabaseSync(file,{readOnly:true});
+    db=discussions();
     // Start a day early in UTC, then apply the exact local calendar cut.
     const threads=db ? publicHeadlines(db,trail,Date.parse(start)-86400000) : [];
     week.threads=threads.filter(t=>t.lastParticipation<=now && australian.format(t.lastParticipation)>=start)
@@ -208,11 +216,11 @@ export function readBrief(key:string,now=Date.now()):Brief {
   } catch {
     // Keep public discussions usable during an archive outage.
   }
-  // A public read must not initialise a writable community database.
+  // Community is closed there, so a notice comes without a question to post.
+  if (publicMode()) return {...brief,conversations:[]};
   let db:DatabaseSync|undefined;
   try {
-    const file=communityFile();
-    if (existsSync(file)) db=new DatabaseSync(file,{readOnly:true});
+    db=discussions();
     brief.conversations=db ? publicHeadlines(db,trail) : [];
     if (brief.highlights) {
       const {news,housing}=brief.highlights;

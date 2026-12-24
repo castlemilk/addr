@@ -44,7 +44,8 @@ function Tools({browse,pending}:{browse:()=>void;pending:boolean}) {
 }
 
 function Frame({tools,children,briefPlace}:{tools?:ReactNode;children:ReactNode;briefPlace?:string}) {
-  return <Shell active="Community" tools={tools} briefPlace={briefPlace}>
+  return <Shell active="Community" briefPlace={briefPlace}>
+    {tools && <div className="su-width co-bar">{tools}</div>}
     <main className="su-width co">{children}</main>
   </Shell>;
 }
@@ -53,7 +54,7 @@ function Top() {
   const {page,compose}=useSession();
   const place=current(page.location.trail);
   const suburb=page.location.trail[2];
-  return <Masthead scene={page.location.landscape} sal={suburb?.key} label={suburb?.label??place.label} className="co-title co-hero"
+  return <Masthead scene={page.location.landscape} sal={suburb?.key} className="co-hero"
     title={place.label} path={<Trail ancestors/>} text={place.level==="property" ? "Ask about this address, and keep residents’ details private." :
       "What people are asking, and what’s changing here."}>
     <div className="co-buttons">
@@ -115,9 +116,10 @@ function Board({page,pending,reload}:{page:CommunityPage;pending:boolean;reload:
     <Frame tools={<Tools browse={()=>open("search")} pending={pending}/>}
       briefPlace={!personal && page.location.trail[2] ? key : undefined}>
     {!personal && page.mode!=="thread" && <><Top/><Nearby/></>}
-    <div className="co-layout">
+    <div className="co-layout" data-tone={page.mode==="thread" ? undefined : "tint"}>
       <div className="co-main" aria-busy={pending}>
-        {personal && <Back href="/community">All communities</Back>}
+        {personal ? <Back href="/community">All communities</Back> : page.mode!=="thread" &&
+          <h2 className="co-heading">{page.mode==="updates" ? "What’s changing here" : page.mode==="topics" ? "Something to talk about" : "What people are talking about"}</h2>}
         {page.mode==="thread" ? <>
           <div className="co-thread-tools"><ThreadBack place={key}/><Trail/></div>
           <Thread page={page}/>
@@ -167,7 +169,7 @@ function Data({query}:{query:string}) {
 export default function Community() {
   const params=useSearchParams();
   const query=subset(params,params.get("view")==="updates" ? ["view",...updateKeys] : params.get("view")==="topics" ? ["view","place"] :
-    ["thread","place","view","q","sort","topic","offset","only"]);
+    ["thread","place","view","q","sort","topic","offset","only","hour"]);
   const target=subset(params,["thread","place","view","following"]).toString();
   if (!query.has("thread") && (query.get("view")??"area")==="area") query.set("starters","1");
   return <Data key={target} query={query.toString()}/>;

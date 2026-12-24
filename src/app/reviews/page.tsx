@@ -12,7 +12,7 @@ import { annotationFromModel, annotationParts, annotationLines, annotationIssues
 import { getCrmToken } from "@/lib/crm-client";
 import { REVIEW_ISSUES, type ReviewFeedback, type ReviewStatus } from "@/lib/review-types";
 import "./reviews.css";
-// After the page CSS so shell.css (via WorkbenchNav) wins the equal-specificity .review-header row.
+// After the page CSS so shell.css (via WorkbenchHeader) wins the equal-specificity .review-header row.
 import { WorkbenchHeader } from "@/components/shell/WorkbenchHeader";
 
 type Entry = {

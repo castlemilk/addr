@@ -1,0 +1,17 @@
+.odd { display:grid;gap:7px;align-content:start }
+.odd strong { font:600 clamp(28px,3.2vw,44px)/1.05 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.025em }
+.stop { display:flex;justify-content:center;min-width:0 }
+.tube { display:flex;align-items:flex-end;width:26px;max-width:100%;height:var(--size);border-radius:9px;background:var(--addr-page);border:2px solid var(--addr-edge);overflow:hidden }
+.tube i { display:block;width:100%;background:var(--addr-building-edge) }
+.tube[data-own=true] { border-color:var(--addr-ink) }
+.tube[data-own=true] i { background:var(--addr-roof) }
+.walk { margin-top:24px }
+.rows td:first-child { font-weight:600 }
+.rows tr[data-own=true] { background:var(--addr-sun);color:var(--addr-on-sun) }
+.rows a { text-decoration:underline;text-underline-offset:4px }
+.long { max-height:560px;overflow:auto }
+@media(max-width:760px) {
+  /* A long street leaves no room for outlines, so the bars stand alone. */
+  [data-many=true] .tube { border:0;border-radius:3px;background:none }
+}
+@media print { .long { max-height:none } }

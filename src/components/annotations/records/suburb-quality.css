@@ -2,11 +2,11 @@
 .sq .pr-home-title { display:flex;align-items:center;justify-content:space-between;gap:8px }
 .sq .pr-home-title p,.sq-panel>p,.sq-fresh p,.sq-dialog p { font-size:13px;line-height:1.55;color:var(--muted) }
 .sq-fresh { margin:10px 0 18px }
-.sq-fresh[open] { background:white;padding:12px;border:1px solid var(--line);border-radius:8px }
+.sq-fresh[open] { background:light-dark(#fff,#131130);padding:12px;border:1px solid var(--line);border-radius:8px }
 .sq-table { max-height:295px;overflow:auto }
 .sq-table table { width:100%;text-align:left;border-collapse:collapse;white-space:nowrap }
 .sq-table :is(th,td) { border-bottom:1px solid var(--line);padding:8px }
-.sq-table th { position:sticky;top:0;background:#f6fafb }
+.sq-table th { position:sticky;top:0;background:light-dark(#f5f4fc,#1f1a4d) }
 .sq small { display:block }
 .sq-counters { display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border-block:1px solid var(--line) }
 .sq-counters button { text-align:left;padding:12px 10px;display:flex;flex-direction:column;gap:4px;justify-content:space-between }
@@ -16,7 +16,7 @@
 .sq label,.sq-dialog label { display:grid;gap:5px;font-size:12px;font-weight:550 }
 .sq label :is(select,input),.sq-dialog :is(input,select,textarea) { font-weight:400;font-size:14px }
 .sq-body { display:grid;grid-template-columns:minmax(0,1.2fr) minmax(370px,1fr);gap:16px }
-.sq-panel { background:white;border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0;display:flex;flex-direction:column }
+.sq-panel { background:light-dark(#fff,#131130);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0;display:flex;flex-direction:column }
 .sq-panel>p { padding:12px 16px }
 .sq .sq-map.su { min-height:370px;height:46dvh;flex:auto;background:white;overflow:hidden }
 .sq-bands { display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;padding:10px 8px 0;font-size:12px }
@@ -27,17 +27,17 @@
 .sq-rows { min-height:100px;height:43dvh;overflow:auto;flex:auto }
 .sq-rows button { display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,41%) auto;align-items:center;width:100%;text-align:left;padding:11px 14px;gap:8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere }
 .sq-rows button strong { font-weight:600 }
-.sq-rows button:hover,.sq-counters button:hover { background:#edf8f6 }
+.sq-rows button:hover,.sq-counters button:hover { background:light-dark(#ecebf6,#2b2662) }
 .sq-rows button span+span { text-align:right }
 .sq-list footer,.sq-dialog footer { border-top:1px solid var(--line);border-bottom:0;margin-top:auto;flex-wrap:wrap }
-.sq-dialog { background:white;color:var(--ink);margin:auto;border:0;padding:0;width:min(520px,95vw);max-height:92dvh;border-radius:12px }
+.sq-dialog { background:light-dark(#fff,#131130);color:var(--ink);margin:auto;border:0;padding:0;width:min(520px,95vw);max-height:92dvh;border-radius:12px }
 .sq-dialog[open] { display:flex;flex-direction:column }
-.sq-dialog::backdrop { background:#0d33396e }
+.sq-dialog::backdrop { background:#17153a6e }
 .sq-dialog section { min-height:0;overflow:auto;padding:16px }
 .sq-dialog footer { justify-content:flex-start }
 .sq-dialog fieldset,.sq-dialog section { display:grid;gap:12px }
 .sq-dialog fieldset { padding:0;min-width:0;border:none }
-.sq-source { background:#ebf6f2;padding:12px;border-radius:6px;overflow-wrap:anywhere }
+.sq-source { background:light-dark(#eae9f5,#2e2967);padding:12px;border-radius:6px;overflow-wrap:anywhere }
 .sq-source strong { font-size:16px;font-weight:600 }
 .sq-source a { display:inline-block;color:var(--teal);text-decoration:underline;margin:4px 12px 0 0 }
 .sq-fields { display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:10px }
@@ -62,3 +62,7 @@
   .sq-list header,.sq-rows button { padding:10px }
   .sq-rows button { grid-template-columns:1fr 40% 12px }
 }
+/* The shared "couldn't load" note reads addr's day palette, so it is told about the night here. The map keeps its own. */
+:root[data-fieldwork="night"] .pr-desk .su-note:not(.sq-map *) { background:#542d21; }
+:root[data-fieldwork="night"] .pr-desk .su-note:not(.sq-map *), :root[data-fieldwork="night"] .pr-desk .su-note:not(.sq-map *) p { color:#fcad9b; }
+:root[data-fieldwork="night"] .pr-desk .su-note:not(.sq-map *) .su-button { background:#131130; border-color:#9a9ad4; color:#f3f1ff; }

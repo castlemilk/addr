@@ -1,0 +1,63 @@
+version: '3'
+
+# The public site. See docs/public-site.md.
+tasks:
+  build:
+    desc: Build the public site and pack it into one archive that a server can run without the repo
+    env:
+      ADDR_PUBLIC: "1"
+    cmds:
+      - pnpm build
+      # Every build points the shared type file at itself. Point it back, so type checks still cover the whole app.
+      - ADDR_PUBLIC= ./node_modules/.bin/next typegen
+      - task: :build:server
+      - task: :build:property-reader
+      - node scripts/public/package.mjs
+
+  test:
+    desc: Check that every page, route, file and property read outside the public list is refused
+    cmds:
+      - node scripts/test-public-mode.mjs
+      - node --experimental-strip-types scripts/test-local-only.mjs
+      - node --experimental-strip-types scripts/test-public-data.mjs
+      - node --experimental-strip-types scripts/test-public-pages.mjs
+      - node scripts/test-public-server.mjs
+
+  verify:
+    desc: "Start the built public site on an invented release and ask it for everything over HTTP, with no browser. Another package: task public:verify -- dist/public/<name>"
+    cmds:
+      - node scripts/verify-public.mjs {{.CLI_ARGS}}
+
+  data:
+    desc: "Copy the publishable part of the suburb release to data/public/suburbs. Other folders: task public:data -- from to"
+    cmds:
+      - pnpm exec esbuild scripts/public/data.ts --bundle --platform=node --format=cjs --packages=external --outfile=.run/public-data.cjs --log-level=warning
+      - node .run/public-data.cjs {{.CLI_ARGS}}
+
+  news:
+    desc: "Refresh the public site's own news archive, or see its state: task public:news -- status"
+    env:
+      ADDR_PUBLIC: "1"
+    cmds:
+      - pnpm exec esbuild scripts/updates/cli.ts --bundle --platform=node --format=cjs --packages=external --outfile=.run/public-news.cjs --log-level=warning
+      - node .run/public-news.cjs {{.CLI_ARGS | default "refresh"}}
+
+  check:
+    desc: "Look for the private flood study before a launch: task public:check -- /folder/on/the/server"
+    cmds:
+      - pnpm exec esbuild scripts/public/check.ts --bundle --platform=node --format=cjs --packages=external --outfile=.run/public-check.cjs --log-level=warning
+      - node .run/public-check.cjs {{.CLI_ARGS}}
+
+  start:
+    desc: Preview the built public site on this computer, at http://localhost:3018. No other device can open it
+    env:
+      ADDR_PUBLIC: "1"
+      ADDR_PUBLIC_PREVIEW: "1"
+    cmds:
+      - |
+        export ADDR_SUBURBS_DIR="${ADDR_SUBURBS_DIR:-$PWD/data/public/suburbs}" ADDR_UPDATES_DIR="${ADDR_UPDATES_DIR:-$PWD/data/public/updates}"
+        cd dist/public/latest
+        ./bin/geoserver -port 8087 &
+        service=$!
+        trap 'kill $service' EXIT INT TERM
+        HOSTNAME=localhost PORT=3018 node server.js

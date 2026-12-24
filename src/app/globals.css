@@ -33,8 +33,8 @@
 .address-resolution-editor button:disabled { opacity: .45; cursor: not-allowed; }
 
 :root {
-  --background: #0f172a;
-  --foreground: #f8fafc;
+  --background: var(--addr-page);
+  --foreground: var(--addr-ink);
   /* Shared by the report, Explorer and both inline photo comparisons. */
   --addr-photo-surface: #131130;
   --addr-photo-control: #272357;
@@ -43,16 +43,17 @@
 }
 
 body {
-  background-color: #090d16;
-  color: #f8fafc;
+  background-color: var(--addr-page);
+  color: var(--addr-ink);
   /* Geist everywhere (layout.tsx sets the variable); MapLibre canvas labels use the style's own glyphs. */
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   overflow-x: hidden;
 }
 
+/* Before the map itself arrives. */
+.map-opening { display:grid;place-items:center;width:100%;height:100%;background:var(--addr-tint) }
+
 /* Keep every workspace keyboard-reachable when the map header narrows. */
-.map-shell-nav { overflow-x: auto; scrollbar-width: none; }
-.map-shell-nav::-webkit-scrollbar { display: none; }
 
 /* MapLibre GL Controls & Google Maps Look and Feel */
 .maplibregl-ctrl-group {

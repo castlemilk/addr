@@ -1,0 +1,13 @@
+[Unit]
+Description=addr news archive copy
+
+[Service]
+Type=oneshot
+User=addr
+WorkingDirectory=/srv/addr/current
+Environment=ADDR_PUBLIC=1 ADDR_UPDATES_DIR=/srv/addr/data/updates
+ExecStart=/usr/bin/env node bin/backup.cjs /srv/addr/backups 14
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full

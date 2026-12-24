@@ -11,6 +11,9 @@ export function unit(n:number|null|undefined,suffix:string,places=1) {
 }
 export const money=(n?:number|null)=>n==null?"—":"$"+number(n);
 export const percent=(n?:number|null)=>n!=null && n>0 && n<.01 ? "<0.01%" : n!=null && n>99.99 && n<100 ? ">99.99%" : unit(n,"%",2);
+/** A share in the words people use for one, or the figure when no words are close enough. */
+export const portion=(n:number)=>n>=95 ? "Nearly all" : n>=75 ? "Most" : n>52 ? "More than half" : n>=48 ? "About half" : n>=45 ? "Nearly half" :
+  n>=30 && n<=36 ? "About a third" : n>=22 && n<=28 ? "About a quarter" : number(n)+"%";
 export const growth=(n?:number|null)=>(n!=null && n>0 ? "+" : "")+percent(n);
 export function period({frequency,period}:Pick<Suburb,"frequency"|"period">) {
   if (!period) return "Unavailable";

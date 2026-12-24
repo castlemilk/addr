@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Loading } from "../suburbs/MapNotice";
 import Link from "next/link";
 import Discuss from "../community/Discuss";
 import dynamic from "next/dynamic";
@@ -30,7 +31,7 @@ import RecordDialog from "../records/RecordDialog";
 import { ClipboardList } from "lucide-react";
 import PropertyEvidence from "./PropertyEvidence";
 
-const Studio = dynamic(()=>import("../Deep3DStudio"),{ssr:false,loading:()=> <p role="status">Opening 3D Studio…</p>});
+const Studio = dynamic(()=>import("../Deep3DStudio"),{ssr:false,loading:()=> <Loading text="Opening 3D Studio…"/>});
 
 const layerIcons={overview:House,street:Route,elevation:Mountain,roofs:Boxes,trees:Trees,ground:LandPlot,objects:ScanLine,survey:TreePine};
 const metricLabels: Record<Layer,string> = {

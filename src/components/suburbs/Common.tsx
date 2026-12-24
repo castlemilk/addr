@@ -1,15 +1,16 @@
 "use client";
 
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Children, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronLeft, ChevronRight, House, MapPinned, MessagesSquare, Newspaper, Scan, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { briefUrl } from "@/lib/brief/model";
 import { daylightFonts } from "@/lib/daylight-fonts";
 import WeeklyAlert from "../brief/WeeklyAlert";
-import { AddrMark } from "../shell/AddrMark";
-import SiteFooter from "../shell/SiteFooter";
-import { useEvidence } from "@/lib/sites/client";
+import { publicSite } from "@/lib/public/mode";
+import { SiteFooter } from "@/components/public/shell";
+import SiteHeader,{ type Page } from "../shell/SiteHeader";
+import { useEvidence } from "@/lib/evidence-client";
 import { amend, searchUrl, type Patch } from "@/lib/suburbs/links";
 import { date, number } from "@/lib/suburbs/format";
 import { locationPath, type Release,type Results,type Suburb } from "@/lib/suburbs/types";
@@ -32,26 +33,9 @@ export function useQuery() {
 export function Shell({children,active="Suburbs",tools,briefPlace}:{
   children:ReactNode;active?:string;tools?:ReactNode;briefPlace?:string;
 }) {
-  const brief=briefPlace ? briefUrl(briefPlace) : "/brief";
-  const report=active==="Property";
-  const links=[
-    ["Suburbs","/suburbs",MapPinned],["Site explorer","/explore?view=sites",Scan],
-    ["Property",report && briefPlace ? "#overview" : "/?open=report#search",House],
-    ["Local brief",brief,Newspaper],["Community","/community",MessagesSquare],
-  ] as const;
-  return <><div className={(active==="Community"?"su su-community ":report?"su su-property ":"su ")+daylightFonts}>
-    <header className="su-head"><div className="su-width">
-      <Link className="su-brand" href="/" aria-label="addr home"><AddrMark size={28}/>addr</Link>
-      <nav aria-label="Property tools">
-        {links.map(([text,url,Icon])=>
-          <Link key={text} data-tool={text} aria-current={active===text ? "page" : undefined} href={url} prefetch={false}>
-            {active!=="Community" && <Icon size={16} aria-hidden/>}{text}
-          </Link>)}
-      </nav>
-      {report && tools}
-      <Link className="su-saved" prefetch={false} href="/reports" aria-current={active==="Saved"?"page":undefined} aria-label="Saved places and searches"><Bookmark size={16}/><span>Saved</span></Link>
-      {!report && tools}
-    </div></header>
+  const here=(active==="Weekly digest" && !publicSite ? "Local brief" : active) as Page;
+  return <><div className={(active==="Community"?"su su-community ":active==="Property"?"su su-property ":"su ")+daylightFonts}>
+    <SiteHeader active={here} tools={tools} brief={briefPlace ? briefUrl(briefPlace) : undefined}/>
     {active!=="Weekly digest" && <WeeklyAlert/>}
     {children}
   </div><SiteFooter/></>;
@@ -100,14 +84,17 @@ export function Facts({rows}:{rows:[string,ReactNode][]}) {
   return <dl className="su-facts">{rows.map(([text,v])=><div key={text}><dt>{text}</dt><dd>{v??"—"}</dd></div>)}</dl>;
 }
 
-export function Section({title,id,children,action}:{title:string;id?:string;children:ReactNode;action?:ReactNode}) {
-  return <section className="su-section" id={id}><div className="su-section-title"><h2>{title}</h2>{action}</div>{children}</section>;
+/** One part of a page. A tone fills the width of the page behind it. A split puts its first child under the heading and the next beside both. */
+export function Section({title,id,children,action,tone,split}:{title:string;id?:string;children:ReactNode;action?:ReactNode;tone?:"tint"|"sky";split?:boolean}) {
+  const heading=<div className="su-section-title"><h2>{title}</h2>{action}</div>;
+  const [first,...rest]=split ? Children.toArray(children) : [];
+  return <section className="su-section" id={id} data-tone={tone} data-split={split}>{split ? <><div>{heading}{first}</div>{rest}</> : <>{heading}{children}</>}</section>;
 }
 
 export function Sources({release}:{release:Release}) {
   return <details className="su-sources">
     <summary>Sources and coverage · snapshot {date(release.createdAt)}</summary>
-    <p>{number(release.geographicLocalities)} geographic localities · {number(release.sourceEntries)} address records · {number(release.linkedPairs)} linked pairs.</p>
+    <p>{number(release.geographicLocalities)} geographic localities{!publicSite && " · "+number(release.sourceEntries)+" address records · "+number(release.linkedPairs)+" linked pairs"}.</p>
     <div className="su-table-wrap"><table><thead><tr><th>Source</th><th>Vintage</th><th>Records</th><th>Terms</th></tr></thead>
       <tbody>{release.sources.map(s=><tr key={s.id}>
         <td>{/^https?:\/\//.test(s.url) ? <a target="_blank" rel="noreferrer" href={s.url}>{s.attribution}</a> : s.attribution}</td>

@@ -4,6 +4,9 @@ import {readFile,mkdir,writeFile,cp,rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
+import { needsData } from './needs-data.mjs';
+
+needsData('data/scenes/roof_training_250-29790/latest.json');
 const base=process.env.APP_URL||'http://localhost:3008',stamp=Date.now(),id=`qa_object_split_${stamp}`,folder=`data/scenes/${id}`,source='data/scenes/roof_training_250-29790';
 const out=path.resolve(process.env.SPLIT_QA_OUT||`/private/tmp/addr-object-split-${stamp}`),previews=new Set(),operations=[];
 const model=JSON.parse(await readFile(`${source}/latest.json`,'utf8'));

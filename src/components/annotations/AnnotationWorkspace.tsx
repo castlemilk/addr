@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ArrowLeft, ArrowRight, Check, CheckCheck, ChevronDown, Circle, Crop, Download, FolderOpen, Globe2, ImagePlus, Layers3, List, LoaderCircle, MapPin, Maximize2, Minimize2, PanelRight, Plus, Redo2, RefreshCw, Save, Search, Settings2, Shapes, Tag, Trash2, Undo2, WifiOff, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCheck, ChevronDown, Circle, Crop, FolderOpen, Globe2, ImagePlus, Layers3, List, LoaderCircle, MapPin, Maximize2, Minimize2, PanelRight, Plus, Redo2, RefreshCw, Save, Search, Settings2, Shapes, Tag, Trash2, Undo2, X } from "lucide-react";
 import { getAnnotationAdapter, getAnnotationAdapters } from "../../lib/annotations/adapters";
 import { useAnnotationImage } from "../../lib/annotations/assets";
 import { hasTeamSelection, api, apiError, connectionSettings, configureLocalFieldwork, setConnection } from "../../lib/annotations/api";
@@ -21,10 +21,19 @@ import FieldworkLogin from "./FieldworkLogin";
 import AgentReviews from "./AgentReviews";
 import { factAdapter, factProject, suburbAdapter, suburbProject } from "../../lib/records/types";
 import PropertyDesk from "./records/PropertyDesk";
-import { AccountContext, enterWorkspace, permissions, TeamButton, Teams, type Account } from "./Teams";
+import { AccountContext, enterWorkspace, People, permissions, type Account } from "./Teams";
+import AdminFrame, { type AdminNav } from "./admin/AdminFrame";
+import Today from "./admin/Today";
+import Standing from "./admin/Standing";
+import Exports from "./admin/Exports";
+import Corrections from "./admin/Corrections";
+import { adminHref, adminView, decisions, readerFor, RUNNING_VIEWS, type AdminView } from "../../lib/annotations/admin";
+import { onThisComputer, takeReports } from "../../lib/annotations/reports";
+import { loadChecks } from "../../lib/records/checks";
+import type { FieldCheck } from "../../lib/records/types";
 
 interface EditorSession { saved: Item; draft: Item; past: Item[]; future: Item[] }
-type ModalKind = "teams" | "project" | "item" | "labels" | "connection" | null;
+type ModalKind = "project" | "item" | "labels" | "connection" | null;
 /** The search the loaded list belongs to; Load more and Next continue it even while the search box is being edited. */
 interface LoadedQueue { key: string; projectId: string; text: string; tag: string }
 const queueKey = (projectId: string, text: string, tag: string) => JSON.stringify([projectId, text, normaliseTag(tag)]);
@@ -46,8 +55,16 @@ function ImageThumbnail({ source }: { source: Item["source"] }) {
   return <img ref={element} src={image.url} alt="" loading="lazy" />;
 }
 
-export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: string; localPort?: string } = {}) {
-  const [propertyMode,setPropertyMode] = useState(false);
+export default function AnnotationWorkspace({ mapHref, localPort, reports }: { mapHref?: string; localPort?: string; reports?: ReactNode } = {}) {
+  const [view, setView] = useState<AdminView>("today");
+  // Readings and Data gaps are one part of Fieldwork, with one guard for unsaved work.
+  const desk = view === "readings" || view === "gaps";
+  // PropertyDesk reads its address once, so a press of Readings in the menu starts it again.
+  // The reports link carries its key after the #. Take it out of the address bar before anything else runs.
+  useEffect(() => { if (mapHref) takeReports(); }, [mapHref]);
+  const [visit, setVisit] = useState(0);
+  const [checks, setChecks] = useState<FieldCheck[]>();
+  const [checksError, setChecksError] = useState("");
   const [wideCanvas, setWideCanvas] = useState(false);
   const inspectorScroll = useRef<HTMLDivElement>(null);
   const [account,setAccount]=useState<Account>();
@@ -67,6 +84,8 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
     });
   }, [teamId,teamRole]);
   const [projects, setProjects] = useState<Project[]>([]);
+  // Property and suburb data are projects too. They have their own pages, but they download from the same list.
+  const [recordProjects, setRecordProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const [labels, setLabels] = useState<Label[]>([]);
@@ -85,13 +104,11 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
   const [error, setError] = useState("");
   const [storageError, setStorageError] = useState("");
   const [message, setMessage] = useState("");
-  const [online, setOnline] = useState(true);
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState("");
   const [notice, setNotice] = useState("");
   const [restoring, setRestoring] = useState(true);
   const [queueLoading, setQueueLoading] = useState(false);
-  const [exporting, setExporting] = useState(false);
   const [filter, setFilter] = useState("all");
   const [modal, setModal] = useState<ModalKind>(null);
   const [panel, setPanel] = useState<"queue" | "inspector" | null>(null);
@@ -223,7 +240,7 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
   // Every (re)connection restores the place named by the URL (?project=&item=&q=&tag=), which the sync effect below keeps
   // current, so a deep link waits for a working connection and a reconnect returns to the same item.
   const refresh = useCallback(async () => {
-    setLoading(true); setProjectsLoaded(false); setError(""); setNotice(""); setRestoring(true);
+    setLoading(true); setProjectsLoaded(false); setChecks(undefined); setError(""); setNotice(""); setRestoring(true);
     try {
       // Resolve the authenticated draft workspace before loading any items.
       const info=await api.info();
@@ -237,15 +254,17 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
       setProjectsLoaded(true); setAccessRequired(false);
       const list = (result.projects ?? []).filter(p => p.id !== factProject && p.id !== suburbProject);
       setProjects(list); setAdapters(info.adapters ?? []);
+      setRecordProjects((result.projects ?? []).filter(p => p.id === factProject || p.id === suburbProject));
       const link = readQueueLink(window.location.search);
       let linked = link.project;
       if (!linked && link.item) {
         try { linked = (await api.item(link.item)).item.projectId; }
         catch { setNotice(`The linked item “${link.item}” was not found on this server.`); }
       }
-      const recordView = new URLSearchParams(window.location.search).has("properties") || linked === factProject || linked === suburbProject;
-      setPropertyMode(recordView);
-      if (recordView) return;
+      const asked = linked === suburbProject ? "gaps" : linked === factProject ? "readings" : adminView(window.location.search);
+      setView(asked);
+      // Another connection's photos never stay open behind these pages.
+      if (asked !== "photos") { setSession(null); setRecovery(null); setProjectId(""); setItems([]); setCursor(""); return; }
       const known = !!linked && list.some((entry) => entry.id === linked);
       if (linked && !known) setNotice(`The linked project “${linked}” is not available on this server${list[0] ? `; “${list[0].name}” is open instead` : ""}.`);
       const target = known ? linked : list[0]?.id;
@@ -254,6 +273,42 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
     } catch (failure) { reportFailure(failure); }
     finally { setLoading(false); setRestoring(false); }
   }, [openProject, reportFailure]);
+
+  // Today and the menu's count share one read of the saved checks. Photos opens without waiting for it, and Readings does its own.
+  const checksEnabled = adapters.some(entry => entry.id === factAdapter);
+  const readChecks = useCallback((signal: AbortSignal) => {
+    loadChecks(signal).then(list => { if (!signal.aborted) { setChecks(list); setChecksError(""); } },
+      (failure: unknown) => { if (!signal.aborted) { setChecks(undefined); setChecksError(apiError(failure, "read")); } });
+  }, []);
+  const [checkReads, setCheckReads] = useState(0);
+  useEffect(() => {
+    if (!workspaceReady || desk) return;
+    // A service without the property adapter has no checks to wait for.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!checksEnabled) { setChecks([]); return; }
+    const controller = new AbortController();
+    readChecks(controller.signal);
+    return () => controller.abort();
+  }, [workspaceReady, checksEnabled, view, desk, readChecks, checkReads]);
+
+  const show = useCallback((next: AdminView) => {
+    if (next === "photos" && view === "photos") return;
+    window.history.pushState(null, "", adminHref(next));
+    setPanel(null); setView(next); setVisit(value => value + 1);
+  }, [view]);
+  // Photos opens its first project when it is asked for, not while Today is on screen.
+  const firstProject = projects[0]?.id;
+  useEffect(() => {
+    if (view !== "photos" || !workspaceReady || restoring || projectId || !firstProject) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void openProject(firstProject);
+  }, [view, workspaceReady, restoring, projectId, firstProject, openProject]);
+  useEffect(() => {
+    // Back and Forward between pages of the menu. An unsaved photo stays open behind the other page, with its recovery copy.
+    const back = () => { setPanel(null); setView(adminView(window.location.search)); setVisit(value => value + 1); };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
 
   // Begin the initial external service load after client mount.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -278,15 +333,10 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
   }, [projectId, searchText, tag, fetchQueue, reportFailure]);
   useEffect(() => {
     // Keep ?project=&item=&q=&tag= current without adding history entries; never while a link is being restored or loaded.
-    if (restoring || loading || !workspaceReady || !projectId) return;
+    if (view !== "photos" || restoring || loading || !workspaceReady || !projectId) return;
     const next = writeQueueLink(window.location.href, { project: projectId, item: item?.projectId === projectId ? item.id : "", q: searchText, tag });
     if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(window.history.state, "", next);
-  }, [restoring, loading, workspaceReady, projectId, item?.id, item?.projectId, searchText, tag]);
-  useEffect(() => {
-    const update = () => setOnline(navigator.onLine);
-    update(); window.addEventListener("online", update); window.addEventListener("offline", update);
-    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
-  }, []);
+  }, [view, restoring, loading, workspaceReady, projectId, item?.id, item?.projectId, searchText, tag]);
   useEffect(() => {
     if (!session || recovery) return;
     // Synchronise the document to browser storage and report actual persistence failure.
@@ -345,7 +395,7 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
   }, [session, saving, drawing, recovery, dirty, reportFailure,writable]);
 
   useEffect(() => {
-    if (propertyMode) return;
+    if (view !== "photos") return;
     const shortcuts = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
       if (event.defaultPrevented || event.isComposing || modal || pendingNav) return;
@@ -371,7 +421,7 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
     };
     window.addEventListener("keydown", shortcuts);
     return () => window.removeEventListener("keydown", shortcuts);
-  }, [propertyMode, undo, redo, save, modal, pendingNav, saving, recovery, item, panel, wideCanvas, loading, accessRequired, drawing, viewState.sceneView]);
+  }, [view, undo, redo, save, modal, pendingNav, saving, recovery, item, panel, wideCanvas, loading, accessRequired, drawing, viewState.sceneView]);
 
   function navigate(run: () => void, label: string) {
     if (saving) return;
@@ -435,12 +485,12 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
     onNextItem: hasNext ? () => void openNext() : undefined,
   } : undefined;
 
-  const teamDialog=modal==="teams" && account && <Teams account={account} update={setAccount}
-    properties={propertyMode} close={()=>setModal(null)}/>;
+  const reader = readerFor(account?.workspace.role, account?.data, account?.workspace.id);
+  const nav: AdminNav = { view: !mapHref && RUNNING_VIEWS.includes(view) ? desk ? "readings" : "today" : view, account, mapHref, go: show, counts: checks && { readings: decisions(checks, reader) } };
   if (accessRequired && hasTeamSelection() && !dirty && !drawing && !recovery) return <main className="fw-app">
     <section className="ft-denied" role="alert"><h2>Team access unavailable</h2>
       <p>Check your sign-in or ask the team owner to confirm your role. Your personal workspace is separate.</p>
-      <button className="fw-button fw-primary" onClick={()=>enterWorkspace("",propertyMode || new URLSearchParams(window.location.search).has("properties"))}>Open my workspace</button>
+      <button className="fw-button fw-primary" onClick={()=>enterWorkspace("", desk || new URLSearchParams(window.location.search).has("properties") ? "?properties=1" : undefined)}>Open my workspace</button>
       <button className="fw-button" disabled={loading} onClick={()=>void refresh()}>Retry</button>
     </section>
   </main>;
@@ -454,36 +504,24 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
     {modal === "connection" && <ConnectionDialog onClose={() => setModal(null)} onSave={() => { setModal(null); void refresh(); }} />}
   </>;
 
-  if (propertyMode) return <AccountContext.Provider value={account && {...account, refreshMembers}}>
-    <PropertyDesk teams={()=>setModal("teams")} live={!!mapHref} enabled={adapters.some(a => a.id === factAdapter)} suburbEnabled={adapters.some(a=>a.id===suburbAdapter)} reconnect={refresh}
-      settings={() => setModal("connection")} />
-    {teamDialog}
-    {modal === "connection" && <ConnectionDialog onClose={() => setModal(null)} onSave={() => { setModal(null); void refresh(); }} />}
+  const connection = modal === "connection" && <ConnectionDialog onClose={() => setModal(null)} onSave={() => { setModal(null); void refresh(); }} />;
+  if (desk) return <AccountContext.Provider value={account && {...account, refreshMembers}}>
+    <PropertyDesk key={visit} nav={nav} live={!!mapHref} enabled={checksEnabled} suburbEnabled={adapters.some(a=>a.id===suburbAdapter)} reconnect={refresh} />
+    {connection}
   </AccountContext.Provider>;
+  if (view !== "photos") return <AdminFrame {...nav}>
+    {view === "people" ? account ? <People account={account} update={setAccount} /> : <main className="fa-page"><header className="fa-head"><div><h1>Only you</h1>
+      <p>This Fieldwork service has no teams. Everyone who can sign in to it shares what’s here.</p></div></header></main>
+      : view === "corrections" ? <Corrections enabled={checksEnabled} review={access.review} team={!!account?.workspace.role} live={!!mapHref} />
+      : view === "exports" ? <Exports projects={[...recordProjects, ...projects]} account={account} live={!!mapHref} connect={() => setModal("connection")} />
+      : view === "addr" && mapHref ? <Standing />
+      : view === "reports" && mapHref && reports && onThisComputer(window.location.hostname) ? reports
+      : <Today checks={checks} error={checksError} reader={reader} projects={projects} live={!!mapHref} retry={() => setCheckReads(value => value + 1)}
+        openProject={id => { show("photos"); navigate(() => void openProject(id), "switch projects"); }} />}
+    {connection}
+  </AdminFrame>;
 
-  return <main ref={workspace} className="fw-app" data-drawing={drawing} data-dirty={dirty}>
-    <header className="fw-topbar" inert={!!panel}>
-      <span className="fw-brand" aria-label="Fieldwork annotation workspace"><span className="fw-brand-mark"><Layers3 size={21} strokeWidth={1.8} /></span>Fieldwork</span>
-      <div className="fw-topbar-divider" /><span className="fw-workspace-name">Annotation workspace</span>
-      <div className="fw-topbar-actions">
-        <TeamButton account={account} disabled={saving} open={()=>navigate(()=>setModal("teams"),"open team workspaces")}/>
-        <a href="?properties=1" className="fw-button fw-record-link" onClick={event => {
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          const url=event.currentTarget.href;
-          event.preventDefault();
-          navigate(() => window.location.assign(url),"open property data");
-        }}><FolderOpen size={15}/>Property data</a>
-        {mapHref && <a className="fw-button fw-quiet fw-back-map" href={mapHref} aria-label="Back to property map"
-          onClick={event => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            navigate(() => window.location.assign(mapHref), "return to the map");
-          }}><MapPin size={15} /><span>Property map</span></a>}
-        {!online && <span className="fw-offline"><WifiOff size={14} /><span>Offline</span></span>}
-        {project && <button className="fw-button fw-quiet fw-export" disabled={exporting} onClick={async () => { setExporting(true); try { downloadJson(await api.exportProject(project.id), `${project.name.replace(/[^a-z0-9]/gi, "-")}.json`); } catch (failure) { setError(apiError(failure)); } finally { setExporting(false); } }}><Download size={15} />{exporting ? "Exporting…" : "Export"}</button>}
-        <button className="fw-button fw-quiet" aria-label="Connection settings" onClick={() => navigate(() => setModal("connection"), "change connection settings")}><Settings2 size={17} /><span className="fw-connection-text">Connection</span></button>
-      </div>
-    </header>
+  return <AdminFrame {...nav} leave={navigate} tight><main ref={workspace} className="fw-app" data-drawing={drawing} data-dirty={dirty}>
     <div className="fw-layout" data-wide={!!item && wideCanvas}>
       {panel && <button className="fw-panel-backdrop" tabIndex={-1} aria-label="Close side panel" onClick={() => setPanel(null)} />}
       <aside className={`fw-queue ${panel === "queue" ? "is-open" : ""}`} aria-label="Project and item queue" inert={panel === "inspector"}>
@@ -530,7 +568,7 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
         {accessRequired && !loading ? <div className="fw-welcome"><Settings2 size={30} /><h2>Sign in to Fieldwork</h2><p>Sign in with an allowed Google account or a workspace access token.<br />Your existing projects and feedback will be ready to review.</p><button className="fw-button fw-primary" onClick={() => navigate(() => setModal("connection"), "change connection settings")}><Settings2 size={17} />Sign in</button></div>
           : !projectsLoaded && !loading ? <div className="fw-welcome"><RefreshCw size={30} /><h2>Workspace unavailable</h2><p>Your projects could not be loaded.<br />Check the connection, then try again.</p><button className="fw-button fw-primary" onClick={() => void refresh()}><RefreshCw size={17} />Retry connection</button></div>
           : item && Editor ? <Editor key={item.id} {...editorProps!} /> : item ? <div className="fw-welcome"><Shapes size={30} /><h2>Viewer unavailable</h2><p>The “{item.adapter}” editor is not installed. Its saved data is preserved.</p></div> : <div className="fw-welcome">
-          <div className="fw-welcome-illustration" aria-hidden="true"><div className="fw-empty-grid" /><svg viewBox="0 0 240 160"><path d="M38 104 L78 43 L154 31 L203 78 L180 128 L94 140 Z" fill="#2563eb0d" stroke="#2563eb" strokeWidth="1.6" />{[[38,104],[78,43],[154,31],[203,78],[180,128],[94,140]].map(([x,y],i) => <circle key={i} cx={x} cy={y} r="4" fill="white" stroke="#2563eb" strokeWidth="1.6" />)}<rect x="88" y="63" width="74" height="29" rx="6" fill="white" stroke="#e2e8f0" /><text x="125" y="82" textAnchor="middle" fill="#334155" fontSize="11">Observation</text></svg></div>
+          <div className="fw-welcome-illustration" aria-hidden="true"><div className="fw-empty-grid" /><svg viewBox="0 0 240 160"><path d="M38 104 L78 43 L154 31 L203 78 L180 128 L94 140 Z" fill="#ffd21f40" stroke="#1c1a45" strokeWidth="1.6" />{[[38,104],[78,43],[154,31],[203,78],[180,128],[94,140]].map(([x,y],i) => <circle key={i} cx={x} cy={y} r="4" fill="white" stroke="#1c1a45" strokeWidth="1.6" />)}<rect x="88" y="63" width="74" height="29" rx="6" fill="white" stroke="#1c1a45" /><text x="125" y="82" textAnchor="middle" fill="#1c1a45" fontSize="11">Observation</text></svg></div>
           {loading ? <><LoaderCircle size={24} className="fw-spin" /><h2>Opening your workspace…</h2></> : <><h2>{project ? "Add an image or map area" : "Create your first project"}</h2><p>Annotate an image or a place on the map.<br />Draw, label, and review the details that matter.</p><button className="fw-button fw-primary" onClick={() => setModal(project ? "item" : "project")}><Plus size={17} />{project ? "Add your first item" : "Create a project"}</button><div className="fw-welcome-types"><span><ImagePlus size={16} />Image annotation</span><span><Globe2 size={16} />Global mapping</span></div></>}
         </div>}
         <div className="fw-statusbar" role="status"><span>{loading ? <LoaderCircle size={13} className="fw-spin" /> : dirty ? <Circle size={8} fill="currentColor" /> : <CheckCheck size={14} />}{loading ? "Loading…" : accessRequired ? "Connect to load your workspace" : !projectsLoaded ? "Workspace not loaded" : drawing ? "Finish or cancel your drawing" : dirty ? (storageError ? "Unsaved changes · recovery copy unavailable" : "Unsaved changes · recovery copy on this device") : message || (item ? `All changes saved · revision ${item.revision}` : "Ready when you are")}</span>{item && <span>{item.annotations.length} {item.annotations.length === 1 ? "annotation" : "annotations"}</span>}</div>
@@ -555,13 +593,12 @@ export default function AnnotationWorkspace({ mapHref, localPort }: { mapHref?: 
         </> : <div className="fw-inspector-empty"><Shapes size={28} strokeWidth={1.3} /><p>Select an item to inspect its annotations and review notes.</p></div>}
       </aside>
     </div>
-    {teamDialog}
     {modal === "project" && <ProjectDialog onClose={() => setModal(null)} onCreate={async (name, description) => { const response = await api.saveProject({ name, description }); setProjects((current) => [...current, response.project]); setModal(null); await openProject(response.project.id); }} />}
     {modal === "item" && <ItemDialog projectId={projectId} adapters={adapters} onClose={() => setModal(null)} onCreate={async (document) => { const response = await api.saveItem(document, 0); setItems((current) => [...current, response.item]); setModal(null); await openItem(response.item.id); }} />}
     {modal === "labels" && <LabelsDialog labels={labels} projectId={projectId} onClose={() => setModal(null)} onSaved={(label) => setLabels((current) => current.some((entry) => entry.id === label.id) ? current.map((entry) => entry.id === label.id ? label : entry) : [...current, label])} onDeleted={(id) => { setLabels((current) => current.filter((entry) => entry.id !== id)); if (activeLabelId === id) setActiveLabelId(""); }} />}
-    {modal === "connection" && <ConnectionDialog onClose={() => setModal(null)} onSave={() => { setModal(null); void refresh(); }} />}
+    {connection}
     {pendingNav && <Modal title="Keep your changes safe" onClose={() => setPendingNav(null)} locked={saving}><p className="fw-modal-copy">{drawing ? "There is an unfinished drawing. Finish or cancel it before continuing." : `Save your changes before you ${pendingNav.label}, or keep a recovery copy on this device.`}</p><div className="fw-dialog-actions"><button className="fw-button" onClick={() => setPendingNav(null)}>Stay here</button>{!drawing && !recovery && <><button className="fw-button" onClick={() => { try { if (session && dirty) writeDraft(session.draft, session.draft.revision); const next = pendingNav.run; setPendingNav(null); next(); } catch { setStorageError("This browser cannot keep a recovery copy. Save or download the draft before leaving."); setPendingNav(null); } }}>Keep draft & continue</button><button className="fw-button fw-primary" disabled={saving} onClick={async () => { if (await save()) { const next = pendingNav.run; setPendingNav(null); next(); } }}>{saving ? "Saving…" : "Save & continue"}</button></>}{recovery && <button className="fw-button" onClick={() => { const next = pendingNav.run; setPendingNav(null); next(); }}>Keep recovery copy & continue</button>}</div></Modal>}
-  </main>;
+  </main></AdminFrame>;
 }
 
 function Modal({ title, children, onClose, locked = false }: { title: string; children: ReactNode; onClose: () => void; locked?: boolean }) {

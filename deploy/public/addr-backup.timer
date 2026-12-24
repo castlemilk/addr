@@ -1,0 +1,9 @@
+[Unit]
+Description=addr news archive copy, once a day
+
+[Timer]
+OnCalendar=*-*-* 16:20:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

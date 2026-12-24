@@ -95,7 +95,7 @@ export default function RecordDialog({uuid,initial,field,feature}:{uuid:string;i
             <span>{rows?.length} {rows?.length===1 ? "result" : "results"}</span>
           </div>
           <details><summary><Download size={13}/>Sources & reuse</summary>
-            {!here && <p>For standalone Fieldwork, download the full record JSON and choose Open record in Property data.</p>}
+            {!here && <p>For standalone Fieldwork, download the full record JSON and choose Open record in Readings.</p>}
             {data.notes.map((note,i) => <p key={i}>{note}</p>)}<p>{data.attribution}</p><p>Record revision · {data.version}</p>
           </details>
         </footer>

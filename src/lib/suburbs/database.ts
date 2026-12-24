@@ -2,16 +2,17 @@ import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { EvidenceError } from "../explorer/evidence-error";
+import { dataFolder,publicMode } from "../public/mode";
 import { isVersion, type Release, type Suburb } from "./types";
 
 export type Manifest = Omit<Release,"version"> & {
-  schema:number; issues:Record<string,number>; installed:Record<string,number>; transactions:number;
+  schema:number; audience?:"public"; issues:Record<string,number>; installed:Record<string,number>; transactions:number;
   official:Record<string,number>; excluded:Record<string,number>; marketLocalities:number;
 };
 export type Snapshot = {db:DatabaseSync; release:Release; manifest:Manifest};
 export function directory() {
   // Releases are mounted at runtime and must stay outside the Next bundle.
-  return path.resolve(/*turbopackIgnore: true*/ process.env.ADDR_SUBURBS_DIR || "data/suburbs");
+  return path.resolve(/*turbopackIgnore: true*/ process.env.ADDR_SUBURBS_DIR || dataFolder("suburbs"));
 }
 
 let cache:(Snapshot & {key:string})|undefined;
@@ -35,6 +36,8 @@ export function snapshot(version?:string):Snapshot {
       if (db.prepare("PRAGMA user_version").get()?.user_version!==1) throw Error("Unsupported snapshot");
       const manifest:Manifest=JSON.parse(String(db.prepare("SELECT document FROM manifest").get()?.document));
       const {schema,createdAt,geographicLocalities,sourceEntries,linkedPairs,addresses,marketRows,coverage,states,sources}=manifest;
+      // The full release also holds addresses, listings and records whose terms aren't settled.
+      if (publicMode() && manifest.audience!=="public") throw Error("Not a public release");
       if (schema!==1 || !geographicLocalities || !sources?.length) throw Error("Incomplete snapshot");
       const release={version:active,createdAt,geographicLocalities,sourceEntries,linkedPairs,addresses,marketRows,coverage,states,sources};
       cache?.db.close();

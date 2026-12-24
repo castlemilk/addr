@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { X } from "lucide-react";
-import { useEvidence } from "@/lib/sites/client";
+import { publicSite } from "@/lib/public/mode";
+import { useEvidence } from "@/lib/evidence-client";
 import { field,isSal,measures,type Comparison,type Measure } from "@/lib/suburbs/types";
 import { compareUrl,suburbPath } from "@/lib/suburbs/links";
 import { metric,period,zone } from "@/lib/suburbs/format";
@@ -35,7 +36,7 @@ export default function Compare({codes,change,version,base,from=""}:{codes:strin
         </tr></thead>
         <tbody>
           <tr><th scope="row">Price period</th>{data.results.map(s=><td key={s.salCode}>{period(s)}</td>)}</tr>
-          {(Object.keys(measures) as Measure[]).map(k=>{
+          {(Object.keys(measures) as Measure[]).filter(k=>k!=="properties" || !publicSite).map(k=>{
             const top=Math.max(...data.results.map(s=>Math.abs(s[field[k]]??0)));
             return <tr key={k}>
               <th scope="row">{labels[k]??measures[k]}</th>
@@ -49,7 +50,7 @@ export default function Compare({codes,change,version,base,from=""}:{codes:strin
             </tr>;
           })}
           <tr><th scope="row">Dominant zone</th>{data.results.map(s=><td key={s.salCode}>{s.zone ? zone(s.zone) : "—"}</td>)}</tr>
-          <tr><th scope="row">Mapped lots</th>{data.results.map(s=><td key={s.salCode}>{s.sites.toLocaleString("en-AU")}</td>)}</tr>
+          {!publicSite && <tr><th scope="row">Mapped lots</th>{data.results.map(s=><td key={s.salCode}>{s.sites.toLocaleString("en-AU")}</td>)}</tr>}
         </tbody></table>
       </div>
       {data.notes.map(n=><p key={n} className="su-meta">{n}</p>)}

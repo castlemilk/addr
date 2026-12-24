@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { publicSite } from "@/lib/public/mode";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, MessageCircleQuestion, MessagesSquare, MapPin } from "lucide-react";
 import { current, placeUrl, threadUrl, updatesUrl } from "@/lib/community/model";
 import { questionUrl, type Brief, type Highlight, type Review } from "@/lib/brief/model";
 import { count, money, number } from "@/lib/suburbs/format";
-import { categories, describe, eventDay, stages, type History } from "@/lib/updates/model";
+import { categories, creditLine, describe, eventDay, stages, type History } from "@/lib/updates/model";
 import Avatar, { Handle } from "../community/Avatar";
 import { useRead } from "../community/client";
 import { deadline } from "../community/Sources";
@@ -229,7 +230,7 @@ export function Highlights({brief,labels,review}:Props) {
   return <>
     <div className={styles.columns}>
       <div>{brief.highlights && <Notices brief={brief} labels={labels} review={review}/>}
-        {brief.conversations && <Discussions brief={brief} labels={labels} review={review}/>}
+        {brief.conversations && !publicSite && <Discussions brief={brief} labels={labels} review={review}/>}
       </div>
       <Housing brief={brief} labels={labels} review={review}/>
     </div>
@@ -244,7 +245,7 @@ export function Highlights({brief,labels,review}:Props) {
         <a href={item.url} target="_blank" rel="noreferrer" {...openChanged(labels[item.id],review)}>{item.title} <ArrowUpRight size={14}/></a>
         <p>{item.publisher}{item.reviewedOn ? " · Reviewed by addr "+date(item.reviewedOn) :
           item.checked && " · Last import "+date(item.checked)}{item.reference && " · "+item.reference}</p>
-        {item.credit && <p>{item.credit.replace("{year}",eventDay(item)?.slice(0,4)??"")}</p>}
+        {item.credit && <p>{creditLine(item.credit,eventDay(item)?.slice(0,4),item.checked)}</p>}
       </div>)}
     </details>
   </>;

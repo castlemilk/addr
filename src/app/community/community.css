@@ -2,40 +2,35 @@
    same measure, so switching between them doesn't move the reading column. */
 .su-community {
   --ink:var(--addr-ink);--muted:var(--addr-soft);--edge:var(--addr-line);--accent:var(--addr-action);--paper:var(--addr-page);--mint:var(--addr-tint);
-  --line:var(--addr-line);--soft:var(--addr-tint);--pane:17px;--wide:1176px;
+  --line:var(--addr-line);--soft:var(--addr-tint);--pane:17px;--wide:1360px;
 }
 .su-community .su-width { max-width:var(--wide) }
 .su-community main.co { padding-top:24px;--indent:36px;--pad:26px }
-.su-community .su-head>div { gap:clamp(14px,2vw,30px);min-height:72px }
-.su-community .su-head nav { gap:clamp(13px,1.65vw,24px);white-space:nowrap }
-.su-community .su-head .su-brand { margin-right:6px }
-.su-community .su-head .su-saved span { display:none }
-.su-community .su-head .su-saved svg { width:19px;height:19px }
-.su-community .su-head .su-saved { margin-left:auto;min-width:20px }
 .su-community .su-button { border-radius:30px;min-height:40px;padding-inline:18px;font-weight:620 }
 .co-tools,.co-tools nav,.co-tools nav a,.co-guest,.co-account,.co-locate,.co-title,.co-buttons,.co-sort,.co-tabs,
 .co-trail,.co-trail a,.co-byline,.co-actions,.co-action,.co-vote,.co-post-place,.co-post-place a,.co-replies-head,
 .co-places a,.co-side h3,.co-form-end,.co-modal-title,.co-identity,.co-preview,
 .co-account-switch,.co-options,.co-wear,.co-pager,.co-interest,.co-interest a,.co-parent,.co-filters,.co-write,
 .co-thread-tools,.co-score { display:flex;align-items:center;gap:8px }
-.co-tools { flex:1;max-width:550px;gap:12px;min-width:0 }
-.co-tools .co-locate { flex:1;min-width:0;min-height:42px;color:var(--muted);font-size:14px;
+/* Finding a community, and your own part of it, sit on their own line under the menu. */
+.co-bar { padding-block:4px 12px }
+.co-tools { gap:12px;min-width:0 }
+.co-tools .co-locate { flex:1;max-width:460px;min-width:0;min-height:42px;color:var(--muted);font-size:14px;
   background:var(--soft);border:1px solid var(--edge);border-radius:40px;padding:9px 16px;gap:10px;text-align:left }
 .co-tools .co-locate span,.co-account span { white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
 .co-tools .co-locate svg { color:var(--accent) }
 .co-tools .co-locate:hover { border-color:var(--accent) }
-.co-guest { gap:22px;margin-left:10px }
+.co-guest { gap:22px;margin-left:auto }
 .co-tools .su-icon { color:var(--muted) }
 .co-tools .su-text { color:var(--ink) }
 .co-tools .su-button { min-width:76px }
 .su-community .co-tools nav { margin-left:auto;gap:10px }
 .co-tools nav a,.co-tools .co-account { color:var(--muted);font-size:14px;font-weight:560;min-height:40px;gap:6px }
 .co-tools nav a { min-width:28px;justify-content:center }
-.co-tools nav a span { position:absolute;inline-size:1px;block-size:1px;overflow:hidden }
 .co-tools nav a:hover,.co-tools nav [aria-current],.co-account:hover,.co-trail a:hover,.co-summary h2 a:hover {
   color:var(--accent);text-decoration:underline;text-underline-offset:4px }
 .co-tools nav strong { background:var(--accent);color:white;font-size:11px;border-radius:20px;padding:1px 6px }
-@media (max-width:680px), (min-width:921px) {
+@media (max-width:680px) {
   .co-tools nav a { position:relative }
   .co-tools nav strong { position:absolute;right:-4px;top:0;line-height:16px;min-width:16px;
     padding-inline:4px;text-align:center;outline:2px solid white;font-size:10px }
@@ -48,30 +43,23 @@
 .co-trail a { gap:5px;font-weight:550 }
 .co-trail a:last-child { color:var(--accent) }
 /* The masthead is shared with the suburb pages. Only the parts below differ. */
-.su-community .co-hero { margin:0 0 26px }
-.co-hero.co-skeleton { min-height:clamp(300px,36vw,480px);border-radius:28px;background:var(--addr-sky) }
-.co-hero .co-trail { min-height:0;font-size:14px;color:var(--addr-ink) }
+.co-hero.co-skeleton { width:100vw;min-height:clamp(420px,36vw,560px);margin:0 calc(50% - 50vw) 26px;background:var(--addr-sky) }
+.su-community main.co:has(>.co-unavailable>.co-skeleton) { padding-top:0 }
+.co-hero .co-trail { min-height:0;font-size:15px;color:inherit }
 .co-hero .co-trail a:last-child { color:inherit }
 .co-hero .co-buttons { margin-top:22px }
 .co-place-thumb img { object-fit:cover;object-position:70% center }
-.co .co-view-print {
-  position:absolute;top:14px;right:14px;width:38px;height:38px;border:1px solid #fff9;
-  display:grid;place-items:center;color:var(--addr-ink);background:#ffffffdc;backdrop-filter:blur(8px);
-  border-radius:50%;box-shadow:0 1px 5px #1c1a452b;cursor:pointer;
-}
-.co .co-view-print:is(:hover,:focus-visible) { background:white;color:var(--addr-ink) }
-.co .co-modal:has(.co-print) { width:min(1280px,calc(100vw - 28px)) }
-.co .co-print { margin:0 }
-.co-print img { display:block;width:100%;height:auto;border-radius:10px }
-.co .co-print figcaption { margin-top:12px }
-.co-print figcaption a { white-space:nowrap;text-decoration:underline;text-underline-offset:3px }
 .co-buttons { gap:10px;flex-wrap:wrap }
-.co-hero .su-button { border-color:transparent;min-height:41px }
-.co-hero .su-primary { background:var(--addr-action) }
-.co-hero .su-button[aria-pressed=true] { background:white;color:var(--addr-action);border-color:var(--accent) }
 .co-thread-tools { justify-content:space-between;flex-wrap:wrap;gap:6px }
 .co-thread-tools .co-trail { font-size:13px }
 .co-layout { display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:clamp(30px,5vw,68px);align-items:start }
+/* Lists of posts sit on the pale colour, right down to the footer, so each post reads as a white card. */
+.co-layout[data-tone] { margin-inline:calc(50% - 50vw);padding:clamp(36px,4.5vw,64px) calc(50vw - 50%);background:var(--band);
+  --addr-tint:var(--addr-page);--soft:var(--addr-page);--mint:var(--addr-page) }
+.co-layout[data-tone] :is(.co-starter,.co-summary,.co-original) { box-shadow:none;--addr-tint:var(--band);--soft:var(--band);--mint:var(--band) }
+.su .su-print+.co-layout[data-tone] { margin-top:0 }
+.su-community main.co:has(>.co-layout[data-tone]) { padding-bottom:0 }
+.su-community .co-heading { margin-bottom:20px;font-size:clamp(28px,3vw,42px);letter-spacing:-.025em }
 .co-main>.su-back { margin-top:8px }
 .co-feed { scroll-margin-top:25px }
 /* A post is a speech bubble: the square corner points at whoever wrote it. */
@@ -93,7 +81,7 @@
 .co-yours strong { padding:1px 9px;border-radius:99px;background:var(--addr-action);color:var(--addr-on-action);font-size:13px }
 .co-tabs { padding:3px;gap:2px;border-radius:30px;background:var(--addr-tint) }
 .co .co-tabs button { padding:6px 13px;border-radius:25px;font-size:13px;color:var(--addr-soft);font-weight:560 }
-.co .co-tabs button[aria-pressed=true] { background:white;box-shadow:0 1px 2px #1c1a4518;color:var(--accent);font-weight:640 }
+.co .co-tabs button[aria-pressed=true] { background:var(--addr-sun);color:var(--addr-on-sun);font-weight:640 }
 .co-sort select,.co-replies-head select { margin-left:auto;font-size:14px;font-weight:550;background:none;min-height:38px }
 .co-sort button:is([aria-expanded=true],[data-active=true]) { background:var(--mint) }
 .co-filters { padding:0 0 14px;flex-wrap:wrap;gap:10px }
@@ -272,21 +260,14 @@ html:has(.co-modal[open]) { overflow:hidden }
   .co-guest { gap:15px }
   .co-tools .co-account { margin-left:0 }
   .su-community main.co { --indent:26px;--pad:20px }
-  .su-community .su-head>div { gap:15px }
-  .su-community .su-head nav a { font-size:13px }
   .su-community .co-tools .su-button { min-width:64px;padding-inline:13px }
   .co-post-place { width:100%;margin:4px 0 0 0 }
   .co-thread-tools { flex-direction:column-reverse;align-items:start }
 }
 @media (max-width:920px) {
-  .su-community .su-head>div { flex-wrap:wrap;gap:0 22px }
-  .su-community .su-head nav { gap:18px }
-  .su-community .su-head>div>nav { min-height:56px }
-  .su-community .su-head .co-tools { flex-basis:100%;max-width:none;gap:10px;padding:8px 0 12px }
+  .su-community .co-tools { gap:10px }
   .co-tools .co-locate { max-width:350px }
-  .co-guest { margin-left:auto }
   .su-community .co-tools nav { gap:12px }
-  .co-tools nav a span { position:static;inline-size:auto;block-size:auto }
   .co-tools nav a { padding:0;border:0 }
   .co-tools .co-account { margin-left:8px }
 }
@@ -299,7 +280,7 @@ html:has(.co-modal[open]) { overflow:hidden }
 }
 @media (max-width:680px) {
   .co-side { grid-template-columns:1fr }
-  .su-community .co-tools nav a span { position:absolute;inline-size:1px;block-size:1px }
+  .su-community .co-tools nav a span { position:absolute;inline-size:1px;block-size:1px;overflow:hidden }
   .su-community .co-tools nav { gap:5px }
   .co-tools .co-locate { max-width:none;font-size:14px;gap:8px;padding:9px 11px }
   .co-tools .co-account { margin:0 }
@@ -313,16 +294,13 @@ html:has(.co-modal[open]) { overflow:hidden }
 }
 @media (max-width:540px) {
   .su-community  .co { --pad:16px;--indent:12px;padding-top:13px }
-  .su-community .su-head>div { gap:0 15px }
-  .su-community .su-head .co-tools { gap:6px;padding-block:6px 10px }
-  .su-community .su-head>div>nav { min-height:52px;gap:14px }
+  .su-community .co-tools { gap:6px }
   .co-guest { gap:12px }
   .co-tools .su-icon { width:29px }
   .co-tools .co-locate { min-height:38px;font-size:13px }
   .su-community .co-tools .su-button { min-height:36px }
   .co-tools .co-account>svg:first-child { width:34px;height:34px }
   .co-tools:has(.co-account) .co-locate { font-size:13px;gap:6px }
-  .co .co-view-print { top:10px;right:10px;width:36px;height:36px }
   .co-buttons .su-button { font-size:13px;min-height:36px;padding-inline:12px }
   .co-actions .co-action[aria-label="Copy link"] span { display:none }
   .co-summary,.co-starter { padding-block:16px 11px }
@@ -361,9 +339,6 @@ html:has(.co-modal[open]) { overflow:hidden }
 @media (max-width:400px) {
   .co-tools .co-locate { font-size:13px;padding-inline:8px;gap:5px }
   .co-guest { gap:10px }
-  .su-community .su-head>div { gap:0 9px }
-  .su-community .su-head .su-brand { margin-right:0 }
-  .su-community .su-head>div>nav { gap:10px }
   .co-tools .co-locate span { font-size:0 }
   .co-tools .co-locate span::after { content:"Find a place";font-size:13px }
   .co .co-buttons .su-button { padding-inline:11px;font-size:13px }
@@ -383,3 +358,14 @@ html:has(.co-modal[open]) { overflow:hidden }
   .co-reply .co-form-end { flex-wrap:wrap }
   .co-preview svg[data-avatar] { width:82px;height:82px }
 }
+
+/* A place through the day. An hour with a note shows its author, and an empty one shows its light. */
+.co-hours { padding:20px 0 26px;border-bottom:1px solid var(--addr-line);margin-bottom:18px }
+.co-hours h2 { font-size:24px;margin-bottom:4px }
+.co-hour-stop { display:grid;place-items:end center }
+.co-hour-stop>* { max-width:100%;height:auto }
+.co-note { display:grid;gap:3px }
+.co-note strong { font:600 20px/1.25 var(--font-funnel-display),system-ui,sans-serif }
+.co-note span { color:var(--addr-soft) }
+.co-hours-do { display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:12px }
+.co-hour { padding:3px 10px;border-radius:99px;background:var(--addr-sky);color:#1c1a45;font-size:13px;font-weight:600 }

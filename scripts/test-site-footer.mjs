@@ -26,7 +26,9 @@ const { default: SiteFooter } = load('src/components/shell/SiteFooter.tsx', {
   'lucide-react': { Pause: Icon, Play: Icon },
   '@/lib/fieldwork-url': { FIELDWORK_URL: 'https://fieldwork.example' },
   '@/lib/daylight-fonts': { daylightFonts: 'fonts' },
+  '@/lib/homes/client': { useHomeCount: () => 1 },
   './AddrMark': load('src/components/shell/AddrMark.tsx'),
+  './Company': load('src/components/shell/Company.tsx', { 'lucide-react': { ArrowUpRight: Icon } }),
 });
 
 const html = renderToStaticMarkup(React.createElement(SiteFooter));
@@ -36,17 +38,20 @@ const links = [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(m => m[1].replac
 assert.equal(new Set(links).size, links.length, 'no link appears twice');
 for (const href of links.filter(href => href.startsWith('/'))) {
   const { pathname, hash } = new URL(href, 'https://addr.example');
-  assert(existsSync(`src/app${pathname === '/' ? '' : pathname}/page.tsx`), `${href} has a page`);
+  const route = pathname === '/' ? '' : pathname.replace(/^\/suburbs\/[a-z]+\/[^/]+/, '/suburbs/[state]/[slug]');
+  assert(existsSync(`src/app${route}/page.tsx`), `${href} has a page`);
   if (hash) assert(landing.includes(`id="${hash.slice(1)}"`), `${href} has a section on the home page`);
 }
 for (const href of ['/suburbs', '/community', '/map', '/explore?view=area', '/#search']) assert(links.includes(href), `${href} stays in the footer`);
 assert(!/data-prefetch="(?!false)/.test(html.replace(/<a [^>]*aria-label="addr home"[^>]*>/, '')), 'the footer prefetches nothing');
 assert(html.includes('<canvas aria-hidden="true">') && html.includes('aria-label="Pause the footer picture"') && html.includes('aria-label="Hour of the day"'), 'keyboard controls');
 
+assert.match(html, /<a [^>]*href="https:\/\/beneb\.systems"[^>]*><span>A <b>Beneb<\/b> company<\/span>/, 'the footer says who makes addr');
+
 const own = renderToStaticMarkup(React.createElement(SiteFooter, { onFindAddress: () => {} }));
 assert(own.includes('href="#search"') && !own.includes('href="/#search"'), 'the home page keeps its own address link');
 
-const simulate = load('src/lib/scenarios/simulate.ts', { './grid': {} });
+const simulate = load('src/lib/scenarios/simulate.ts', { './grid': {}, '../sun': load('src/lib/sun.ts') });
 const shapes = JSON.parse(readFileSync('src/lib/footer/shapes.json', 'utf8'));
 const street = load('src/lib/footer/street.ts', { '../scenarios/simulate': simulate, './shapes.json': { __esModule: true, default: shapes } });
 let calls = 0;

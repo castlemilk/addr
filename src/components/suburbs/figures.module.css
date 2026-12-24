@@ -8,29 +8,33 @@
 .figure strong { font:600 clamp(40px,5.2vw,74px)/1 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.035em;white-space:nowrap }
 .figure span { margin-top:8px;font-size:17px;font-weight:600 }
 .figure small { color:var(--addr-soft);font-size:14px }
-.figure[data-missing=true] strong { font-size:26px;line-height:1.5;letter-spacing:-.01em;color:var(--addr-soft) }
+/* The first row of a page has no rules over it, and room for four. */
+.figures[data-lead] { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.figures[data-lead] .figure { padding-top:0;border-top:0 }
+.figures[data-lead] .figure strong { font-size:clamp(36px,4vw,60px) }
+.figure.figure[data-missing=true] strong { align-self:flex-start;padding:5px 15px;border:1.5px dashed var(--addr-edge);border-radius:99px;font:600 16px/1.4 var(--font-funnel-sans),system-ui,sans-serif;letter-spacing:0;color:var(--addr-soft) }
 
-/* The first four parts always take these colours, in this order. Ink outlines keep the pale ones apart. */
-.share { --part:var(--addr-ink) }
-.share>div { display:flex;height:68px;overflow:hidden;border-radius:14px;background:var(--addr-tint) }
+/* The first four parts always take these colours, in this order. */
+.share>div { display:flex;gap:3px;height:62px;overflow:hidden;border-radius:0 18px 18px 18px }
 .share i { flex:0 1 0;min-width:3px;background:var(--part) }
-.share i+i { border-left:2px solid var(--addr-page) }
 .share ul { display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:15px }
 .share li { display:flex;align-items:center;gap:7px }
-.share li::before { content:"";width:13px;height:13px;border-radius:4px;background:var(--part);box-shadow:inset 0 0 0 1px #1c1a4540 }
-.share [data-part="1"] { --part:var(--addr-sun) }
-.share [data-part="2"] { --part:#8583cd }
-.share [data-part="3"] { --part:var(--addr-sky) }
-.share [data-part=rest] { --part:var(--addr-tint) }
+.share li::before { content:"";width:13px;height:13px;border-radius:0 4px 4px 4px;background:var(--part) }
+.share [data-part="0"] { --part:var(--addr-sun) }
+.share [data-part="1"] { --part:#8fd0ff }
+.share [data-part="2"] { --part:#ff9a80 }
+.share [data-part="3"] { --part:#8ed1ab }
+.share [data-part=rest] { --part:var(--addr-line) }
 
 @media (max-width:760px) {
   .pair { grid-template-columns:minmax(0,1fr) }
   .figures { gap:16px }
+  .figures[data-lead] { grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 16px }
   .figure span { font-size:15px }
   .figure small { font-size:13px }
 }
 @media (max-width:560px) {
-  .figures { grid-template-columns:minmax(0,1fr) }
+  .figures:not([data-lead]) { grid-template-columns:minmax(0,1fr) }
   .share>div { height:52px }
 }
 @media print {

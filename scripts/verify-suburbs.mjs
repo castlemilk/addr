@@ -136,11 +136,11 @@ async function verifyFailures() {
   outage="benchmark";
   await goto("/reports/"+local);
   await visible("The suburb release changed.");
-  assert.ok(await page.$eval(".su-report .su-title .su-primary",button=>button.disabled),"A stale report was downloadable");
+  assert.ok(await page.$eval(".su-report .su-download",button=>button.disabled),"A stale report was downloadable");
   outage="";
   await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),choose(".su-report .su-fail button","Reload")]);
   await ready(".su-benchmarks");
-  await ready(".su-report .su-title .su-primary:not(:disabled)");
+  await ready(".su-report .su-download:not(:disabled)");
   outage="shortlist";
   await goto("/reports");
   await visible("The suburb release changed.");
@@ -209,11 +209,11 @@ try {
   await visible("$880,000");
   await page.waitForFunction(()=>!document.querySelector(".su-progress"));
   await choose(".su-home .su-save button","Save search");
-  await choose(".su-row button","");await choose(".su-title button","Compare");
+  await choose(".su-row button","");await choose(".su-masthead button","Compare");
   await page.type(".su-picker input","Docklands");
   await choose(".su-matches button","Docklands");
   await visible("Household income / week");
-  await choose(".su-title button","Close comparison");
+  await choose(".su-masthead button","Close comparison");
   await page.waitForFunction(()=>!!new URLSearchParams(location.search).get("map"));
   await clickMap(".su-national",-37.780578181,145.324861816);
   await changed("pick","21755");

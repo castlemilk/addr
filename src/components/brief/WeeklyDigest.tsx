@@ -9,12 +9,13 @@ import {
 import { briefUrl, questionUrl, type Question } from "@/lib/brief/model";
 import { collect, cycle, groups, shift, weekdays, type Bulletin, type Group, type Settings } from "@/lib/brief/week";
 import { reminder } from "@/lib/brief/calendar";
-import { australian, categories } from "@/lib/updates/model";
+import { australian, categories, creditLine } from "@/lib/updates/model";
 import { count } from "@/lib/suburbs/format";
 import { Loading, Shell } from "../suburbs/Common";
 import Masthead from "../suburbs/Masthead";
 import Avatar, { Handle } from "../community/Avatar";
-import AddressSearch from "../property/AddressSearch";
+import { publicSite } from "@/lib/public/mode";
+import { AddressSearch } from "@/components/public/held";
 import { useSchedule, useWeek } from "./useWeek";
 import { Participation, recordVisit } from "./Pilot";
 import When from "./When";
@@ -135,7 +136,7 @@ function Story({item,baseline,questions}:{item:Bulletin;baseline?:number;questio
       {item.reference && <span>{item.reference}</span>}
     </div>}
     {!discussion && (item.credit || item.checked) && <details><summary>Source details</summary>
-      {item.credit && <p>{item.credit.replace("{year}",item.day.slice(0,4))}</p>}
+      {item.credit && <p>{creditLine(item.credit,item.day.slice(0,4),item.checked)}</p>}
       {item.checked && <p>Last import {day.format(item.checked)}</p>}
     </details>}
     {questions.length===1 && <Discuss question={questions[0]}/>}
@@ -150,7 +151,7 @@ function Story({item,baseline,questions}:{item:Bulletin;baseline?:number;questio
 function Empty() {
   return <section className={styles.empty}>
     <h2>Choose your first place</h2>
-    <p>Find a suburb, street or home and save it in Local brief. You’ll see the past seven days here.</p>
+    <p>Find {publicSite ? "a suburb" : "a suburb, street or home"} and save it in Local brief. You’ll see the past seven days here.</p>
     <AddressSearch destination="brief"/>
     <Link prefetch={false} href={briefUrl("21755")} className="su-text">Try Mooroolbark, VIC <ArrowRight size={16}/></Link>
   </section>;
@@ -248,7 +249,7 @@ export default function WeeklyDigest() {
               </div>}
             {state.due && !failed && !!stories.length && <button type="button" className="su-button" onClick={()=>state.save(settings,true)}>
               <Check size={17}/>Mark digest read</button>}
-            <p className={styles.note}>The past seven days include new records, corrections and discussions. Closing dates look a week ahead. Shared sources appear once. Council-wide updates may cover other suburbs.</p>
+            <p className={styles.note}>The past seven days include new records{publicSite ? " and corrections" : ", corrections and discussions"}. Closing dates look a week ahead. Shared sources appear once. Council-wide updates may cover other suburbs.</p>
           </>}
         </div>
         <aside className={styles.side}>
@@ -257,7 +258,8 @@ export default function WeeklyDigest() {
             <h2><Bookmark size={18}/>Saved places</h2>
             {places.map(p=><Link className={styles.place} href={briefUrl(p.id)} key={p.id} prefetch={false}>
               {p.label}<ChevronRight size={16}/></Link>)}
-            <Link className="su-text" href="/reports" prefetch={false}>Manage saved places <ArrowRight size={15}/></Link>
+            {publicSite ? <p>To remove a place, open its brief and press Saved.</p> :
+              <Link className="su-text" href="/reports" prefetch={false}>Manage saved places <ArrowRight size={15}/></Link>}
           </section>
           <Participation today={today} ready={places.some(p=>!!p.review)}/>
         </aside>

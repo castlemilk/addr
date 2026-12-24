@@ -1,11 +1,13 @@
 "use client";
 
+import { useHomeCount } from "@/lib/homes/client";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useMapChecks } from "@/components/records/useMapChecks";
 import { useMapGround } from "@/components/ground/useGround";
 import { groundOptions, groundChanges } from "@/lib/ground/view";
+import { Loading } from "@/components/suburbs/MapNotice";
 import Sidebar from "@/components/Sidebar";
 import CrmPanel from "@/components/CrmPanel";
 import { FeatureKind } from "@/gen/crm/v1/crm_pb";
@@ -23,16 +25,12 @@ import { useAssessment } from "@/lib/sites/client";
 import { displayOutlines, isDistrictAddress } from "@/lib/explorer/street";
 import type { SelectedRoof } from "@/lib/property-roof";
 import { daylightFonts } from "@/lib/daylight-fonts";
-import { Loader2 } from "lucide-react";
 
 // MapLibre needs a browser. The property panel can render before the map bundle loads.
 const MapComponent = dynamic(() => import("@/components/MapComponent"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full flex flex-col items-center justify-center bg-slate-100 text-slate-600">
-      <Loader2 className="w-8 h-8 animate-spin text-teal-700 mb-2" />
-      <span className="text-sm font-medium">Loading the map…</span>
-    </div>
+    <div className="map-opening"><Loading text="Loading the map…" /></div>
   ),
 });
 
@@ -60,6 +58,8 @@ export default function PropertyMap() {
   // Layer toggles
   const [showPois, setShowPois] = useState(true);
   const [showAddresses, setShowAddresses] = useState(true);
+  const [showHomes, setShowHomes] = useState(true);
+  const homeCount = useHomeCount();
   const [hiddenLayers, setHiddenLayers] = useState<PropertyLayer[]>(["nature_strip","elevation","pin_distance","flood_plan","flood_extent"]);
   const [quickSearch, setQuickSearch] = useState({ query: "", version: 0 });
   const [studioEntry, setStudioEntry] = useState<"model" | "photo" | null>(null);
@@ -444,6 +444,9 @@ export default function PropertyMap() {
         setShowPois={setShowPois}
         showAddresses={showAddresses}
         setShowAddresses={setShowAddresses}
+        homeCount={homeCount}
+        showHomes={showHomes}
+        setShowHomes={setShowHomes}
         isDarkMode={isDarkMode}
         onToggleTheme={toggleTheme}
         onOpenDeep3D={entry => setIsDeep3DStudioOpen(true, entry)}
@@ -484,6 +487,7 @@ export default function PropertyMap() {
           nearbyAddresses={nearbyAddresses}
           showPois={showPois}
           showAddresses={showAddresses}
+          showHomes={showHomes && homeCount > 0}
           isDarkMode={isDarkMode}
           onToggleTheme={toggleTheme}
           isDeep3DStudioOpen={studioEntry !== null}

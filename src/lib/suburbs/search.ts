@@ -1,12 +1,14 @@
 import type { DatabaseSync } from "node:sqlite";
 import { Selection,bad,page,snapshot,suburbByCode,summary,words } from "./database";
-import { measures,stateCode,states,isSal,type Comparison,type MapRow,type Measure,type Profile,type Results,type Search,type Suburb } from "./types";
+import { publicMode } from "../public/mode";
+import { measures,publicMeasures,stateCode,states,isSal,type Comparison,type MapRow,type Measure,type Profile,type Results,type Search,type Suburb } from "./types";
 
 // Both map and list use these predicates. All SQL identifiers are drawn from
 // closed sets, including when called directly by the same-origin map route.
 export function select(q:Search) {
   const {measure="population",coverage,state,postcode,min,max}=q;
   if (!Object.hasOwn(measures,measure)) bad("Unknown colour measure.");
+  if (publicMode() && (!publicMeasures.some(m=>m===measure) || coverage==="installed" || coverage==="profile")) bad("This filter isn’t part of the public site.");
   if (state && !states.some(s=>s===state.toUpperCase())) bad("Unknown state.");
   if (postcode!=null && !/^[0-9]{4}$/.test(postcode)) bad("Use a four-digit postcode.");
   if ((min!=null && !Number.isFinite(min)) || (max!=null && !Number.isFinite(max)) ||
@@ -65,7 +67,8 @@ export function compareSuburbs(q:{codes:string;version?:string}):Comparison {
   const samePeriod=results.every(s=>s.price!=null && s.period===results[0].period && s.frequency===results[0].frequency);
   const notes=["Population, household income and rent use the 2021 Census. Missing observations are unknown."];
   if (!samePeriod) notes.push("House prices are missing or cover different dates or frequencies. Compare only like periods.");
-  notes.push("Planning and hazard definitions vary between jurisdictions. Address coverage reflects installed registers.");
+  notes.push(publicMode() ? "Flood, bushfire and zoning records are shown for Victoria only." :
+    "Planning and hazard definitions vary between jurisdictions. Address coverage reflects installed registers.");
   return {release,results,notes,samePeriod};
 }
 
@@ -110,7 +113,7 @@ export function profile(q:{sal:string;version?:string}):Profile {
   if (fallback) notes.push("The overview uses a simplified ABS boundary because the overview source failed geometry checks.");
   if (tolerance) notes.push("The display boundary uses a simplification tolerance of "+tolerance+" degrees.");
   if (!data.planning) notes.push("Planning data is unavailable for this locality.");
-  if (!suburb.addresses) notes.push("No property register has been installed here.");
+  if (!suburb.addresses && !publicMode()) notes.push("No property register has been installed here.");
   return {release,suburb,...data,neighbours:neighbours.map((code:string)=>suburbByCode(db,code)),similar:similar(db,suburb),notes};
 }
 

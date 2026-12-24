@@ -43,7 +43,9 @@ const load = (file) => {
     if (id === '@/lib/markdown-lite') return markdownLite;
     if (id === '@/lib/queues') return load('src/lib/queues.ts');
     if (id === '@/components/shell/WorkbenchHeader') return load('src/components/shell/WorkbenchHeader.tsx');
-    if (id === './WorkbenchNav') return load('src/components/shell/WorkbenchNav.tsx');
+    if (id === './workspaces') return load('src/components/shell/workspaces.ts');
+    if (id === '@/lib/annotations/admin-views') return load('src/lib/annotations/admin-views.ts');
+    if (id === '@/components/annotations/admin/menu') return load('src/components/annotations/admin/menu.ts');
     if (id === '@/components/queues/QueueTable') return load('src/components/queues/QueueTable.tsx');
     if (id === '@/components/queues/CheckpointList') return load('src/components/queues/CheckpointList.tsx');
     return require(id);
@@ -102,6 +104,8 @@ const summary = {
 };
 const ready = data => ({ state: 'ready', data });
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+/** What the page draws under the shell. The menu's own button isn't one of its controls. */
+const page = html => html.slice(html.indexOf('</header>'));
 const count = (html, re) => (html.match(re) || []).length;
 
 // ---- /queues body with every payload loaded ----
@@ -139,7 +143,7 @@ assert(/aria-label="Open roof objlow0 in the editor"/.test(html) && /aria-label=
 assert(!text(html).includes(' · ') && !html.includes('→'), 'no dot joins or arrows in text');
 assert(/href="\/scenes\?scene=mooroolbark-50011498-17-118440-80408&amp;object=objlow0&amp;kind=building&amp;status=all&amp;layer=model"/.test(html), 'open links use the review_url exactly');
 const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
-assert(hrefs.every(h => /^\/(map|scenes|reviews|queues)?(\?|\/|$)/.test(h)), `every link stays inside the app: ${hrefs.find(h => !/^\/(map|scenes|reviews|queues)?(\?|\/|$)/.test(h))}`);
+assert(hrefs.every(h => /^\/(map|scenes|reviews|queues|annotations)?(\?|\/|$)/.test(h)), `every link stays inside the app: ${hrefs.find(h => !/^\/(map|scenes|reviews|queues|annotations)?(\?|\/|$)/.test(h))}`);
 
 // ---- interval wording when a band has reached 20 reviewed groups ----
 const withInterval = { ...calibration, bands: { ...calibration.bands, medium: band(31, 22, [0.7123, 0.9312]) } };
@@ -172,8 +176,8 @@ assert(!/data-band=/.test(html), 'no band tables while the calibration read fail
 // ---- the full page: shell, header, h1, the read-only line, nothing mutating ----
 html = renderToStaticMarkup(React.createElement(queuesPage.default));
 assert(html.startsWith('<main class="review-shell queues-shell">') || /<main class="review-shell[^"]*queues-shell/.test(html), 'navy review shell');
-assert(/<header class="review-header workbench-header">/.test(html), 'workbench header');
-assert(/<a [^>]*aria-current="page"[^>]*>Review queues<\/a>/.test(html), 'the queues workspace is current in the nav');
+assert(/<header class="review-header workbench-header"[^>]*>/.test(html), 'workbench header');
+assert(/<a [^>]*aria-current="page"[^>]*>(?:<svg[^>]*>.*?<\/svg>)?<span>Review queues<\/span><\/a>/.test(html), 'the queues workspace is current in the nav');
 assert.equal(count(html, /<h1/g), 1, 'one h1');
 assert(/<h1[^>]*>Review queues<\/h1>/.test(html), 'h1 is Review queues');
 assert(text(html).includes('Each row links into the editor. Nothing on this page approves, rejects or changes a roof.'), 'the read-only line');
@@ -211,7 +215,7 @@ assert(/<h1[^>]*>Heading from markdown<\/h1>/.test(html), 'falls back to the mar
 
 // ---- checkpoint page shell and loading state ----
 html = renderToStaticMarkup(React.createElement(checkpointPage.default));
-assert(/<header class="review-header workbench-header">/.test(html) && /aria-current="page"[^>]*>Review queues</.test(html), 'checkpoint page uses the queues workspace header');
+assert(/<header class="review-header workbench-header"[^>]*>/.test(html) && /aria-current="page"[^>]*>(?:<svg[^>]*>.*?<\/svg>)?<span>Review queues</.test(html), 'checkpoint page uses the queues workspace header');
 assert(text(html).includes('Reading checkpoint CP2'), 'checkpoint loading names the checkpoint');
 assert(html.includes('href="/queues"'), 'Back to queues is available while loading');
 
@@ -344,7 +348,7 @@ assert(!/[A-Z]{4,}/.test(text(html)), `no all-caps text on the hinted page: ${(t
 assert(!text(html).includes(' · ') && !html.includes('→'), 'no dot joins or arrows on the hinted page');
 assert(!html.includes('title="Agent hint, not a label. ."'), 'no empty evidence tooltips');
 const hrefsHinted = [...html.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
-assert(hrefsHinted.every(h => /^\/(map|scenes|reviews|queues)?(\?|\/|$)/.test(h)), 'every link on the hinted page stays inside the app');
+assert(hrefsHinted.every(h => /^\/(map|scenes|reviews|queues|annotations)?(\?|\/|$)/.test(h)), 'every link on the hinted page stays inside the app');
 // Filter on: flagged rows leave, denominators say how many, statuses and links of the rest are untouched.
 html = renderPage([ready(summary), ready(hintedCalibration), ready(hintedHidden), attempts, true]);
 assert(/<input type="checkbox" checked=""[^>]*\/?> Hide flagged<\/label>/.test(html), 'the checkbox reflects the filter state');
@@ -369,7 +373,7 @@ assert(!/data-band="high"/.test(html), 'no empty high table');
 html = renderPage([ready(summary), { state: 'error', message: 'plan.json is missing' }, { state: 'loading' }, attempts, false]);
 assert(/role="alert"[^>]*>[^<]*plan\.json is missing/.test(html) && html.includes('>Retry calibration</button>'), 'calibration error on the page explains and offers retry');
 assert(text(html).includes('Reading 55 hidden roofs'), 'hidden loading names the count on the page');
-assert.equal(count(html, /<button/g), 1, 'retry is the only button');
+assert.equal(count(page(html), /<button/g), 1, 'retry is the only button on the page itself');
 // ---- structure-kind hints (structure-kinds-v3): one more quiet badge, a count line, Hide flagged covers them, fragments hide by default ----
 const container = { sub_kind: 'shipping-container', confidence: 'moderate', rule: 'r', evidence: { geometry: { rect_width_m: 2.4, rect_length_m: 6.1 }, appearance: { rib_anisotropy: 0.42 }, context: { attached_to_larger_roof: false }, sam3: { prompts: { house: { best_iou: 0.31, score: 0.12 } }, image: 'clahe' } } };
 const fragment = { sub_kind: 'fragment', confidence: 'weak', rule: 'r', evidence: { geometry: { area_m2: 3.1 }, context: { attached_to_larger_roof: true } } };
@@ -512,7 +516,7 @@ assert(text(html).includes('Tier badges (Auto, Assist, Review) carry the decisio
 assert(text(html).includes('applying one to an object happens only in the editor'), 'the introduction says where a machine label is applied');
 assert(!/[A-Z]{4,}/.test(text(html)), 'no all-caps text on the decided page');
 assert(!text(html).includes(' · ') && !html.includes('→'), 'no dot joins or arrows on the decided page');
-assert.equal(count(html, /<button/g), 0, 'no button on the decided page: nothing here applies a machine label');
+assert.equal(count(page(html), /<button/g), 0, 'no button on the decided page: nothing here applies a machine label');
 // Hide auto tier on for the low band and the hidden table: auto rows leave, the notes state the denominators, other tables are untouched.
 html = renderPage([ready(summary), ready(decidedCalibration), ready(decidedHidden), attempts, false, {}, { low: true, hidden: true }]);
 assert.equal(tableRows('low'), 27, 'three auto rows leave the low band');

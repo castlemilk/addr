@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import BriefLink from "../brief/BriefLink";
-import { useState } from "react";
+import { useState,useSyncExternalStore,type KeyboardEvent } from "react";
 import { CalendarDays,ChevronRight,House,MapPinned,ScanSearch,X } from "lucide-react";
 import { weeklyUrl } from "@/lib/brief/week";
 import { addressParts } from "@/lib/explorer/display";
@@ -92,24 +92,48 @@ function link(item:SavedItem) {
   if (item.kind==="site") return "/explore?view=sites&"+selectionFilters(params);
   return withQuery("/suburbs",subset(params,overviewKeys));
 }
+const tabs=["properties","places","searches"] as const;
+type Tab=typeof tabs[number];
+const listen=(change:()=>void)=>{window.addEventListener("hashchange",change);return ()=>window.removeEventListener("hashchange",change);};
+const readHash=()=>window.location.hash.slice(1);
+/** Changes the address without the jump that following a link would cause. */
+const open=(tab:Tab)=>{
+  window.history.replaceState(window.history.state,"","#"+tab);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+};
+
 export default function Shortlist() {
   const {items,toggle,error}=useShortlist();
   const addresses=items.filter(item=>item.kind==="address");
   const places=items.filter(item=>item.kind==="suburb" || item.kind==="street");
   const searches=items.filter(item=>!isPlace(item));
+  // The address keeps the open list, so Back and a shared link return to it. Otherwise the first list with something in it opens.
+  const hash=useSyncExternalStore(listen,readHash,()=>"");
+  const tab:Tab=tabs.find(id=>id===hash) ?? (addresses.length || !items.length ? "properties" : places.length ? "places" : "searches");
+  const step=(event:KeyboardEvent<HTMLElement>)=>{
+    const way={ArrowRight:1,ArrowLeft:-1}[event.key];
+    if (!way) return;
+    const next=tabs[(tabs.indexOf(tab)+way+tabs.length)%tabs.length];
+    event.preventDefault();
+    open(next);
+    document.getElementById("tab-"+next)?.focus({preventScroll:true});
+  };
   const [choice,choose]=useState<string[]>();
   const selected=choice?.filter(id=>addresses.some(a=>a.id===id))??addresses.slice(0,4).map(v=>v.id);
   const drop=(item:SavedItem)=><button className="su-icon" onClick={()=>toggle(item)} aria-label={"Remove "+item.label}><X size={18}/></button>;
   return <Shell active="Saved"><main className={"su-width su-profile su-shortlist "+ui.page}>
     <header className={ui.top}><h1>Saved</h1>
       <p>Saved in this browser only. Anyone using the same browser profile can see this list.</p>
-      <nav aria-label="Saved lists">{[["Homes","properties",addresses.length],["Suburbs and streets","places",places.length],["Searches","searches",searches.length]].map(([text,id,n])=>
-        <a key={id} href={"#"+id}>{text} <strong>{n}</strong></a>)}
-        {items.some(isPlace) && <Link className={ui.weekly} href={weeklyUrl} prefetch={false}><CalendarDays size={16} aria-hidden/>Weekly digest</Link>}</nav>
+      <div className={ui.bar}><div role="tablist" aria-label="Saved lists" onKeyDown={step}>{([["Homes","properties",addresses.length],["Suburbs and streets","places",places.length],["Searches","searches",searches.length]] as const).map(([text,id,n])=>
+        <button type="button" role="tab" key={id} id={"tab-"+id} aria-controls={id} aria-selected={tab===id} tabIndex={tab===id ? 0 : -1}
+          onClick={()=>open(id)}>{text} <strong>{n}</strong></button>)}</div>
+        {items.some(isPlace) && <Link className={ui.weekly} href={weeklyUrl} prefetch={false}><CalendarDays size={16} aria-hidden/>Weekly digest</Link>}</div>
     </header>
     {error && <p role="alert">{error}</p>}
-    <Section id="properties" title="Homes" action={<Link className="su-button" href="/suburbs?coverage=installed">Find properties</Link>}>
+    <div role="tabpanel" id="properties" aria-labelledby="tab-properties" hidden={tab!=="properties"}><Section title={addresses.length>1 ? "Side by side" : "Homes"} action={<Link className="su-button" href="/suburbs?coverage=installed">Find properties</Link>}>
       {addresses.length ? <>
+        {addresses.length>1 && <CompareProperties ids={selected}/>}
+        <h3 className={ui.side}>{addresses.length>1 ? "Choose two to four" : "Save another to compare them"}</h3>
         <ul className={ui.homes}>{addresses.map(item=>{
           const {street,place}=addressParts(item.label),on=selected.includes(item.id);
           return <li key={item.id} data-on={on}>
@@ -120,23 +144,21 @@ export default function Shortlist() {
             <BriefLink place={item.id} className="su-text su-brief-link"/>
           </li>;
         })}</ul>
-        <h3 className={ui.side}>Side by side</h3>
-        <CompareProperties ids={selected}/>
       </> : <p>Open a property report and choose Save property to start a list.</p>}
-    </Section>
-    <Section id="places" title="Suburbs and streets" action={<Link className="su-button" href="/brief" prefetch={false}>Local brief</Link>}>
+    </Section></div>
+    <div role="tabpanel" id="places" aria-labelledby="tab-places" hidden={tab!=="places"}><Section title="Suburbs and streets" action={<Link className="su-button" href="/brief" prefetch={false}>Local brief</Link>}>
       {places.length ? <ul className={ui.places}>{places.map(item=><li key={item.id}>
         <Link prefetch={false} href={link(item)}><Print s={{salCode:item.id.split(":")[0],name:item.label}}/>
           <strong>{item.label}</strong><small>{item.kind==="street" ? "Street" : "Suburb"}</small></Link>{drop(item)}
       </li>)}</ul> : <p>Save a suburb or street in Local brief to check for changes here.</p>}
-    </Section>
-    <Section id="searches" title="Searches" action={<Link className="su-button" href="/suburbs">Explore suburbs</Link>}>
+    </Section></div>
+    <div role="tabpanel" id="searches" aria-labelledby="tab-searches" hidden={tab!=="searches"}><Section title="Searches" action={<Link className="su-button" href="/suburbs">Explore suburbs</Link>}>
       {searches.length ? <ul className={ui.searches}>{searches.map(item=>{
         const [title,...rest]=item.label.split(" · ");
         const Icon=item.kind==="site" ? ScanSearch : MapPinned;
         return <li key={item.id}><Link prefetch={false} href={link(item)}><Icon size={22} aria-hidden/>
           <span><strong>{title}</strong>{rest.length>0 && <small>{rest.join(" · ")}</small>}</span><ChevronRight size={18} aria-hidden/></Link>{drop(item)}</li>;
-      })}</ul> : <p>Use Save search in Suburbs or Site explorer to keep a set of filters.</p>}
-    </Section>
+      })}</ul> : <p>Use Save search in Suburbs or Find sites to keep a set of filters.</p>}
+    </Section></div>
   </main></Shell>;
 }

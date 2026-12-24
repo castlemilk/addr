@@ -110,7 +110,7 @@ function renderCharacters(pixels: (Pixel | undefined)[], illuminated = false) {
     const x = index % COLS, y = Math.floor(index / COLS);
     const fade = Math.min(1, x / 12, (COLS - x) / 12, y / 14, (ROWS - y) / 14);
     context.font = `${pixel.accent && pixel.light > .8 ? "600 10" : "9"}px ui-monospace, 'SFMono-Regular', Consolas, monospace`;
-    context.fillStyle = pixel.accent ? "#a2ecf4" : illuminated ? "#b2d7ed" : "#a1b9d3";
+    context.fillStyle = pixel.accent ? "#ffd21f" : illuminated ? "#c9c6e4" : "#a5a2d3";
     context.globalAlpha = Math.min(1, pixel.light * (illuminated ? 2.1 : 1.7)) * fade;
     context.fillText(pixel.glyph, x * CELL_X, y * CELL_Y);
   });
@@ -136,7 +136,7 @@ export default function AsciiNeighbourhood() {
         context.save();
         context.beginPath(); context.rect(0, position - 48, canvas.width, 96); context.clip();
         context.drawImage(lit, 0, 0); context.restore();
-        context.fillStyle = "#8fdfeb"; context.globalAlpha = .24;
+        context.fillStyle = "#ffbe5c"; context.globalAlpha = .24;
         context.fillRect(28, position, canvas.width - 56, 1); context.globalAlpha = 1;
       }
     }

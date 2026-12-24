@@ -1,0 +1,8 @@
+.find { display:grid;gap:7px;max-width:420px;margin-top:24px;font-weight:600 }
+.find input { min-height:52px;padding:10px 18px;border:2px solid var(--addr-edge);border-radius:14px;background:var(--addr-page);color:var(--addr-ink);font-size:17px }
+.find input:focus-visible { outline:3px solid var(--addr-sun);outline-offset:2px;border-color:var(--addr-ink) }
+.groups { columns:3 300px;column-gap:clamp(28px,4vw,64px);padding-block:12px clamp(48px,6vw,88px) }
+.groups section { break-inside:avoid;padding-bottom:34px }
+.groups h2 { font-size:23px;margin-bottom:8px }
+.groups a { display:block;padding:9px 0;border-top:1px solid var(--addr-line);color:var(--addr-ink) }
+.groups a:hover { text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px }

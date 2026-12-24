@@ -12,7 +12,7 @@ import { TRAINING_SPLITS, SPLIT_NAMES, layerAction, type SceneTrainingCoverage, 
 import "../../reviews/reviews.css";
 import "../scenes.css";
 import "./training.css";
-// After the page CSS so shell.css (via WorkbenchNav) wins the equal-specificity .review-header row.
+// After the page CSS so shell.css (via WorkbenchHeader) wins the equal-specificity .review-header row.
 import { WorkbenchHeader } from "@/components/shell/WorkbenchHeader";
 
 type SplitFilter = TrainingLayer["split"] | "all";

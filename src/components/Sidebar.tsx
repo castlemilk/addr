@@ -25,6 +25,10 @@ import {
   ThermometerSun,
   TreeDeciduous,
   Wind,
+  Mountain,
+  Waves,
+  LandPlot,
+  Cable,
   Sun,
   Moon,
   Box,
@@ -48,6 +52,7 @@ import { sitesLink, DISTRICT, designLink, explorerLink, isDistrictAddress } from
 import { historyLink } from "@/lib/history/links";
 import { GroundMapControls } from "./ground/GroundView";
 import { foldedGround, type MapGround } from "./ground/useGround";
+import LayerGroup from "./property/LayerGroup";
 import HydroLayers, { type MapWater } from "./property/HydroLayers";
 import { gapLabel, labelOf } from "@/lib/stormwater-view";
 import { MapStormwater } from "./property/Stormwater";
@@ -67,7 +72,7 @@ import HouseReviewLink from "@/components/scenes/HouseReviewLink";
 import type { PropertyMapping } from "@/lib/property-register";
 import type { AddressEnrichment } from "@/lib/address-enrichment";
 import type { SelectedRoof } from "@/lib/property-roof";
-import { WorkbenchNav } from "@/components/shell/WorkbenchNav";
+import SiteHeader from "@/components/shell/SiteHeader";
 
 interface SidebarProps {
   drawing?: boolean;
@@ -100,6 +105,9 @@ interface SidebarProps {
   showPois: boolean;
   setShowPois: (val: boolean) => void;
   showAddresses: boolean;
+  homeCount?: number;
+  showHomes?: boolean;
+  setShowHomes?: (show: boolean) => void;
   setShowAddresses: (val: boolean) => void;
   isDarkMode?: boolean;
   onToggleTheme?: () => void;
@@ -224,6 +232,9 @@ export default function Sidebar({
   showPois,
   setShowPois,
   showAddresses,
+  homeCount = 0,
+  showHomes,
+  setShowHomes,
   setShowAddresses,
   isDarkMode = false,
   onToggleTheme,
@@ -416,6 +427,14 @@ export default function Sidebar({
     row.uuid !== address?.uuid && (row.lat !== address?.lat || row.lon !== address?.lon)).slice(0, 5);
   const streetVisible = Boolean(propertyMapping?.street?.length) && !hiddenLayers.includes("nature_strip");
   const pinCheck=propertyMapping?.pinCheck;
+  // What each group of the layer list has on the map now.
+  const layersOn={
+    ground:[elevationVisible,ground?.active,marks?.request].filter(Boolean).length,
+    water:[water?.open,drains?.mode,...FLOOD_LAYERS.map(({role,kind})=>!hiddenLayers.includes(role) &&
+      !!(kind==="planning" ? comparison?.site.planningM2 : comparison?.release.study && comparison.site.studyM2))].filter(Boolean).length,
+    land:surroundings?.enabled.length ?? 0,
+    services:areas?.mode ? 1 : 0,
+  };
   const pinVisible=!!pinCheck && !hiddenLayers.includes("pin_distance");
   const pinToggle=pinCheck && onToggleLayer && <PinToggle check={pinCheck} visible={pinVisible}
     toggle={()=>onToggleLayer("pin_distance")}/>;
@@ -443,36 +462,33 @@ export default function Sidebar({
 
   return (
     <aside aria-label="Map sidebar" className="address-sidebar" inert={drawing}>
-      <header className="address-header">
-          <div className="map-shell-nav min-w-0 flex-1">
-            <WorkbenchNav current="map" />
-          </div>
-          <div className="flex flex-none items-center gap-1.5">
-            <a href={FIELDWORK_URL+recordQuery(verifiedAddress ? address?.uuid : undefined)} className="address-fieldwork" aria-label="Fieldwork" title="Open Fieldwork">
-              <ScanLine size={16} aria-hidden="true" /><span>Fieldwork</span>
-            </a>
-            {onToggleTheme && (
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                className={iconButton}
-                aria-label={isDark ? "Switch to light map" : "Switch to dark map"}
-                title={isDark ? "Switch to light map" : "Switch to dark map"}
-              >
-                {isDark ? <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
-              </button>
-            )}
+      <div className="address-header">
+        <SiteHeader active="Map" tools={<>
+          <a href={FIELDWORK_URL+recordQuery(verifiedAddress ? address?.uuid : undefined)} className={iconButton} aria-label="Fieldwork" title="Open Fieldwork">
+            <ScanLine className="w-4 h-4" aria-hidden="true" />
+          </a>
+          {onToggleTheme && (
             <button
               type="button"
-              onClick={() => setIsIngestModalOpen(true)}
+              onClick={onToggleTheme}
               className={iconButton}
-              aria-label="Manage offline index"
-              title="Manage offline index"
+              aria-label={isDark ? "Switch to light map" : "Switch to dark map"}
+              title={isDark ? "Switch to light map" : "Switch to dark map"}
             >
-              <Database className="w-4 h-4" aria-hidden="true" />
+              {isDark ? <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
             </button>
-          </div>
-      </header>
+          )}
+          <button
+            type="button"
+            onClick={() => setIsIngestModalOpen(true)}
+            className={iconButton}
+            aria-label="Manage offline index"
+            title="Manage offline index"
+          >
+            <Database className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </>} />
+      </div>
       <div className="address-search">
         <AddressSearch key={quickSearch?.version} initialQuery={quickSearch?.query}
           onSelect={onSelectCoordinates} location={selectedLocation} />
@@ -588,36 +604,44 @@ export default function Sidebar({
             {address && verifiedAddress && <>
               <h2 className="address-group">Show on the map</h2>
               <PinWarning check={pinCheck} address={address} map compare={!!surroundings?.summary} toggle={pinToggle}/>
-              {elevation && onToggleLayer && <section className="property-terrain" aria-label="Land slope">
-                <div>
-                  <label><input type="checkbox" checked={elevationVisible} onChange={()=>onToggleLayer("elevation")}/>Elevation</label>
-                  <span>{grade}% slope</span>
-                  <Link prefetch={false} href={explorerLink(address,"elevation")}>View profile <ArrowRight size={15} aria-hidden/></Link>
-                </div>
-                {elevationVisible && !(ground?.options.section && ground.data?.section) && <GroundProfile site={elevation} compact/>}
-              </section>}
               {checks && <CheckControls control={checks} address={address}/>}
-              {ground && (elevation || ground.active) && <GroundMapControls control={ground} address={address}/>}
-              {marks && <MapSurveyMarks control={marks} address={address} expanded={expanded}/>}
-              {drains && <MapStormwater key={"drains-"+address.uuid} control={drains} id={address.id}/>}
-              {surroundings && <MapSurroundings key={"near-"+address.uuid} control={surroundings} id={address.id}/>}
-              {areas && <MapServiceAreas key={address.uuid} control={areas} id={address.id}/>}
-              {comparison && onToggleLayer && <section className="property-flood" aria-label="Flood maps">
-                <div className="property-explore"><strong>Flood maps</strong>
-                  <Link prefetch={false} href={sitesLink(address.uuid)+"&clips=1"}>Compare layers <ArrowRight size={15}/></Link>
-                </div>
-                {FLOOD_LAYERS.map(({role,name,kind,colour})=>{
-                  const amount=kind==="planning" ? comparison.site.planningM2 : comparison.site.studyM2;
-                  if (kind==="study" && !comparison.release.study) return null;
-                  return <label key={role}>
-                    <input type="checkbox" checked={!!amount && !hiddenLayers.includes(role)} disabled={!amount}
-                      style={{accentColor:colour}} onChange={()=>onToggleLayer(role)}/>
-                    {name}<span>{amount==null ? "Unknown" : amount>0 ? (amount<.05 ? "<0.05" : amount.toFixed(1))+" m² on lot" : "No overlap"}</span>
-                  </label>;
-                })}
-                <p>{comparison.release.study ? "Vicmap and Melbourne Water" : "Vicmap planning only"}. Mapped areas cannot establish flood safety.</p>
-              </section>}
-              {comparison && water && <HydroLayers control={water} assessment={comparison}/>}
+              <LayerGroup name="Ground" icon={Mountain} on={layersOn.ground}>
+                {elevation && onToggleLayer && <section className="property-terrain" aria-label="Land slope">
+                  <div>
+                    <label><input type="checkbox" checked={elevationVisible} onChange={()=>onToggleLayer("elevation")}/>Elevation</label>
+                    <span>{grade}% slope</span>
+                    <Link prefetch={false} href={explorerLink(address,"elevation")}>View profile <ArrowRight size={15} aria-hidden/></Link>
+                  </div>
+                  {elevationVisible && !(ground?.options.section && ground.data?.section) && <GroundProfile site={elevation} compact/>}
+                </section>}
+                {ground && (elevation || ground.active) && <GroundMapControls control={ground} address={address}/>}
+                {marks && <MapSurveyMarks control={marks} address={address} expanded={expanded}/>}
+              </LayerGroup>
+              <LayerGroup name="Water" icon={Waves} on={layersOn.water}>
+                {comparison && onToggleLayer && <section className="property-flood" aria-label="Flood maps">
+                  <div className="property-explore"><strong>Flood maps</strong>
+                    <Link prefetch={false} href={sitesLink(address.uuid)+"&clips=1"}>Compare layers <ArrowRight size={15}/></Link>
+                  </div>
+                  {FLOOD_LAYERS.map(({role,name,kind,colour})=>{
+                    const amount=kind==="planning" ? comparison.site.planningM2 : comparison.site.studyM2;
+                    if (kind==="study" && !comparison.release.study) return null;
+                    return <label key={role}>
+                      <input type="checkbox" checked={!!amount && !hiddenLayers.includes(role)} disabled={!amount}
+                        style={{accentColor:colour}} onChange={()=>onToggleLayer(role)}/>
+                      {name}<span>{amount==null ? "Unknown" : amount>0 ? (amount<.05 ? "<0.05" : amount.toFixed(1))+" m² on lot" : "No overlap"}</span>
+                    </label>;
+                  })}
+                  <p>{comparison.release.study ? "Vicmap and Melbourne Water" : "Vicmap planning only"}. Mapped areas cannot establish flood safety.</p>
+                </section>}
+                {comparison && water && <HydroLayers control={water} assessment={comparison}/>}
+                {drains && <MapStormwater key={"drains-"+address.uuid} control={drains} id={address.id}/>}
+              </LayerGroup>
+              <LayerGroup name="Land and roads" icon={LandPlot} on={layersOn.land}>
+                {surroundings && <MapSurroundings key={"near-"+address.uuid} control={surroundings} id={address.id}/>}
+              </LayerGroup>
+              <LayerGroup name="Services" icon={Cable} on={layersOn.services}>
+                {areas && <MapServiceAreas key={address.uuid} control={areas} id={address.id}/>}
+              </LayerGroup>
               {comparisonPending && <p className="text-xs" role="status">Checking flood maps…</p>}
               {comparisonError && <p className="text-xs" role="status">District flood comparison unavailable.</p>}
               {comparison && <nav className="property-studies" aria-label="Weather and shade studies">
@@ -815,6 +839,11 @@ export default function Sidebar({
               <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
               Address points
             </label>
+            {homeCount > 0 && setShowHomes && <label className={layerToggle}>
+              <input type="checkbox" checked={!!showHomes} onChange={(e) => setShowHomes(e.target.checked)} />
+              <span className="w-2.5 h-2.5 rounded-sm bg-orange-600" aria-hidden="true" />
+              Homes for sale
+            </label>}
           </div>
           <details className={`mt-3 border-t pt-1 text-sm ${isDark ? "border-slate-700" : "border-slate-200"}`}>
             <summary className="cursor-pointer rounded-sm py-1 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">

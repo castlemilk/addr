@@ -1,0 +1,20 @@
+[Unit]
+Description=addr suburb reads
+After=network.target
+
+[Service]
+User=addr
+WorkingDirectory=/srv/addr/current
+Environment=ADDR_PUBLIC=1 ADDR_SUBURBS_DIR=/srv/addr/data/suburbs ADDR_UPDATES_DIR=/srv/addr/data/updates
+# It answers the website on this server only. Port 8087 is written into the build.
+ExecStart=/srv/addr/current/bin/geoserver -port 8087
+Restart=always
+RestartSec=3
+MemoryMax=1500M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

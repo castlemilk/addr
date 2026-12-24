@@ -530,7 +530,7 @@ export default function AnnotationCanvas({ item, labels, selectedId, activeLabel
           {target && imageGuide && <g pointerEvents="none" aria-hidden="true" stroke="white">
             {from && <g transform={`translate(${target[0]} ${target[1]})`}>
               <line x2={from[0]-target[0]} y2={from[1]-target[1]} strokeWidth={4*scale} />
-              <line x2={from[0]-target[0]} y2={from[1]-target[1]} stroke="#233e4a" strokeWidth={2*scale} strokeDasharray={`${5*scale} ${4*scale}`} />
+              <line x2={from[0]-target[0]} y2={from[1]-target[1]} stroke="#1c1a45" strokeWidth={2*scale} strokeDasharray={`${5*scale} ${4*scale}`} />
             </g>}
             <circle cx={target[0]} cy={target[1]} r={5.5*scale} fill={imageGuide.color} strokeWidth={2*scale} />
           </g>}
@@ -560,7 +560,7 @@ export default function AnnotationCanvas({ item, labels, selectedId, activeLabel
                 <path d={pathFor(geometry)} fill={geometry.type === "Polygon" ? "transparent" : "none"} stroke="transparent" strokeWidth={18 * scale} className={tool === "select" ? "fw-shape-hit" : ""} />
               </>}
               {labelsVisible && <g transform={`translate(${position[0] + 10 * scale},${position[1] - 25 * scale}) scale(${scale})`} pointerEvents="none">
-                <rect x={0} y={0} width={Math.min(211, (label?.name.length || 8) * 7.2 + 18)} height={23} rx={4} fill="#122735" stroke={stroke} />
+                <rect x={0} y={0} width={Math.min(211, (label?.name.length || 8) * 7.2 + 18)} height={23} rx={4} fill="#1c1a45" stroke={stroke} />
                 <text x={8} y={15.7} fill="white" fontSize={11.5} fontWeight={600}>{label?.name ? (label.name.length > 26 ? label.name.slice(0, 25) + "…" : label.name) : `Mark ${item.annotations.indexOf(annotation) + 1}`}</text>
               </g>}
               {/* Vertex handles match the scene editor: a focusable <g> with a 24 px touch disc, a 7 px dot that grows

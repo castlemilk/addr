@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFile,mkdir,writeFile,cp,rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
+import { needsData } from './needs-data.mjs';
+
+needsData('data/scenes/roof_training_250-29790/latest.json');
 const base=process.env.APP_URL||'http://localhost:3008',id=`qa_roof_polygon_${Date.now()}`,folder=`data/scenes/${id}`,source='data/scenes/roof_training_250-29790';
 const model=JSON.parse(await readFile(`${source}/latest.json`,'utf8'));
 const roof=structuredClone(model.objects.find(o=>o.kind==='building'));

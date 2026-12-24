@@ -3,8 +3,9 @@
 // chips, the analysed-layers panel link and popup, the ?crm=1 deep link and the body font.
 // Degenerate payloads (no match, non-finite metres, partial stats) must render honestly, not crash.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import path from 'node:path';
 import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -28,6 +29,14 @@ const load = (file, stubs = {}) => {
     if (id === './AddrMark') return { AddrMark: () => React.createElement('svg') };
     if (id === 'lucide-react') return lucide;
     if (id in stubs) return stubs[id];
+    if (/^next\/font\//.test(id)) return new Proxy({ __esModule: true }, { get: (at, name) => at[name] ?? (() => ({ variable: '', className: '' })) });
+    if (id.startsWith('.') && id.endsWith('.json')) return JSON.parse(read(path.join(path.dirname(file), id)));
+    // A project file the test doesn't stand in for is loaded for real, the same way.
+    if (/^(@\/|\.)/.test(id)) {
+      const at = id.startsWith('@/') ? path.join('src', id.slice(2)) : path.join(path.dirname(file), id);
+      const found = [at, ...['.tsx', '.ts', '/index.tsx', '/index.ts'].map(end => at + end)].find(f => /\.tsx?$/.test(f) && existsSync(f));
+      if (found) return load(found, stubs);
+    }
     return require(id);
   });
   return exports;
@@ -41,7 +50,7 @@ const overlaySource = read('src/components/scenes/SceneMapOverlay.tsx');
 const globals = read('src/app/globals.css');
 
 // --- Sidebar: static -------------------------------------------------------------------------
-assert(/import \{ WorkbenchNav \} from "@\/components\/shell\/WorkbenchNav"/.test(sidebarSource), 'the sidebar builds on the shared WorkbenchNav');
+assert(/import SiteHeader from "@\/components\/shell\/SiteHeader"/.test(sidebarSource), 'the map has the same menu as every public page');
 assert(!EMOJI.test(sidebarSource), 'no emoji code points in Sidebar.tsx (Lucide only)');
 assert(!/[✕✖×]/.test(sidebarSource), 'no typographic close glyphs in Sidebar.tsx (Lucide X)');
 assert(!/\buppercase\b/.test(sidebarSource), 'no ALL-CAPS text-transform in the sidebar');
@@ -57,7 +66,7 @@ for (const kept of ['Address CRM', 'Inspect in Deep 3D Studio', 'G-NAF Rooftop A
 }
 
 // --- Sidebar: render -------------------------------------------------------------------------
-const nav = load('src/components/shell/WorkbenchNav.tsx');
+const nav = load('src/components/shell/SiteHeader.tsx', { '@/lib/homes/client': { useHomeCount: () => 0 }, './AddrMark': { AddrMark: () => React.createElement('svg') } });
 const matches = load('src/lib/address-matches.ts', { './address-terms': load('src/lib/address-terms.ts') });
 const lookup = load('src/lib/location-lookup.ts', { './connect-client': {}, './address-matches': matches });
 assert.equal(lookup.addressLabel('Unit UNIT 1 29 CAMBRIDGE ROAD'), 'Unit 1 29 CAMBRIDGE ROAD');
@@ -174,7 +183,7 @@ const sidebar = load('src/components/Sidebar.tsx', {
   '@/components/property/PropertyHighlights': load('src/components/property/PropertyHighlights.tsx', {
     '@/lib/property-layers': load('src/lib/property-layers.ts'),
   }),
-  '@/components/shell/WorkbenchNav': nav,
+  '@/components/shell/SiteHeader': nav,
   '@/lib/connect-client': { geoClient: { getStats: async () => ({ regions: [] }), search: async () => ({ results: [] }) } },
   '@/components/scenes/HouseReviewLink': { __esModule: true, default: ({ addressId }) => React.createElement('section', { 'data-house-review-link': String(addressId) }, 'Review analysed layers') },
 });
@@ -209,10 +218,9 @@ const check = {label:"Height",subject:"Tree",kind:"number",unit:"m",key:"tree.he
   reviewed:{value:"4",method:"survey",observedOn:"2026-01-02",revision:2}};
 assert.match(checkPanel({data:{fieldwork:"connected",readings:[check]},selected:check}),/4 m[\s\S]+no position recorded/);
 let plain = text(html);
-assert(html.includes('<nav aria-label="Workspaces" class="workbench-nav">'), 'workspace nav in the sidebar header');
+assert(/<nav[^>]*aria-label="Main"/.test(html), 'the site menu in the map header');
 const currentLinks = [...html.matchAll(/<a ([^>]*aria-current="page"[^>]*)>([^<]*)<\/a>/g)].map(m => m[2]);
-assert.deepEqual(currentLinks, ['Map'], 'Map is the only current workspace');
-assert.equal(count(html, /href="\/scenes\/training"/g), 1, 'Training is reached only through the nav (no separate pill)');
+assert.deepEqual(currentLinks, ['Map'], 'Map is the only current page');
 assert(html.includes('aria-label="addr home"') && !plain.includes('GeoAU Offline'), 'the nav carries the wordmark');
 assert(html.includes('aria-label="Switch to dark map"') && html.includes('aria-label="Manage offline index"'), 'theme and index are labelled icon buttons');
 assert.equal(count(html, /<h1[\s>]/g), 1, 'exactly one h1: the address');
@@ -286,7 +294,7 @@ html = render({ reverseResult: { query: { lat: 0, lon: 0 }, match_type: 'address
 assert(text(html).includes('No registered address point within 300 m of the pin'), 'empty state names the missing source and radius');
 
 html = render({ isDarkMode: true });
-assert(html.includes('class="workbench-nav"') && html.includes('aria-label="Switch to light map"'), 'dark map keeps the nav and a labelled toggle');
+assert(/<nav[^>]*aria-label="Main"/.test(html) && html.includes('aria-label="Switch to light map"'), 'dark map keeps the nav and a labelled toggle');
 
 // --- Sidebar: degenerate payloads --------------------------------------------------------------
 const empty = { query: { lat: 0, lon: 0 }, place: null, address: null, nearby_places: [], nearby_addresses: [], execution_time_ms: 2 };
@@ -351,6 +359,8 @@ assert(/finally \{[\s\S]{0,400}crmDeepLink\.current = false/.test(pageSource), '
 assert(/if \(!address \|\| isDistrictAddress\(address\.uuid\) \|\| !Number\.isFinite\(address\.id\)\) return;/.test(pageSource), 'the deep link only opens the CRM for an address with a usable id');
 assert(!/•|Connect-Go|reverse-geocode|Loading Offline Map Engine/.test(pageSource), 'map badge and loading copy are plain sentences that name the job');
 const verifySource = read('scripts/verify-map-shell.mjs');
-assert(verifySource.includes(`.filter(a => !a.closest('nav[aria-label="Workspaces"]'))`), "verify-map-shell excludes the nav's own Processing link from the Open processing check");
+const menuName = /<nav[^>]*aria-label="([^"]+)"/.exec(read('src/components/shell/SiteHeader.tsx'))?.[1];
+assert(menuName, 'the menu has a name');
+assert(verifySource.includes(`.filter(a => !a.closest('nav[aria-label="${menuName}"]'))`), "verify-map-shell excludes the nav's own Processing link from the Open processing check");
 assert(/body\s*\{[^}]*font-family:\s*var\(--font-geist-sans\),\s*system-ui,\s*sans-serif;/s.test(globals), 'body uses Geist with system fallback');
 console.log('Sidebar copy: light nav row, single address h1, provenance line, degenerate payloads, native layer checkboxes, Lucide chips, Open processing link and popup, ?crm=1 and Geist body passed.');

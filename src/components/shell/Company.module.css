@@ -1,0 +1,16 @@
+/* The name sits on a strip of sun. Point at the link and the strip rises a little, with the arrow. */
+.company {
+  flex:none;display:inline-flex;align-items:center;gap:10px;min-height:44px;white-space:nowrap;color:var(--addr-ink);text-decoration:none;
+  font:600 20px/1 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.02em;
+}
+.company b {
+  display:inline-block;padding:.12em .22em .18em;margin-inline:.04em;font-weight:700;border-radius:0 .3em .3em .3em;
+  background:var(--addr-sun);color:var(--addr-on-sun);
+}
+.company i { flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--addr-action);color:var(--addr-on-action) }
+.company :is(b,i) { transition:transform .22s cubic-bezier(.2,.8,.2,1) }
+.company:is(:hover,:focus-visible) b { transform:translateY(-3px) }
+.company:is(:hover,:focus-visible) i { transform:translate(2px,-2px) }
+.company:hover span { text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px }
+.company:focus-visible { outline:3px solid var(--addr-focus);outline-offset:3px;border-radius:4px }
+@media (prefers-reduced-motion:reduce) { .company :is(b,i) { transition:none } }

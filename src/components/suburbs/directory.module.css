@@ -1,7 +1,6 @@
-.page.page { max-width:1280px;padding-top:18px }
+.page.page { max-width:1360px;padding-top:18px }
 .page :global(.su-section) { padding-block:clamp(38px,4.4vw,64px) }
 .page :global(.su-section-title) h2 { font-size:clamp(28px,3vw,42px);letter-spacing:-.025em }
-.page.page :global(.su-title) { min-height:clamp(380px,32vw,450px) }
 .search { width:min(100%,520px);margin-top:24px }
 .search :global(.su-search) { min-height:56px;padding-inline:18px;border-radius:99px }
 .search input { font-size:17px }

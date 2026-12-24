@@ -352,14 +352,7 @@ export function mooroolbarkForLocal(address: Address, official = false) {
   }
 }
 
-export function districtView(
-  q: string,
-  selected: number | undefined,
-  page: number,
-) {
-  if (!existsSync(file)) return null;
-  const db = new DatabaseSync(file, { readOnly: true });
-  try {
+function coverageTotals(db: DatabaseSync) {
     const totals = db
       .prepare(
         `SELECT sum(active AND numbered) numbered,
@@ -374,6 +367,29 @@ export function districtView(
       sum(address_result='both_sources') agreement FROM coverage WHERE active AND numbered GROUP BY zone_context ORDER BY total DESC`,
       )
       .all() as ZoneRow[];
+    return { totals, zones };
+}
+
+/** The register's own totals, or nothing where the register isn't installed. */
+export function districtTotals() {
+  if (!existsSync(file)) return null;
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    return coverageTotals(db);
+  } finally {
+    db.close();
+  }
+}
+
+export function districtView(
+  q: string,
+  selected: number | undefined,
+  page: number,
+) {
+  if (!existsSync(file)) return null;
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const { totals, zones } = coverageTotals(db);
     const terms = q
       .trim()
       .toUpperCase()

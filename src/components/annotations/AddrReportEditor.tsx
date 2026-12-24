@@ -16,7 +16,7 @@ interface Summary {
   queue?: Tile[]; suburb?: { status: string; total: number; bounds?: number[]; boundary?: FeatureCollection; coverage?: FeatureCollection; counts?: Record<string, number>; updated_at?: number; run?: string };
   scanSummary?: { counts?: Record<string, number>; objects?: Record<string, number> }; address_counts?: Record<string, number>;
 }
-const bandColors: Record<string, string> = { low: "#d97706", medium: "#628bb8", high: "#087f8c", unassessed: "#94a3b8" };
+const bandColors: Record<string, string> = { low: "#e2583a", medium: "#ffb020", high: "#2f8a63", unassessed: "#8f8bc9" };
 const bandNames: Record<string, string> = { low: "Needs closer review", medium: "Mixed evidence", high: "Stronger evidence", unassessed: "Unassessed" };
 const count = (value?: number) => value === undefined ? "Not recorded" : value.toLocaleString();
 
@@ -88,7 +88,7 @@ function GeographicRoofs({ features, summary, selected, onSelect }: { features: 
       const bounds = summary.suburb?.bounds;
       if (bounds?.length === 4) instance.fitBounds([[bounds[1], bounds[0]], [bounds[3], bounds[2]]]); else instance.setView([0, 0], 2);
       leaflet.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(instance).on("tileerror", () => setError("Background tiles unavailable. Imported roof geometry remains visible."));
-      if (summary.suburb?.boundary) leaflet.geoJSON(summary.suburb.boundary, { interactive: false, style: { color: "#334155", weight: 1.5, fillOpacity: 0 } }).addTo(instance);
+      if (summary.suburb?.boundary) leaflet.geoJSON(summary.suburb.boundary, { interactive: false, style: { color: "#1c1a45", weight: 1.5, fillOpacity: 0 } }).addTo(instance);
       setMap(instance);
     }).catch(() => setError("The map renderer could not start."));
     return () => { cancelled = true; instance?.remove(); };
@@ -99,7 +99,7 @@ function GeographicRoofs({ features, summary, selected, onSelect }: { features: 
     import("leaflet").then((leaflet) => {
       if (cancelled) return;
       const collection: RoofCollection = { type: "FeatureCollection", features };
-      layer = leaflet.geoJSON(collection, { style: (feature) => ({ color: feature?.properties.key === selected ? "#1d4ed8" : bandColors[String(feature?.properties.band)] || "#94a3b8", weight: feature?.properties.key === selected ? 3 : 1, fillOpacity: .28 }), onEachFeature: (feature, polygon) => polygon.on("click", () => onSelectRef.current(feature as RoofFeature)) }).addTo(map);
+      layer = leaflet.geoJSON(collection, { style: (feature) => ({ color: feature?.properties.key === selected ? "#1c1a45" : bandColors[String(feature?.properties.band)] || "#8f8bc9", weight: feature?.properties.key === selected ? 3 : 1, fillOpacity: .28 }), onEachFeature: (feature, polygon) => polygon.on("click", () => onSelectRef.current(feature as RoofFeature)) }).addTo(map);
       if (selected) { const feature = features.find((feature) => feature.properties.key === selected); if (feature) { const box = leaflet.geoJSON(feature).getBounds(); if (!map.getBounds().contains(box)) map.fitBounds(box.pad(2), { maxZoom: 19 }); } }
     });
     return () => { cancelled = true; layer?.remove(); };

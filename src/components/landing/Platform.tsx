@@ -14,7 +14,8 @@ import {
 import { SAMPLE_ADDRESS } from "@/lib/explorer/street";
 import { examples,scenarioLink } from "@/lib/scenarios/types";
 import ScenarioExamples from "../explorer/ScenarioExamples";
-import LandingNav from "./LandingNav";
+import { Loading } from "../suburbs/MapNotice";
+import SiteHeader from "../shell/SiteHeader";
 import AddressSearch, { type PropertyMode } from "../property/AddressSearch";
 import PropertyModes from "./PropertyModes";
 import type { Match } from "@/lib/address-matches";
@@ -26,11 +27,13 @@ import FieldworkShowcase from "./FieldworkShowcase";
 import Neighbourhood from "./Neighbourhood";
 import type { StreetSample } from "@/lib/neighbourhood-sample";
 import { daylightFonts } from "@/lib/daylight-fonts";
-import { AddrMark } from "../shell/AddrMark";
 import SiteFooter from "../shell/SiteFooter";
 import LayerPreview from "./LayerPreview";
 import PlaceTrack from "./PlaceTrack";
+import Knows from "./Knows";
 import Questions from "./Questions";
+import ReadSuburb,{ type Homes } from "./ReadSuburb";
+import SunHours from "./SunHours";
 import Suburbs,{ type Coverage } from "./Suburbs";
 import { landscapeSrc } from "@/lib/community/landscapes";
 import { places,placeSearch } from "@/lib/landing-places";
@@ -40,7 +43,7 @@ import styles from "./platform.module.css";
 
 const sample = "/map?address="+SAMPLE_ADDRESS.id+"&addressUuid="+SAMPLE_ADDRESS.uuid;
 const HistoryShowcase=dynamic(()=>import("./HistoryShowcase"),{
-  loading:()=> <div className={styles.waiting} role="status">Opening the photo archive…</div>,
+  loading:()=> <div className={styles.waiting}><Loading text="Opening the photo archive…"/></div>,
 });
 const layers = [
   {
@@ -92,12 +95,8 @@ const workflows = [
     main: "flood", pair: "landscape", label: "Flood map and landscape", icon: Waves },
 ] as const;
 
-function Brand() {
-  return <Link className={styles.brand} href="/" aria-label="addr home"><AddrMark size={30} />addr</Link>;
-}
-
-export default function Platform({ street, nearby, slope, coverage, initialQuery, initialMatches, communityQuery, communities }: {
-  coverage?:Coverage;
+export default function Platform({ street, nearby, slope, coverage, homes, initialQuery, initialMatches, communityQuery, communities }: {
+  coverage?:Coverage; homes?:Homes;
   communityQuery?:string; communities?:Match[];
   street: StreetSample; nearby:NearbyExample[]; slope?:SampleSlope; initialQuery?:string; initialMatches?:Match[];
 }) {
@@ -128,7 +127,7 @@ export default function Platform({ street, nearby, slope, coverage, initialQuery
 
   return (
     <div className={`${styles.platform} ${daylightFonts}`}>
-      <LandingNav example={nearby[0]}><Brand /></LandingNav>
+      <SiteHeader property="/?open=report#search"/>
       <main>
         <section id="search" className={front.hero} data-mode={mode}>
           {mode!=="history" && <div className={front.view}>
@@ -149,7 +148,8 @@ export default function Platform({ street, nearby, slope, coverage, initialQuery
           </div>
           {mode==="history" ? <div className={front.archive}><HistoryShowcase index={index} select={select}/></div> : <PlaceTrack at={spot} choose={visit}/>}
         </section>
-        <Questions/>
+        <Questions slope={slope}/>
+        <SunHours href={sample}/>
         <section id="layers" className={`${styles.layers} ${styles.bounds}`} tabIndex={-1} aria-labelledby="layers-title">
           <div className={front.scan} data-scan>
             <div><h2 id="layers-title">Look under the picture</h2>
@@ -185,6 +185,7 @@ export default function Platform({ street, nearby, slope, coverage, initialQuery
         </section>
         <StudioShowcase href={sample} slope={slope} showPhoto={!street.illustrated} />
         <Suburbs coverage={coverage}/>
+        <ReadSuburb homes={homes}/>
         <section id="community" className={styles.community} aria-labelledby="community-title">
           <Image src="/addr/community/neighbourhood.webp" alt="" width={2173} height={724}
             className={styles.street} sizes="(max-width: 760px) 100vw, 62vw" />
@@ -194,6 +195,7 @@ export default function Platform({ street, nearby, slope, coverage, initialQuery
             <AddressSearch destination="community" key={communityQuery} initialQuery={communityQuery} initialMatches={communities} />
           </div>
         </section>
+        <Knows/>
         <NearbyShowcase examples={nearby}/>
         <section id="scenarios" className={styles.bounds} aria-labelledby="scenario-examples">
           <ScenarioExamples landing/>

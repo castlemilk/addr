@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.next-public/
 /out/
 
 # production
@@ -152,3 +153,6 @@ docs/Roofline-extraction-from-orthophotos/
 # Local provisioning receipts (not runtime source)
 /deploy/annotation/access-plan.json
 /deploy/annotation/neon-project.json
+
+# The public site’s packages (docs/public-site.md)
+/dist/public/

@@ -20,7 +20,7 @@ const render=(saved,data=compared)=>{
 };
 
 const none=render([]);
-for (const text of ["Saved in this browser only.","Open a property report and choose Save property","Save a suburb or street in Local brief","Use Save search in Suburbs or Site explorer"]) assert(none.includes(text),"Says "+text);
+for (const text of ["Saved in this browser only.","Open a property report and choose Save property","Save a suburb or street in Local brief","Use Save search in Suburbs or Find sites"]) assert(none.includes(text),"Says "+text);
 assert(!none.includes("Weekly digest</a></nav>") && !none.includes("Side by side"));
 
 const full=render([home(1),home(2),home(3),home(4),home(5),{kind:"suburb",id:"20682",label:"Croydon VIC"},{kind:"street",id:"29998:EXAMPLE STREET",label:"Example Street, Filltown VIC"},
@@ -36,5 +36,5 @@ assert(row("Canopy").match(/width:/g).length===1,"Zero has no bar either");
 assert(!row("Solar marks in photos").includes("width:") && row("Frontage").match(/—/g).length===2 && !row("Frontage").includes("width:"));
 assert(full.includes('aria-label="The roof of 1 Example Street"') && full.includes('aria-label="No measured roof"'),"Only a measured roof is drawn");
 assert(full.includes("/addr/community/landscapes/20682.webp"),"A suburb shows its own print");
-assert(render([home(1)],undefined).includes("Choose two to four saved properties to compare."));
+assert(render([home(1)],undefined).includes("Save another to compare them"));
 console.log("Verified the saved page: homes, places and searches, with a comparison that never fills a gap.");

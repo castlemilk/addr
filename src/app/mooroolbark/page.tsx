@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { daylightFonts } from "@/lib/daylight-fonts";
-import { WorkbenchNav } from "@/components/shell/WorkbenchNav";
+import PageNote from "@/components/shell/PageNote";
+import SiteHeader from "@/components/shell/SiteHeader";
 import { districtView, roofDescription } from "@/lib/mooroolbark";
 import { districtIdentity, DISTRICT, explorerLink } from "@/lib/explorer/street";
 import { PropertyPhoto } from "./PropertyPhoto";
@@ -59,10 +60,9 @@ export default async function Mooroolbark({
     Math.max(1, Math.min(100000, Number.parseInt(String(p.page), 10) || 1)),
   );
   return (
-    <main className={`mb-work daylight-tool ${daylightFonts}`}>
-      <header className="mb-nav">
-        <WorkbenchNav />
-      </header>
+    <div className={`mb-work daylight-tool ${daylightFonts}`}>
+      <SiteHeader active="Suburbs"/>
+      <main>
       <div className="mb-content">
         <header className="mb-heading">
           <div>
@@ -72,7 +72,8 @@ export default async function Mooroolbark({
           <span>Victoria 3138</span>
         </header>
         {!d ? (
-          <p>The Mooroolbark register is unavailable.</p>
+          <PageNote art="map-and-compass" heading="h2" title="The register isn’t installed" links={[["Open the property map","/map"],["How a roof is measured","/measured"]]}>
+            <p>This copy of addr doesn’t have the Mooroolbark property register, so there are no lots or roofs to show here.</p></PageNote>
         ) : (
           <>
             <div className="mb-map-link">
@@ -81,6 +82,8 @@ export default async function Mooroolbark({
               </Link>
               {" · "}
               <Link href={`/explore?view=area&suburb=${DISTRICT}&metric=strip`}>Compare nature strips</Link>
+              {" · "}
+              <Link href="/suburbs/vic/mooroolbark/scan">How sure the scan is</Link>
             </div>
             <dl className="mb-stats">
               <div>
@@ -369,6 +372,7 @@ export default async function Mooroolbark({
           </>
         )}
       </div>
-    </main>
+      </main>
+    </div>
   );
 }

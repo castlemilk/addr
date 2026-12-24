@@ -7,7 +7,7 @@ import { ArrowUpRight, BookOpen, Building2, CalendarDays, Check, ChevronRight, C
   Scale, TrainFront, TrendingUp, X } from "lucide-react";
 import { current, threadUrl, updatesUrl, type DiscussionLink, type UpdatePage } from "@/lib/community/model";
 import { postFromUpdate } from "@/lib/community/dialogue";
-import { categories, levels, pageSize, stages,
+import { categories, creditLine, levels, pageSize, stages,
   type Entry, type History, type Publisher, type Scope, type Update } from "@/lib/updates/model";
 import { count, number } from "@/lib/suburbs/format";
 import { Failure, Loading, Pages, SearchBox, useQuery } from "../suburbs/Common";
@@ -27,7 +27,7 @@ function Attribution({source,entry}:{source:Publisher;entry:Entry}) {
   const year=(entry.publishedOn??entry.updatedOn??"").slice(0,4);
   return <div className="up-attribution">
     <a href={source.url} target="_blank" rel="noreferrer">{source.name}<ArrowUpRight size={14}/></a>
-    {source.credit && <p>{source.credit.replace("{year}",year)}</p>}
+    {source.credit && <p>{creditLine(source.credit,year,source.success)}</p>}
     {source.success && <p>Last imported {date(source.success)}</p>}
   </div>;
 }

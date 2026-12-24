@@ -77,7 +77,7 @@ Runtime ownership: `src/app/reviews/reviews.css`, `--review-*` variables, consum
 
 `src/app/daylight.css` owns the public colours as `--addr-*` variables. The home
 page, suburbs, briefs, community, saved places, property reports, every `/explore`
-view, the property map, the Studio and the workbench use them. Fieldwork keeps its own colours.
+view, the property map, the Studio, the workbench and Fieldwork use the same palette.
 
 The design behind it is in [docs/design/daylight](docs/design/daylight/README.md): a guide, every part with an
 example, and the main screens. It reads the shared colours from `daylight.css`.
@@ -87,15 +87,22 @@ example, and the main screens. It reads the shared colours from `daylight.css`.
 - Roof is for one large phrase, a mapped roof or a pin. Small red text uses `--addr-roof-text`.
 - Leaf and water mean trees and water. They never decorate a control.
 - Sky sits behind the suburb illustrations, and each picture fades into it.
+- `/everything` lists what addr does from `src/lib/features.ts`. Add a line there with any new page.
 - The suburb map runs from cream to indigo, always darker as the value rises. Grey means no data.
 - Topic and update labels keep one colour each, so people can tell them apart.
 - `data-daylight="night"` darkens one section. The same variables then hold the night values.
 
 ### Public header and footer
 
-`Shell` in `src/components/suburbs/Common.tsx` draws the header for suburbs, briefs,
-community, reports and saved places. A dark pill marks the current page. Where the
-links sit closer together, a dark line does. `AddrMark` is the logo on every public page.
+`src/components/shell/SiteHeader.tsx` is the one menu, on the home page and on every `Shell`
+page: Map, Property, Suburbs, Find sites, Community and Local brief, then Saved. Homes joins once
+there is one for sale. A dark pill marks the current page. On a phone the links take their own line
+and slide sideways, so no page drops out of the menu. A page's own tools go under it, as Community's do.
+`AddrMark` is the logo on every public page and in the browser tab.
+
+`PageNote` fills a page that has nothing to show: a wrong address, a fault, or a register this copy
+doesn't have. It says what happened and gives somewhere to go. `Loading` is a sun coming up over a line,
+and it keeps still with reduced motion.
 
 `src/components/shell/SiteFooter.tsx` closes the home page and each `Shell` page.
 A canvas under its links shows a Mooroolbark street that follows the sun of 15 January.
@@ -120,14 +127,85 @@ the Studio, suburbs, community and the tools for closer work.
 
 ### Suburb page
 
-The suburb's own print leads, and fades into sky blue behind the name. Links to
-each section stay at the top of the window, with sun on the one in view. People,
-homes and prices come before land, planning and addresses.
+The suburb's own print runs edge to edge, with its name and main actions on sun yellow over the top corner.
+`Masthead` draws it, and Community, the local brief, the weekly digest and the suburb list share it. A pill on the
+picture says it is an AI illustration and opens the whole of it, with its source. Links to each section stay at the
+top of the window. People, homes and prices come before land, planning and addresses.
 
+- Give a `Section` a `tone` to colour the full width of the page behind it. Pale and white take turns, and sky is for the one that shows the scan.
+- A heading says what the figures show, like "Most are separate houses". `portion` in `format.ts` picks the words, and gives the plain figure when no words are close enough.
+- `Towers` stands a count on each square of the scan. It uses the light of half past three on 15 January, like the mark.
+- House medians are bars from zero. A dashed line keeps the place of a missing period.
 - One large figure per idea. Its label says what it means, and a small line says when.
 - A missing reading says "Not available" in an outlined tile. It is never a zero or a sample.
 - `Share` splits one bar between parts of a whole. What the source leaves out stays pale and is named in the key.
 - `Reel` in `src/components/shell/Reel.tsx` holds a row of places. It moves by drag, swipe, wheel, buttons or arrow keys.
+
+### The landing page's answers
+
+"Ask one address anything" answers with a drawing where the repo records one for 27 Cambridge Road, and with plain
+words where it doesn't. Every answer links to the part of the report that shows the working. "Move the sun" stands a real
+block, 16 Cambridge Road, and the homes around it under the sun's real position (`src/lib/sun.ts`, `src/lib/landing-block.ts`).
+Its background is the light of that hour, so its text sets its own colours. It says that heights are assumed. "Open ground"
+leaves out every mapped roof on the lot.
+
+"Read a suburb before you fall for a house" shows Mooroolbark's 257 scanned squares. The Census shares join it only when the
+national snapshot is installed.
+
+### Two flood maps
+
+`FloodMaps` sits on a home's street page. It says what the planning map does and doesn't mean, and sets a private
+water study beside it where one is [installed](docs/design/site-explorer.md#optional-local-study).
+
+- The maps keep their own drawing, colour and pattern, and share one frame. They are never merged into one shape.
+- "Not marked" always comes with a line that this isn't proof. The four-way count needs both maps to cover every block.
+- No figure, shape or picture from the study belongs in this repo. The tests use invented blocks.
+
+### Homes for sale
+
+The list follows the sun. Its order, its bars and its words all use the hour at the top of the page. The
+[format and the rules](docs/design/homes-for-sale.md) are in their own guide.
+
+- addr ships with no homes and never invents one. With none to show, `/homes` says so and every link to it stays hidden.
+- "Sun" is the share of the block's open ground in direct sun, trees counted. It is addr's own model, not the seller's words.
+- A home with no reading is never ranked or filtered as if it had one. The page counts those apart.
+- "What the ad says, checked" only holds lines that addr can measure. No reading ever agrees that a home won't flood.
+
+### Reading many places at once
+
+`src/components/views` holds the shared views: `SquareMap`, `Scatter`, `Spread`, `Flow`, `Counts`, `Columns`,
+`Finding` and `Rungs`. "Mooroolbark from above" uses them all.
+
+- `Rungs` steps from the whole country to one home. Every step is a page.
+- A `Finding` always says what it rests on and what to keep in mind.
+- A rate needs 20 roofs in a square. Fewer than that is a small dot with no reading.
+- Solar results are called marks. They are never added up as solar homes.
+- `python3 scripts/scan_views.py` builds `src/lib/scan/*.json` from records already in the repo.
+  `node scripts/test-above-page.mjs` checks the counts against them.
+
+- "From photos to roofs" (`/suburbs/vic/mooroolbark/scan`) narrows every address down to a settled roof. Totals come
+  from the installed register, or from the dated record in `src/lib/scan/record.ts`. The page says which.
+
+### A home beside its street
+
+`/reports/[uuid]/street` sets one home against every lot the address list has for its street. Units on a shared lot
+count once. A street needs five measured lots before anything is called unusual, and a home near the middle says so.
+
+### How a roof is measured
+
+`/measured` walks one roof from the photo to the figures. `Track` is the shared sideways control: each stop has
+a picture, and it moves by drag, flick, arrow keys or play. Leave out any "drag me" label.
+
+- `RoofLines` draws faces, folds and outlines. A solid fold was seen in the photo. A dashed one is a guess.
+- The property report draws the same lines from an address's own roof model (`meshFolds`), and only for a roof
+  with a height estimate.
+- Heights are always called estimates.
+
+### A place through the day
+
+A street or suburb's feed opens on a track of 24 hours. An hour with a note shows its author, and an empty one shows
+its light. The writer picks the hour when they post. An address never takes an hour, because when a home is busy or
+empty is its residents' business. Hours live in their own table, so an earlier copy of the app still opens the database.
 
 ### Suburbs map and list
 
@@ -162,14 +240,14 @@ turns on: when it closes, or when it was published, updated or first seen.
 ### Saved
 
 One page holds saved homes, places and searches. Everything on it stays in this
-browser, and the page says so first.
+browser, and the page says so first. Three tabs hold the lists, and the address keeps the open one.
 
 - Up to four homes sit side by side. Each measure has its own scale, starting at zero. An unknown measure is a dash with no bar.
 - A home with a measured roof is drawn from its own model. One without shows a plain house icon.
 - Solar marks have no bar, because most are unchecked.
 - Suburbs show their own print. A street uses its suburb's.
 
-### Site explorer
+### Find sites
 
 - The question comes first. `Ask` sits beside the district's name and count, and hands its text to the
   filter panel already read. Nothing changes until "Apply filters", and a question that can't be read says so.
@@ -240,9 +318,10 @@ Scene review, review queues, processing, training, imagery dates and the Moorool
 
 ### Property report
 
-The home's own roof leads, drawn from its mesh against the same sky as a suburb's
-print. Below it comes the map with the two photo dates, then one line per part of
-the report. Each line links to the part with the figures behind it.
+The home's own roof leads, drawn from its mesh on a sky that runs edge to edge. Below it come three
+large figures, then one line per part of the report, then the map with the two photo dates. Each line
+links to the part with the figures behind it, and names its source. A solid mark is a record. A broken
+one is addr's own estimate. White and pale sections take turns.
 
 - `RoofDrawing` draws the roof from the side or from above. The masthead roof turns by drag or by its two buttons.
 - A roof with a measured height has faces, sun and pitch. One without is drawn as a plain shape that says so, and reports none of them.
@@ -289,19 +368,29 @@ interior-gap workflow.
 
 ## App shell
 
-The addr wordmark links to the public page at `/`. The Map link opens `/map`.
-`src/components/shell/WorkbenchNav.tsx` and `WorkbenchHeader.tsx` share a
-60 px navigation row for Map, Scene review, Review queues, Processing and
-Training. Roof review, model candidates and training coverage share the
-Training workspace. The current workspace carries `aria-current="page"` and
-a filled pill. The address, scene, suburb or plan supplies the page
-heading. Pages with drafts pass their guard through `onNavigate`, including
-the link home. A `hrefs.map` override returns to the captured location.
+The addr wordmark links to the public page at `/`. There are two menus.
 
-The shell styles in `src/components/shell/shell.css` read the public
-palette on every page, so the row is navy inside a night section. On narrow screens the Map button opens the workspace menu.
-Escape closes it and returns focus. Run `node scripts/test-workbench-nav.mjs`
-and `task verify:map-shell` to check both layouts.
+Every public page has `src/components/shell/SiteHeader.tsx`: the map, the
+explorer and Find sites included. A page puts its own controls in `tools`. On a
+narrow screen the menu slides on its own line, starting at the current page. The
+explorer keeps a pale bar under it for changing the property or the view.
+
+Every workbench page has `WorkbenchHeader.tsx`, which carries Fieldwork's
+menu (`src/components/annotations/admin/menu.ts`), so running addr and
+checking its data are one place. From 961 pixels it is a rail beside the page,
+icons with hidden names until 1,501. Below that, one button opens it over the
+page. Roof review, model candidates and training coverage share the Training
+entry. The row over the page holds only the page's own actions and goes when
+there are none.
+
+In both, the current page carries `aria-current="page"`. Escape closes an open
+workbench menu and returns focus, and the address, scene, suburb or plan supplies the
+page heading. Pages with drafts pass their guard through `onNavigate`. It
+covers every link, Fieldwork's and home included. A `hrefs.map` override
+returns to the captured location. Styles are in `shell.css` and read the public
+palette. Run `node scripts/test-site-header.mjs`,
+`node scripts/test-workbench-nav.mjs`, `node scripts/verify-shell.mjs`
+and `task verify:map-shell` to check them.
 
 ## Home search, property reports and dated photos
 
@@ -343,13 +432,53 @@ labelled button when there is room for only a point. The selected pin is red.
 
 `src/app/map/map.css` owns the property panel, map controls and boundary tools.
 Keep the selected lot visible between the camera controls. Put estimates first,
-then switches for available outlines, with provenance in disclosures. A phone
+then switches for available outlines, with provenance in disclosures. The layers under
+"Show on the map" sit in groups by subject, each counting what it has on the map. A group starts open. A phone
 shows a summary below the map that expands to the full property panel.
 The 3D Studio's colours are under Daylight above. Its camera controls belong
 beside the viewport and its preview controls sit in a separate panel.
 
+Fieldwork is addr's admin view. `src/components/annotations/admin/AdminFrame.tsx` puts one menu around every
+page: Today, Readings, Photos, Corrections, People, and Exports and connections. It opens on Today, which lists what waits
+on the person signed in. The current page is sun in the menu. Readings and Photos need the width, so between
+961 and 1,500 pixels their menu is icons with the names kept for screen readers. A phone gets the workspace
+name on top, five tabs below and the full menu under More. An open reading keeps its list on the left and
+its history on the right, and draws addr's number and the recorded one from zero on one scale.
+
+**Send back** returns a reading to the person who should change it. In a team, a reviewer or an owner writes what
+needs to change and picks a name. The check then reads "Sent back", leaves the reviewer's list and tops that
+person's Today page with the reason. Saving a changed reading, evidence or drawing puts it back in review. Until
+then a reviewer can take it back. It isn't offered in a personal space, on a held-out measurement or on a decided
+check: an applied reading is reopened first, because that also rolls it back. Suburb checks and photo projects
+don't have it. The server keeps the rules (`internal/annotation/README.md`).
+
+Inside addr the menu has a third group, addr, for the scans, roofs and training
+that live on the computer running it. Fieldwork on its own never lists it.
+**Where addr stands** repeats counts from the workbench's own routes
+(`src/lib/annotations/standing.ts`). Each part loads and fails by itself, a
+missing count is left out and never shown as zero, and the training count waits
+for a press because it reads every saved review. **Data gaps** puts the address,
+suburb and model accuracy pages behind three tabs. Their links are unchanged.
+
+**Night colours**, at the end of the menu, darkens Fieldwork and its dialogs. It opens in day and keeps the
+choice in the browser. Each stylesheet writes a colour as `light-dark(day,night)`, so give a new colour both
+values. Photographs, annotation canvases, maps and measured plans stay in day, because what someone is judging
+must not change with the theme. The workbench and sign-in pages keep their own colours.
+`node scripts/test-fieldwork-night.mjs` checks the pairs.
+
+**Reported posts** joins the addr group only in a tab opened from the link that
+`task community:reports` prints. Hiding the menu entry is not the limit: a
+separate service on this computer does every check
+([community guide](docs/design/community.md#the-reported-posts-page)). Without it
+the page says how to turn it on. Hide is the strongest action, and hidden posts
+stay listed with **Put it back**.
+
 Fieldwork pairs a dark image canvas with light queue and inspector panels.
-Its shared styles live in `src/components/annotations/annotations.css`.
+Its shared styles live in `src/components/annotations/annotations.css`. They write the Daylight
+values out, because Fieldwork also builds on its own (`apps/annotation-web`), without `daylight.css`.
+Ink fills the main action and sun marks what is selected, with ink text on it. The sign-in panel is
+sun. Label colours belong to each project, so the palette never changes them. The separate build
+carries its own Latin copies of the two faces, with their licence beside them.
 On a phone, drawers give the image the full width. Keep the current point,
 its coordinates and the action to apply a change together. Human decisions,
 model predictions, source history and agent assessments have distinct labels.
