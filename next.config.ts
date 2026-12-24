@@ -16,6 +16,14 @@ const nextConfig: NextConfig = {
     // so a new one stays out until someone adds it on purpose.
     pageExtensions: ["public.tsx", "public.ts"],
     poweredByHeader: false,
+    // Everything the server needs, without the repo or its tools. scripts/public/package.mjs copies it.
+    output: "standalone",
+    async headers() {
+      return [{ source: "/:path*", headers: Object.entries({
+        "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+      }).map(([key, value]) => ({ key, value })) }];
+    },
     // The pages both sites share take their held parts from these two files. Here they get the public ones.
     turbopack: { resolveAlias: Object.fromEntries(["held", "shell"].map(name =>
       ["@/components/public/" + name, "./src/components/public/" + name + ".public.tsx"])) },

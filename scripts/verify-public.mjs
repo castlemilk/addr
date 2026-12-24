@@ -1,5 +1,5 @@
 // Starts the built public site on an invented release and asks it for everything in the repo over HTTP. No browser.
-//   ADDR_PUBLIC=1 pnpm build && task build:server build:property-reader && node scripts/verify-public.mjs
+//   task public:build && node scripts/verify-public.mjs [dist/public/<name>]
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync } from "node:fs";
@@ -11,11 +11,13 @@ import { setTimeout as delay } from "node:timers/promises";
 import { build } from "esbuild";
 import { news,places,release,secrets } from "./public-fixture.mjs";
 
-for (const file of [".next-public/BUILD_ID","bin/geoserver","bin/property-evidence.cjs"]) assert(existsSync(file),"Build "+file+" first");
+// A package runs by itself, from its own folder, as it will on the server.
+const packed=path.resolve(process.argv[2] ?? "dist/public/latest"),built=path.join(packed,".next-public");
+for (const file of [".next-public/BUILD_ID","bin/geoserver","bin/property-evidence.cjs"]) assert(existsSync(path.join(packed,file)),"Build "+file+" first");
 const folder=mkdtempSync(path.join(tmpdir(),"addr-public-")),children=[];
 const free=()=>new Promise(done=>{const s=createServer().listen(0,"127.0.0.1",()=>{const {port}=s.address();s.close(()=>done(port));});});
 const run=(command,args,env)=>{
-  const child=spawn(command,args,{env:{PATH:process.env.PATH,HOME:process.env.HOME,NEXT_TELEMETRY_DISABLED:"1",ADDR_PUBLIC:"1",ADDR_SUBURBS_DIR:path.join(folder,"suburbs"),
+  const child=spawn(command,args,{cwd:packed,env:{PATH:process.env.PATH,HOME:process.env.HOME,NEXT_TELEMETRY_DISABLED:"1",ADDR_PUBLIC:"1",ADDR_SUBURBS_DIR:path.join(folder,"suburbs"),
     ADDR_UPDATES_DIR:path.join(folder,"updates"),ADDR_COMMUNITY_DIR:path.join(folder,"community"),...env},stdio:["ignore","pipe","pipe"]});
   child.text="";
   for (const pipe of [child.stdout,child.stderr]) pipe.on("data",data=>{child.text+=data;});
@@ -37,13 +39,14 @@ try {
   Object.assign(process.env,{ADDR_PUBLIC:"1",ADDR_SUBURBS_DIR:path.join(folder,"suburbs"),ADDR_UPDATES_DIR:path.join(folder,"updates")});
   news(loaded.exports);
   // The build fixes the service's port, so the check has to use the same one.
-  const manifest=readFileSync(".next-public/routes-manifest.json","utf8");
+  const manifest=readFileSync(path.join(built,"routes-manifest.json"),"utf8");
   const web=await free(),service=/http:\/\/127\.0\.0\.1:(\d+)\/api\/v1\/suburbs"/.exec(manifest)[1];
   const site="http://localhost:"+web;
   // A preview, because this computer may hold the study. It listens to everyone and answers only this computer.
   const preview={ADDR_PUBLIC_PREVIEW:"1"};
-  run("bin/geoserver",["-port",service],preview);
-  const next=run("node_modules/.bin/next",["start","-H","0.0.0.0","-p",String(web)],preview);
+  run("./bin/geoserver",["-port",service],preview);
+  const start=(host,port,env)=>run(process.execPath,["server.js"],{HOSTNAME:host,PORT:String(port),...env});
+  const next=start("0.0.0.0",web,preview);
   for (let i=0;;i++) {
     if (await fetch(site+"/api/v1/suburbs?q=fixture").then(r=>r.ok,()=>false)) break;
     if (i>80 || next.exitCode!=null) throw Error("The public site didn’t start\n"+children.map(c=>c.text).join("\n"));
@@ -82,7 +85,7 @@ try {
     "/api/suburbs/map?version="+version+"&sal=29991","/api/suburbs/map?version="+version+"&sal=29991&outlines=144,-38,146,-37",
     "/_next/image?w=640&q=75&url=%2Faddr%2Faerial.webp","/_next/image?w=640&q=75&url=%2Fapi%2Fscenes%2Fimage%3Fid%3D1","/tiles/1/1/1.pbf","/healthz","/%61pi/ingest"];
   // The browser code has no property, working tool or real home in it either.
-  for (const file of walk(".next-public/static")) if (/\.(?:js|css)$/.test(file)) {
+  for (const file of walk(path.join(built,"static"))) if (/\.(?:js|css)$/.test(file)) {
     const code=readFileSync(file,"utf8");
     for (const word of ["Cambridge Road","/api/community","/api/homes","/api/explore","/api/v1/properties","/api/scenes","arcgisonline","mt1.google"]) assert(!code.includes(word),file+" holds "+word);
   }
@@ -106,13 +109,21 @@ try {
   for (const [url,text] of seen) for (const [name,secret] of Object.entries(secrets)) assert(!text.toLowerCase().includes(String(secret).toLowerCase()),url+" shows "+name);
   for (const measure of ["flood","planning","properties"]) assert.equal((await ask("/api/suburbs/map?version="+version+"&measure="+measure)).status,400,measure);
   assert(!existsSync(path.join(folder,"community")),"The site made a community database");
+  {
+    // The server's own checks, against this running copy.
+    const health=run(process.execPath,["bin/health.cjs",site],{});
+    assert.equal(await new Promise(done=>health.on("exit",done)),0,health.text);
+    const backup=run(process.execPath,["bin/backup.cjs",path.join(folder,"backups")],{});
+    assert.equal(await new Promise(done=>backup.on("exit",done)),0,backup.text);
+    assert.equal(readdirSync(path.join(folder,"backups")).length,1);
+  }
   const outside=Object.values(networkInterfaces()).flat().find(i=>!i.internal && i.family==="IPv4")?.address;
   if (outside) assert.equal((await fetch("http://"+outside+":"+web+"/suburbs",{headers:{"x-forwarded-for":"127.0.0.1","x-addr-here":"1"}})).status,403,"The preview answered another address");
 
   // Without the preview setting, an invented copy of the flood study stops the launch.
   mkdirSync(path.join(folder,"updates"),{recursive:true});
   writeFileSync(path.join(folder,"updates","analysis-local.sqlite"),"");
-  const stopped=run("node_modules/.bin/next",["start","-H","localhost","-p",String(await free())],{});
+  const stopped=start("localhost",await free(),{});
   assert.equal(await new Promise((done,fail)=>{stopped.on("exit",done);delay(20_000,undefined,{ref:false}).then(()=>fail(Error("The site started beside the study")));}),1,stopped.text);
   assert.match(stopped.text,/didn’t start[^]*analysis-local\.sqlite/);
   // The words only the owner can add. Once they are in owner.ts, this stops asking.

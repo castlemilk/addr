@@ -5,6 +5,10 @@ import { isPublic } from "@/lib/public/routes";
 // Runs before every request to a public build, files and images included. It has no `matcher` on purpose:
 // a matcher is a list of what to check, and a new route left off it would be open.
 export default function proxy(request:NextRequest) {
+  // The launch check runs in src/instrumentation.public.ts. If a server ever starts without it, nothing opens.
+  if (process.env.ADDR_PUBLIC_READY!=="1") {
+    return NextResponse.json({message:"This copy of addr didn’t check its data before it started."},{status:503,headers:{"Cache-Control":"no-store"}});
+  }
   // A preview skips the launch check, so it can run beside private data. It answers no other device.
   if (process.env.ADDR_PUBLIC_PREVIEW==="1" && request.headers.get(HERE)!=="1") {
     return NextResponse.json({message:"This is a preview. It only opens on the computer that runs it."},{status:403,headers:{"Cache-Control":"no-store"}});
