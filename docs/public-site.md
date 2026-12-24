@@ -9,7 +9,7 @@ task public:verify
 task public:start
 ```
 
-`verify` starts the build on an invented release in a temporary directory. It asks for every page, route, file and property read in the repo and checks that everything outside the list gets a 404. It uses HTTP only, so look at the pages in a browser too: `start` runs them at `http://localhost:3018` with the suburb release this copy has.
+`verify` starts the build on an invented release in a temporary directory. It asks for every page, route, file and property read in the repo and checks that everything outside the list gets a 404. It uses HTTP only, so look at the pages in a browser too: `start` previews them at `http://localhost:3018` with the suburb release this copy has. A preview answers no other device.
 
 A normal build works as before. The public build goes to `.next-public`, so neither overwrites the other.
 
@@ -33,6 +33,23 @@ Each layer refuses by itself, and each is a list of what is open rather than wha
 3. **The Go service.** With `ADDR_PUBLIC=1` it mounts four suburb reads over `GET`. The RPC paths that MCP clients use, the catalogue, and the geo, tile and CRM stores aren't there. It only listens on the same computer, and it won't start with a setting that opens private data.
 
 `scripts/test-public-mode.mjs` fails if the build and the list disagree, or if the website and the Go service do.
+
+## What stops a launch
+
+The Melbourne Water flood study may not leave the computer that holds it. Nothing on the public site reads it, and the files may not be on the server either. The site looks through its data folders before it answers anything, and won't start if it finds:
+
+- the study as it was received, or any file set with the same names
+- `analysis-local.sqlite`, or any other database whose release record names a study, whatever the file is called
+- a database it can't open, because there's no telling what it holds
+- a setting that opens private data
+
+It can't see inside an archive, so don't copy one to the server. To check more than the data folders, before or after copying:
+
+```sh
+task public:check -- /folder/on/the/server
+```
+
+`task public:start` skips this check, because the computer you preview on may hold the study. It sets `ADDR_PUBLIC_PREVIEW=1`, which makes the site refuse every other device. Never set it on a server.
 
 ## Open a new page
 
