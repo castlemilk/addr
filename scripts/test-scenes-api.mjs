@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile, mkdir, rm, cp } from "node:fs/promises";
+import { needsData } from "./needs-data.mjs";
+
+needsData("data/scenes/roof_training_250-29790/latest.json");
 const base = process.env.APP_URL || "http://localhost:3008";
 const id = `qa_scene_${Date.now()}`,
   directory = `data/scenes/${id}`;

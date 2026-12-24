@@ -3,8 +3,9 @@
 // chips, the analysed-layers panel link and popup, the ?crm=1 deep link and the body font.
 // Degenerate payloads (no match, non-finite metres, partial stats) must render honestly, not crash.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import path from 'node:path';
 import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -28,6 +29,14 @@ const load = (file, stubs = {}) => {
     if (id === './AddrMark') return { AddrMark: () => React.createElement('svg') };
     if (id === 'lucide-react') return lucide;
     if (id in stubs) return stubs[id];
+    if (/^next\/font\//.test(id)) return new Proxy({ __esModule: true }, { get: (at, name) => at[name] ?? (() => ({ variable: '', className: '' })) });
+    if (id.startsWith('.') && id.endsWith('.json')) return JSON.parse(read(path.join(path.dirname(file), id)));
+    // A project file the test doesn't stand in for is loaded for real, the same way.
+    if (/^(@\/|\.)/.test(id)) {
+      const at = id.startsWith('@/') ? path.join('src', id.slice(2)) : path.join(path.dirname(file), id);
+      const found = [at, ...['.tsx', '.ts', '/index.tsx', '/index.ts'].map(end => at + end)].find(f => /\.tsx?$/.test(f) && existsSync(f));
+      if (found) return load(found, stubs);
+    }
     return require(id);
   });
   return exports;
@@ -350,6 +359,8 @@ assert(/finally \{[\s\S]{0,400}crmDeepLink\.current = false/.test(pageSource), '
 assert(/if \(!address \|\| isDistrictAddress\(address\.uuid\) \|\| !Number\.isFinite\(address\.id\)\) return;/.test(pageSource), 'the deep link only opens the CRM for an address with a usable id');
 assert(!/•|Connect-Go|reverse-geocode|Loading Offline Map Engine/.test(pageSource), 'map badge and loading copy are plain sentences that name the job');
 const verifySource = read('scripts/verify-map-shell.mjs');
-assert(verifySource.includes(`.filter(a => !a.closest('nav[aria-label="Workspaces"]'))`), "verify-map-shell excludes the nav's own Processing link from the Open processing check");
+const menuName = /<nav[^>]*aria-label="([^"]+)"/.exec(read('src/components/shell/SiteHeader.tsx'))?.[1];
+assert(menuName, 'the menu has a name');
+assert(verifySource.includes(`.filter(a => !a.closest('nav[aria-label="${menuName}"]'))`), "verify-map-shell excludes the nav's own Processing link from the Open processing check");
 assert(/body\s*\{[^}]*font-family:\s*var\(--font-geist-sans\),\s*system-ui,\s*sans-serif;/s.test(globals), 'body uses Geist with system fallback');
 console.log('Sidebar copy: light nav row, single address h1, provenance line, degenerate payloads, native layer checkboxes, Lucide chips, Open processing link and popup, ?crm=1 and Geist body passed.');

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile, rm, access, mkdir, rename } from 'node:fs/promises';
+import { needsData } from './needs-data.mjs';
+
+needsData('public/address-roofs.json');
 const url = process.env.APP_URL || 'http://localhost:3008';
 const cohort = `qa_review_${Date.now()}`;
 const cohortPath = `data/cohorts/${cohort}.json`;

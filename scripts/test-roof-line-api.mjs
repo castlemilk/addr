@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFile,mkdir,writeFile,cp,rm} from 'node:fs/promises';
+import { needsData } from './needs-data.mjs';
+
+needsData('data/scenes/roof_training_250-29790/latest.json');
 const base=process.env.APP_URL||'http://localhost:3008',id=`qa_roof_lines_api_${Date.now()}`,folder=`data/scenes/${id}`;
 const model=JSON.parse(await readFile('data/scenes/roof_training_250-29790/latest.json','utf8'));
 model.id=id;model.groups=[];
