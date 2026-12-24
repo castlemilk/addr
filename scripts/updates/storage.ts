@@ -56,10 +56,18 @@ export function writer() {
   } catch (error) { db.close();throw error; }
 }
 
-/** Drops what an earlier list let in. The archive should never hold more than its sources allow today. */
-export function prune(db:DatabaseSync,allowed:(id:string)=>boolean) {
+/** Drops what earlier rules let in. The archive should never hold more than its sources and `held` allow today. */
+export function prune(db:DatabaseSync,allowed:(id:string)=>boolean,held:(update:Update)=>boolean=()=>false) {
+  const document=(row:Record<string,unknown>):Update=>JSON.parse(String(row.document));
+  const items=[...db.prepare("SELECT id,document FROM items").all().filter(row=>held(document(row))).map(row=>row.id),
+    // An earlier wording can say more than the current one.
+    ...db.prepare("SELECT item,document FROM history").all().filter(row=>held(document(row))).map(row=>row.item)] as string[];
   const gone=db.prepare("SELECT id FROM sources").all().map(row=>String(row.id)).filter(id=>!allowed(id));
   transaction(db,()=>{
+    for (const id of new Set(items)) {
+      for (const table of ["locations","history"]) db.prepare("DELETE FROM "+table+" WHERE item=?").run(id);
+      db.prepare("DELETE FROM items WHERE id=?").run(id);
+    }
     for (const id of gone) {
       for (const table of ["locations","history"]) db.prepare("DELETE FROM "+table+" WHERE item IN (SELECT id FROM items WHERE source=?)").run(id);
       db.prepare("DELETE FROM items WHERE source=?").run(id);
