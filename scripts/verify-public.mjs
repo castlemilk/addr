@@ -54,7 +54,7 @@ try {
   const vale="/suburbs/vic/"+places[0].slug;
 
   // Everything a visitor should get.
-  const pages=["/","/suburbs","/suburbs?state=VIC",vale,"/suburbs/act/"+places[2].slug,"/news","/news?place=29991","/brief?place=29991","/brief/weekly"];
+  const pages=["/","/suburbs","/suburbs?state=VIC",vale,"/suburbs/act/"+places[2].slug,"/news","/news?place=29991","/brief?place=29991","/brief/weekly","/privacy","/terms","/credits"];
   const reads=["/api/v1/suburbs?q=fixture&limit=5","/api/v1/suburbs/29991","/api/v1/suburbs/80991","/api/v1/suburbs/29991/boundary","/api/v1/compare/suburbs?codes=29991,29992",
     "/api/brief?place=29991","/api/brief?place=29991&view=week","/api/updates?place=29991"];
   const {version}=(await (await ask(reads[0])).json()).release;
@@ -64,6 +64,7 @@ try {
     let r=await ask(url,pages.includes(url) ? html : undefined);
     if (r.status===307) r=await ask(new URL(r.headers.get("location"),site).href,html);
     assert.equal(r.status,200,url+" "+r.status);
+    assert(!r.headers.has("set-cookie"),url+" sets a cookie");
     if (!/image/.test(r.headers.get("content-type"))) seen.set(url,await r.text());
   }
   assert(seen.get(vale).includes(places[0].name));
@@ -71,7 +72,7 @@ try {
 
   // Everything else in the repo, by every method that could change something.
   const catalog=JSON.parse(readFileSync("src/gen/property/v1/catalog.json","utf8"));
-  const open=/^\/(?:$|suburbs$|suburbs\/\[state\](?:\/\[slug\])?$|news$|brief(?:\/weekly)?$|api\/(?:brief|updates|suburbs\/map)$)/;
+  const open=/^\/(?:$|suburbs$|suburbs\/\[state\](?:\/\[slug\])?$|news$|privacy$|terms$|credits$|brief(?:\/weekly)?$|api\/(?:brief|updates|suburbs\/map)$)/;
   const routes=[...new Set(walk("src/app").filter(f=>/\/(?:page|route)\.tsx?$/.test(f)).map(f=>"/"+path.relative("src/app",path.dirname(f))))];
   const held=[...routes.filter(r=>!open.test(r)).map(r=>r.replace("[state]","vic").replace("[slug]",places[0].slug).replaceAll(/\[\w+\]/g,"example")),
     ...catalog.operations.filter(o=>!["suburbs","suburbProfile","suburbBoundary","compareSuburbs"].includes(o.operationId))
@@ -114,6 +115,9 @@ try {
   const stopped=run("node_modules/.bin/next",["start","-H","localhost","-p",String(await free())],{});
   assert.equal(await new Promise((done,fail)=>{stopped.on("exit",done);delay(20_000,undefined,{ref:false}).then(()=>fail(Error("The site started beside the study")));}),1,stopped.text);
   assert.match(stopped.text,/didn’t start[^]*analysis-local\.sqlite/);
+  // The words only the owner can add. Once they are in owner.ts, this stops asking.
+  const said=readFileSync("src/lib/public/owner.ts","utf8").split("owner:Owner=")[1];
+  if (said.includes("host:\"\"")) assert.match(stopped.text,/still need the hosting company/);
   console.log("PASS public site: "+seen.size+" pages and reads answered, "+refused+" requests refused.");
 } finally {
   for (const child of children) child.kill();

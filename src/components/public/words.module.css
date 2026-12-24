@@ -1,0 +1,13 @@
+.words header { max-width:900px;padding-block:clamp(32px,5vw,72px) clamp(24px,3vw,44px) }
+.words h1 { font-size:clamp(40px,5.4vw,80px);line-height:.98;letter-spacing:-.035em }
+.words header p { max-width:48ch;margin-top:16px;font-size:clamp(18px,1.5vw,22px);line-height:1.45 }
+.words header small { display:block;margin-top:14px;color:var(--addr-soft);font-size:15px }
+.words section { display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:12px clamp(24px,4vw,72px);padding-block:clamp(24px,2.6vw,38px);border-top:1.5px solid var(--addr-line) }
+.words h2 { font-size:clamp(23px,2vw,30px);line-height:1.15;letter-spacing:-.02em }
+.words section>div { display:grid;gap:14px;max-width:68ch;font-size:17px;line-height:1.55 }
+.words ul { display:grid;gap:8px;padding-left:20px;list-style:disc }
+.words a { text-decoration:underline;text-underline-offset:3px }
+.sources { display:grid;gap:20px }
+.sources dt { font-weight:600 }
+.sources dd { margin-top:3px;color:var(--addr-soft);font-size:15px;line-height:1.5;overflow-wrap:anywhere }
+@media (max-width:760px) { .words section { grid-template-columns:minmax(0,1fr) } }

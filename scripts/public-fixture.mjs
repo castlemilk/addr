@@ -17,7 +17,9 @@ export const places=[
 const square=({lon,lat})=>[[lon,lat],[lon+.02,lat],[lon+.02,lat+.02],[lon,lat+.02],[lon,lat]];
 const sources=[
   ["census","Australian Bureau of Statistics · Census and SEIFA","CC BY 4.0","2021"],["vg_vic","Valuer-General Victoria · annual house medians","CC BY 4.0","2025-12-31"],
-  ["boundaries","ABS ASGS Edition 3","CC BY 4.0","2021"],["postcodes","ABS Postal Areas","CC BY 4.0","2021"],["amenities","OpenStreetMap contributors, Source: ACARA","ODbL (derived counts), ACARA terms, CC BY","2026-08"],
+  ["lga","ABS council allocation","CC BY 4.0","2024"],["councils","ABS councils","CC BY 4.0","2024"],["websites","Wikidata council websites","CC0 1.0","2026-09"],
+  ["nbn","NBN Coverage Footprints","CC BY 4.0","2024"],["elevation","Geoscience Australia elevation","CC BY 4.0","v1.0"],["heat","Cooling and Greening Melbourne","CC BY 4.0","2018 layer"],
+  ["vg_sa","SA Valuer-General","CC BY","2026-06-30"],["boundaries","ABS ASGS Edition 3","CC BY 4.0","2021"],["postcodes","ABS Postal Areas","CC BY 4.0","2021"],["amenities","OpenStreetMap contributors, Source: ACARA","ODbL (derived counts), ACARA terms, CC BY","2026-08"],
   ["archetypes","Shorted neighbourhood classification from local amenities","Derived classification","2026-08"],
   ["hazards","Geoscience Australia DEA Water Observations v2.1.0, state mapping","CC BY 4.0, SA and TAS CC BY 3.0 AU","2026-09"],["planning","State planning schemes and heritage registers","CC BY per record","2026-09"],
   ["listings","Shorted · observed listings, minimum three","Public aggregate counts only","2026-12"],["addresses",secrets.register,"individual register terms","Installed register"],
