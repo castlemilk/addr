@@ -23,6 +23,7 @@ tasks:
       - node --experimental-strip-types scripts/test-public-pages.mjs
       - node scripts/test-public-server.mjs
       - node scripts/test-public-image.mjs
+      - node scripts/test-news-store.mjs
 
   verify:
     desc: "Start the built public site on an invented release and ask it for everything over HTTP, with no browser. Another package: task public:verify -- dist/public/<name>"

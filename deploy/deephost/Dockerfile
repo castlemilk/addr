@@ -40,7 +40,7 @@ RUN cd /addr && node bin/check.cjs public-data
 FROM node:26.13.1-slim
 WORKDIR /srv/addr
 COPY --from=site /addr ./
-COPY deploy/deephost/start.mjs ./
+COPY deploy/deephost/start.mjs deploy/deephost/news-store.mjs ./
 # Everything here is read-only when it runs. Only /tmp can be written, and it is emptied with each new copy.
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 ADDR_PUBLIC=1 HOSTNAME=0.0.0.0 PORT=8080 \
     ADDR_SUBURBS_DIR=/srv/addr/public-data/suburbs ADDR_NEWS_COPY=/srv/addr/public-data/updates/updates.sqlite ADDR_UPDATES_DIR=/tmp/updates
