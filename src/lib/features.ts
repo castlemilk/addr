@@ -1,3 +1,4 @@
+import { COMPARE,COUNCILS } from "./council/links";
 import { designLink,SAMPLE_ADDRESS } from "./explorer/street";
 import { FIELDWORK_URL } from "./fieldwork-url";
 import { historyLink } from "./history/links";
@@ -11,7 +12,7 @@ const sample="/map?address="+SAMPLE_ADDRESS.id+"&addressUuid="+SAMPLE_ADDRESS.uu
 const design=(tool:string)=>designLink(SAMPLE_ADDRESS)+"&tool="+tool;
 const suburb=(part="")=>"/suburbs/vic/mooroolbark"+(part && "#"+part);
 const weather=(kind:"flood"|"heat"|"wind")=>{const e=examples.find(x=>x.scenario===kind) ?? examples[0];return scenarioLink(e,kind);};
-const sites="/explore?view=sites";
+const sites="/explore?view=sites",yarra=COUNCILS+"/vic/yarra-ranges";
 
 /** Everything addr does, in the order someone meets it. Each opens on a real place, mostly 27 Cambridge Road. */
 export const features:Group[]=[
@@ -38,6 +39,8 @@ export const features:Group[]=[
     ["Mooroolbark from above",suburb()+"/above"],["How sure the scan is",suburb()+"/scan"]]},
   {name:"People and news",features:[["Communities, from country to street","/community"],["Posts, votes, topics and sources","/community?place=21755"],["A street or suburb through the day","/community?place=21755"],["Draft a question and its answers","/community?view=topics&place=21755"],
     ["Updates from council and government","/community?view=updates&place=21755"],["Local brief","/brief?place=21755"],["Weekly digest and alerts","/brief/weekly"],["Following, my threads and replies","/community?view=following"]]},
+  {name:"For councils",features:[["Every council, by name or state",COUNCILS],["A council by land type, people, homes or overlays",yarra],["Filters from any lens, added together",yarra+"?by=age&where=bushfire.4"],
+    ["Two lenses at once",yarra+"?by=rented&and=zone"],["What stands out in a council",yarra],["A council’s suburbs as a spreadsheet",yarra+"#suburbs"],["Up to four councils side by side",COMPARE+"?with=vic/yarra-ranges,vic/maroondah"]]},
   {name:"The workbench",features:[["Map with every layer","/map"],["Mooroolbark register","/mooroolbark"],["Scene review and labels","/scenes"],["Review queues","/queues"],["Processing map and queue","/scenes/processing"],
     ["A second look at small roofs","/queues/small-roofs"],["Scan a new area","/scenes/new"],["Training coverage","/scenes/training"],["Roof reviews","/reviews"],["Fieldwork, for drawing on photos",FIELDWORK_URL]]},
 ];

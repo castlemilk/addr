@@ -25,6 +25,7 @@ const { default: SiteFooter } = load('src/components/shell/SiteFooter.tsx', {
   'next/link': { __esModule: true, default: ({ href, children, prefetch, ...rest }) => React.createElement('a', { href, 'data-prefetch': String(prefetch), ...rest }, children) },
   'lucide-react': { Pause: Icon, Play: Icon },
   '@/lib/fieldwork-url': { FIELDWORK_URL: 'https://fieldwork.example' },
+  '@/lib/council/links': load('src/lib/council/links.ts'),
   '@/lib/daylight-fonts': { daylightFonts: 'fonts' },
   '@/lib/homes/client': { useHomeCount: () => 1 },
   './AddrMark': load('src/components/shell/AddrMark.tsx'),

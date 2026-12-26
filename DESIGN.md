@@ -216,6 +216,21 @@ the list beside the map.
 - Bars in the list share one scale: the largest figure in view. A locality without a figure has no bar.
 - The page says how many localities have a figure for the chosen measure.
 
+### Council view
+
+One council at a time, in eight lenses: land type, people, homes, income and work, business land, overlays,
+getting to things and house prices.
+`docs/design/council-view.md` holds the rules for the figures. The screens share a `Frame` with a "business" label
+beside the mark and a way back to the public site, so the view reads as its own side of addr.
+
+- A lens asks a question, the groups answer it and the map shows where. Press a group to keep only those suburbs, then add a filter from any other lens.
+- The address holds every choice. A link opens the same map, filters and suburb.
+- Zone colours name a kind of land. Every other lens uses one ramp from pale yellow to deep violet, because more isn't better or worse. Nothing is red or green for a result.
+- A suburb with no reading is grey, has its own group and never passes a range filter. It is never drawn as zero.
+- Lists start in name order. Sorting is the reader's choice, and no heading says best, worst, good or bad.
+- `Known` says how many of the council's suburbs each lens can read, before anyone relies on it.
+- The lenses sit in a `Reel`, each with a small map of its own. On a phone the big map comes before the groups and filters.
+
 ### Community
 
 Every place opens on the same masthead as its suburb page. A row of nearby

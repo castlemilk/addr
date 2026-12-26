@@ -1,0 +1,2 @@
+.side { flex:none;margin-left:-2px;padding:5px 12px 6px;border-radius:0 12px 12px 12px;background:var(--addr-sun);color:var(--addr-on-sun);font:600 16px/1.2 var(--font-funnel-display),system-ui,sans-serif }
+.back span { white-space:nowrap }
