@@ -48,7 +48,7 @@ export default function Comparison({councils,choices}:{councils:Glance[];choices
         <Key lists={rows.map(r=>r.list)}/>
       </Part>
       <Part tone title="Every figure" note="People, homes and services show the suburb in the middle: half the council’s people live in suburbs at or above it, and half at or below. Land and overlays show the share of all the land.">
-        <div className={ui.scroll} tabIndex={0} role="region" aria-label="Every figure"><table className={ui.table}>
+        <div className={ui.scroll} tabIndex={0} role="region" aria-label="Every figure"><table className={ui.table} style={{minWidth:130+116*councils.length}}>
           <thead><tr><th scope="col">Measure</th>{councils.map(c=><th key={c.code} scope="col">{c.name}</th>)}</tr></thead>
           {lenses.map(lens=><tbody key={lens.id}><tr><th scope="rowgroup" colSpan={councils.length+1}>{lens.name}</th></tr>{lens.measures.filter(m=>m.id!==ZONE).map(m=><Row key={m.id} m={m} councils={councils} on={m===by}/>)}</tbody>)}
         </table></div>
