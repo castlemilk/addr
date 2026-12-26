@@ -123,6 +123,9 @@ try {
     for (const name of licence.split(", ")) assert(pages.credits.includes('href="'+lib.licences[name]+'"'),name);
   }
   assert(pages.credits.includes("Fixture credit. CC BY 4.0.") && pages.credits.includes("ACARA doesn’t endorse"));
+  // Clinics and hospitals are Geoscience Australia's, and OpenStreetMap isn't credited for them.
+  const words=pages.credits.split("<p>");
+  assert(words.some(p=>p.includes("GP clinics, pharmacies and hospitals") && p.includes("Geoscience Australia") && p.includes("HealthDirect")) && !words.some(p=>/clinics|hospitals/.test(p) && p.includes("openstreetmap.org")));
   // The gaps only the owner can fill are marked on the page until they are, and they stop a launch.
   for (const gap of lib.unanswered()) assert((pages.privacy+pages.terms).includes("[to be added: "+gap+"]"),gap);
   assert.deepEqual(lib.unanswered(Object.fromEntries(Object.keys(lib.owner).map(key=>[key,"x"]))),[]);

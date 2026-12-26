@@ -25,7 +25,7 @@ export const credits:Record<string,Credit>={
   census:{read:"CC BY 4.0",attribution:"Australian Bureau of Statistics, 2021 Census and SEIFA",licence:"CC BY 4.0",url:abs+"census/find-census-data/datapacks"},
   websites:{read:"CC0 1.0",attribution:"Wikidata, council websites",licence:"CC0 1.0",url:"https://www.wikidata.org/"},
   amenities:{read:"ODbL (derived counts), ACARA terms, CC BY",
-    attribution:"© OpenStreetMap contributors. School counts © Australian Curriculum, Assessment and Reporting Authority (ACARA). Counted by suburb",
+    attribution:"© OpenStreetMap contributors. School counts © Australian Curriculum, Assessment and Reporting Authority (ACARA). Health services © Commonwealth of Australia (Geoscience Australia). Counted by suburb",
     licence:"ODbL, CC BY 4.0",url:"https://www.openstreetmap.org/copyright"},
   nbn:{read:"CC BY 4.0",attribution:"NBN Co, coverage footprints, sampled by area",licence:"CC BY 4.0",url:"https://data.gov.au/"},
   elevation:{read:"CC BY 4.0",attribution:"© Commonwealth of Australia (Geoscience Australia), SRTM-derived 1 second smoothed elevation model",licence:"CC BY 4.0",url:"https://www.ga.gov.au/"},
