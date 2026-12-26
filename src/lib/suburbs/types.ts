@@ -22,7 +22,7 @@ export type Profile = {
   market:Json<PlainMessage<API.SuburbMarketObservation>>[];
   amenities:Counts; connectivity:{score?:number; tech?:string}|null;
   census:Counts & {fetched_at:string};
-  council:{displayName:string; website?:string; share:number; lga:string}|null;
+  council:{displayName:string; website?:string; share:number; lga:string; kind?:string; stateCode?:string}|null;
   elevation:Counts; hazards:{floodSource?:string; bushfireSource?:string; waterObservedSharePct?:number; permanentWaterSharePct?:number};
   planning:{nswFsrMedian?:number; nswHeightMedianM?:number; nswMinLotMedianM2?:number;
     heritageItemCount?:number; zoneSharesPct?:Counts; heritageSharePct?:number; planningInstruments?:string[]; zoningSource?:string; heritageSource?:string}|null;

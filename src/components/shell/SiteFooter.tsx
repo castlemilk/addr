@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from "react";
 import { Pause, Play } from "lucide-react";
+import { COUNCILS } from "@/lib/council/links";
 import { FIELDWORK_URL } from "@/lib/fieldwork-url";
 import { useHomeCount } from "@/lib/homes/client";
 import { daylightFonts } from "@/lib/daylight-fonts";
@@ -17,7 +18,7 @@ const groups:[string,[string,string][]][]=[
   ["Suburbs",[["Suburb profiles","/suburbs"],["Mooroolbark from above","/suburbs/vic/mooroolbark/above"],["Mooroolbark register","/mooroolbark"],["Local brief","/brief"],
     ["Weekly digest","/brief/weekly"],["Community","/community"]]],
   ["Plan",[["Find sites","/explore?view=sites"],["Compare properties","/explore?view=area"],
-    ["Property explorer","/explore"],["Fieldwork",FIELDWORK_URL]]],
+    ["Property explorer","/explore"],["For councils",COUNCILS],["Fieldwork",FIELDWORK_URL]]],
   ["Look around",[["Everything addr does","/everything"],["Data layers","/#layers"],["3D Studio","/#studio"],["Heat, wind and flooding","/#scenarios"]]],
 ];
 

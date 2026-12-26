@@ -3,10 +3,11 @@
 import { useEffect,useState,type ReactNode } from "react";
 import Link from "next/link";
 import BriefLink from "../brief/BriefLink";
-import { ArrowUpRight,BookOpen,Check,MapPinned,Pill,School,ShoppingBasket,Stethoscope,Trees,Wifi,type LucideIcon } from "lucide-react";
+import { ArrowRight,ArrowUpRight,BookOpen,Check,MapPinned,Pill,School,ShoppingBasket,Stethoscope,Trees,Wifi,type LucideIcon } from "lucide-react";
 import { useEvidence } from "@/lib/evidence-client";
 import { count,growth,money,number,percent,period,portion,unit,zone } from "@/lib/suburbs/format";
 import { returnToSearch,suburbUrl } from "@/lib/suburbs/links";
+import { councilPath,councilSlug } from "@/lib/council/links";
 import { publicSite } from "@/lib/public/mode";
 import { locationPath,stateNames,type Boundary,type Profile as ProfileData,type Suburb } from "@/lib/suburbs/types";
 import { Above,Discuss,ForSale,Ladder,Properties } from "@/components/public/held";
@@ -166,6 +167,8 @@ function Planning({data:{suburb:s,planning:p,council:c}}:{data:ProfileData}) {
         ]}/>
         {!!p?.planningInstruments?.length && <p className="su-meta">{p.planningInstruments.join(" · ")}</p>}
         <p className="su-meta">Confirm site-specific controls and approval requirements with the planning authority.</p>
+        {!publicSite && c?.kind==="council" && c.stateCode && <Link prefetch={false} className="su-text" href={councilPath({state:c.stateCode,slug:councilSlug(c.displayName)})+"?pick="+s.salCode}>
+          {c.displayName} through the council lenses <ArrowRight size={15}/></Link>}
       </div>
     </div>
   </Section>;
