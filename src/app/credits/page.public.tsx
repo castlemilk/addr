@@ -23,7 +23,8 @@ export default function Credits() {
     </Part>
     {schools && <Part title="Schools and places">
       <p>Schools are counted from material on the <a href="https://www.acara.edu.au/" {...away}>ACARA website</a>, © Australian Curriculum, Assessment and Reporting Authority 2009 to present, unless otherwise indicated. It was downloaded for the {schools.vintage} edition and modified: addr shows only how many schools each suburb has. ACARA’s material is licensed under {licence("CC BY 4.0")}. ACARA doesn’t endorse addr or check how its material is used here.</p>
-      <p>Shops, parks, libraries, clinics, stations and hospitals are counted from <a href="https://www.openstreetmap.org/copyright" {...away}>OpenStreetMap</a>, © OpenStreetMap contributors. The counts are available under the same licence, {licence("ODbL")}.</p>
+      <p>Shops, pubs, parks, libraries and stations are counted from <a href="https://www.openstreetmap.org/copyright" {...away}>OpenStreetMap</a>, © OpenStreetMap contributors. The counts are available under the same licence, {licence("ODbL")}.</p>
+      <p>GP clinics, pharmacies and hospitals are counted from the National HealthDirect Health Facilities, © Commonwealth of Australia (<a href="https://www.ga.gov.au/" {...away}>Geoscience Australia</a>), under {licence("CC BY 4.0")}.</p>
     </Part>}
     <Part title="News">
       <p>Titles and short summaries link to the original. Each publisher keeps the rights that its own licence doesn’t give away.</p>

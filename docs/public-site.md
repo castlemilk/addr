@@ -56,7 +56,7 @@ task public:news -- status
 | --- | --- |
 | Census, ABS boundaries, postcodes and councils | Addresses, lots, sales and anything measured on them |
 | Victorian and South Australian house medians | Shorted's listing counts and neighbourhood labels |
-| Counts of schools, shops and parks from OpenStreetMap and ACARA | Flood, bushfire and zoning outside Victoria |
+| Counts of schools, shops, parks and health services from ACARA, OpenStreetMap and Geoscience Australia | Flood, bushfire and zoning outside Victoria |
 | NBN coverage, elevation, water seen by satellite | NSW planning controls |
 | Flood, bushfire, zoning and heritage in Victoria | |
 | Tree cover and heat in Melbourne, 2018 | |
