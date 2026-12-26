@@ -1,2 +1,4 @@
 .side { flex:none;margin-left:-2px;padding:5px 12px 6px;border-radius:0 12px 12px 12px;background:var(--addr-sun);color:var(--addr-on-sun);font:600 16px/1.2 var(--font-funnel-display),system-ui,sans-serif }
-.back span { white-space:nowrap }
+/* With no menu beside it, the way back has room for its words on a phone too. */
+.back.back { margin-left:auto }
+.back.back span { position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:nowrap }

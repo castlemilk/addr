@@ -13,11 +13,11 @@ export const zoneName=(p:Place)=>zones.find(([key])=>key===p.zone)?.[1] ?? "No r
 export const reading=(m:Measure,p:Place)=>m.id===ZONE ? zoneName(p) : say(m,p.figures[m.id]);
 
 /** Small enough to sit in a row: every suburb in its group's colour, and nothing else. */
-export function MiniMap({places,outline,measure,near}:{places:Place[];outline:Outline;measure:Measure;near?:boolean}) {
+export function MiniMap({places,outline,measure,near,only}:{places:Place[];outline:Outline;measure:Measure;near?:boolean;only?:Set<string>}) {
   const colours=new Map(groups(measure).map(g=>[g.key,g.colour]));
   const [x0,y0,x1,y1]=near ? outline.lived : [0,0,outline.width,outline.height];
   return <svg className={ui.mini} viewBox={pad(x0,y0,x1,y1,10).join(" ")} aria-hidden focusable="false">
-    {places.map(p=><path key={p.sal} d={outline.shapes[p.sal].d} fillRule="evenodd" fill={colours.get(groupOf(measure,p))} stroke="#fff" strokeWidth={(x1-x0)/420}/>)}</svg>;
+    {places.map(p=><path key={p.sal} d={outline.shapes[p.sal].d} fillRule="evenodd" fill={only ? only.has(p.sal) ? "#54509f" : "#eef4fb" : colours.get(groupOf(measure,p))} stroke={only ? "#b9b6d6" : "#fff"} strokeWidth={(x1-x0)/420}/>)}</svg>;
 }
 
 /** The council, suburb by suburb. Drag to move, press to choose, and the arrow keys walk from one suburb to the next. */

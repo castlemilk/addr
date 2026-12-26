@@ -5,7 +5,7 @@ import { number } from "../suburbs/format";
 
 export type Unit="%"|"$"|"km"|"m"|"years"|"count"|"decile"|"change"|"density";
 export type Measure={id:string;label:string;unit:Unit;edges:number[];about?:string};
-export type Lens={id:string;name:string;question:string;from:string;measures:Measure[];gap?:string};
+export type Lens={id:string;name:string;question:string;measures:Measure[]};
 
 export const zones=[
   ["res_low","Low-density homes","#bdb4e6"],["res_medium_high","Medium and high-density homes","#5a55a8"],["centre_mixed","Centres and mixed use","#ee7a5a"],
@@ -19,40 +19,36 @@ export const noReading="#e4e4ec";
 
 const share=(id:string,label:string,edges=[1,10,30,60],about?:string):Measure=>({id,label,unit:"%",edges,about});
 export const ZONE="zone";
+const STRAIGHT="In a straight line from the middle of the suburb.";
 
 export const lenses:Lens[]=[
-  {id:"land",name:"Land type",question:"What is the land zoned for?",from:"State planning schemes",
-    gap:"Zoning is held for New South Wales, Victoria, South Australia, Tasmania and the ACT. Queensland, Western Australia and the Northern Territory need a source.",
+  {id:"land",name:"Land type",question:"What is the land zoned for?",
     measures:[{id:ZONE,label:"Largest zone",unit:"%",edges:[],about:"The zone that covers the most of each suburb."},
       share("land_homes","Zoned for homes"),share("land_rural","Zoned rural"),share("land_nature","Zoned for conservation"),share("land_open","Zoned for parks and open space",[1,5,10,25]),
       share("land_public","Zoned for services and public land",[1,5,10,25])]},
-  {id:"people",name:"People",question:"Who lives where?",from:"2021 Census",
+  {id:"people",name:"People",question:"Who lives where?",
     measures:[{id:"age",label:"Median age",unit:"years",edges:[30,35,40,45,50]},share("kids","Couples with children",[20,30,40,50],"Share of households."),
       share("alone","People living alone",[10,20,30,40],"Share of households."),share("overseas","Born overseas",[10,20,30,45]),
       share("english","Only English at home",[50,70,80,90])]},
-  {id:"homes",name:"Homes",question:"How are homes built and held?",from:"2021 Census",
+  {id:"homes",name:"Homes",question:"How are homes built and held?",
     measures:[share("rented","Rented",[10,20,30,45],"Share of occupied homes."),share("mortgage","Being paid off",[20,30,40,50],"Share of occupied homes."),
       share("owned","Owned outright",[20,30,40,50],"Share of occupied homes."),share("flats","Flats and apartments",[1,5,20,50]),
       {id:"rent",label:"Median weekly rent",unit:"$",edges:[250,350,450,550]},{id:"density",label:"Homes per km²",unit:"density",edges:[10,100,500,1500]}]},
-  {id:"work",name:"Income and work",question:"What do households live on?",from:"2021 Census",
+  {id:"work",name:"Income and work",question:"What do households live on?",
     measures:[{id:"income",label:"Household income a week",unit:"$",edges:[1000,1500,2000,2500]},share("jobless","Unemployment",[2,4,6,10],"Share of the labour force."),
       share("labour","In the labour force",[50,60,65,70],"Share of people 15 and over."),share("degree","Bachelor’s degree or higher",[10,20,30,45]),
       {id:"decile",label:"ABS advantage decile",unit:"decile",edges:[3,5,7,9],about:"The ABS index compares areas across Australia. Ten is the most advantaged tenth."}]},
-  {id:"business",name:"Business land",question:"Where can businesses set up?",from:"State planning schemes and mapped shops",
-    gap:"addr holds no count of businesses or jobs yet. The Bureau of Statistics publishes both by area.",
+  {id:"business",name:"Business land",question:"Where can businesses set up?",
     measures:[share("land_work","Zoned for centres or industry",[.5,2,5,15],"Centres, mixed use and industry together."),share("land_centre","Zoned for centres and mixed use",[.5,2,5,15]),
       share("land_industry","Zoned for industry",[.5,2,5,15]),{id:"supermarkets",label:"Supermarkets",unit:"count",edges:[1,2,4,8]},{id:"pubs",label:"Pubs and bars",unit:"count",edges:[1,2,5,15]}]},
-  {id:"overlays",name:"Overlays",question:"Which controls and hazards apply?",from:"State hazard and heritage maps",
-    gap:"Flood planning maps cover about a third of suburbs. An unmapped suburb isn’t a dry one.",
-    measures:[share("bushfire","Bushfire-prone land",[1,20,50,80]),share("flood","Flood planning area",[.01,1,5,20]),share("heritage","Heritage area",[.01,1,5,20]),
+  {id:"overlays",name:"Overlays",question:"Which controls and hazards apply?",
+    measures:[share("bushfire","Bushfire-prone land",[1,20,50,80]),share("flood","Flood planning area",[.01,1,5,20],"Share of land inside a mapped flood planning area. Land outside one can still flood."),share("heritage","Heritage area",[.01,1,5,20]),
       share("low","Land under 5 m",[.01,1,10,30],"Share of land less than 5 metres above sea level."),{id:"elevation",label:"Height above sea level",unit:"m",edges:[10,50,150,300]}]},
-  {id:"services",name:"Getting to things",question:"How far is it to the everyday?",from:"OpenStreetMap, ACARA and Geoscience Australia",
-    gap:"Distances are straight lines from the middle of each suburb. Travel time needs roads and timetables.",
-    measures:[{id:"shop_km",label:"To a supermarket",unit:"km",edges:[1,2,5,10]},{id:"train_km",label:"To a train station",unit:"km",edges:[1,2,5,15]},
-      {id:"school_km",label:"To a secondary school",unit:"km",edges:[1,2,5,10]},{id:"hospital_km",label:"To a hospital",unit:"km",edges:[2,5,10,20]},
+  {id:"services",name:"Getting to things",question:"How far is it to the everyday?",
+    measures:[{id:"shop_km",label:"To a supermarket",unit:"km",edges:[1,2,5,10],about:STRAIGHT},{id:"train_km",label:"To a train station",unit:"km",edges:[1,2,5,15],about:STRAIGHT},
+      {id:"school_km",label:"To a secondary school",unit:"km",edges:[1,2,5,10],about:STRAIGHT},{id:"hospital_km",label:"To a hospital",unit:"km",edges:[2,5,10,20],about:STRAIGHT},
       {id:"gps",label:"GP clinics",unit:"count",edges:[1,2,4,8]},{id:"parks",label:"Parks",unit:"count",edges:[1,5,15,40]}]},
-  {id:"prices",name:"House prices",question:"What do houses sell for?",from:"Valuers-General",
-    gap:"Official medians are held for Victoria and metropolitan Adelaide.",
+  {id:"prices",name:"House prices",question:"What do houses sell for?",
     measures:[{id:"price",label:"Median house price",unit:"$",edges:[500000,750000,1000000,1500000]},{id:"growth",label:"Change over a year",unit:"change",edges:[-5,0,5,10]}]},
 ];
 

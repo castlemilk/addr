@@ -9,7 +9,7 @@ const main=html.slice(html.indexOf("<main"),html.indexOf("</main>"));
 const links=[...main.matchAll(/href="(\/[^"]*)"/g)].map(([,href])=>new URL(href.replaceAll("&amp;","&"),"https://addr.example"));
 assert(links.length>75);
 for (const {pathname,hash} of links) {
-  const route=pathname==="/" ? "" : pathname.replace(/^\/suburbs\/[a-z]+\/[^/]+/,"/suburbs/[state]/[slug]").replace(/^\/council\/[a-z]+\/[^/]+/,"/council/[state]/[slug]").replace(/^\/reports\/[0-9a-f-]+/,"/reports/[uuid]");
+  const route=pathname==="/" ? "" : pathname.replace(/^\/suburbs\/[a-z]+\/[^/]+/,"/suburbs/[state]/[slug]").replace(/^\/council\/[a-z]+\/[^/]+(\/[a-z]+)?/,(_,lens)=>"/council/[state]/[slug]"+(lens ? "/[lens]" : "")).replace(/^\/reports\/[0-9a-f-]+/,"/reports/[uuid]");
   assert(existsSync("src/app"+route+"/page.tsx"),pathname+" has a page");
   if (hash) assert(source.includes('id="'+hash.slice(1)+'"'),pathname+hash+" has that part");
 }

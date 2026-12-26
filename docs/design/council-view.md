@@ -1,12 +1,16 @@
 # The council view
 
-The council view is for people who look after a whole council: councillors, planners and the businesses that work with them. It shows every suburb in one council through a lens, groups and filters the suburbs, puts two lenses together, and compares up to four councils.
+The council view is for people who look after a whole council: councillors, planners and the businesses that work with them. It shows every suburb in one council through a lens, groups and filters the suburbs, finds where two things overlap, and compares up to four councils.
 
 | Address | What it is |
 | --- | --- |
-| `/council` | Every council, by name or state, and how far each lens reaches |
-| `/council/<state>/<council>` | One council: the map, the filters, two lenses at once, what stands out, the suburbs table and the councils next door |
-| `/council/compare?with=vic/yarra-ranges,vic/maroondah` | Up to four councils side by side |
+| `/council` | Analyse my council: find a council by name or state |
+| `/council/<state>/<council>` | Step one, the overview: main figures, what stands out and the eight lenses |
+| `/council/<state>/<council>/<lens>` | Step two, one lens: the map, groups and filters, where two things overlap, and the suburbs table |
+| `/council/compare` | Compare my council: find a council to start from |
+| `/council/compare?with=vic/yarra-ranges,vic/maroondah` | A council beside its neighbours, and up to four councils side by side |
+
+`<lens>` is `land`, `people`, `homes`, `work`, `business`, `overlays`, `services` or `prices`. The rest of the address holds the measure (`by`), the filters (`where`, `own`), the suburb (`pick`), the councils carried between the two halves (`with`), and the overlap (`down`, `across`, `at`). A link to a council that has a measure or a filter goes straight to the lens that shows it.
 
 The pages read the national suburb release and nothing else. They store nothing and need no account.
 
@@ -27,7 +31,7 @@ The release says what share of a suburb's people live in each council.
 
 ## The lenses
 
-[`src/lib/council/lenses.ts`](../../src/lib/council/lenses.ts) holds every measure, its groups and the words for its gap. Groups have fixed edges, so "20% to 40%" means the same in every council.
+[`src/lib/council/lenses.ts`](../../src/lib/council/lenses.ts) holds every measure and its groups. Groups have fixed edges, so "20% to 40%" means the same in every council.
 
 | Lens | Measures | Reaches |
 | --- | --- | --- |
@@ -40,9 +44,24 @@ The release says what share of a suburb's people live in each council.
 | Getting to things | Distance to a supermarket, station, secondary school and hospital, GP clinics, parks | Everywhere |
 | House prices | Median house price and its change over a year | VIC and metropolitan Adelaide |
 
-The index page works this out from the installed release, weighted by people, so the table above can go out of date and the page can't.
+This table is for us. The pages don't show it: a lens with nothing to show for a council says so in its own words.
 
-A council opens on land type, or on the first lens with something to show where no zoning is held. A suburb without a reading is "No reading". It has its own group, a range filter never keeps it, and an average leaves it out. A suburb that is mapped but has none of something is 0%.
+[`hooks.ts`](../../src/lib/council/hooks.ts) writes what each lens says on its tile. It reads the council's own figures, names no suburb, and asks only about what has a reading there.
+
+A suburb without a reading is "No reading". It has its own group, a range filter never keeps it, and an average leaves it out. A suburb that is mapped but has none of something is 0%.
+
+## Where two things overlap
+
+[`overlap.ts`](../../src/lib/council/overlap.ts) cuts any two measures into three levels each, at the same edges as the groups, and puts every suburb in one of the nine squares.
+
+- It opens on a question about the lens, like "Which suburbs with an older population are far from a hospital?" A question shows only where the council has readings for both sides and at least one suburb in the answer. Up to four show.
+- Either side can be any measure with a reading here. The largest zone is a name and not an amount, so its shares stand in for it.
+- A square counts whole suburbs. "Rented homes and bushfire-prone land" finds suburbs with many rented homes and a lot of bushfire-prone land. It can't say that the rented homes are the ones on that land, and the page says so.
+- "Show them on the big map" turns the square into two filters.
+
+## Credits
+
+[`credits.ts`](../../src/lib/council/credits.ts) names the publisher, the dataset and the licence under each part, from the sources the release lists for the suburbs in view. A map that list doesn't know is still named, as the release names it. Add its credit there when a new source joins the release.
 
 ## Sums
 
@@ -69,4 +88,4 @@ Suburb figures describe the suburb. They don't describe any one home, and mapped
 node scripts/test-council.mjs
 ```
 
-It builds an invented release in a temporary directory and checks membership, sharing, groups, filters, sums, the spreadsheet and all three pages. The figures in it are invented and stay in the test.
+It builds an invented release in a temporary directory and checks membership, sharing, groups, filters, sums, overlaps, credits, the spreadsheet and every page. The figures in it are invented and stay in the test.

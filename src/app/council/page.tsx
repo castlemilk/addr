@@ -1,14 +1,15 @@
 import "../suburbs/suburbs.css";
 import type { Metadata } from "next";
-import Councils from "@/components/council/Councils";
 import Missing from "@/components/council/Missing";
-import { councils,reach } from "@/lib/council/read";
+import Start from "@/components/council/Start";
+import { EXAMPLE } from "@/lib/council/links";
+import { councils,glance } from "@/lib/council/read";
 
 export const dynamic="force-dynamic";
-export const metadata:Metadata={title:"Councils | addr",description:"Every Australian council, with its suburbs grouped by land, people, homes, hazards and services."};
+export const metadata:Metadata={title:"Analyse my council | addr",description:"Any Australian council, with its suburbs grouped by land, people, homes, hazards and services."};
 
-export default function CouncilsPage() {
+export default function AnalysePage() {
   let data;
-  try { data={list:councils(),reach:reach()}; } catch { /* The national register is optional. */ }
-  return data ? <Councils {...data}/> : <Missing/>;
+  try { data={list:councils(),example:glance(EXAMPLE)}; } catch { /* The national register is optional. */ }
+  return data ? <Start active="analyse" {...data}/> : <Missing/>;
 }

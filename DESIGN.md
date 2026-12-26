@@ -218,18 +218,20 @@ the list beside the map.
 
 ### Council view
 
-One council at a time, in eight lenses: land type, people, homes, income and work, business land, overlays,
-getting to things and house prices.
-`docs/design/council-view.md` holds the rules for the figures. The screens share a `Frame` with a "business" label
-beside the mark and a way back to the public site, so the view reads as its own side of addr.
+Two things to do, each with a tab of its own: Analyse my council, and Compare my council. The chosen council, lens and
+filters carry across. `docs/design/council-view.md` holds the rules for the figures. The screens share a `Frame` with a
+"business" label beside the mark and a way back to the public site, so the view reads as its own side of addr.
 
+- Analysing takes two steps. The overview has the council's main figures, what stands out and all eight lenses. A lens is a page of its own, with the other seven in reach and a way back.
+- Every lens is in sight at once, two rows of four. Each one says what it can answer about this council, from this council's figures, or that addr doesn't have the data yet. It never promises more than the lens can show.
+- "Where two things overlap" starts from a ready question, then lets someone pick both sides. One sentence gives the answer, above the squares. It counts everyone in the suburbs, so the words are always about suburbs and never about people who are two things at once.
+- Each part credits its own publishers underneath, in the words their licence asks for. How far a source reaches stays in the docs.
 - A lens asks a question, the groups answer it and the map shows where. Press a group to keep only those suburbs, then add a filter from any other lens.
 - The address holds every choice. A link opens the same map, filters and suburb.
 - Zone colours name a kind of land. Every other lens uses one ramp from pale yellow to deep violet, because more isn't better or worse. Nothing is red or green for a result.
 - A suburb with no reading is grey, has its own group and never passes a range filter. It is never drawn as zero.
 - Lists start in name order. Sorting is the reader's choice, and no heading says best, worst, good or bad.
-- `Known` says how many of the council's suburbs each lens can read, before anyone relies on it.
-- The lenses sit in a `Reel`, each with a small map of its own. On a phone the big map comes before the groups and filters.
+- On a phone the lenses are icons in two rows of four, and the big map comes before the groups and filters.
 
 ### Community
 

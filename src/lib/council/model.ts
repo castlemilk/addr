@@ -1,4 +1,5 @@
 import { count,number } from "../suburbs/format";
+import type { Found } from "./credits";
 import { groupOf,measures,MISSING,ZONE,type Measure,type Values } from "./lenses";
 
 export type Place=Values & {
@@ -11,7 +12,8 @@ export type Place=Values & {
 export type Shape={d:string;x:number;y:number;box:[number,number,number,number]};
 export type Council={code:string;name:string;state:string;slug:string;areaKm2:number|null;website?:string};
 export type Outline={width:number;height:number;kmWide:number;shapes:Record<string,Shape>;around:{name:string;d:string}[];lived:[number,number,number,number]};
-export type Detail={council:Council;places:Place[];landFits:boolean;outline:Outline;beside:(Council & {places:Place[]})[];version:string;createdAt:string};
+export type Beside=Council & {places:Place[];found:Found};
+export type Detail={council:Council;places:Place[];landFits:boolean;outline:Outline;found:Found;version:string;createdAt:string};
 
 /** A suburb with less than this share of its people here is left out. */
 export const SMALLEST=.05;

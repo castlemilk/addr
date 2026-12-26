@@ -1,33 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight,ArrowUpRight,Check,X } from "lucide-react";
+import { ArrowLeft,ArrowRight,Check,X } from "lucide-react";
 import { groups,lenses,MISSING,ZONE,zones,type Measure } from "@/lib/council/lenses";
-import { COMPARE,COUNCILS,councilPath } from "@/lib/council/links";
+import { nothing } from "@/lib/council/credits";
+import { hook } from "@/lib/council/hooks";
+import { keyOf } from "@/lib/council/links";
+import { analysePath,lensPath } from "@/lib/council/paths";
 import { about,keep,measured,SMALLEST,split,toggle,total,type Detail,type Place } from "@/lib/council/model";
 import { count,number } from "@/lib/suburbs/format";
-import Reel from "../shell/Reel";
-import CouncilMap,{MiniMap,reading} from "./CouncilMap";
-import { Beside,Crossed,Known,StandsOut,Table } from "./Sections";
+import CouncilMap,{ reading } from "./CouncilMap";
+import Overlap from "./Overlap";
+import { Table } from "./Sections";
+import Credits from "./Credits";
 import Filters from "./Filters";
 import Frame from "./Frame";
+import { LensRow,Measures } from "./LensTiles";
+import Tabs from "./Tabs";
 import { useLens,type View } from "./useLens";
 import ui from "./council.module.css";
-
-function LensRow({view,detail}:{view:View;detail:Detail}) {
-  const maps=lenses.map(lens=>{
-    // A lens with nothing to show here says so instead of drawing a grey map.
-    const best=lens.measures.find(m=>measured(detail.places,m)>0);
-    return {lens,best,first:best ?? lens.measures[0]};
-  });
-  return <section className={ui.lenses} aria-label="Lenses">
-    <Reel label="Lenses" noun="lenses" width={218} strip={maps.map(({lens,first})=><MiniMap key={lens.id} places={detail.places} outline={detail.outline} measure={first} near/>)}>
-      {maps.map(({lens,best,first})=><button key={lens.id} type="button" className={ui.lens} aria-pressed={view.lens===lens} onClick={()=>view.setBy(first.id)}>
-        <span>{best ? <MiniMap places={detail.places} outline={detail.outline} measure={best} near/> : <em>No readings here</em>}</span>
-        <strong>{lens.name}</strong><small>{lens.question}</small></button>)}
-    </Reel>
-  </section>;
-}
 
 /** Every zone's part of all the land in view, which a suburb's largest zone can't show. */
 function Mix({places}:{places:Place[]}) {
@@ -64,33 +55,28 @@ function Picked({place,by,council,close}:{place:Place;by:Measure;council:string;
     <Link href={place.path} prefetch={false}>Open the suburb <ArrowRight size={16} aria-hidden/></Link></div>;
 }
 
-export default function Lenses({detail}:{detail:Detail}) {
-  const {council:c,outline,landFits}=detail,view=useLens(detail.places);
-  const {by,lens,filters,places,own,pick}=view;
+/** Step two: one lens over the council, with the other seven a press away. */
+export default function Lenses({detail,lens:id}:{detail:Detail;lens:string}) {
+  const {council:c,outline,landFits}=detail,lens=lenses.find(l=>l.id===id) ?? lenses[0],view=useLens(detail.places,lens),why=hook(lens,detail.places);
+  const {by,filters,places,own,pick}=view;
   const shown=keep(places,filters),visible=new Set(shown.map(p=>p.sal));
   const all=total(places),sum=total(shown),chosen=places.find(p=>p.sal===pick),shared=detail.places.filter(p=>p.also.length).length;
-  return <Frame active={c.name} tabs={[[c.name,councilPath(c)]]}><main className={ui.page}>
-    <header className={ui.head}>
+  const others=view.others.filter(key=>key!==keyOf(c));
+  return <Frame><main className={ui.page}>
+    <Tabs active="analyse" keys={[keyOf(c),...others]} by={by.id}/>
+    <header className={ui.head} data-step>
       <div className={ui.say}>
-        <nav aria-label="Where you are"><Link href={COUNCILS} prefetch={false}>Councils</Link><span aria-hidden>/</span><Link href={COUNCILS+"?state="+c.state} prefetch={false}>{c.state}</Link></nav>
-        <h1>{c.name}</h1>
-        <p>{count(all.places,"suburb and town","suburbs and towns")}{c.areaKm2!=null && " across "+number(c.areaKm2)+" km²"}. {c.website && <a href={c.website} target="_blank" rel="noreferrer">Council site <ArrowUpRight size={15} aria-hidden/></a>}</p>
-        <p><Link className={ui.go} href={COMPARE+"?with="+c.state.toLowerCase()+"/"+c.slug} prefetch={false}>Compare with other councils <ArrowRight size={17} aria-hidden/></Link></p>
+        <nav aria-label="Where you are"><Link href={analysePath([keyOf(c),...others])} prefetch={false}><ArrowLeft size={16} aria-hidden/> {c.name} overview</Link></nav>
+        <h1>{lens.name}</h1>
       </div>
-      <dl>
-        <div><dt>people in 2021</dt><dd>{number(about(all.people))}</dd></div>
-        <div><dt>homes in 2021</dt><dd>{number(about(all.homes))}</dd></div>
-        <div><dt>shared {shared===1 ? "suburb" : "suburbs"}</dt><dd>{shared}</dd></div>
-      </dl>
+      <div className={ui.why}>{"none" in why ? <p>{why.none}</p> : <><h2>{why.ask}</h2>{why.fact && <p>{why.fact}</p>}</>}</div>
     </header>
-    <LensRow view={view} detail={detail}/>
+    <LensRow current={lens} href={next=>lensPath(c,next,{where:filters,others})}/>
     <div className={ui.work} id="lens-map">
       <section className={ui.side} aria-label={lens.name}>
         <h2>{lens.question}</h2>
-        <div className={ui.measures} role="group" aria-label={lens.name+" measures"}>{lens.measures.map(m=>
-          <button key={m.id} type="button" aria-pressed={m===by} onClick={()=>view.setBy(m.id)}>{m.label}</button>)}</div>
-        {by.about && <p className={ui.about}>{by.about}</p>}
-        {!measured(places,by) && <p className={ui.about}><strong>No suburb here has a reading.</strong> {lens.gap ?? "The source doesn’t publish one for places this small."}</p>}
+        <Measures lens={lens} by={by} pick={view.setBy}/>
+        {!measured(places,by) && <p className={ui.about}><strong>No suburb here has a reading.</strong> {nothing(by.id)}</p>}
         {by.id===ZONE && <Mix places={shown}/>}
         <Groups view={view}/>
         <Filters view={view}/>
@@ -110,10 +96,8 @@ export default function Lenses({detail}:{detail:Detail}) {
       </section>
     </div>
     <p className={ui.how}>A suburb counts in one group as a whole, so a mostly rural suburb can still hold a town. {shared>0 && "Suburbs with a dashed edge are shared with another council. Their people and homes are split by where people live, and those with less than "+SMALLEST*100+"% of their people here are left out."}</p>
-    <Crossed view={view} shown={shown}/>
-    <StandsOut view={view} detail={detail}/>
+    <div className={ui.how}><Credits of={[by.id,...filters.map(f=>f.id),"people","areas"]} found={[detail.found]}/></div>
+    <Overlap view={view} detail={detail}/>
     <Table view={view} shown={shown} detail={detail}/>
-    <Beside view={view} detail={detail}/>
-    <Known detail={detail}/>
   </main></Frame>;
 }

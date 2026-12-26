@@ -1,24 +1,27 @@
 import "../../../suburbs/suburbs.css";
-import { notFound } from "next/navigation";
-import { cache } from "react";
-import Lenses from "@/components/council/Lenses";
+import { redirect } from "next/navigation";
 import Missing from "@/components/council/Missing";
-import { council } from "@/lib/council/read";
-import { EvidenceError } from "@/lib/explorer/evidence-error";
+import Overview from "@/components/council/Overview";
+import { lensOf } from "@/lib/council/lenses";
+import { COUNCILS } from "@/lib/council/links";
+import { opening } from "@/lib/council/model";
+import { find } from "./find";
 
 export const dynamic="force-dynamic";
-type Context={params:Promise<{state:string;slug:string}>};
-const find=cache((state:string,slug:string)=>{
-  try {return council(state,slug);}
-  catch (error) {if (error instanceof EvidenceError && error.status===404) notFound();}
-});
+type Context={params:Promise<{state:string;slug:string}>;searchParams:Promise<Record<string,string|string[]|undefined>>};
 
-export async function generateMetadata({params}:Context) {
+export async function generateMetadata({params}:Pick<Context,"params">) {
   const {state,slug}=await params,detail=find(state,slug);
-  return {title:detail ? detail.council.name+" "+detail.council.state+" · Council view | addr" : "Council view | addr"};
+  return {title:detail ? detail.council.name+" "+detail.council.state+" · Council overview | addr" : "Council overview | addr"};
 }
 
-export default async function CouncilPage({params}:Context) {
-  const {state,slug}=await params,detail=find(state,slug);
-  return detail ? <Lenses detail={detail}/> : <Missing/>;
+export default async function CouncilPage({params,searchParams}:Context) {
+  const {state,slug}=await params,query=await searchParams,detail=find(state,slug);
+  if (!detail) return <Missing/>;
+  // A link that already names a lens, a filter or a suburb belongs on a lens page.
+  if (["by","where","own","pick"].some(name=>query[name])) {
+    const by=typeof query.by==="string" ? query.by : opening(detail.places).id,rest=new URLSearchParams(Object.entries(query).flatMap(([name,value])=>typeof value==="string" ? [[name,value]] : []));
+    redirect(COUNCILS+"/"+state+"/"+slug+"/"+lensOf(by).id+"?"+rest);
+  }
+  return <Overview detail={detail}/>;
 }

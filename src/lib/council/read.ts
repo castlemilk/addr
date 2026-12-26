@@ -2,12 +2,13 @@ import type { DatabaseSync } from "node:sqlite";
 import { EvidenceError } from "../explorer/evidence-error";
 import { snapshot } from "../suburbs/database";
 import type { Shape as Geometry,Suburb } from "../suburbs/types";
-import { lenses,measures,ZONE,zones,type Zone } from "./lenses";
+import type { Found,Kind } from "./credits";
+import { zones,type Zone } from "./lenses";
 import { councilSlug,placePath } from "./links";
-import { SMALLEST,type Council,type Detail,type Outline,type Place,type Shape } from "./model";
+import { SMALLEST,type Beside,type Council,type Detail,type Outline,type Place,type Shape } from "./model";
 
 type Json=Record<string,number|string|null|undefined>;
-type Evidence={census?:Json;amenities?:Json;elevation?:Json;hazards?:Json;neighbours?:string[];
+type Evidence={census?:Json;amenities?:Json;elevation?:Json;hazards?:Json;neighbours?:string[];market?:{source?:string}[];
   planning?:(Omit<Json,"zoneSharesPct"> & {zoneSharesPct?:Record<string,number>})|null};
 type Member={sal:string;share:number};
 type Register={councils:Map<string,Council>;byPath:Map<string,string>;members:Map<string,Member[]>;of:Map<string,{lga:string;share:number}[]>};
@@ -77,15 +78,22 @@ function mixOf(e:Evidence):Place["mix"] {
 
 function placesOf(db:DatabaseSync,r:Register,code:string) {
   const read=db.prepare("SELECT summary,evidence FROM locality JOIN profile USING(sal) WHERE sal=?");
-  const near=new Set<string>();
+  const near=new Set<string>(),found=new Map<Kind,Set<string>>();
+  // Only a source that gave a suburb here its reading is credited.
+  const note=(kind:Kind,source:unknown)=>{for (const id of String(source ?? "").split("+").filter(Boolean)) found.set(kind,(found.get(kind) ?? new Set()).add(id));};
   const places=(r.members.get(code) ?? []).map(({sal,share}):Place=>{
     const row=read.get(sal),s:Suburb=JSON.parse(String(row?.summary)),e:Evidence=JSON.parse(String(row?.evidence));
     for (const other of e.neighbours ?? []) near.add(other);
-    const zone=e.planning?.dominantZoneFamily;
+    const zone=e.planning?.dominantZoneFamily,values=figures(s,e);
+    if (mixOf(e)) note("zoning",e.planning?.zoningSource);
+    if (values.heritage!=null) note("heritage",e.planning?.heritageSource);
+    if (values.flood!=null) note("flood",e.hazards?.floodSource);
+    if (values.bushfire!=null) note("bushfire",e.hazards?.bushfireSource);
+    if (values.price!=null) note("price",e.market?.at(-1)?.source);
     return {sal,name:s.name,path:placePath(s),share,people:s.population ?? null,homes:num(e.census?.dwelling_count),areaKm2:s.areaKm2,zone:isZone(zone) ? zone : null,mix:mixOf(e),
-      also:(r.of.get(sal) ?? []).filter(o=>o.lga!==code && o.share>=SMALLEST).map(o=>({name:r.councils.get(o.lga)?.name ?? "another area",share:o.share})),figures:figures(s,e)};
+      also:(r.of.get(sal) ?? []).filter(o=>o.lga!==code && o.share>=SMALLEST).map(o=>({name:r.councils.get(o.lga)?.name ?? "another area",share:o.share})),figures:values};
   }).sort((a,b)=>a.name.localeCompare(b.name,"en-AU"));
-  return {places,near};
+  return {places,near,found:Object.fromEntries([...found].map(([kind,ids])=>[kind,[...ids].sort()])) as Found};
 }
 
 const WIDE=1000;
@@ -177,36 +185,15 @@ export function councils():Listed[] {
 }
 
 /** Councils to put side by side, in the order asked for. One that isn't installed is left out. */
-export type Glance=Council & {places:Place[];outline:Outline;landFits:boolean};
+export type Glance=Beside & {outline:Outline;landFits:boolean};
 export function glance(paths:string[]):Glance[] {
   const {db}=snapshot(),r=register(db);
   return paths.flatMap(path=>{
     const [state,slug]=path.split("/"),code=r.byPath.get(state.toUpperCase()+"/"+slug),c=code ? r.councils.get(code) : undefined;
     if (!c || !r.members.has(c.code)) return [];
-    const {places}=placesOf(db,r,c.code);
-    return [{...c,places,outline:outline(db,places,new Set()),landFits:fits(c,places)}];
+    const {places,found}=placesOf(db,r,c.code);
+    return [{...c,places,found,outline:outline(db,places,new Set()),landFits:fits(c,places)}];
   });
-}
-
-export type Reach={lens:string;from:string;states:Record<string,[read:number,of:number]>};
-const reaches=new WeakMap<DatabaseSync,Reach[]>();
-/** How many of each state's people live in a suburb with the first reading of each lens. */
-export function reach():Reach[] {
-  const {db}=snapshot(),known=reaches.get(db);
-  if (known) return known;
-  const rows=lenses.map(lens=>({lens,first:lens.id==="overlays" ? ["bushfire","flood"] : [lens.measures[0].id]})).flatMap(({lens,first})=>
-    first.map(id=>({id,reach:{lens:lens.id==="overlays" ? measures.get(id)?.label ?? "" : lens.name,from:lens.from,states:{}} as Reach})));
-  for (const row of db.prepare("SELECT state,summary,evidence FROM locality JOIN profile USING(sal)").iterate()) {
-    const s:Suburb=JSON.parse(String(row.summary)),e:Evidence=JSON.parse(String(row.evidence)),f=figures(s,e),state=String(row.state);
-    for (const {id,reach} of rows) {
-      const tally=reach.states[state]??=[0,0];
-      tally[1]+=s.population ?? 0;
-      if (id===ZONE ? isZone(e.planning?.dominantZoneFamily) : f[id]!=null) tally[0]+=s.population ?? 0;
-    }
-  }
-  const list=rows.map(row=>row.reach);
-  reaches.set(db,list);
-  return list;
 }
 
 // Whole suburbs don't always add up to a council. Where they miss its official size, land is only described by suburb.
@@ -216,18 +203,20 @@ export function council(state:string,slug:string):Detail {
   const {db,release}=snapshot(),r=register(db);
   const code=r.byPath.get(state.toUpperCase()+"/"+slug),own=code ? r.councils.get(code) : undefined;
   if (!own || !r.members.has(own.code)) throw new EvidenceError(404,"This council isn’t in the installed geography.");
+  const {places,near,found}=placesOf(db,r,own.code);
+  return {council:own,places,found,landFits:fits(own,places),outline:outline(db,places,near),version:release.version,createdAt:release.createdAt};
+}
+
+/** The councils that touch this one, or share a suburb with it, in the same state. */
+export function nextDoor(path:string):Beside[] {
+  const {db}=snapshot(),r=register(db),[state,slug]=path.split("/");
+  const own=r.councils.get(r.byPath.get(state.toUpperCase()+"/"+slug) ?? "");
+  if (!own || !r.members.has(own.code)) return [];
   const {places,near}=placesOf(db,r,own.code);
   const counts=new Map<string,number>();
   for (const sal of [...near,...places.map(p=>p.sal)]) for (const {lga,share} of r.of.get(sal) ?? []) if (lga!==own.code && share>=SMALLEST && r.councils.has(lga)) counts.set(lga,(counts.get(lga) ?? 0)+1);
-  const beside=[...counts].sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0])).slice(0,6).flatMap(([lga])=>{
+  return [...counts].sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0])).slice(0,6).flatMap(([lga])=>{
     const c=r.councils.get(lga);
-    return c && c.state===own.state ? [{...c,places:placesOf(db,r,lga).places}] : [];
+    return c && c.state===own.state ? (({places,found})=>[{...c,places,found}])(placesOf(db,r,lga)) : [];
   }).sort((a,b)=>a.name.localeCompare(b.name,"en-AU"));
-  return {council:own,places,landFits:fits(own,places),outline:outline(db,places,near),beside,version:release.version,createdAt:release.createdAt};
-}
-
-/** The suburb's councils, for the way in from a suburb page. */
-export function councilsFor(sal:string):(Council & {share:number})[] {
-  const r=register(snapshot().db);
-  return (r.of.get(sal) ?? []).flatMap(({lga,share})=>{const c=r.councils.get(lga);return c && share>=SMALLEST ? [{...c,share}] : [];});
 }
