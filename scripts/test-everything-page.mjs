@@ -4,12 +4,12 @@ import { existsSync,readdirSync,readFileSync } from "node:fs";
 import { page } from "./render-page.mjs";
 
 const show=await page("src/components/everything/Everything.tsx"),html=show({});
-const source=["src/components/suburbs","src/components/landing","src/components/sites"].flatMap(dir=>readdirSync(dir).filter(f=>f.endsWith(".tsx")).map(f=>readFileSync(dir+"/"+f,"utf8"))).join("");
+const source=["src/components/suburbs","src/components/landing","src/components/sites","src/components/council"].flatMap(dir=>readdirSync(dir).filter(f=>f.endsWith(".tsx")).map(f=>readFileSync(dir+"/"+f,"utf8"))).join("");
 const main=html.slice(html.indexOf("<main"),html.indexOf("</main>"));
 const links=[...main.matchAll(/href="(\/[^"]*)"/g)].map(([,href])=>new URL(href.replaceAll("&amp;","&"),"https://addr.example"));
 assert(links.length>75);
 for (const {pathname,hash} of links) {
-  const route=pathname==="/" ? "" : pathname.replace(/^\/suburbs\/[a-z]+\/[^/]+/,"/suburbs/[state]/[slug]").replace(/^\/reports\/[0-9a-f-]+/,"/reports/[uuid]");
+  const route=pathname==="/" ? "" : pathname.replace(/^\/suburbs\/[a-z]+\/[^/]+/,"/suburbs/[state]/[slug]").replace(/^\/council\/[a-z]+\/[^/]+(\/[a-z]+)?/,(_,lens)=>"/council/[state]/[slug]"+(lens ? "/[lens]" : "")).replace(/^\/reports\/[0-9a-f-]+/,"/reports/[uuid]");
   assert(existsSync("src/app"+route+"/page.tsx"),pathname+" has a page");
   if (hash) assert(source.includes('id="'+hash.slice(1)+'"'),pathname+hash+" has that part");
 }

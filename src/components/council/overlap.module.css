@@ -1,0 +1,58 @@
+.asks { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px }
+.asks button { min-height:76px;padding:12px 16px;border-radius:0 20px 20px 20px;background:var(--addr-page);font-size:16px;font-weight:600;line-height:1.3;text-align:left }
+.asks button:hover { background:var(--addr-line) }
+.asks button[aria-pressed=true] { background:var(--addr-sun);color:var(--addr-on-sun) }
+
+.pick { display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;max-width:820px;margin-top:20px }
+.side { display:grid;gap:6px;min-width:0 }
+.side span { font-size:15px;font-weight:600 }
+.side select { width:100%;min-width:0;min-height:52px;padding-inline:16px;border:1.5px solid var(--addr-edge);border-radius:99px;background:var(--addr-page);font-size:16px;font-weight:600 }
+.swap { display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--addr-page) }
+.swap:hover { background:var(--addr-line) }
+
+.answer { max-width:70ch;margin-top:24px }
+.answer.answer p { margin:0;color:var(--addr-ink);font-size:16px;line-height:1.45 }
+.answer.answer p:first-child { font:600 clamp(21px,2vw,27px)/1.25 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.015em }
+.answer.answer p+p { margin-top:7px }
+
+.body { display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:26px;align-items:start;margin-top:18px }
+.body .grid { width:100%;border-collapse:separate;border-spacing:5px;table-layout:fixed }
+.grid caption { caption-side:bottom;padding-top:6px;color:var(--addr-soft);font-size:14px;text-align:left }
+.body .grid :is(th,td) { min-width:0;padding:0;border:0;background:none }
+.body .grid th { color:var(--addr-soft);font-size:15px;font-weight:500;line-height:1.3;text-align:center;vertical-align:bottom }
+.body .grid th[scope=colgroup] { padding-bottom:4px;color:var(--addr-ink);font-weight:600 }
+.body .grid tr>:first-child { width:24%;padding-right:10px;text-align:left }
+.body .grid thead tr:last-child>:first-child { color:var(--addr-ink);font-weight:600 }
+.body .grid tbody th { vertical-align:middle }
+.grid th b { display:block;color:var(--addr-ink);font-weight:600 }
+.grid button { display:grid;place-content:center;justify-items:center;width:100%;min-height:104px;padding:8px 4px;border-radius:0 18px 18px 18px;background:color-mix(in srgb,#54509f calc(var(--deep)*100%),var(--addr-page));color:var(--addr-ink);font-size:14px;line-height:1.25 }
+.grid button:hover:not(:disabled) { box-shadow:0 0 0 3px var(--addr-ink) }
+.grid button:disabled { background:transparent;color:var(--addr-soft);box-shadow:inset 0 0 0 1.5px var(--addr-line) }
+.grid button[aria-pressed=true] { background:var(--addr-sun);color:var(--addr-on-sun);box-shadow:0 0 0 3px var(--addr-ink) }
+.grid strong { font:600 32px/1 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.02em }
+.grid small { margin-top:5px;font-size:14px }
+
+.found { padding:10px 10px 18px;border-radius:0 26px 26px 26px;background:var(--addr-page) }
+.map { height:250px;padding:12px;border-radius:0 18px 18px 18px;background:var(--addr-sky) }
+.found.found p { margin:14px 10px 0;color:var(--addr-ink);font-size:16px;line-height:1.5 }
+.open { display:inline-flex;align-items:center;gap:8px;min-height:46px;margin:14px 10px 0;padding-inline:18px;border-radius:99px;background:var(--addr-action);font-size:15px;font-weight:600 }
+.found .open.open { color:var(--addr-on-action) }
+.open:hover { background:var(--addr-action-hover) }
+.left.left { margin:16px 0 0;font-size:15px }
+
+@media (max-width:1020px) { .asks { grid-template-columns:repeat(2,minmax(0,1fr)) } .body { grid-template-columns:minmax(0,1fr) } }
+/* Three columns and a label fit a phone, so nothing slides off the side. */
+@media (max-width:560px) {
+  .asks { grid-template-columns:minmax(0,1fr);gap:6px }
+  .asks button { min-height:52px;padding-block:9px;font-size:15px }
+  .pick { grid-template-columns:minmax(0,1fr) auto;gap:8px }
+  .pick .side { grid-column:1 }
+  .swap { grid-column:2;grid-row:1/3;align-self:center;margin-top:24px;rotate:90deg }
+  .body .grid { border-spacing:4px }
+  .body .grid th { font-size:13px }
+  .body .grid tr>:first-child { width:25%;padding-right:4px }
+  .grid button { min-height:88px;padding:6px 2px;border-radius:0 13px 13px 13px;font-size:13px }
+  .grid strong { font-size:25px }
+  .grid small { font-size:12.5px }
+  .map { height:200px }
+}
