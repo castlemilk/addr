@@ -70,7 +70,9 @@ def normalise_evidence_views(evidence_views, image):
 def store_fold_drawings(scene, image):
     """Save routed linework and its release for each eligible building in a new capture."""
     # Existing captures use this same predictor when opened in the model layer.
+    import numpy as np
     from PIL import Image
+    from shapely.errors import GEOSException
 
     from .fold_retrace import VERSION as fold_version
     from .fold_retrace import scene_prediction

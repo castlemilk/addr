@@ -24,7 +24,9 @@ import shared from "./figures.module.css";
 import ui from "./profile.module.css";
 
 function People({data:{suburb:s,census:c}}:{data:ProfileData}) {
-  const density=s.population==null || !(s.areaKm2>0) ? "—" : number(s.population/s.areaKm2);
+  const crowd=s.population==null || !(s.areaKm2>0) ? null : s.population/s.areaKm2;
+  // Less than one person in a square kilometre isn’t none.
+  const density=number(crowd,crowd!=null && crowd<1 ? 2 : 0);
   return <section id="population" className={"su-section "+ui.people} aria-label="People">
     <h2 className="sr-only">People</h2>
     <div className={shared.figures} data-lead>

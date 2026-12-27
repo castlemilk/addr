@@ -1,6 +1,8 @@
 import { PARCEL_SOURCE, parcelBoundsIssue, parcelPolygons, type ParcelBounds, type ParcelData, type ParcelFeature } from "./property-parcels";
 
 const cache = new Map<string, { expires: number; value: Promise<ParcelData> }>();
+// The mock environment (scripts/mock) has no way out to Vicmap, so it keeps lots of its own beside its map pictures.
+const service = process.env.ADDR_MOCK === "1" ? process.env.APP_URL + "/mock/parcels" : PARCEL_SOURCE.service;
 const FIELDS = "OBJECTID,parcel_pfi,parcel_spi,parcel_lot_number,parcel_plan_number,parcel_status,parv_status,parv_z_level,parv_horiz_pos_uncertainty,parv_ufi_created";
 
 function normalize(value: unknown): ParcelFeature {
@@ -27,7 +29,7 @@ export async function fetchParcels(bounds: ParcelBounds, fetcher: typeof fetch =
   for (let offset=0;offset<2000;offset+=500) {
     const params=new URLSearchParams({f:"geojson",geometry:bounds.join(","),geometryType:"esriGeometryEnvelope",inSR:"4326",outSR:"4326",spatialRel:"esriSpatialRelIntersects",
       where:"parcel_status='A' AND parv_status='A' AND parv_z_level IN ('G','S')",outFields:FIELDS,returnGeometry:"true",orderByFields:"OBJECTID",resultOffset:String(offset),resultRecordCount:"500"});
-    const response=await fetcher(`${PARCEL_SOURCE.service}/query?${params}`,{signal:AbortSignal.timeout(20000),cache:"no-store"});
+    const response=await fetcher(`${service}/query?${params}`,{signal:AbortSignal.timeout(20000),cache:"no-store"});
     if (!response.ok) throw new Error("Vicmap service unavailable");
     const value=await response.json();
     if (value.error || value.type!=="FeatureCollection" || !Array.isArray(value.features)) throw new Error("Invalid Vicmap response");

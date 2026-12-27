@@ -1,0 +1,85 @@
+// The mock environment keeps apart from real data, live services and anything that ships (docs/local-mock.md).
+import assert from "node:assert/strict";
+import { execFileSync,spawnSync } from "node:child_process";
+import { cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,symlinkSync,writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const work=mkdtempSync(path.join(tmpdir(),"addr-mock-test-")),repo=path.join(work,"repo");
+const put=(file,text)=>{const at=path.join(repo,file);mkdirSync(path.dirname(at),{recursive:true});writeFileSync(at,text);};
+const copyCode=path.join(repo,"scripts/mock/copy.mjs");
+/** Runs a few lines against the copy code of the small repo made here. */
+const inside=(code,extra={})=>spawnSync(process.execPath,["--input-type=module","-e",`import * as m from ${JSON.stringify(pathToFileURL(copyCode).href)};${code}`],{encoding:"utf8",env:{PATH:process.env.PATH,HOME:process.env.HOME,...extra}});
+try {
+  // A repo with real data, keys and a link out of it, as on addr's own computer.
+  cpSync("scripts/mock",path.join(repo,"scripts/mock"),{recursive:true});
+  for (const [file,text] of Object.entries({".gitignore":"/data/*\n!/data/imagery/\n.env*\n/.mock/\n","src/page.ts":"one","data/homes.sqlite":"REAL","data/imagery/a/provenance.json":"{}",".env.local":"KEY=real",".env":"KEY=real","pnpm-lock.yaml":"x"})) put(file,text);
+  writeFileSync(path.join(work,"outside.txt"),"REAL");symlinkSync(path.join(work,"outside.txt"),path.join(repo,"linked.txt"));
+  execFileSync("git",["init","-q"],{cwd:repo});
+  // Even a key or a data file that someone added to git stays behind.
+  execFileSync("git",["add","-f",".env","data/homes.sqlite","src/page.ts"],{cwd:repo});
+  let ran=inside("m.claim();m.sync();");
+  assert.equal(ran.status,0,ran.stderr);
+  const copy=path.join(repo,".mock/addr"),walk=at=>readdirSync(at,{withFileTypes:true}).flatMap(e=>e.isDirectory() ? walk(path.join(at,e.name)) : path.relative(copy,path.join(at,e.name)));
+  const files=walk(copy);
+  assert(files.includes("src/page.ts") && files.includes("data/imagery/a/provenance.json"));
+  assert.deepEqual(files.filter(f=>/\.env|homes\.sqlite|linked|pnpm-lock/.test(f)),[],"No key, data, link or lock file is copied");
+
+  // Edits and removals follow. Data made in the copy stays until a reset, and a reset never touches the real folder.
+  put("src/page.ts","two, longer");put("src/new.ts","new");mkdirSync(path.join(copy,"data/suburbs"),{recursive:true});writeFileSync(path.join(copy,"data/suburbs/mock.sqlite"),"MOCK");
+  inside("m.sync();");
+  assert.equal(readFileSync(path.join(copy,"src/page.ts"),"utf8"),"two, longer");
+  rmSync(path.join(repo,"src/new.ts"));inside("m.sync();");
+  assert(!existsSync(path.join(copy,"src/new.ts")) && existsSync(path.join(copy,"data/suburbs/mock.sqlite")));
+  inside("m.clear();");
+  assert(!existsSync(path.join(copy,"data/suburbs")) && existsSync(path.join(copy,"src/page.ts")));
+  inside("m.clear(true);");
+  assert(!existsSync(path.join(repo,".mock")));
+  assert.equal(readFileSync(path.join(repo,"data/homes.sqlite"),"utf8"),"REAL");
+
+  // It refuses a folder that is, or could be, somebody's real one.
+  for (const bad of ["data","data/mock",".","src",path.join(work,"link")]) {
+    if (bad.endsWith("link")) {mkdirSync(path.join(work,"target"),{recursive:true});symlinkSync(path.join(work,"target"),bad);}
+    ran=inside("m.claim();m.clear(true);",{ADDR_MOCK_HOME:bad});
+    assert.notEqual(ran.status,0,bad+" is refused");
+  }
+  assert(existsSync(path.join(repo,"src/page.ts")) && existsSync(path.join(repo,"data/homes.sqlite")));
+
+  // Nothing in this terminal reaches the programs it starts.
+  const secrets={DATABASE_URL:"postgres://real",ANNOTATION_TOKEN:"real",CRM_TOKEN:"real",ADDR_SUBURBS_DIR:"/real",ADDR_COMMUNITY_DIR:"/real",ADDR_LISTINGS_FILE:"/real",ADDR_LOCAL_REGISTER_DIR:"/real",
+    ADDR_LOCAL_FLOOD_STUDY:"1",ADDR_LOCAL_UTILITIES:"1",NEXT_PUBLIC_GEO_SERVICE_URL:"https://real.example",GOOGLE_MAPS_KEY:"real",DB_PATH:"/real",PORT:"1",ADDR_PUBLIC:"1"};
+  Object.assign(process.env,secrets);
+  const {env,webEnv}=await import("./mock/env.mjs");
+  for (const made of [env(),webEnv()]) {
+    assert.doesNotMatch(JSON.stringify(made),/real/i);
+    for (const key of ["DATABASE_URL","ANNOTATION_TOKEN","ADDR_SUBURBS_DIR","ADDR_LOCAL_FLOOD_STUDY","ADDR_LOCAL_UTILITIES","ADDR_PUBLIC","DB_PATH","PORT"]) assert(!(key in made),key);
+    assert.equal(made.ADDR_MOCK,"1");
+  }
+  for (const key of Object.keys(secrets)) delete process.env[key];
+
+  // The fence: this computer answers, nothing else is asked, and a program Node starts gets no way out either.
+  const server=createServer((_,response)=>response.end("here"));
+  await new Promise(done=>server.listen(0,"127.0.0.1",done));
+  const {spawn}=await import("node:child_process"),code=`
+    const ask=url=>fetch(url).then(r=>r.text(),e=>e.cause?.code ?? e.code);
+    console.log(await ask("http://127.0.0.1:${server.address().port}"),await ask("https://example.com"),await ask("http://93.184.215.14"));
+    const {execFileSync}=await import("node:child_process");console.log(execFileSync("/usr/bin/env",{env:{HTTPS_PROXY:"http://real.example"}}).toString().includes("HTTPS_PROXY=http://127.0.0.1:9"));`;
+  const child=spawn(process.execPath,["--input-type=module","-e",code],{env:webEnv()});
+  let said="";child.stdout.on("data",d=>{said+=d;});child.stderr.on("data",d=>{said+=d;});
+  await new Promise(done=>child.once("close",done));server.close();
+  assert.equal(said.trim(),"here EMOCKFENCE EMOCKFENCE\ntrue");
+} finally { rmSync(work,{recursive:true,force:true}); }
+
+// It can't ship. The public site refuses to build with it on, and no page of either site reads anything of it.
+const config=on=>spawnSync(process.execPath,["--experimental-strip-types","--input-type=module","-e",'import fs from "node:fs";import path from "node:path";import {createRequire} from "node:module";const {build}=createRequire(process.cwd()+"/package.json")("esbuild");const {outputFiles}=await build({entryPoints:["next.config.ts"],bundle:true,write:false,format:"esm",platform:"node",packages:"external"});await import("data:text/javascript,"+encodeURIComponent(outputFiles[0].text));'],
+  {encoding:"utf8",env:{PATH:process.env.PATH,HOME:process.env.HOME,...on}});
+assert.equal(config({ADDR_PUBLIC:"1"}).status,0);
+assert.match(config({ADDR_PUBLIC:"1",ADDR_MOCK:"1"}).stderr,/Made-up data can't go in the public site/);
+const source=folder=>readdirSync(folder,{recursive:true}).filter(f=>/\.(?:tsx?|mjs)$/.test(f)).map(f=>path.join(folder,f));
+for (const file of [...source("src"),...source("scripts/public"),...source("cmd")]) assert.doesNotMatch(readFileSync(file,"utf8"),/from "[^"]*(?:scripts\/)?mock\/|\.mock\//,file);
+for (const file of ["Taskfile.public.yml","Dockerfile","deploy/deephost/Dockerfile"]) assert.doesNotMatch(readFileSync(file,"utf8"),/ADDR_MOCK|\.mock/,file);
+assert.match(readFileSync(".gitignore","utf8"),/^\/\.mock\/$/m);
+assert.match(readFileSync(".dockerignore","utf8"),/^\.mock$/m);
+console.log("mock environment tests passed");

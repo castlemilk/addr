@@ -77,7 +77,7 @@ def export_dataset(cohort_name, *, root=Path(".")):
         row = {"schema_version": 1, "address_id": address_id, "spatial_group": entry["spatial_group"], "split": entry["split"],
                "centroid": record["centroid"], "boundary_signature": boundary_signature(record), "model_signature": signature,
                "image": {"path": str(image_blob), "source_path": str(image_path), "sha256": image_hash, "providers": ["google", "esri"], "local_to_pixel_affine": affine.tolist()},
-               "prediction": {"pipeline_version": prediction["pipeline_version"], "parts": prediction["parts"], "lines": prediction["rooflines"],
+               "prediction": {"pipeline_version": prediction.get("pipeline_version"), "parts": prediction["parts"], "lines": prediction["rooflines"],
                               "roof_form_selection": prediction.get("roof_form_selection"), "objects": objects.get(str(address_id), {}).get("objects", [])},
                "reference": {"boundary": record["ring_meters"] if eligible["boundary"] else None,
                              "roof_graph": annotation if eligible["roof_shape"] else None,

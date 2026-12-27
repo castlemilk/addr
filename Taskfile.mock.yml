@@ -1,0 +1,34 @@
+version: '3'
+
+# addr on made-up data, for looking at every screen and running the tests. See docs/local-mock.md.
+tasks:
+  default:
+    desc: "Run addr on made-up data at http://127.0.0.1:3108, with saved work on a screen showing at once. Add -- --build for the production build"
+    interactive: true
+    cmds:
+      - node scripts/mock/cli.mjs start {{.CLI_ARGS}}
+
+  reset:
+    desc: "Throw the made-up data away and make it again. Add -- --all to remove the whole copy"
+    cmds:
+      - node scripts/mock/cli.mjs reset {{.CLI_ARGS}}
+
+  seed:
+    desc: "Make the data that changed. Add a name to make that and all after it again: task mock:seed -- scenes"
+    cmds:
+      - node scripts/mock/cli.mjs seed {{.CLI_ARGS}}
+
+  check:
+    desc: "Ask for every screen and everything it reads, with no browser. Add words to check some: task mock:check -- council"
+    cmds:
+      - node scripts/mock/with.mjs scripts/mock/check.mjs {{.CLI_ARGS}}
+
+  browser:
+    desc: "Open every screen in Chrome at laptop and phone width, check it and keep a picture. Options: -- --only council --size phone --states empty,error"
+    cmds:
+      - node scripts/mock/with.mjs scripts/mock/browser.mjs {{.CLI_ARGS}}
+
+  test:
+    desc: "Run every test: Go, types, lint, web, Python, both builds, and the ones that need addr running, on made-up data. Add -- --quick to leave out Python and the builds"
+    cmds:
+      - node scripts/mock/test.mjs {{.CLI_ARGS}}

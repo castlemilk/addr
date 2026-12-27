@@ -5,6 +5,7 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
 import type { Feature, FeatureCollection, Polygon } from "geojson";
 import { LocateFixed } from "lucide-react";
+import { mapTiles } from "@/lib/map-tiles";
 import { count, EVIDENCE_BANDS, roofCenter, type ProcessingRoofRow, type ProcessingSummary } from "@/lib/scene-processing";
 
 const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -37,8 +38,8 @@ export default function ProcessingMap({ summary, band, selected, onSelect, onTil
     try {
       m = new maplibregl.Map({ container: host.current, bounds: latest.current.summary.suburb.bounds,
         fitBoundsOptions: { padding: 30 }, maxZoom: 20, style: { version: 8, sources: {
-          streets: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19, attribution: "© OpenStreetMap contributors" },
-          aerial: { type: "raster", tiles: ["https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"], tileSize: 256, maxzoom: 20, attribution: "Imagery © Google" },
+          streets: { type: "raster", tiles: [mapTiles("https://tile.openstreetmap.org/{z}/{x}/{y}.png","street")], tileSize: 256, maxzoom: 19, attribution: "© OpenStreetMap contributors" },
+          aerial: { type: "raster", tiles: [mapTiles("https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}")], tileSize: 256, maxzoom: 20, attribution: "Imagery © Google" },
         }, layers: [{ id: "base", type: "background", paint: { "background-color": "#131130" } },
           { id: "streets", type: "raster", source: "streets" }, { id: "aerial", type: "raster", source: "aerial", layout: { visibility: "none" } }] } });
     } catch {

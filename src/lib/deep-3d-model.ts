@@ -1,3 +1,5 @@
+import { mapTiles } from "./map-tiles";
+
 /** A centred aerial surface. The building itself comes from the shared roof geometry. */
 export interface Deep3DFootprint {
   /** Building ring in normalized image UV coordinates ([0..1] u right, v down). */
@@ -341,7 +343,7 @@ export async function loadCenteredSatelliteCanvas(
         img.onerror = finish;
         signal?.addEventListener("abort", finish, { once: true });
         if (signal?.aborted) finish();
-        else img.src = tileUrl;
+        else img.src = mapTiles(tileUrl);
       });
       tilePromises.push(p);
     }

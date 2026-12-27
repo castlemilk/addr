@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ArrowRight, Download, Trash2 } from "lucide-react";
 import { downloadJson } from "../../../lib/annotations/drafts";
 import { addressParts } from "../../../lib/explorer/display";
-import { tagValue } from "../../../lib/records/checks";
+import { dayOf, tagValue } from "../../../lib/records/checks";
 import { recordWorkspace, sameWorkspace } from "../../../lib/records/device";
 import { measureUrl, openMeasurementPlan } from "../../../lib/records/measurement";
 import { clearMeasurementCopy, scanMeasurementDrafts, type MeasurementDraft } from "../../../lib/records/measurement-drafts";
@@ -52,7 +52,7 @@ export default function MeasurementList({checks}:{checks:FieldCheck[]}) {
       {plans.map(item=><div className="pb-job" key={item.id}>
         <a href={measureUrl(item.source.uuid,item.source.version)}>
           <span><strong>{addressParts(item.source.address).street}</strong><small>{addressParts(item.source.address).place} · {item.source.subject} · {item.source.label}</small></span>
-          <span>{tagValue(item,"owner") || "Unassigned"}<small>{tagValue(item,"due") || "No date set"}</small></span>
+          <span>{tagValue(item,"owner") || "Unassigned"}<small>{dayOf(tagValue(item,"due")) || "No date set"}</small></span>
           <ArrowRight size={16}/>
         </a>
       </div>)}

@@ -6,7 +6,7 @@ import { Download } from "lucide-react";
 import { groups,lensOf,measures,MISSING,ZONE,zones,type Measure } from "@/lib/council/lenses";
 import { creditsFor,inWords } from "@/lib/council/credits";
 import { lensPath } from "@/lib/council/paths";
-import { about,sheet,split,total,type Detail,type Beside as NextTo,type Place } from "@/lib/council/model";
+import { counted,sheet,split,total,type Detail,type Beside as NextTo,type Place } from "@/lib/council/model";
 import { count,date,number } from "@/lib/suburbs/format";
 import Credits from "./Credits";
 import { reading } from "./CouncilMap";
@@ -70,7 +70,7 @@ export function Beside({by,council,near,tone}:{by:Measure;council:NextTo;near:Ne
   const rows=[council,...near].map(c=>({c,list:bands(c.places,by)}));
   if (rows.length<2) return null;
   return <Part tone={tone} title={council.name+" and the councils next door"} note={by.id===ZONE ? "All the land in each council, by zone." : "Where people live in each council, by their suburb’s "+lower(by)+"."}>
-    <div className={ui.beside}>{rows.map(({c,list},i)=><div key={c.code} data-here={i===0}><p>{i ? <Link href={lensPath(c,lensOf(by.id).id,{by:by.id})} prefetch={false}>{c.name}</Link> : <strong>{c.name}</strong>}<small>{number(about(total(c.places).people))} people</small></p>
+    <div className={ui.beside}>{rows.map(({c,list},i)=><div key={c.code} data-here={i===0}><p>{i ? <Link href={lensPath(c,lensOf(by.id).id,{by:by.id})} prefetch={false}>{c.name}</Link> : <strong>{c.name}</strong>}<small>{counted(c.places,"people",total(c.places).people)} people</small></p>
       {list.some(b=>b.key!==MISSING) ? <Stack list={list}/> : <p className={ui.gap}>No readings here</p>}</div>)}</div>
     <Key lists={rows.map(r=>r.list)}/>
     <Credits of={[by.id,"people"]} found={rows.map(r=>r.c.found)}/>

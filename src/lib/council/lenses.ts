@@ -66,6 +66,8 @@ export function say(m:Measure,value:number|null|undefined) {
     case "m": return n()+" m";
     case "change": return (value>0 ? "+" : "")+n(1)+"%";
     case "decile": return n()+" of 10";
+    // Less than one home in a square kilometre isn’t none.
+    case "density": return n(value<1 ? 2 : 0);
     default: return n();
   }
 }

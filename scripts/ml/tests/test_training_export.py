@@ -310,7 +310,6 @@ def test_hole_only_edit_is_a_human_t2_label_not_ignore(tmp_path):
 WINDOW_FRAME = {'version': 'frame-cut-window-v1'}
 # Captured from the unmodified module (before the frame_cut rule) on write_window_scene(with_window=False).
 BASELINE_NON_WINDOW = {'split': 'test', 'n_instances': 3, 'ignore_pixels': 0,
-                       'label_sha256': '1f5c60bb78382b369aa1ae3c236682c874d1aa4a444c55897a4e928fac65dc8f',
                        'annotations': [('cut-cand', 'machine_pseudo'), ('cut-conf', 'human_T1'), ('inner', 'machine_pseudo')],
                        'labels': {(20, 40): 2, (220, 380): 1, (220, 120): 3}}
 
@@ -366,8 +365,13 @@ def test_non_window_scene_with_frame_touching_objects_exports_exactly_as_before(
     manifest = export_dataset.export(root, tmp_path / 'out', seed=7)
     out = tmp_path / 'out'
     image = next(i for i in manifest['images'] if i['scene_id'] == 'win-scene')
-    assert {k: image[k] for k in ('split', 'n_instances', 'ignore_pixels', 'label_sha256')} == {
-        k: BASELINE_NON_WINDOW[k] for k in ('split', 'n_instances', 'ignore_pixels', 'label_sha256')}
+    assert {k: image[k] for k in ('split', 'n_instances', 'ignore_pixels')} == {
+        k: BASELINE_NON_WINDOW[k] for k in ('split', 'n_instances', 'ignore_pixels')}
+    # Every pixel, not the PNG file's checksum: Pillow packs the same pixels differently on arm64 and x86-64.
+    want = np.zeros((SIZE, SIZE), np.uint16)
+    for (x, y), value in {(0, 20): 2, (200, SIZE - 40): 1, (200, 100): 3}.items():
+        want[y:y + 40, x:x + 40] = value
+    assert np.array_equal(np.asarray(Image.open(out / image['label_file'])), want)
     assert _scene_annotations(out, 'win-scene') == BASELINE_NON_WINDOW['annotations']
     assert {xy: label_at(out, manifest, 'win-scene', *xy) for xy in BASELINE_NON_WINDOW['labels']} == BASELINE_NON_WINDOW['labels']
     assert 'frame_cut' not in manifest['exclusions'] and 'frame_cut_human' not in manifest['exclusions']

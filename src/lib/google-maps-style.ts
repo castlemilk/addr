@@ -1,4 +1,5 @@
 import type { StyleSpecification } from "maplibre-gl";
+import { mapTiles } from "./map-tiles";
 
 export type MapLayerMode = "streets" | "satellite" | "topography" | "dark";
 export type SatelliteVintage = "google-latest" | "google-hybrid" | "esri-recent" | "esri-wayback";
@@ -118,7 +119,7 @@ export function createGoogleMapsStyle(
       },
       "osm-raster-fallback": {
         type: "raster",
-        tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+        tiles: [mapTiles("https://tile.openstreetmap.org/{z}/{x}/{y}.png","street")],
         tileSize: 256,
         maxzoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -130,24 +131,24 @@ export function createGoogleMapsStyle(
             ? [
                 enableAiSatellite
                   ? "ai-satellite://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-                  : "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+                  : mapTiles("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"),
               ]
             : satelliteVintage === "esri-wayback"
             ? [
                 enableAiSatellite
                   ? "ai-satellite://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/23001/{z}/{y}/{x}"
-                  : "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/23001/{z}/{y}/{x}",
+                  : mapTiles("https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/23001/{z}/{y}/{x}"),
               ]
             : satelliteVintage === "google-hybrid"
             ? [
                 enableAiSatellite
                   ? "ai-satellite://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"
-                  : "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",
+                  : mapTiles("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"),
               ]
             : [
                 enableAiSatellite
                   ? "ai-satellite://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"
-                  : "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+                  : mapTiles("https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"),
               ],
         tileSize: 256,
         attribution:
@@ -162,7 +163,7 @@ export function createGoogleMapsStyle(
       },
       "topo-raster": {
         type: "raster",
-        tiles: ["https://tile.opentopomap.org/{z}/{x}/{y}.png"],
+        tiles: [mapTiles("https://tile.opentopomap.org/{z}/{x}/{y}.png","street")],
         tileSize: 256,
         attribution: '&copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
         maxzoom: 17,

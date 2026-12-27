@@ -5,6 +5,7 @@ scipy>=1.13
 requests>=2.31
 onnxruntime>=1.17
 huggingface_hub>=0.24
+tokenizers>=0.20  # SAM3 text prompts (sam3.py)
 mcp>=2.0
 openai-mcp-extensions==0.1.0
 opencv-python-headless>=4.10

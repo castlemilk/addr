@@ -143,6 +143,8 @@ export function about(n:number) {
   const step=n<1000 ? 10 : n<100000 ? 100 : 1000;
   return Math.round(n/step)*step;
 }
+/** People or homes in words. A council where nobody has counted them isn’t empty. */
+export const counted=(places:Place[],what:"people"|"homes",sum:number)=>places.some(p=>p[what]!=null) ? number(about(sum)) : "—";
 export const measured=(places:Place[],m:Measure)=>places.filter(p=>groupOf(m,p)!==MISSING).length;
 /** The first measure with something to show, so a council without zoning doesn't open on a grey map. */
 export const opening=(places:Place[],ids:string[]=[...measures.keys()],without?:string):Measure=>

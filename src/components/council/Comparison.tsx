@@ -8,9 +8,9 @@ import { nothing } from "@/lib/council/credits";
 import { hook } from "@/lib/council/hooks";
 import { COMPARE,keyOf,TOGETHER } from "@/lib/council/links";
 import { comparePath,lensPath } from "@/lib/council/paths";
-import { about,measured,opening,total,typical,type Beside as NextTo } from "@/lib/council/model";
+import { counted,measured,opening,total,typical,type Beside as NextTo } from "@/lib/council/model";
 import type { Glance } from "@/lib/council/read";
-import { number } from "@/lib/suburbs/format";
+import { count,number } from "@/lib/suburbs/format";
 import { useQuery } from "../suburbs/Common";
 import { MiniMap } from "./CouncilMap";
 import Credits from "./Credits";
@@ -55,7 +55,7 @@ export default function Comparison({councils,near,choices}:{councils:Glance[];ne
         <div className={ui.map}><MiniMap places={c.places} outline={c.outline} measure={by}/>
           {i>0 && <button type="button" aria-label={"Remove "+c.name} onClick={()=>go(keys.filter(k=>k!==keyOf(c)))}><X size={18} aria-hidden/></button>}</div>
         <h3><Link href={lensPath(c,lens.id,{by:by.id})} prefetch={false}>{c.name}</Link></h3>
-        <p>{number(about(sum.people))} people, {number(c.places.length)} suburbs{c.areaKm2!=null && ", "+number(c.areaKm2)+" km²"}</p>
+        <p>{counted(c.places,"people",sum.people)} people, {count(c.places.length,"suburb")}{c.areaKm2!=null && ", "+number(c.areaKm2)+" km²"}</p>
         {list.length ? <Stack list={list}/> : <p className={ui.gap}>No readings here</p>}</article>)}</div>
       <Key lists={rows.map(r=>r.list)}/>
       <Credits of={[by.id,"people","areas"]} found={found}/>

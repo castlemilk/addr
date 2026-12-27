@@ -422,7 +422,7 @@ export function districtView(
               .prepare(
                 "SELECT pfi FROM official WHERE active AND street='CAMBRIDGE ROAD' AND number='27' AND unit='' ORDER BY pfi LIMIT 1",
               )
-              .get()?.pfi,
+              .get()?.pfi ?? list[0]?.pfi,
           ));
     const site = Number.isSafeInteger(pfi)
       ? (db.prepare("SELECT * FROM coverage WHERE pfi=?").get(pfi!) as

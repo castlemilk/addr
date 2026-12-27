@@ -556,7 +556,8 @@ export default function CrmPanel({
                       }
                       className={inputClass}
                     >
-                      {STATUS_OPTIONS.map((option) => (
+                      {/* A stage set elsewhere, like "suppressed" by the roof tools, still has to show. */}
+                      {[...new Set([...STATUS_OPTIONS, metaForm.status])].map((option) => (
                         <option key={option} value={option}>
                           {option || "—"}
                         </option>

@@ -22,6 +22,7 @@ const holding=(places:Place[],what:string,amount:(p:Place)=>number|null)=>{
   const {top,of,all}=half(places,amount);
   return all>0 && of>3 && top.length<=of*.4 ? count(top.length,"suburb")+(top.length===1 ? " holds" : " hold")+" half of "+what+"." : null;
 };
+const shops=(n:number,of:number)=>count(n,"suburb")+" of "+of+(n===1 ? " has" : " have")+" a supermarket.";
 const part=(p:Place,id:string,whole:number|null)=>p.figures[id]==null || whole==null ? null : p.figures[id]!/100*whole*p.share;
 
 const kept:[string,Zone[]][]=[["for homes",["res_low","res_medium_high"]],["rural",["rural"]],["for conservation",["conservation"]],["for parks",["open_space"]],["for services and public land",["infrastructure"]],
@@ -41,7 +42,7 @@ const lines:Record<string,(places:Place[])=>(false|{by:string;ask:string;fact:st
   work:p=>[{by:"income",ask:"How different are household incomes and jobs?",fact:between(p,"income") && "The typical week’s income runs "+between(p,"income")+"."}],
   business:p=>[{by:"land_work",ask:"Where is land set aside for shops, offices and industry?",fact:holding(p,"the land zoned for it",x=>part(x,"land_work",x.areaKm2)) ??
       (typical(p,m("land_work"))!=null && say(m("land_work"),typical(p,m("land_work")))+" of the land is zoned for it.") as string|null},
-    {by:"supermarkets",ask:"Which suburbs have shops and pubs of their own?",fact:count(p.filter(x=>(x.figures.supermarkets ?? 0)>0).length,"suburb")+" of "+p.length+" have a supermarket."}],
+    {by:"supermarkets",ask:"Which suburbs have shops and pubs of their own?",fact:shops(p.filter(x=>(x.figures.supermarkets ?? 0)>0).length,p.length)}],
   overlays:p=>{
     const flood=measured(p,m("flood"))>0,fire=measured(p,m("bushfire"))>0,mapped=[fire && "bushfire",flood && "flood",measured(p,m("heritage"))>0 && "heritage"].filter(Boolean).join(", ").replace(/, ([^,]*)$/," and $1");
     return [fire && {by:"bushfire",ask:"Where do "+mapped+" controls apply?",fact:living(p,"bushfire",["4"],"where 80% or more of the land is bushfire-prone.") ?? say(m("bushfire"),typical(p,m("bushfire")))+" of the land is bushfire-prone."},

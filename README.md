@@ -190,6 +190,10 @@ task build          # Go server, local property reader and Next.js bundle
 task test           # go test + pytest + tsc
 task lint           # go vet + eslint + ruff
 
+task mock           # all of addr on made-up data at :3108, apart from data/ and .env (docs/local-mock.md)
+task mock:test      # every test, with one table at the end
+task mock:browser   # every screen in Chrome at laptop and phone width, with pictures
+
 task start          # ML generator + Go service + web UI in background
 task status         # process state + health checks for all three services
 task logs           # tail .run/*.log

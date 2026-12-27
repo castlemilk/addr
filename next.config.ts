@@ -7,6 +7,12 @@ import { publicFiles, publicProperty } from "./src/lib/public/routes";
 // See docs/public-site.md. It is a separate build, so the two never overwrite each other.
 const isPublic = process.env.ADDR_PUBLIC === "1";
 
+// ADDR_MOCK=1 is set by scripts/mock, which runs addr on made-up data. See docs/local-mock.md. It marks every page and
+// keeps the browser on this computer. It loads no data by itself.
+const isMock = process.env.ADDR_MOCK === "1";
+if (isMock && isPublic) throw Error("Made-up data can't go in the public site. Unset ADDR_MOCK.");
+const mockPolicy = "default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval' http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; object-src 'none'";
+
 // The public service has a port of its own, so both copies can run on one computer.
 const propertyOrigin = `http://127.0.0.1:${process.env.ADDR_PROPERTY_PORT || (isPublic ? "8087" : process.env.SERVER_PORT || "8085")}`;
 
@@ -30,6 +36,9 @@ const nextConfig: NextConfig = {
     // The pages both sites share take their held parts from these two files. Here they get the public ones.
     turbopack: { resolveAlias: Object.fromEntries(["held", "shell"].map(name =>
       ["@/components/public/" + name, "./src/components/public/" + name + ".public.tsx"])) },
+  }),
+  ...(isMock && {
+    async headers() { return [{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: mockPolicy }] }]; },
   }),
   allowedDevOrigins: ["127.0.0.1"],
   images: {
