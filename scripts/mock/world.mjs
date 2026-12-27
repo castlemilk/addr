@@ -53,7 +53,7 @@ export const homes=[];
       homes.push({
         // The landing page's example home keeps the number addr's links use for it.
         id:first ? 29790 : id++,uuid:first ? "32db808e-1bd3-454c-a020-8512ee05b6e5" : uuid("home "+key+" "+unit),kind,unit:mine,number:String(first ? 27 : number),street,
-        address:(mine ? "UNIT "+mine+", " : "")+(first ? 27 : number)+" "+street+", "+place.name+" "+place.state+" "+place.postcode,
+        address:(mine ? "UNIT "+mine+" " : "")+(first ? 27 : number)+" "+street+", "+place.name+" "+place.state+" "+place.postcode,
         point:at(x+width/2,y+depth/2),lotKey:kind==="no-lot" ? null : "MOCK-"+key,lot:kind==="no-lot" ? null : box(x,y,width,depth),lotArea:width*depth,
         house:kind==="empty" ? null : {...house,ring:box(house.x,house.y,house.w,house.h),area:+(house.w*house.h).toFixed(1),roof:kind==="unsure" ? "unknown" : roof,height:+roll.between(3.6,7.8).toFixed(1),pitch:roof==="flat" ? 2 : roll.whole(15,28)},
         shed:shed && {...shed,ring:box(shed.x,shed.y,shed.w,shed.h)},trees,solar,pool,front:{side:side ? "north" : "south",from:at(x,side ? y+depth : y),to:at(x+width,side ? y+depth : y),length:width},

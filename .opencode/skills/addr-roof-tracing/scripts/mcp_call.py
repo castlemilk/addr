@@ -6,6 +6,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -31,7 +32,9 @@ async def call(args):
         raise TypeError('Tool arguments must be a JSON object.')
     # Non-finite JSON is refused before any tool invocation, including saves.
     serialized = json.dumps(arguments, sort_keys=True, allow_nan=False)
-    parameters = StdioServerParameters(command=str(python), args=['-m', 'scripts.ml.mcp_server'], cwd=str(repo))
+    # The client starts the server with a bare environment, so name what tells it which app to talk to.
+    env = {key: os.environ[key] for key in ('ADDR_APP_URL',) if key in os.environ}
+    parameters = StdioServerParameters(command=str(python), args=['-m', 'scripts.ml.mcp_server'], cwd=str(repo), env=env)
     async with (
         stdio_client(parameters) as (read, write),
         ClientSession(read, write, extensions={'io.modelcontextprotocol/ui': {}}) as session,

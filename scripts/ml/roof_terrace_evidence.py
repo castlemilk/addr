@@ -56,6 +56,9 @@ class RoofImage:
 
     def sample(self, image, lines, offsets, count=25):
         """Perpendicular profiles at evenly spaced stations on each line, in metres."""
+        # OpenCV 5.1 gives an empty array where earlier ones gave None for a photo with no lines in it.
+        if not len(lines):
+            return np.zeros((0, count, len(offsets), *image.shape[2:]), np.float32)
         d = lines[:, 1] - lines[:, 0]
         u = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6)
         normal = u[:, ::-1] * [-1, 1]

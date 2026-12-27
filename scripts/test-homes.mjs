@@ -104,6 +104,7 @@ assert.deepEqual(check("sunny backyard, flat land, mature trees",{sun:undefined,
 // The reader, on a real file in a temporary folder.
 const folder=mkdtempSync(path.join(tmpdir(),"addr-homes-")),file=path.join(folder,"homes.json");
 process.env.ADDR_LISTINGS_FILE=file;
+process.env.ADDR_LOCAL_REGISTER_DIR=folder;
 try {
   const read=app("lib/homes/read.ts"),live={...source,asOf:"2020-01-01",showUntil:"2999-01-01"};
   assert.deepEqual([read.homeCount(),read.homesForSale().homes,await read.homeDetail("a"),read.homePhoto("a.png")],[0,[],null,null],"nothing installed, nothing shown");
@@ -117,6 +118,10 @@ try {
   assert.deepEqual([a.reading,a.at,a.place.path],[{lotM2:640,slope:2,floodPercent:0},{lat:-37.8,lon:145.3},"/suburbs/vic/testville"]);
   assert.deepEqual([b.property,b.at,b.reading,b.place.sal],[undefined,undefined,undefined,"29999"],"the wrong address lends nothing");
   assert.deepEqual([c.property,c.place],[undefined,undefined]);
+  const before=read.homesForSale();
+  assert.equal(read.homesForSale(),before,"one list while nothing changes");
+  writeFileSync(path.join(folder,"current.sqlite"),"");
+  assert.notEqual(read.homesForSale(),before,"a new property register has every home read again");
   const detail=await read.homeDetail("a");
   assert.deepEqual([detail.sun.winter.length,detail.sun.winter[0],detail.sun.winter[6],detail.sun.summer[6],detail.canopy],[15,0,48,90,20],"no sun before it’s up in July");
   assert.deepEqual(detail.checks.map(x=>x.verdict),["agrees","agrees"]);
@@ -163,6 +168,9 @@ assert(one.includes('href="/reports/vicmap-addr-1"') && /rel="noopener noreferre
 const bare=html(Body,{detail:{home:{...rows[2],reading:undefined},source,canopy:null,sunIssue:"Not linked.",checks:[]}});
 assert.match(text(bare),/Not linked\..*Mapped land —/);
 assert(!bare.includes("/reports/") && !bare.includes("0%"),"an unknown is a dash, never a zero or a dead link");
+const four=[1,2,3,4].map(n=>({file:n+".png",alt:"Photo "+n}));
+const quiet=html(Body,{detail:{home:{...rows[2],photos:four},source,canopy:null,checks:[]}});
+assert(quiet.includes('alt="Photo 4"') && text(quiet).includes("More photos") && !text(quiet).includes("In the seller’s words"),"every photo shows, with or without an ad");
 
 // Links elsewhere wait until there is something to link to.
 const {useHomeCount}=app("lib/homes/client.ts");

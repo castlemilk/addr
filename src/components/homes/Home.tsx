@@ -52,7 +52,7 @@ export function Body({detail}:{detail:HomeDetail}) {
     </Section>
     {checks.length>0 && <Section id="claims" title="What the ad says, checked"><p>Each line from the ad that addr can measure, beside what addr has.</p>
       <div className={styles.claims}>{checks.map(c=><article key={c.claim} data-verdict={c.verdict}><blockquote>“{c.claim}”</blockquote><strong>{verdicts[c.verdict]}</strong><p>{c.finding}</p><small>{c.from}</small></article>)}</div></Section>}
-    {home.text && <Section id="ad" title="In the seller’s words"><p className={styles.words}>{home.text}</p>
+    {(home.text || home.photos.length>3) && <Section id="ad" title={home.text ? "In the seller’s words" : "More photos"}>{home.text && <p className={styles.words}>{home.text}</p>}
       {home.photos.length>3 && <div className={styles.more}>{home.photos.slice(3).map(photo=><figure key={photo.file}><Shot photo={photo} sizes="(max-width:760px) 46vw, 300px"/></figure>)}</div>}</Section>}
     {home.opens.length>1 && <Section id="open" title="When you can look"><ul>{home.opens.map(o=><li key={o.date+o.from}>{openText(o)}</li>)}</ul></Section>}
     {(property || place) && <Section id="people" title="Ask the people who live there"><p>Neighbours know what a map can’t show, like noise, parking and which side stays cool.</p>

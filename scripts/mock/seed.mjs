@@ -12,20 +12,26 @@ import { data as folder,env } from "./env.mjs";
 import * as world from "./world.mjs";
 
 const execute=promisify(execFile);
+const called=file=>file.replace(/^\d+-|\.mjs$/g,"");
 const list=new URL("data/",import.meta.url);
 const state=path.join(home,"seeded.json");
 export const builders=()=>readdirSync(list).filter(file=>file.endsWith(".mjs")).sort();
+const text=folder=>readdirSync(folder,{withFileTypes:true}).filter(entry=>entry.isFile()).map(entry=>readFileSync(new URL(entry.name,folder),"utf8")).join("\n");
 const read=()=>existsSync(state) ? JSON.parse(readFileSync(state,"utf8")) : {done:{},extra:[]};
 
 export async function seed({only,again=false,say=console.log}={}) {
-  const saved=read(),day=new Date().toISOString().slice(0,10);
-  const version=world.sha([import.meta.url && readFileSync(new URL("world.mjs",import.meta.url)),day].join("\n"));
+  const saved=read(),names=only?.filter(name=>!name.startsWith("--")) ?? [];
+  // Dates run back from the day the data was made, so it is made again once it is a week old.
+  const old=!(Date.now()-saved.made<7*864e5);
+  const shared=world.sha([readFileSync(new URL("world.mjs",import.meta.url),"utf8"),text(new URL("lib/",import.meta.url)),
+    ...readdirSync(list).filter(file=>file.endsWith(".py")).sort().map(file=>readFileSync(new URL(file,list),"utf8"))].join("\n"));
+  const unknown=names.filter(name=>!builders().some(file=>called(file)===name));
+  if (unknown.length) throw Error("No mock data is called "+unknown.join(", ")+". There is "+builders().map(called).join(", ")+".");
+  let rest=again || old; // Later data is worked out from earlier data, so everything after a change is made again.
   for (const file of builders()) {
-    const name=file.replace(/^\d+-|\.mjs$/g,"");
-    if (only?.length && !only.includes(name)) continue;
-    const mark=world.sha(version+readFileSync(new URL(file,list)));
-    // Dates run back from today, so data made on another day is made again.
-    if (!again && !only?.length && saved.done[file]===mark) continue;
+    const mark=world.sha(shared+readFileSync(new URL(file,list),"utf8"));
+    rest||=names.includes(called(file)) || saved.done[file]!==mark;
+    if (!rest) continue;
     const {about,build}=await import(new URL(file,list));
     const began=Date.now();
     const kept=[];
@@ -36,7 +42,7 @@ export async function seed({only,again=false,say=console.log}={}) {
       extra:at=>{kept.push(at);const to=path.join(root,at);mkdirSync(path.dirname(to),{recursive:true});return to;},
       python:(module,args=[],options)=>run(path.join(root,"scripts/ml/.venv/bin/python"),["-m",module,...args],options),
     });
-    saved.done[file]=mark;saved.extra=[...new Set([...saved.extra,...kept])];
+    saved.done[file]=mark;saved.made=old || !saved.made ? Date.now() : saved.made;saved.extra=[...new Set([...saved.extra,...kept])];
     writeFileSync(state,JSON.stringify(saved));
     say("  made "+about+" ("+((Date.now()-began)/1000).toFixed(1)+" s)");
   }

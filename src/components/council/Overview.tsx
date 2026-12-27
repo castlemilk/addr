@@ -5,7 +5,7 @@ import { ArrowRight,ArrowUpRight } from "lucide-react";
 import { hooks } from "@/lib/council/hooks";
 import { lensOf } from "@/lib/council/lenses";
 import { COUNCILS,keyOf,readCouncils } from "@/lib/council/links";
-import { about,findings,total,type Detail,type Finding } from "@/lib/council/model";
+import { counted,findings,total,type Detail,type Finding } from "@/lib/council/model";
 import { lensPath } from "@/lib/council/paths";
 import { count,number } from "@/lib/suburbs/format";
 import { useQuery } from "../suburbs/Common";
@@ -33,11 +33,11 @@ export default function Overview({detail}:{detail:Detail}) {
       <div className={ui.say}>
         <nav aria-label="Where you are"><Link href={COUNCILS} prefetch={false}>Change council</Link><span aria-hidden>/</span><Link href={COUNCILS+"?state="+c.state} prefetch={false}>{c.state}</Link></nav>
         <h1>{c.name}</h1>
-        <p>{count(all.places,"suburb and town","suburbs and towns")}{c.areaKm2!=null && " across "+number(c.areaKm2)+" km²"}. {c.website && <a href={c.website} target="_blank" rel="noreferrer">Council site <ArrowUpRight size={15} aria-hidden/></a>}</p>
+        <p>{count(all.places,"suburb","suburbs and towns")}{c.areaKm2!=null && " across "+number(c.areaKm2)+" km²"}. {c.website && <a href={c.website} target="_blank" rel="noreferrer">Council site <ArrowUpRight size={15} aria-hidden/></a>}</p>
       </div>
       <dl>
-        <div><dt>people in 2021</dt><dd>{number(about(all.people))}</dd></div>
-        <div><dt>homes in 2021</dt><dd>{number(about(all.homes))}</dd></div>
+        <div><dt>people in 2021</dt><dd>{counted(places,"people",all.people)}</dd></div>
+        <div><dt>homes in 2021</dt><dd>{counted(places,"homes",all.homes)}</dd></div>
         <div><dt>shared {shared===1 ? "suburb" : "suburbs"}</dt><dd>{shared}</dd></div>
       </dl>
     </header>

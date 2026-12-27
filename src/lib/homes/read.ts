@@ -2,6 +2,8 @@ import { readFileSync,statSync } from "node:fs";
 import path from "node:path";
 import { addressByKey } from "../address-details";
 import { propertyContext,registerContext } from "../explorer/property";
+import { districtFile } from "../mooroolbark";
+import { localRegisterFile } from "../register-files";
 import { evaluate } from "../scenarios/packet";
 import { sunPosition } from "../scenarios/simulate";
 import { prepare } from "../scenarios/study";
@@ -17,12 +19,14 @@ export function listingsFile() {
 }
 
 let kept:{key:string;feed:Feed;list?:HomeList;details:Map<string,Promise<HomeDetail|null>>}|undefined;
+/** Readings come from these, so a register that was replaced, or missing for a moment, has its homes read again. */
+const registers=()=>[localRegisterFile(),districtFile].map(file=>statSync(file,{throwIfNoEntry:false})?.mtimeMs).join("/");
 const absent:Feed={homes:[],problems:[],reason:"None have been added."};
 
 function current() {
   const file=listingsFile(),today=todayInAustralia();
   try {
-    const {mtimeMs,size}=statSync(file),key=[file,mtimeMs,size,today].join("/");
+    const {mtimeMs,size}=statSync(file),key=[file,mtimeMs,size,today,registers()].join("/");
     if (kept?.key!==key) kept={key,feed:size>20_000_000 ? {...absent,reason:"The listings file is too large."} : readFeed(readFileSync(file,"utf8"),today),details:new Map()};
   } catch {
     kept={key:"",feed:absent,details:new Map()};

@@ -61,7 +61,7 @@ postcode, the street name and every number match that record first. If they don'
 
 - **Sun** is the share of the block's open ground in direct sun, from 6 am to 8 pm on 15 January and 15 July. It uses
   the [same model](../../src/lib/scenarios/simulate.ts) as Sun and shade, with trees counted and no cloud. Each home
-  is worked out once and kept until the file changes.
+  is worked out once and kept until the file or a property register changes.
 - **Land, slope, trees and flood planning controls** come from the same records as the property report.
 - **What the ad says, checked** looks for a few phrases about sun, level land, trees and flooding, and compares
   `landM2` with the mapped outline. [The rules](../../src/lib/homes/claims.ts) are short. A phrase that addr can't

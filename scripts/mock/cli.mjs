@@ -1,7 +1,7 @@
 process.removeAllListeners("warning"); // Node still calls its own SQLite an experiment.
 // addr on made-up data. See docs/local-mock.md.
 //   node scripts/mock/cli.mjs start     run addr on mock data until Ctrl-C (add --build for the production build)
-//   node scripts/mock/cli.mjs seed      make the data only (add names to make some again: seed suburbs scenes)
+//   node scripts/mock/cli.mjs seed      make the data only (add a name to make that and all after it again: seed scenes)
 //   node scripts/mock/cli.mjs reset     throw the mock data away and make it again (add --all to remove the whole copy)
 //   node scripts/mock/cli.mjs run -- …  run any command inside the copy
 import { spawn,spawnSync } from "node:child_process";
@@ -55,12 +55,14 @@ export async function start({production=false,quiet=false}={}) {
   await prepare();
   for (const port of Object.values(ports)) await free(port);
   mkdirSync(path.join(home,"logs"),{recursive:true});
+  let stopping=false,ready=false;
   const children=[],next=["node_modules/next/dist/bin/next"];
-  const stop=async ()=>{for (const child of children) if (child.exitCode==null) {try {process.kill(-child.pid,"SIGTERM");} catch { child.kill(); }} await new Promise(done=>setTimeout(done,300));};
+  const stop=async ()=>{stopping=true;for (const child of children) if (child.exitCode==null) {try {process.kill(-child.pid,"SIGTERM");} catch { child.kill(); }} await new Promise(done=>setTimeout(done,300));};
   const go=(name,program,list,use=env())=>{
     const log=quiet || name!=="site" ? openSync(path.join(home,"logs",name+".log"),"w") : "inherit";
     const child=spawn(program,list,{cwd:root,env:use,stdio:["ignore",log,log],detached:true});
     children.push(child);
+    child.once("exit",code=>{if (!stopping && ready) {console.error("\nThe "+name+" stopped by itself"+(code==null ? "" : " with code "+code)+", so everything is stopping. Its log is in "+path.join(home,"logs")+".");stop().then(()=>process.exit(1));}});
     return child;
   };
   try {
@@ -73,6 +75,7 @@ export async function start({production=false,quiet=false}={}) {
     }
     const site=go("site",process.execPath,[...next,production ? "start" : "dev","-H","127.0.0.1","-p",ports.web],webEnv());
     await Promise.all([answers("http://127.0.0.1:"+ports.geo+"/healthz",geo),answers("http://127.0.0.1:"+ports.fieldwork+"/healthz",field),answers(app+"/everything",site)]);
+    ready=true;
   } catch (error) { await stop();throw error; }
   return stop;
 }

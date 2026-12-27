@@ -161,7 +161,7 @@ export default function Directory({release}:{release:Release}) {
         <div><h3>{measures[measure]}</h3>
           {matches && matches.page.total>0 && matches.measured>0 ? <Share label={"Localities with "+measures[measure].toLowerCase()} rest="have none yet"
             parts={[["of "+count(matches.page.total,"locality","localities")+(matches.page.total===1 ? " has" : " have")+" a figure",matches.measured/matches.page.total*100]]}/> :
-            <p className="su-note">{data.pending ? "Counting…" : matches?.page.total ? "No locality in this list has a figure." : "No localities to count."}</p>}
+            <p className="su-note">{data.pending ? "Counting…" : data.error ? "The count couldn’t be read." : matches?.page.total ? "No locality in this list has a figure." : "No localities to count."}</p>}
           {matches && <p className="su-meta">{number(matches.measured)} with data. A place without a figure stays grey on the map.</p>}</div>
         {!publicSite && <div className={ui.known}><Figure value={number(release.coverage.installed)} label="localities with addresses to browse" note={"Of "+number(release.geographicLocalities)+". Address coverage is partial."}/></div>}
       </div>
