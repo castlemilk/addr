@@ -9,9 +9,9 @@ import { pathToFileURL } from "node:url";
 
 const work=mkdtempSync(path.join(tmpdir(),"addr-mock-test-")),repo=path.join(work,"repo");
 const put=(file,text)=>{const at=path.join(repo,file);mkdirSync(path.dirname(at),{recursive:true});writeFileSync(at,text);};
-const module=path.join(repo,"scripts/mock/copy.mjs");
+const copyCode=path.join(repo,"scripts/mock/copy.mjs");
 /** Runs a few lines against the copy code of the small repo made here. */
-const inside=(code,extra={})=>spawnSync(process.execPath,["--input-type=module","-e",`import * as m from ${JSON.stringify(pathToFileURL(module).href)};${code}`],{encoding:"utf8",env:{PATH:process.env.PATH,HOME:process.env.HOME,...extra}});
+const inside=(code,extra={})=>spawnSync(process.execPath,["--input-type=module","-e",`import * as m from ${JSON.stringify(pathToFileURL(copyCode).href)};${code}`],{encoding:"utf8",env:{PATH:process.env.PATH,HOME:process.env.HOME,...extra}});
 try {
   // A repo with real data, keys and a link out of it, as on addr's own computer.
   cpSync("scripts/mock",path.join(repo,"scripts/mock"),{recursive:true});

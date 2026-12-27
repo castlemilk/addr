@@ -48,7 +48,7 @@ async function open({size,view,screen}) {
     const file=[screen.area,screen.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80),size].join("-")+".png";
     await page.screenshot({path:path.join(out,file),fullPage:true}).catch(()=>page.screenshot({path:path.join(out,file)}));
     for (const {press,seen} of screen.act ?? []) {
-      const target=/^[.#[]/.test(press) ? await page.waitForSelector(press,{timeout:8000}).catch(()=>null) : (await page.evaluateHandle(words=>{
+      const target=/\[|^[.#]/.test(press) ? await page.waitForSelector(press,{timeout:8000}).catch(()=>null) : (await page.evaluateHandle(words=>{
         const clean=t=>(t ?? "").replace(/\s+/g," ").trim().toLowerCase(),all=[...document.querySelectorAll("button,a,summary,label,[role=button],[role=tab],[role=radio]")].filter(e=>e.getClientRects().length);
         return all.find(e=>clean(e.innerText)===words || clean(e.getAttribute("aria-label"))===words) ?? all.find(e=>clean(e.innerText).includes(words));
       },plain(press))).asElement();

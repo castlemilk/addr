@@ -13,6 +13,8 @@ export function localDay(date = new Date()) {
 }
 
 export const tagValue = (item: Item, name: string) => item.tags?.find(t => t.startsWith(name+":"))?.slice(name.length+1) || "";
+/** A follow-up day as people write it, the same way round as the date a check was saved. */
+export const dayOf = (day: string) => /^\d{4}-\d\d-\d\d$/.test(day) ? new Date(day+"T00:00:00").toLocaleDateString("en-AU") : day;
 export function setTag(item: Item, name: string, value: string) {
   const tags = item.tags.filter(t => !t.startsWith(name+":"));
   if (value) tags.push(name+":"+value);

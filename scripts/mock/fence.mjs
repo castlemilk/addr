@@ -3,13 +3,16 @@
 import programs,{ ChildProcess } from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import { Socket } from "node:net";
+import { networkInterfaces } from "node:os";
 
 const local=/^(?:localhost|::1|::|(?:::ffff:)?127(?:\.\d{1,3}){3}|0\.0\.0\.0)$/i;
+// A test may ask this computer by the address the network gives it, to check that addr turns such a caller away.
+const own=new Set(Object.values(networkInterfaces()).flat().map(i=>i.address));
 const connect=Socket.prototype.connect;
 Socket.prototype.connect=function (...args) {
   const given=Array.isArray(args[0]) ? args[0][0] : args[0];
   const {path:file,host}=typeof given==="object" && given ? given : {path:typeof given==="string" && !/^\d+$/.test(given) ? given : undefined,host:typeof args[1]==="string" ? args[1] : undefined};
-  if (file || !host || local.test(host)) return connect.apply(this,args);
+  if (file || !host || local.test(host) || own.has(host)) return connect.apply(this,args);
   const error=Object.assign(Error("The mock environment has no way out: "+host+" was not asked."),{code:"EMOCKFENCE",host});
   process.nextTick(()=>this.destroy(error));
   return this;

@@ -73,7 +73,7 @@ The lists in [`scripts/mock/screens`](../scripts/mock/screens) name every page a
 | `/queues` | 1 | full | `data/reviews/eyes` |
 | `/queues/checkpoints/[id]` | 5 | full, long, partial, empty, error | `data/references/eyes-checkpoints/CP1`, `data/references/eyes-checkpoints/CP2-CALIB`, `data/references/eyes-checkpoints/CP3-LONG`, `data/references/eyes-checkpoints/CP4-UNWRITTEN` |
 | `/queues/small-roofs` | 1 | full | `data/roof-review-loop` |
-| `/reports` | 1 | empty | nothing |
+| `/reports` | 7 | full, large, partial, empty, error | this browser |
 | `/reports/[uuid]` | 10 | full, long, partial, error | `data/property-register` |
 | `/reports/[uuid]/street` | 5 | full, long, partial, error | `data/suburbs`, `data/property-register` |
 | `/reviews` | 10 | full, large, long, partial, empty, error | `data/cohorts/suburban_benchmark.json`, `data/cohorts/roof_training_250.json`, `data/cohorts/mock_no_photographs.json`, `data/cohorts/mock_nothing_yet.json` |
@@ -88,7 +88,7 @@ The lists in [`scripts/mock/screens`](../scripts/mock/screens) name every page a
 | `/suburbs/[state]/[slug]` | 29 | full, large, long, partial, empty, error | `data/suburbs` |
 | `/suburbs/[state]/[slug]/above` | 2 | full, error | `data/suburbs` |
 | `/suburbs/[state]/[slug]/scan` | 1 | full | `data/suburbs` |
-| Data and pages with no address in this list | 40 | full, large, partial, empty, error | `data/property-register`, this browser, `docs` |
+| Data and pages with no address in this list | 34 | full, empty, error | `data/property-register`, `docs` |
 
 Not in the lists, because they have no address or can't be made up:
 

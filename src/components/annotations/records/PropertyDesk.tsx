@@ -6,7 +6,7 @@ import { api, apiError } from "../../../lib/annotations/api";
 import { STATUSES } from "../../../lib/annotations/model";
 import { downloadJson } from "../../../lib/annotations/drafts";
 import { importSnapshot } from "../../../lib/records/snapshot";
-import { loadChecks, loadSuburbChecks, overdue, inspectPropertyDrafts, sentBack, shownStatus, statusLabel, tagValue } from "../../../lib/records/checks";
+import { dayOf, loadChecks, loadSuburbChecks, overdue, inspectPropertyDrafts, sentBack, shownStatus, statusLabel, tagValue } from "../../../lib/records/checks";
 import { loadRecord, recordQuery } from "../../../lib/records/client";
 import { factAdapter, factProject, suburbProject, type FieldCheck, type PropertyRecord } from "../../../lib/records/types";
 import { useSourceScan } from "./useSourceScan";
@@ -223,7 +223,7 @@ function Queue({checks,live,onRefresh,openSaved,chosen,choose,panel}:QueueProps)
             return <button key={c.source.uuid} className="pr-queue-row" onClick={() => choose((next || c).id)}>
               <span><strong>{c.source.address.split(",")[0]}</strong><small>{c.source.address.split(",").slice(1).join(",")}</small></span>
               <span>{group.length} {group.length===1 ? "check" : "checks"}<small>{[...new Set(group.map(i=>i.source.dimension))].join(", ")}</small></span>
-              <span>{next ? tagValue(next,"owner") || "Unassigned" : "No date set"}<small className={due ? "pr-due" : ""}>{next && followUp(next)}</small></span>
+              <span>{next ? tagValue(next,"owner") || "Unassigned" : "No date set"}<small className={due ? "pr-due" : ""}>{next && dayOf(followUp(next))}</small></span>
               <span>{approved} approved{!!due && <small className="pr-due">{due} due</small>}{!!changed && <small className="pr-due">{changed} changed</small>}</span>
               <span>{latest.updatedAt && new Date(latest.updatedAt).toLocaleDateString("en-AU")}</span><ChevronRight size={16}/>
             </button>;
@@ -231,7 +231,7 @@ function Queue({checks,live,onRefresh,openSaved,chosen,choose,panel}:QueueProps)
           return <button key={c.id} className="pr-queue-row" onClick={() => choose(c.id)}>
           <span><strong>{c.source.address.split(",")[0]}</strong><small>{c.source.address.split(",").slice(1).join(",")}</small></span>
           <span>{c.source.label}<small>{c.source.subject} · {c.source.dimension}</small></span>
-          <span>{tagValue(c,"owner") || "Unassigned"}<small className={overdue(c) ? "pr-due" : ""}>{followUp(c) || "No date set"}</small></span>
+          <span>{tagValue(c,"owner") || "Unassigned"}<small className={overdue(c) ? "pr-due" : ""}>{dayOf(followUp(c)) || "No date set"}</small></span>
           <span><span className="pr-status" data-status={shownStatus(c)}>{statusLabel(c.status,c.tags)}</span>{c.tags.includes("flag") && <small>Flagged</small>}{c.tags.includes("holdout") && <small>Held out</small>}{c.tags.includes("applied:"+c.source.uuid) && <small>Applied</small>}
             {progress?.results[c.id] && <small className={progress.results[c.id]==="Source changed"?"pr-due":""}>{progress.results[c.id]}</small>}</span>
           <span>{c.updatedAt && new Date(c.updatedAt).toLocaleDateString("en-AU")}<small>Revision {c.revision}</small></span><ChevronRight size={16}/>

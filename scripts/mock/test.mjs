@@ -2,7 +2,7 @@
 // or scenes and reports to read, run inside the mock copy, so real reviews and records are never touched.
 //   node scripts/mock/test.mjs [--quick]     --quick leaves out Python and the public build
 import { spawn } from "node:child_process";
-import { existsSync,mkdirSync,openSync,closeSync,readFileSync,readdirSync,writeFileSync } from "node:fs";
+import { closeSync,cpSync,existsSync,mkdirSync,openSync,readFileSync,readdirSync,rmSync,writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { prepare,start } from "./cli.mjs";
@@ -28,7 +28,9 @@ function run(group,name,program,args,{cwd=repo,use=offline(),read}={}) {
       if (code!==0) console.log("  ✗ "+group+": "+name+"   see "+file);
       done(code===0);
     };
-    child.once("error",()=>end(1));child.once("close",end);
+    // A test that hangs is a failure, not a reason to wait all day.
+    const wait=setTimeout(()=>child.kill("SIGKILL"),group==="Python" || group==="Go" ? 20*60e3 : 5*60e3);
+    child.once("error",()=>end(1));child.once("close",code=>{clearTimeout(wait);end(code);});
   });
 }
 async function each(jobs,at) {const left=[...jobs];await Promise.all(Array.from({length:at},async ()=>{for (let job;(job=left.shift());) await job();}));}
@@ -43,12 +45,13 @@ await each([
   ()=>run("Go","go test","go",["test","./..."],{use:{...process.env,DATABASE_URL:"",ANNOTATION_TOKEN:""}}),
   ()=>run("Types","tsc",bins+"tsc",["--noEmit"]),
   ()=>run("Lint","eslint",bins+"eslint",[]),
-  ()=>run("Lint","ruff",python,["-m","ruff","check","scripts/ml","scripts/suburbs","scripts/mock"]),
+  // Faults only, like a name that doesn't exist. `task lint` also lists matters of style.
+  ()=>run("Lint","ruff, faults",python,["-m","ruff","check","--select","E9,F632,F702,F706,F811,F821,F822,F823","scripts/ml","scripts/suburbs","scripts/mock"]),
 ],2);
 
 console.log("Web tests…");
 const list=folder=>readdirSync(path.join(repo,folder)).filter(name=>/^test-.*\.(?:mjs|ts)$|\.test\.mjs$/.test(name)).sort().map(name=>path.join(folder,name));
-const web=["scripts","src/lib/annotations","apps/mcp-crm"].flatMap(list),name=file=>path.basename(file).replace(/\.(?:mjs|ts)$/,"");
+const web=["scripts","src/lib/annotations","apps/mcp-crm"].flatMap(list).filter(file=>!file.endsWith("test-server.mjs")),name=file=>path.basename(file).replace(/\.(?:mjs|ts)$/,"");
 const live=file=>/process\.env\.APP_URL|needsData|missingData/.test(readFileSync(path.join(repo,file),"utf8"));
 await each(web.filter(file=>!live(file)).map(file=>async ()=>{
   if (!file.endsWith(".ts")) return run("Web",name(file),node,[...(file.includes("scripts/") ? [] : ["--test"]),file]);
@@ -63,7 +66,7 @@ if (!quick) {
   else {
     const files=readdirSync(path.join(repo,"scripts/ml/tests")).filter(f=>/^test_.*\.py$/.test(f)).map(f=>"scripts/ml/tests/"+f),parts=Math.min(cores,4);
     const threads={OMP_NUM_THREADS:"1",OPENBLAS_NUM_THREADS:"1",VECLIB_MAXIMUM_THREADS:"1"};
-    await each(Array.from({length:parts},(_,i)=>()=>run("Python","part "+(i+1)+" of "+parts,python,["-m","pytest","-q","-rs","-p","no:cacheprovider",...files.filter((_,n)=>n%parts===i)],{use:{...offline(),...threads},read:count})),parts);
+    await each(Array.from({length:parts},(_,i)=>()=>run("Python","part "+(i+1)+" of "+parts,python,["-m","pytest","-q","-rfEs","-p","no:cacheprovider",...files.filter((_,n)=>n%parts===i)],{use:{...offline(),...threads},read:count})),parts);
   }
 }
 
@@ -82,8 +85,15 @@ try {
 if (!quick) {
   console.log("The public site…");
   await prepare();
-  const open=()=>{const all=webEnv();for (const key of Object.keys(all)) if (/^(?:ADDR_|NEXT_PUBLIC_|GEO_|SERVER_)/.test(key)) delete all[key];return {...all,ADDR_PUBLIC:"1",ADDR_COMMIT:"mockcheck"};};
-  await run("Public site","build",node,[next,"build"],{cwd:root,use:open()}) &&
+  const open=()=>{const all=webEnv();for (const key of Object.keys(all)) if (/^(?:ADDR_|NEXT_PUBLIC_|GEO_|SERVER_)/.test(key)) delete all[key];return {...all,ADDR_PUBLIC:"1",ADDR_COMMIT:"000000000000"};};
+  // The copy sits inside the repo, so Next puts its server that many folders down. A repo of its own has it on top.
+  const lift=()=>{
+    const top=path.join(root,".next-public/standalone"),under=path.relative(repo,root);
+    cpSync(path.join(top,under),top,{recursive:true,verbatimSymlinks:true,filter:file=>path.basename(file)!=="node_modules"});
+    rmSync(path.join(top,under.split(path.sep)[0]),{recursive:true});
+    return true;
+  };
+  await run("Public site","build",node,[next,"build"],{cwd:root,use:open()}) && lift() &&
     await run("Public site","package",node,["scripts/public/package.mjs"],{cwd:root,use:open()}) &&
     await run("Public site","open and closed pages",node,["scripts/verify-public.mjs"],{cwd:root,use:open()});
 }

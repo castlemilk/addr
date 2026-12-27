@@ -1,0 +1,5 @@
+extend = "../ml/ruff.toml"
+
+[lint]
+# These add the copy to the path before they import from it, and are written as tightly as the rest of scripts/mock.
+extend-ignore = ["E401", "E402", "E701", "E702", "E731", "B905", "I001"]

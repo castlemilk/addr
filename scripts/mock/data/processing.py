@@ -183,7 +183,7 @@ def parcels(lots, bounds):
     def add(ring, number, plan):
         found.append({'type': 'Feature', 'id': str(len(found)+1), 'geometry': {'type': 'Polygon', 'coordinates': [ring]},
                       'properties': {'pfi': str(51000001+len(found)), 'spi': f'{number}\\{plan}', 'lot': number, 'plan': plan, 'status': 'approved', 'horizontal_uncertainty_m': .4, 'geometry_record_created': None}})
-    for n, (key, homes) in enumerate(lots.items()):
+    for n, homes in enumerate(lots.values()):
         ring = homes[0][1]['lot']
         plan = 'MOCK1'  # The number the property reports use for the same lots.
         if len(homes) == 1:
