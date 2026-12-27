@@ -57,7 +57,10 @@ export async function start({production=false,quiet=false}={}) {
   mkdirSync(path.join(home,"logs"),{recursive:true});
   let stopping=false,ready=false;
   const children=[],next=["node_modules/next/dist/bin/next"];
-  const stop=async ()=>{stopping=true;for (const child of children) if (child.exitCode==null) {try {process.kill(-child.pid,"SIGTERM");} catch { child.kill(); }} await new Promise(done=>setTimeout(done,300));};
+  const stop=async ()=>{stopping=true;for (const signal of signals) process.off(signal,cut);for (const child of children) if (child.exitCode==null) {try {process.kill(-child.pid,"SIGTERM");} catch { child.kill(); }} await new Promise(done=>setTimeout(done,300));};
+  // Each program is in a group of its own, so Ctrl-C reaches only this one. It has to stop them, even halfway through starting.
+  const signals=["SIGINT","SIGTERM"],cut=()=>stop().then(()=>process.exit(ready && !quiet ? 0 : 130));
+  for (const signal of signals) process.once(signal,cut);
   const go=(name,program,list,use=env())=>{
     const log=quiet || name!=="site" ? openSync(path.join(home,"logs",name+".log"),"w") : "inherit";
     const child=spawn(program,list,{cwd:root,env:use,stdio:["ignore",log,log],detached:true});
@@ -71,7 +74,8 @@ export async function start({production=false,quiet=false}={}) {
     const field=go("fieldwork","bin/fieldwork",["--listen","127.0.0.1:"+ports.fieldwork,"--dev","--sqlite","data/fieldwork-local/checks.db","--asset-dir","data/fieldwork-local/assets"]);
     if (production) {
       const built=spawnSync(process.execPath,[...next,"build"],{cwd:root,env:webEnv(),stdio:quiet ? "ignore" : "inherit"});
-      if (built.status) throw Error("The build failed. Run it again without --quiet to see why.");
+      if (built.signal || built.status===130 || built.status===143) await cut();
+      if (built.status!==0) throw Error("The build failed. `task mock -- --build` shows why.");
     }
     const site=go("site",process.execPath,[...next,production ? "start" : "dev","-H","127.0.0.1","-p",ports.web],webEnv());
     await Promise.all([answers("http://127.0.0.1:"+ports.geo+"/healthz",geo),answers("http://127.0.0.1:"+ports.fieldwork+"/healthz",field),answers(app+"/everything",site)]);
@@ -94,10 +98,9 @@ async function main() {
     return child.once("exit",code=>{process.exitCode=code ?? 1;});
   }
   if (command!=="start") throw Error("Use start, seed, reset or run.");
-  const stop=await start({production:args.includes("--build")});
+  await start({production:args.includes("--build")});
   // Saved work on a screen shows at once. Other changes are picked up at the next start.
-  const watching=args.includes("--build") ? [] : ["src","public"].map(folder=>{let wait;return watch(path.join(repo,folder),{recursive:true},()=>{clearTimeout(wait);wait=setTimeout(()=>{const changed=sync();if (changed.length) console.log("Copied "+changed.join(", "));},150);});});
+  if (!args.includes("--build")) for (const folder of ["src","public"]) {let wait;watch(path.join(repo,folder),{recursive:true},()=>{clearTimeout(wait);wait=setTimeout(()=>{const changed=sync();if (changed.length) console.log("Copied "+changed.join(", "));},150);});}
   console.log("\n  addr on mock data   "+app+"\n  Every screen        "+app+"/everything\n  Fieldwork           "+app+"/annotations\n  Its files           "+home+"\n\n  Ctrl-C stops it. `task mock:reset` makes the data again.\n");
-  for (const signal of ["SIGINT","SIGTERM"]) process.once(signal,async ()=>{watching.forEach(w=>w.close());await stop();process.exit(0);});
 }
 if (process.argv[1]?.endsWith("cli.mjs")) main().catch(error=>{console.error(error.message);process.exit(1);});
