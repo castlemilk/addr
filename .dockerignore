@@ -1,6 +1,7 @@
 # Wrangler supplies Dockerfiles on stdin, so it reads this root ignore file.
 # Keep all Go source and embedded SQL available to both server Dockerfiles.
 .git
+.mock
 **/node_modules
 .next
 **/dist

@@ -10,6 +10,8 @@
  * 6. In-Memory LRU Tile Cache for 60fps Pan & Zoom
  */
 
+import { mapTiles } from "./map-tiles";
+
 interface TileCacheEntry {
   data: ImageBitmap | ArrayBuffer;
   timestamp: number;
@@ -245,7 +247,7 @@ export function registerAiSatelliteProtocol(
   maplibreglInstance.addProtocol(
     "ai-satellite",
     async (params: { url: string }, abortController: AbortController) => {
-      const tileUrl = params.url.replace(/^ai-satellite:\/\//, "https://");
+      const tileUrl = mapTiles(params.url.replace(/^ai-satellite:\/\//, "https://"));
 
       // 1. Check LRU Cache first
       const cached = satelliteTileCache.get(tileUrl);

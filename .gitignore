@@ -156,3 +156,6 @@ docs/Roofline-extraction-from-orthophotos/
 
 # The public site’s packages (docs/public-site.md)
 /dist/public/
+
+# The mock environment’s own copy of addr and its made-up data (docs/local-mock.md)
+/.mock/
