@@ -10,6 +10,7 @@ export default [{
   needs:"data/suburbs",                     // what the screen reads
   text:["Mooroolbark"],                     // words in the page as served, before any script runs
   reads:[{path:"/api/v1/suburbs/21755",status:200,has:["Mooroolbark"]}], // what the page then asks for, and words in the answer
+  store:{"addr.scenes.recent":[]},            // optional: what this browser has saved before the page opens
   seen:["Median house price"],              // words on the screen in a browser, once it has loaded
   act:[{press:"Compare",seen:"Side by side"}], // optional: a button or link to press by its words, or a CSS selector, and what shows then
 }];

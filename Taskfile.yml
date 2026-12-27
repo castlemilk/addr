@@ -3,6 +3,7 @@ version: '3'
 includes:
   rooftam: ./Taskfile.rooftam.yml
   public: ./Taskfile.public.yml
+  mock: ./Taskfile.mock.yml
 
 dotenv: ['.env.local', '.env']
 
@@ -165,6 +166,7 @@ tasks:
     desc: Verify review validation, atomic feedback storage, and stale-save protection
     cmds:
       - task: public:test
+      - node scripts/test-mock.mjs
       - node scripts/test-reviews.mjs
       - node scripts/test-roof-geometry.mjs
       - node scripts/test-roof-surface.mjs
@@ -788,6 +790,8 @@ tasks:
   typecheck:
     desc: Typecheck the frontend with tsc
     cmds:
+      # A fresh copy has no page types until Next writes them.
+      - ./node_modules/.bin/next typegen
       - pnpm exec tsc --noEmit
 
   verify:ui:

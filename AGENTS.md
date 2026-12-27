@@ -56,4 +56,5 @@ The outer loop is split-disciplined: `harness:cycle` learns from train feedback,
 on repeated validation evidence (`harness:lineage`), and only a `harness:confirm`ed (test-split) version yields a skill
 patch. Model-service outages abort runs without caching or recording anything; rerun the same command to resume.
 
-Key verification commands: `task test`, `task lint`, `task verify:ui`.
+Key verification commands: `task test`, `task lint`, `task verify:ui`. On made-up data, with no real files needed: `task mock`,
+`task mock:test`, `task mock:browser` ([docs/local-mock.md](docs/local-mock.md)). List a new page or state in `scripts/mock/screens`.

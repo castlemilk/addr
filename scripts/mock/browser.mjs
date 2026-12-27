@@ -1,0 +1,72 @@
+// Opens every screen in scripts/mock/screens in Chrome at laptop and phone width, on the running mock environment.
+// For each it waits for the words it should show, presses what the list says to press, and fails on an error in the
+// page, a page wider than the window, or a request that tried to leave this computer. It saves a picture of each.
+//   node scripts/mock/browser.mjs [--only words] [--size laptop|phone] [--states full,empty,…]
+import assert from "node:assert/strict";
+import { existsSync,mkdirSync,writeFileSync } from "node:fs";
+import path from "node:path";
+import puppeteer from "puppeteer-core";
+import { graphicsArgs } from "../browser-graphics.mjs";
+import { cookie,screens } from "./check.mjs";
+import { home } from "./copy.mjs";
+import { app } from "./env.mjs";
+
+const args=process.argv.slice(2),option=name=>{const at=args.indexOf("--"+name);return at<0 ? undefined : args[at+1];};
+const sizes={laptop:{width:1440,height:900,deviceScaleFactor:1},phone:{width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true}};
+const chrome=process.env.CHROME_PATH || ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome","/usr/bin/google-chrome","/usr/bin/chromium"].find(existsSync);
+assert(chrome,"Chrome isn’t where it usually is. Set CHROME_PATH to it.");
+const out=process.env.OUT_DIR || path.join(home,"pictures");
+const only=option("only")?.toLowerCase(),states=option("states")?.split(","),wide=option("size");
+const list=(await screens()).filter(s=>(!only || s.name.toLowerCase().includes(only)) && (!states || states.includes(s.state)));
+const jobs=Object.entries(sizes).filter(([name])=>!wide || name===wide).flatMap(([size,view])=>list.map(screen=>({size,view,screen})));
+const plain=text=>text.replace(/\s+/g," ").toLowerCase();
+
+const browser=await puppeteer.launch({executablePath:chrome,headless:true,args:graphicsArgs(),protocolTimeout:120000});
+const results=[];
+async function open({size,view,screen}) {
+  // A window of its own, so nothing one screen saves is there for the next.
+  const context=await browser.createBrowserContext(),page=await context.newPage(),faults=[];
+  try {
+    await page.setViewport(view);
+    const signed=await cookie(screen);
+    if (signed.cookie) {const [name,value]=signed.cookie.split("=");await context.setCookie({name,value,domain:"127.0.0.1",path:"/"});}
+    if (screen.store) await page.evaluateOnNewDocument(kept=>{for (const [key,value] of Object.entries(kept)) if (localStorage.getItem(key)===null) localStorage.setItem(key,JSON.stringify(value));},screen.store);
+    page.on("pageerror",error=>faults.push("error in the page: "+String(error.message).slice(0,200)));
+    page.on("dialog",dialog=>dialog.dismiss());
+    page.on("request",request=>{const url=new URL(request.url());if (/^http/.test(url.protocol) && !["127.0.0.1","localhost"].includes(url.hostname)) faults.push("asked for "+url.hostname);});
+    page.on("response",response=>{if (response.status()>=500 && !(screen.reads ?? []).some(read=>read.status===response.status())) faults.push(new URL(response.url()).pathname+" answered "+response.status());});
+    const reply=await page.goto(app+screen.path,{waitUntil:"domcontentloaded",timeout:60000});
+    if (reply?.status()!==(screen.status ?? 200)) faults.push("answered "+reply?.status());
+    const shows=async word=>page.waitForFunction(text=>{
+      const fields=[...document.querySelectorAll("input,textarea,select,[aria-label],[title],[placeholder]")].map(e=>[e.value,e.getAttribute("aria-label"),e.title,e.placeholder].join(" ")).join(" ");
+      return (document.body.innerText+" "+fields).replace(/\s+/g," ").toLowerCase().includes(text);
+    },{timeout:20000},plain(word)).then(()=>true,()=>false);
+    for (const word of screen.seen ?? []) if (!await shows(word)) faults.push("doesn’t show “"+word+"”");
+    await page.evaluate(()=>document.fonts.ready.then(()=>null));
+    const spill=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
+    if (spill>1) faults.push("is "+spill+" px wider than the window");
+    const file=[screen.area,screen.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80),size].join("-")+".png";
+    await page.screenshot({path:path.join(out,file),fullPage:true}).catch(()=>page.screenshot({path:path.join(out,file)}));
+    for (const {press,seen} of screen.act ?? []) {
+      const target=/^[.#[]/.test(press) ? await page.waitForSelector(press,{timeout:8000}).catch(()=>null) : (await page.evaluateHandle(words=>{
+        const clean=t=>(t ?? "").replace(/\s+/g," ").trim().toLowerCase(),all=[...document.querySelectorAll("button,a,summary,label,[role=button],[role=tab],[role=radio]")].filter(e=>e.getClientRects().length);
+        return all.find(e=>clean(e.innerText)===words || clean(e.getAttribute("aria-label"))===words) ?? all.find(e=>clean(e.innerText).includes(words));
+      },plain(press))).asElement();
+      if (!target) {faults.push("has nothing to press called “"+press+"”");continue;}
+      await target.evaluate(e=>e.scrollIntoView({block:"center",behavior:"instant"}));
+      await target.click().catch(()=>target.evaluate(e=>e.click()));
+      if (seen && !await shows(seen)) faults.push("doesn’t show “"+seen+"” after “"+press+"”");
+    }
+    results.push({name:screen.name,path:screen.path,size,file,faults:[...new Set(faults)]});
+  } catch (error) { results.push({name:screen.name,path:screen.path,size,faults:[...faults,String(error.message).slice(0,200)]}); }
+  finally { await context.close().catch(()=>{}); }
+  const last=results.at(-1);
+  console.log((last.faults.length ? "✗ " : "✓ ")+size+"  "+screen.name+last.faults.map(f=>"\n    "+f).join(""));
+}
+mkdirSync(out,{recursive:true});
+try { await Promise.all(Array.from({length:3},async ()=>{for (let job;(job=jobs.shift());) await open(job);})); }
+finally { await browser.close(); }
+writeFileSync(path.join(out,"results.json"),JSON.stringify(results,null,1));
+const bad=results.filter(r=>r.faults.length).length;
+console.log("\n"+(results.length-bad)+" of "+results.length+" are right. The pictures are in "+out);
+if (bad) process.exitCode=1;

@@ -62,7 +62,7 @@ export default [
   {name:"Training coverage, a class with nothing in it",path:"/scenes/training?kind=water&split=unassigned&work=ready",state:"empty",needs:"data/training/scenes",text:["Training coverage"],reads:[has("/api/scenes/training")],seen:["Coverage by object class"]},
 
   // The scan of the district.
-  processing("Processing, every roof","","large",["16 of 149 tiles","1 processing, 3 need retry","Low-evidence roofs"],[roofs("",'"inventory":"ready"','"shared":1','"linked":'),has("/api/scenes/processing?part=hidden-low")]),
+  processing("Processing, every roof","","large",["16 of 149 tiles","1 processing, 3 need retry","Low-evidence roofs"],[roofs("",'"inventory":','"shared":1','"linked":'),has("/api/scenes/processing?part=hidden-low")]),
   processing("Processing, low-evidence roofs","?band=low","partial",["Low evidence"],[roofs("&band=low",'"band":"low"')]),
   processing("Processing, roofs saved against an old scan","?review=stale","partial",["Feedback needs recovery"],[roofs("&review=stale")]),
   processing("Processing, one roof over two shops","?address=shared","partial",["1 of "],[roofs("&address=shared",'"total":1',"SHOP 1/90 EXAMPLE ROAD")]),

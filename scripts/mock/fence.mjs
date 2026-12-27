@@ -1,6 +1,7 @@
 // Loaded into every Node process of the mock environment. It lets them talk to this computer and nowhere else, so a
 // mock page can't reach a live service, whatever a setting or a key says.
-import { ChildProcess } from "node:child_process";
+import programs,{ ChildProcess } from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
 import { Socket } from "node:net";
 
 const local=/^(?:localhost|::1|::|(?:::ffff:)?127(?:\.\d{1,3}){3}|0\.0\.0\.0)$/i;
@@ -15,12 +16,22 @@ Socket.prototype.connect=function (...args) {
 };
 
 // The Python tools addr starts have no fence of their own, so they are given a way out that leads nowhere.
-const spawn=ChildProcess.prototype.spawn,nowhere="http://127.0.0.1:9";
+const nowhere="http://127.0.0.1:9",names=/^(?:https?|all|no)_proxy$/i,isNode=file=>/(?:^|\/)node$/.test(String(file));
+const ways={...Object.fromEntries(["HTTP_PROXY","HTTPS_PROXY","ALL_PROXY"].flatMap(k=>[[k,nowhere],[k.toLowerCase(),nowhere]])),NO_PROXY:"127.0.0.1,localhost,::1",no_proxy:"127.0.0.1,localhost,::1"};
+const spawn=ChildProcess.prototype.spawn;
 ChildProcess.prototype.spawn=function (options) {
-  if (Array.isArray(options?.envPairs) && !/(?:^|\/)node$/.test(String(options.file))) {
-    const names=/^(?:https?|all|no)_proxy=/i;
-    options.envPairs=[...options.envPairs.filter(pair=>!names.test(pair)),...["HTTP","HTTPS","ALL"].flatMap(k=>[k+"_PROXY="+nowhere,k.toLowerCase()+"_proxy="+nowhere]),
-      "NO_PROXY=127.0.0.1,localhost,::1","no_proxy=127.0.0.1,localhost,::1"];
+  if (Array.isArray(options?.envPairs) && !isNode(options.file)) {
+    options.envPairs=[...options.envPairs.filter(pair=>!names.test(pair.split("=")[0])),...Object.entries(ways).map(pair=>pair.join("="))];
   }
   return spawn.call(this,options);
 };
+for (const name of ["spawnSync","execFileSync","execSync"]) {
+  const start=programs[name];
+  programs[name]=(file,...rest)=>{
+    if (isNode(file)) return start(file,...rest);
+    const at=rest.findIndex(value=>value && typeof value==="object" && !Array.isArray(value)),options=at<0 ? {} : rest[at];
+    const use={...options,env:{...Object.fromEntries(Object.entries(options.env ?? process.env).filter(([key])=>!names.test(key))),...ways}};
+    return start(file,...(at<0 ? [...rest,use] : rest.with(at,use)));
+  };
+}
+syncBuiltinESMExports();
