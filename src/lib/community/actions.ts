@@ -17,9 +17,11 @@ export function id(value:unknown):number {
 
 export function text(input:unknown, title=false, optional=false) {
   if (typeof input!=="string") throw new EvidenceError(400,"Enter plain text.");
-  const clean=input.replace(/\r\n?/g,"\n").trim();
+  // Text copied from a page or a document often carries marks nobody can see, like a soft hyphen or a direction mark.
+  // Leave them out instead of refusing the post. The ones that reorder the words around them are still refused.
+  const clean=input.replace(/\r\n?/g,"\n").replace(/[\u00ad\u061c\u200b\u200e\u200f\u2060\ufeff]/g,"").trim();
   if ((!clean && !optional) || clean.length>(title ? titleLimit : bodyLimit) || (title && clean.includes("\n")) ||
-    /[\p{Cc}\p{Cf}]/u.test(clean.replace(/[\t\n\u200d]/g,"")) || (clean && !clean.replace(/[\s\u200d]/g,""))) {
+    /[\p{Cc}\p{Cf}]/u.test(clean.replace(/[\t\n\u200c\u200d]|\u{1f3f4}[\u{e0061}-\u{e007a}]{2,6}\u{e007f}/gu,"")) || (clean && !clean.replace(/[\s\u200c\u200d]/g,""))) {
     throw new EvidenceError(400,title ? "Enter a title on one line, up to 160 characters." : "Use plain text up to 4,000 characters.");
   }
   return clean;
@@ -121,10 +123,10 @@ export function change(db:DatabaseSync, user:Viewer|null, cmd:MemberAction) {
         return;
       case "follow": {
         if (typeof cmd.value!=="boolean" || typeof cmd.place!=="string") throw new EvidenceError(400,"Choose a place to follow.");
-        const {trail}=resolvePlace(cmd.place);
-        const place=current(trail);
         // A followed home can leave the register. Its own key still has to work here, or nobody could stop following it.
         if (!cmd.value && db.prepare("DELETE FROM follows WHERE member=? AND place=?").run(user.id,cmd.place).changes) return;
+        const {trail}=resolvePlace(cmd.place);
+        const place=current(trail);
         if (!cmd.value) {
           db.prepare("DELETE FROM follows WHERE member=? AND place=?").run(user.id,place.key);
         } else {

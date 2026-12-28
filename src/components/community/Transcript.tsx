@@ -34,7 +34,9 @@ export function Content({text}:{text:string}) {
   // Keep user input as text. Only http(s) URLs can become outbound links.
   return <p className="co-body">{text.split(/(https?:\/\/[^\s<>"']+)/gi).map((part,i)=>{
     if (i%2===0) return part;
-    const link=part.replace(/[.,;:!?)]*$/,"");
+    // A closing bracket belongs to the address only when it was opened there, as in Example_(place).
+    let link=part.replace(/[.,;:!?]+$/,"");
+    while (link.endsWith(")") && link.split(")").length>link.split("(").length) link=link.slice(0,-1).replace(/[.,;:!?]+$/,"");
     try {
       const url=new URL(link);
       if (url.username || url.password) return part;
