@@ -447,6 +447,12 @@ try {
   await send(a,rename);
   await send(a,rename,409);
   assert.equal((await read(b,{q:"rosella"})).results.length,1);
+  const accented=(await send(b,post("29991","École Übergang","Überall"))).id;
+  for (const q of ["école","ÉCOLE","übergang ü"]) assert.deepEqual((await read(b,{q})).results.map(t=>t.id),[accented],"Finds "+q);
+  const pasted=await send(b,reply(accented,accented,"\ufeffsoft\u00adhyphen and\u200b a gap \u{1f3f4}\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}"));
+  assert.equal((await read(b,{thread:accented})).comments.find(c=>c.id===pasted.id).body,"softhyphen and a gap \u{1f3f4}\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}","Leaves out marks nobody can see");
+  for (const text of ["\u200b","turned \u202e round","\u2066hidden\u2069","a\u{e0061}b"]) await send(b,reply(accented,accented,text),400);
+  await send(b,{action:"remove",id:accented,revision:(await read(b,{thread:accented})).post.created});
   await send(b,reply(thread,ids[0],"Wrong place"),409);
   await send(b,reply(thread,thread,"\n "),400);
   const comment=(await send(b,reply(thread,thread,"One answer"))).id;

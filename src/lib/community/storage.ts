@@ -139,6 +139,8 @@ export function database() {
       else if (version!==3) throw new Error("Unsupported community database");
       db.exec(hours);
     });
+    // SQLite only lowers A to Z, so "École" would never match a search for "école".
+    db.function("lowered",{deterministic:true},text=>String(text).toLowerCase());
     connection?.db.close();
     connection={file,db};
     return db;

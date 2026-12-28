@@ -204,7 +204,7 @@ export function read(db:DatabaseSync,user:Viewer|null,query:URLSearchParams):Com
   }
   if (topic) {where.push("p.topic=?");values.push(topic);}
   if (hour!=null) {where.push("p.id IN (SELECT thread FROM hours WHERE hour=?)");values.push(hour);}
-  if (q) {where.push("instr(lower(p.title||' '||p.body),?)>0");values.push(q);}
+  if (q) {where.push("instr(lowered(p.title||' '||p.body),?)>0");values.push(q);}
   const records=db.prepare("SELECT "+fields+","+headline+extra+source+join+
     "WHERE "+where.join(" AND ")+" ORDER BY "+order+" LIMIT ? OFFSET ?").all(...values,pageSize+1,offset);
   const results:Thread[]=records.slice(0,pageSize).map(row=>({...thread(row,viewer),sourceCount:Number(row.sources)}));
