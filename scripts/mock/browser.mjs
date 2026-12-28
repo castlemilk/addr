@@ -23,7 +23,9 @@ const plain=text=>text.replace(/\s+/g," ").toLowerCase();
 
 const browser=await puppeteer.launch({executablePath:chrome,headless:true,args:graphicsArgs(),protocolTimeout:120000});
 const results=[];
-async function open({size,view,screen}) {
+async function open({size,view,screen:{phone,...screen}}) {
+  // A phone keeps some of it behind a panel or a menu, so its list can say other words and presses.
+  if (size==="phone") screen={...screen,...phone};
   // A window of its own, so nothing one screen saves is there for the next.
   const context=await browser.createBrowserContext(),page=await context.newPage(),faults=[];
   try {
@@ -45,6 +47,12 @@ async function open({size,view,screen}) {
     await page.evaluate(()=>document.fonts.ready.then(()=>null));
     const spill=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
     if (spill>1) faults.push("is "+spill+" px wider than the window");
+    // Some of a long page is only drawn once it is near. Go down it and back before the picture.
+    await page.evaluate(async ()=>{
+      const wait=ms=>new Promise(done=>setTimeout(done,ms));
+      for (let y=0;y<document.documentElement.scrollHeight && y<60000;y+=innerHeight) {scrollTo({top:y,behavior:"instant"});await wait(40);}
+      await wait(200);scrollTo({top:0,behavior:"instant"});await wait(60);
+    });
     const file=[screen.area,screen.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80),size].join("-")+".png";
     await page.screenshot({path:path.join(out,file),fullPage:true}).catch(()=>page.screenshot({path:path.join(out,file)}));
     for (const {press,seen} of screen.act ?? []) {

@@ -70,6 +70,14 @@ try {
   let said="";child.stdout.on("data",d=>{said+=d;});child.stderr.on("data",d=>{said+=d;});
   await new Promise(done=>child.once("close",done));server.close();
   assert.equal(said.trim(),"here EMOCKFENCE EMOCKFENCE\ntrue");
+
+  // The fence is around the servers. A page asks for its own map pictures, so each map has to say where from.
+  for (const file of readdirSync("src",{recursive:true}).filter(f=>/\.tsx?$/.test(f)).map(f=>path.join("src",f))) for (const line of readFileSync(file,"utf8").split("\n"))
+    if (/https:\/\/tile\.openstreetmap\.org/.test(line)) assert.match(line,/mapTiles\("https/,file+" asks the live map from the mock environment");
+
+  // What a phone does differently is still a list of words and presses.
+  const {screens}=await import("./mock/check.mjs");
+  for (const {name,phone} of await screens()) for (const key of Object.keys(phone ?? {})) assert(["seen","act"].includes(key) && Array.isArray(phone[key]),name);
 } finally { rmSync(work,{recursive:true,force:true}); }
 
 // It can't ship. The public site refuses to build with it on, and no page of either site reads anything of it.

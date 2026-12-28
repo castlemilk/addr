@@ -61,6 +61,8 @@ try {
   assert.equal(north.landFits,false,"32 km² of suburbs doesn't stand for a council of 40");
   assert.equal(lib.total(reach.places).people,800,"An unknown population adds nothing");
 
+  assert.deepEqual([lib.noun("people",1.2),lib.noun("people",0),lib.noun("people",7200),lib.noun("homes",1)],["person","people","people","home"],"One of them is a person");
+
   // Groups and gaps.
   const group=(place,id)=>lib.groupOf(m(id),north.places.concat(reach.places).find(p=>p.name===place));
   assert.equal(group("Alder","zone"),"rural");

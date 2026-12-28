@@ -52,7 +52,8 @@
 .property-review .scene-3d > fieldset select { width: auto; min-width: 0; max-width: 100%; }
 .property-review .scene-parcel-controls .scene-lot-sentence { flex-basis: auto; }
 .property-review .scene-parcel-controls label,
-.property-review .scene-roof-legend label { margin: 0; }
+.property-review .scene-roof-legend label { display: flex; align-items: center; gap: 6px; margin: 0; }
+.property-review .scene-inspector > fieldset > h2 { margin-top: 14px; }
 
 @media (max-width: 1100px) {
   .property-review .scene-heading { align-items: flex-start; flex-wrap: wrap; }

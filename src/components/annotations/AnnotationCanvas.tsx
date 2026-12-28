@@ -9,6 +9,7 @@ import { nearestHandle } from "../../lib/annotations/nearest-handle";
 import PointEditor from "./PointEditor";
 import { useImagePinch } from "./useImagePinch";
 import { useAnnotationImage } from "../../lib/annotations/assets";
+import { mapTiles } from "../../lib/map-tiles";
 
 const TOOLS = [
   { id: "select", name: "Select", shortcut: "V", icon: MousePointer2 },
@@ -147,7 +148,7 @@ export default function AnnotationCanvas({ item, labels, selectedId, activeLabel
         zoomControl: false, attributionControl: true, worldCopyJump: true,
         maxBounds: [[-85.0511, -540], [85.0511, 540]],
       });
-      const layer = leaflet.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      const layer = leaflet.tileLayer(mapTiles("https://tile.openstreetmap.org/{z}/{x}/{y}.png","street"), {
         maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>',
       }).addTo(instance);
       layer.on("tileerror", () => setMapError("Some map tiles could not load. Check your connection."));

@@ -3,6 +3,7 @@ import type { Feature, FeatureCollection, MultiPolygon, Polygon } from "geojson"
 import type { Map as LeafletMap } from "leaflet";
 import { BarChart3, FileSearch, Layers3, Map as MapIcon, PackageOpen } from "lucide-react";
 import { asAsset, useAssetJson, type AssetRef, type NamedAsset } from "../../lib/annotations/assets";
+import { mapTiles } from "../../lib/map-tiles";
 import type { AnnotationEditorProps } from "./AnnotationCanvas";
 import { AssetCollection, AssetPreview, SourceState, StructuredData } from "./SourceData";
 
@@ -87,7 +88,7 @@ function GeographicRoofs({ features, summary, selected, onSelect }: { features: 
       instance = leaflet.map(host.current, { preferCanvas: true, zoomControl: true, minZoom: 2, maxZoom: 21 });
       const bounds = summary.suburb?.bounds;
       if (bounds?.length === 4) instance.fitBounds([[bounds[1], bounds[0]], [bounds[3], bounds[2]]]); else instance.setView([0, 0], 2);
-      leaflet.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(instance).on("tileerror", () => setError("Background tiles unavailable. Imported roof geometry remains visible."));
+      leaflet.tileLayer(mapTiles("https://tile.openstreetmap.org/{z}/{x}/{y}.png","street"), { maxZoom: 21, maxNativeZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(instance).on("tileerror", () => setError("Background tiles unavailable. Imported roof geometry remains visible."));
       if (summary.suburb?.boundary) leaflet.geoJSON(summary.suburb.boundary, { interactive: false, style: { color: "#1c1a45", weight: 1.5, fillOpacity: 0 } }).addTo(instance);
       setMap(instance);
     }).catch(() => setError("The map renderer could not start."));

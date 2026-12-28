@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowLeftRight,MapPinned } from "lucide-react";
 import { lenses,lower,measures } from "@/lib/council/lenses";
-import { about,measured,opening,total,type Detail } from "@/lib/council/model";
+import { about,measured,noun,opening,total,type Detail } from "@/lib/council/model";
 import { asks,fact,fullest,levels,overlap,share,sideName,sides } from "@/lib/council/overlap";
 import { count,number } from "@/lib/suburbs/format";
 import { useQuery } from "../suburbs/Common";
@@ -55,7 +55,7 @@ export default function Overlap({view,detail}:{view:View;detail:Detail}) {
         <tbody>{squares.map((row,a)=><tr key={rows[a].name}><th scope="row"><b>{rows[a].name}</b>{rows[a].range}</th>{row.map((s,b)=><td key={columns[b].name}>
           <button type="button" disabled={!s.places.length} aria-pressed={a===i && b===j} onClick={()=>set(down.id,across.id,""+a+b)} style={{"--deep":s.places.length ? .1+.45*Math.sqrt(s.sum.people/most) : 0} as React.CSSProperties}
             aria-label={sideName(down)+" "+rows[a].range+", "+lower(sideName(across))+" "+columns[b].range+": "+count(s.places.length,"suburb")}>
-            {s.places.length ? <><strong>{s.places.length}</strong><span>{s.places.length===1 ? "suburb" : "suburbs"}</span><small>{number(about(s.sum.people))} people</small></> : <span>None</span>}</button></td>)}</tr>)}</tbody></table>
+            {s.places.length ? <><strong>{s.places.length}</strong><span>{s.places.length===1 ? "suburb" : "suburbs"}</span><small>{number(about(s.sum.people))} {noun("people",s.sum.people)}</small></> : <span>None</span>}</button></td>)}</tr>)}</tbody></table>
       <div className={ui.found}>
         <div className={ui.map}><MiniMap places={places} outline={detail.outline} measure={down} only={new Set(chosen.places.map(p=>p.sal))}/></div>
         {names.length>0 && <><p>{names.slice(0,8).map((p,n)=><span key={p.sal}>{n>0 && ", "}<Link href={p.path} prefetch={false}>{p.name}</Link></span>)}{names.length>8 && " and "+(names.length-8)+" more"}</p>

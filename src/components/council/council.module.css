@@ -17,6 +17,8 @@
 .head .say h1 { overflow-wrap:break-word; margin:6px 0 10px;font-size:clamp(38px,5vw,72px);line-height:1;letter-spacing:-.035em }
 .head .say p { margin:0;color:inherit;font-size:17px }
 .head dl { display:flex;flex:1;align-items:flex-end;justify-content:flex-end;gap:clamp(24px,4vw,64px);padding:22px var(--side) 26px 32px }
+/* The figures keep their words whole, so a very long name wraps instead of them. */
+.head dl { overflow-wrap:break-word }
 .head dl>div { display:flex;flex-direction:column-reverse;align-items:flex-start }
 .head dd { font:600 clamp(30px,3.4vw,50px)/1 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.03em }
 .head dt { max-width:16ch;margin-top:7px;font-size:15px;font-weight:600;line-height:1.3 }
@@ -97,6 +99,7 @@
 .picked a { display:inline-flex;align-items:center;gap:6px;min-height:40px;margin-top:4px;font-weight:600;text-decoration:underline;text-underline-offset:4px }
 .empty.empty { position:absolute;inset:40% 10% auto;margin:0;padding:18px 22px;border-radius:0 20px 20px 20px;background:var(--addr-page);color:var(--addr-ink);font-weight:600;text-align:center }
 .page .how { max-width:92ch;margin:14px var(--side) 0;font-size:14px }
+.page .how:has(+section) { margin-bottom:clamp(28px,3vw,40px) }
 
 @media (max-width:1020px) {
   .work { grid-template-columns:minmax(0,1fr) }
