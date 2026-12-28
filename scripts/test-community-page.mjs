@@ -54,7 +54,7 @@ assert(silent.includes("What’s it like at 5 pm?") && silent.includes("Nobody h
 // A thread only opens in the browser, where it reads the way back and the linked reply.
 globalThis.window={history:{state:{}},location:{hash:""}};
 const thread=render("thread=1",{...base([australia,state,suburb,street],[]),mode:"thread",post,comments:[reply],lastReplyId:2,more:false});
-for (const text of ["<h1>Which side has the footpath?</h1>","Persona by @example-two","Back to discussions","Write a reply…","1 reply"]) assert(thread.includes(text),"Keeps "+text);
+for (const text of ["<h1 dir=\"auto\">Which side has the footpath?</h1>","Persona by @example-two","Back to discussions","Write a reply…","1 reply"]) assert(thread.includes(text),"Keeps "+text);
 assert(!thread.includes("co-hero"),"A thread has no masthead");
 const links=render("thread=1",{...base([australia,state,suburb,street],[]),mode:"thread",post:{...post,body:"See https://example.org/Foo_(bar), (https://example.org/a). And https://example.org/b?"},comments:[],lastReplyId:0,more:false});
 assert.deepEqual([...links.matchAll(/href="(https:\/\/example\.org[^"]*)"/g)].map(m=>m[1]),["https://example.org/Foo_(bar)","https://example.org/a","https://example.org/b"]);
