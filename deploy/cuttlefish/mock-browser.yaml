@@ -7,14 +7,6 @@ metadata:
   description: "addr on made-up data: council screens in Chromium, then every screen, with pictures"
 spec:
   nodes:
-    - id: checkout
-      taskRef: { name: pipeline/checkout, version: "0.6.1" }
-      inputs:
-        repo: { value: https://github.com/castlemilk/addr }
-        ref: { value: main }
-      run:
-        timeout: 10m
-
     - id: screens
       image: node:26.13.1-trixie
       run:
@@ -26,6 +18,11 @@ spec:
       script: |
         set -eu
         : "${CUTTLE_ARTIFACT_DIR:?Cuttlefish gave this job nowhere to keep pictures}"
+
+        # The public copy, so addr's repo doesn't have to be linked to the project.
+        git clone -q --depth 1 https://github.com/castlemilk/addr /tmp/addr
+        cd /tmp/addr
+        git log -1 --oneline
 
         # Everything below is installed in this container and goes when it does.
         apt-get update -qq
@@ -78,10 +75,7 @@ spec:
         look all || wrong=1
         exit $wrong
 
-  edges:
-    - id: checkout-screens
-      from: { node: checkout, port: workingDir }
-      to: { node: screens, port: workingDir }
+  edges: []
 
   triggers:
     - kind: manual
