@@ -1,5 +1,5 @@
 import { localDay, sentBack, tagValue } from "../records/checks";
-import type { FieldCheck } from "../records/types";
+import type { FieldCheck, PropertyRecord } from "../records/types";
 import type { TeamList, TeamRole } from "./api";
 
 export { ADMIN_VIEWS, RUNNING_VIEWS, adminHref, adminView, type AdminView } from "./admin-views";
@@ -54,7 +54,7 @@ export function handedOut(checks: FieldCheck[]) {
 }
 
 const at = (day: string) => new Date(day + "T00:00:00");
-/** "Due today", "2 days late", "Due 9 January". */
+/** "Due today", "2 days late", "Due 9 January", and the year once the month alone could be this one or the next. */
 export function dueLabel(item: FieldCheck, now = new Date()) {
   const day = due(item);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return "";
@@ -62,17 +62,28 @@ export function dueLabel(item: FieldCheck, now = new Date()) {
   if (days === 0) return "Due today";
   if (days < 0) return `${-days} ${days === -1 ? "day" : "days"} late`;
   if (days === 1) return "Due tomorrow";
-  return "Due " + at(day).toLocaleDateString("en-AU", { day: "numeric", month: "long" });
+  return "Due " + at(day).toLocaleDateString("en-AU", { day: "numeric", month: "long", ...(days > 300 && { year: "numeric" }) });
 }
 
-export type CorrectionGroup = { id: "ready" | "used" | "held"; items: FieldCheck[] };
-/** Approved readings that differ from addr's. Only a shared one can be applied; a private one is listed so nobody hunts for it. */
-export function correctionGroups(checks: FieldCheck[]): CorrectionGroup[] {
+/** What addr's own record says about an approved reading: "current" it can be used, "used" it is, "changed" addr has a newer
+ *  reading and shows its own number again. Nothing at all when addr couldn't be asked. */
+export type Effect = "current" | "used" | "changed";
+export const effectIn = (record: Pick<PropertyRecord, "readings" | "fieldwork">, item: FieldCheck): Effect | undefined => {
+  const row = record.readings.find(reading => reading.version === item.source.version);
+  return !row ? "changed" : record.fieldwork !== "connected" ? undefined : row.applied?.sourceVersion === row.version && row.applied.revision === item.revision ? "used" : "current";
+};
+
+export type CorrectionGroup = { id: "ready" | "used" | "changed" | "held"; items: FieldCheck[] };
+/** Approved readings that differ from addr's. Only a shared one can be applied; a private one is listed so nobody hunts for it.
+ *  `effects` moves out the ones addr no longer uses, or can't, because its own reading has changed. */
+export function correctionGroups(checks: FieldCheck[], effects: Record<string, Effect | undefined> = {}): CorrectionGroup[] {
   const real = checks.filter(check => check.status === "approved" && check.metadata.action === "correct" && !check.metadata.independent &&
     check.metadata.value !== "" && check.metadata.value !== check.source.original);
+  const changed = (check: FieldCheck) => effects[check.id] === "changed" && (check.metadata.share || !!check.metadata.application);
   const groups: CorrectionGroup[] = [
-    { id: "ready", items: real.filter(check => check.metadata.share && !check.metadata.application) },
-    { id: "used", items: real.filter(check => !!check.metadata.application) },
+    { id: "ready", items: real.filter(check => check.metadata.share && !check.metadata.application && !changed(check)) },
+    { id: "used", items: real.filter(check => !!check.metadata.application && !changed(check)) },
+    { id: "changed", items: real.filter(changed) },
     { id: "held", items: real.filter(check => !check.metadata.share && !check.metadata.application) },
   ];
   return groups.filter(group => group.items.length);
