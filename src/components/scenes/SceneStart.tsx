@@ -127,7 +127,7 @@ export default function SceneStart({ scenes, unreadable = [], loading, error = "
       )}
       {listed && unreadable.length > 0 && (
         <p className="review-notice scene-start-state" role="status">
-          {unreadable.length === 1 ? "One scene has a damaged file and isn’t listed" : `${unreadable.length} scenes have a damaged file and aren’t listed`}: {unreadable.join(", ")}. Nothing in them was changed.
+          {unreadable.length === 1 ? "One scene has a damaged file and isn’t listed" : `${unreadable.length} scenes have a damaged file and aren’t listed`}: {unreadable.join(", ")}. {unreadable.length === 1 ? "The file was" : "The files were"} left as {unreadable.length === 1 ? "it is" : "they are"}.
         </p>
       )}
       {listed && total === 0 && unreadable.length === 0 && <p className="scene-start-state">No saved scenes yet. Capture a map area to start.</p>}
