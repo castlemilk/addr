@@ -132,7 +132,7 @@ export function CoverageMap({ data, selected }: { data: SuburbMap; selected?:num
             ))}
           </select>
         </label>
-        <p aria-live="polite">{fmt(display.points.length)} addresses</p>
+        <p aria-live="polite">{fmt(display.points.length)} {display.points.length === 1 ? "address" : "addresses"}</p>
       </div>
       <div className="mb-map-layout">
         <div>

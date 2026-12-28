@@ -133,7 +133,7 @@ export function sourceReadings(address: RecordAddress, context: PropertyContext,
   }
   for (const mark of surveyMarks?.marks ?? []) {
     add({dimension:"survey",key:"mark."+mark.ufi,subject:mark.name,label:"Published height",unit:"m AHD",
-      value:mark.heightAhdM,source:"Vicmap Position · "+mark.heightDate,release:surveyMarks?.version,
+      value:mark.heightAhdM,source:"Vicmap Position · "+(mark.heightDate ?? "date unknown"),release:surveyMarks?.version,
       geometry:{type:"Point",coordinates:[mark.lon,mark.lat]}});
   }
   for (const provider of serviceAreas?.areas ?? []) add({dimension:"utilities",key:`area.${provider.layer}.${provider.id}`,

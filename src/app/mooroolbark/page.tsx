@@ -22,6 +22,7 @@ const zoneName = (s: string) =>
     mixed_use: "Mixed use",
     split_or_partial: "Split or partial coverage",
     uncovered: "No coverage",
+    no_matched_lot: "No matched lot",
     other: "Other zones",
   })[s] ?? s;
 const pretty = (name: string) =>
@@ -352,8 +353,8 @@ export default async function Mooroolbark({
             </details>
             <footer>
               Counts above use active numbered addresses. The register also
-              contains {fmt(d.totals.other)} active unnumbered sites and{" "}
-              {fmt(d.totals.proposed)} proposed addresses.
+              contains {fmt(d.totals.other)} active unnumbered {d.totals.other === 1 ? "site" : "sites"} and{" "}
+              {fmt(d.totals.proposed)} proposed {d.totals.proposed === 1 ? "address" : "addresses"}.
               <div>
                 <a href="https://www.land.vic.gov.au/maps-and-spatial/spatial-data/vicmap-catalogue/vicmap-address">
                   Vicmap Address
