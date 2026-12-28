@@ -80,7 +80,7 @@ function ThreadBack({place}:{place:string}) {
 }
 
 type Dialog="post"|"browse"|"search"|"join"|"login"|"edit";
-function Board({page,pending,reload}:{page:CommunityPage;pending:boolean;reload:()=>void}) {
+function Board({page,pending,reload,failed}:{page:CommunityPage;pending:boolean;reload:()=>void;failed?:string}) {
   const [dialog,open]=useState<Dialog>();
   const [initial,setInitial]=useState<PostDraft>();
   const after=useRef<((name:string)=>void)|undefined>(undefined);
@@ -118,6 +118,7 @@ function Board({page,pending,reload}:{page:CommunityPage;pending:boolean;reload:
     {!personal && page.mode!=="thread" && <><Top/><Nearby/></>}
     <div className="co-layout" data-tone={page.mode==="thread" ? undefined : "tint"}>
       <div className="co-main" aria-busy={pending}>
+        {failed && <Failure message={"This page couldn’t refresh. "+failed} retry={reload}/>}
         {personal ? <Back href="/community">All communities</Back> : page.mode!=="thread" &&
           <h2 className="co-heading">{page.mode==="updates" ? "What’s changing here" : page.mode==="topics" ? "Something to talk about" : "What people are talking about"}</h2>}
         {page.mode==="thread" ? <>
@@ -158,7 +159,7 @@ function Data({query}:{query:string}) {
     document.addEventListener("visibilitychange",resume);
     return ()=>document.removeEventListener("visibilitychange",resume);
   },[reload]);
-  if (data) return <Board page={data} pending={pending} reload={reload}/>;
+  if (data) return <Board page={data} pending={pending} reload={reload} failed={error}/>;
   if (error) return <Frame><div className="co-unavailable">
     <Back href="/community">All communities</Back>
     <h1>{updates?"Updates":view==="topics"?"Topics":"Community"}</h1><Failure message={error} retry={result.status===401 ? guest.reload : reload}/></div></Frame>;

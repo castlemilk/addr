@@ -32,10 +32,14 @@ export function useRead<T>(url:string,retain=false) {
     request<T>(url,{signal:controller.signal}).then(data=>{
       if (!controller.signal.aborted) setResult({url,revision,data});
     }).catch(e=>{
-      if (!controller.signal.aborted) setResult({url,revision,error:errorText(e),status:e instanceof ReadError ? e.status : undefined});
+      if (controller.signal.aborted) return;
+      const status=e instanceof ReadError ? e.status : undefined;
+      // A lost connection says nothing about the page on screen. Keep it, with whatever is half written on it.
+      const kept=retain && (status===undefined || status>=500);
+      setResult(last=>({url,revision,error:errorText(e),status,data:kept && last?.url===url ? last.data : undefined}));
     });
     return ()=>controller.abort();
-  },[url,revision]);
+  },[url,revision,retain]);
   const found=result?.url===url ? result : null;
   const pending=!!url && found?.revision!==revision;
   return {data:found?.data ?? (retain && pending ? result?.data : undefined),status:found?.status,error:pending ? undefined : found?.error,pending,reload,revision};

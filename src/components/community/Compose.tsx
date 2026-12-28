@@ -177,8 +177,8 @@ export function Compose({close,original,initial}:{close:()=>void;original?:Messa
 }
 
 export type ReplyDraft={body:string;nonce:string;persona?:Voice};
-export function Reply({thread,target,close,posted,initial,save}:{
-  thread:number;target:Message;close:()=>void;posted:(id:number)=>void;
+export function Reply({thread,target,closed,close,posted,initial,save}:{
+  thread:number;target:Message;closed:boolean;close:()=>void;posted:(id:number)=>void;
   initial?:ReplyDraft;save:(draft:ReplyDraft)=>void;
 }) {
   const {page}=useSession();
@@ -197,7 +197,7 @@ export function Reply({thread,target,close,posted,initial,save}:{
   const busy=pending || writer.pending;
   return <form className="co-form co-reply-form" onBlur={()=>save({body,nonce:draft,persona})} onSubmit={e=>{
     e.preventDefault();
-    if (busy) return;
+    if (busy || closed) return;
     run({action:"reply",thread,parent:target.id,body,nonce:draft,persona},id=>{
       close();
       if (id) posted(id);
@@ -206,7 +206,7 @@ export function Reply({thread,target,close,posted,initial,save}:{
     <div className="co-identity">
       {post.own ? <VoiceSelect label="Reply as" value={persona} choose={as} disabled={busy}/> :
         <><Avatar member={me} size={30}/><Handle member={me}/></>}
-      {target.parent!=null && <span>replying to {target.author?.persona ? voices[target.author.persona].name : "@"+target.author?.name}</span>}
+      {target.parent!=null && target.author && <span>replying to {target.author.persona ? voices[target.author.persona].name : "@"+target.author.name}</span>}
     </div>
     {persona && <p className="co-fine">Shown as {voices[persona].name}, a persona by @{me.name}.</p>}
     <label><span className="sr-only">Your reply</span>
@@ -222,10 +222,10 @@ export function Reply({thread,target,close,posted,initial,save}:{
     </div>}
     <ErrorLine text={writer.error}/>
     <PostingGuide/>
-    <ErrorLine text={error}/>
+    <ErrorLine text={closed ? "The message you’re answering has been removed, so this reply can’t be posted here. Copy your words if you want to keep them." : error}/>
     <div className="co-form-end"><small>{body.length.toLocaleString("en-AU")} / 4,000</small>
-      <button type="button" className="su-text" onClick={close} disabled={pending}>Cancel</button>
-      <button className="su-button su-primary" disabled={busy || !body.trim()}>{pending ? "Posting…" : "Post reply"}<ArrowUpRight size={15}/></button>
+      <button type="button" className="su-text" onClick={close} disabled={pending}>{closed ? "Discard" : "Cancel"}</button>
+      <button className="su-button su-primary" disabled={busy || closed || !body.trim()}>{pending ? "Posting…" : "Post reply"}<ArrowUpRight size={15}/></button>
     </div>
   </form>;
 }
