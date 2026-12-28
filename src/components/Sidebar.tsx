@@ -774,7 +774,7 @@ export default function Sidebar({
                 </Link></p>}
                 {propertyMapping.canopy && <p className={`mt-1 ${muted}`}>
                   {propertyMapping.canopy.coverage === 1 ? "One tree scan covers the whole mapped property." : `One tree scan covers ${Math.floor(100 * propertyMapping.canopy.coverage)}% of the mapped property.`}
-                  {" "}{propertyMapping.canopy.crowns} crown outlines overlap it. {propertyMapping.canopy.centres} crown centres fall inside.{" "}
+                  {" "}{propertyMapping.canopy.crowns === 1 ? "1 crown outline overlaps" : propertyMapping.canopy.crowns + " crown outlines overlap"} it. {propertyMapping.canopy.centres === 1 ? "1 crown centre falls" : propertyMapping.canopy.centres + " crown centres fall"} inside.{" "}
                   {propertyMapping.canopy.minScene && propertyMapping.canopy.maxScene && propertyMapping.canopy.minCrowns !== propertyMapping.canopy.maxCrowns &&
                     <>Across {propertyMapping.canopy.fullScans} full scans, the count ranges from{" "}
                       <Link className="underline" href={canopyView(propertyMapping.canopy.minScene, enrichmentAddressId)}>{propertyMapping.canopy.minCrowns}</Link> to{" "}

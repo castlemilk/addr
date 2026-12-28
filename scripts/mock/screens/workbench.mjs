@@ -52,7 +52,7 @@ export default [
 
   // Detector filters.
   {name:"Model candidates",path:"/scenes/candidates",state:"full",needs:"data/training/scene-proposals",text:["Model candidates"],reads:[has("/api/scenes/candidates",'"unavailable":1','"checks":[{',"supplemental_training","rooftop solar array")],
-    seen:["1 candidate reports could not be verified","loses matches","Kept, score"],act:[{press:"Inspect lost matches",seen:"Filtered"}]},
+    seen:["1 candidate report could not be verified","loses matches","Kept, score"],act:[{press:"Inspect lost matches",seen:"Filtered"}]},
   {name:"Model candidates, filtered outlines only",path:"/scenes/candidates?show=filtered",state:"partial",needs:"data/training/scene-proposals",text:["Model candidates"],reads:[has("/api/scenes/candidates")],seen:["Filtered"]},
   {name:"Model candidate that isn't there",path:"/scenes/candidates?candidate=0000000000000000",state:"error",needs:"data/training/scene-proposals",text:["Model candidates"],reads:[fails(`/api/scenes/candidates?candidate=0000000000000000&scene=${home(29501)}`,404)],seen:["Model candidates"]},
 

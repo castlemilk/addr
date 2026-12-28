@@ -118,7 +118,7 @@ function Sources({ data,ground }: { data:PropertyData; ground?:Omit<GroundQuery,
       {data.status && <p>Register result · {nice(data.status.replaceAll("_"," "))} · {data.titles.join(", ") || "No matched title"}</p>}
       {data.district && <p><a href={"/mooroolbark?pfi="+data.district.pfi}>Vicmap address {data.district.pfi}</a>
         {data.district.zoneCodes?.length ? " · Planning zones "+data.district.zoneCodes.join(", ") : ""}</p>}
-      {data.canopy && <p>The selected tree scan covers {format(data.canopy.coverage*100,"%")} of the lot. {data.canopy.crowns} crown outlines overlap it and {data.canopy.centres} centres are inside.
+      {data.canopy && <p>The selected tree scan covers {format(data.canopy.coverage*100,"%")} of the lot. {data.canopy.crowns===1 ? "1 crown outline overlaps" : data.canopy.crowns+" crown outlines overlap"} it and {data.canopy.centres===1 ? "1 centre is" : data.canopy.centres+" centres are"} inside.
         {data.canopy.fullScans>1 && " Counts range from "+data.canopy.minCrowns+" to "+data.canopy.maxCrowns+" across "+data.canopy.fullScans+" complete photos."}</p>}
       {data.elevation && <p><a href={ELEVATION_SOURCE}>Vicmap Elevation</a> © State of Victoria, Department of Transport and Planning, <a href={LICENCE}>CC BY 4.0</a>.
         Ground estimates use historical Melbourne Water contours and spot heights. Roof and tree heights are relative to ground. Their tops are excluded from the elevation range.</p>}
@@ -284,7 +284,7 @@ export default function PropertyView({ data,layer,selection,pending }: { data:Pr
         {cover && <><i/>Green cover<i/>Dark or obscured</>}
       </label> : layer==="roofs" && roof.sunlight ? <label className="ex-cover">
         <input type="checkbox" checked={roof.visible} onChange={e=>roof.show(e.target.checked)}/>Show roof sunlight
-      </label> : <p>{layer==="trees" && data.canopy ? data.canopy.crowns+" crowns overlap the lot · "+data.canopy.centres+" centres inside" :
+      </label> : <p>{layer==="trees" && data.canopy ? data.canopy.crowns+(data.canopy.crowns===1 ? " crown overlaps" : " crowns overlap")+" the lot · "+data.canopy.centres+(data.canopy.centres===1 ? " centre inside" : " centres inside") :
         layer==="elevation" && data.elevation ? "Contour labels are metres above Australian Height Datum." :
         layer==="street" ? "Aerial estimates only. The nature strip is excluded from the lot area." : "Estimates vary by photo and available coverage."}</p>}
       {showNearby ? hasNearbyTab && <button type="button" className="ex-text" onClick={()=>go("overview")}>Back to site plan</button> :
