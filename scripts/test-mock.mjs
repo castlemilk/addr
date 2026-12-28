@@ -75,6 +75,18 @@ try {
   for (const file of readdirSync("src",{recursive:true}).filter(f=>/\.tsx?$/.test(f)).map(f=>path.join("src",f))) for (const line of readFileSync(file,"utf8").split("\n"))
     if (/https:\/\/tile\.openstreetmap\.org/.test(line)) assert.match(line,/mapTiles\("https/,file+" asks the live map from the mock environment");
 
+  // A long page's picture is joined from pieces, and one that starts over at the top is noticed.
+  const {join}=await import("./mock/lib/pictures.mjs"),{default:sharp}=await import("sharp"),plain=(background,height)=>sharp({create:{width:60,height,channels:3,background}});
+  const mark=await plain("#1c1a45",12).png().toBuffer(),top=await plain("#fff",500).composite([{input:mark,left:0,top:40}]).png().toBuffer(),rest=await plain("#ffd21f",300).png().toBuffer();
+  const whole=path.join(tmpdir(),"addr-mock-joined-"+process.pid+".png");
+  try {
+    assert.deepEqual(await join([top,rest],whole),{height:800,repeats:false});
+    const {data,info}=await sharp(whole).removeAlpha().raw().toBuffer({resolveWithObject:true}),at=y=>[...data.subarray(y*info.width*3,y*info.width*3+3)];
+    assert.deepEqual([info.height,at(0),at(45),at(499),at(500),at(799)],[800,[255,255,255],[28,26,69],[255,255,255],[255,210,31],[255,210,31]]);
+    assert.equal((await join([top,rest,top],whole)).repeats,true);
+    assert.equal((await join([rest,rest],whole)).repeats,false,"Two plain pieces are only plain");
+  } finally { rmSync(whole,{force:true}); }
+
   // What a phone does differently is still a list of words and presses.
   const {screens}=await import("./mock/check.mjs");
   for (const {name,phone} of await screens()) for (const key of Object.keys(phone ?? {})) assert(["seen","act"].includes(key) && Array.isArray(phone[key]),name);

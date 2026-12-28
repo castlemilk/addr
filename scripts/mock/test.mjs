@@ -6,11 +6,11 @@ import { closeSync,cpSync,existsSync,mkdirSync,openSync,readFileSync,readdirSync
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { prepare,start } from "./cli.mjs";
-import { home,repo,root } from "./copy.mjs";
+import { claim,home,repo,root } from "./copy.mjs";
 import { env,webEnv } from "./env.mjs";
 
 const quick=process.argv.includes("--quick"),logs=path.join(home,"logs/tests"),node=process.execPath,python=path.join(repo,"scripts/ml/.venv/bin/python");
-mkdirSync(logs,{recursive:true});
+claim();mkdirSync(logs,{recursive:true}); // Its logs go in the copy's folder, so it takes the folder first.
 // These hold real addresses or a real photograph's fingerprint, so made-up data can't answer them.
 const real={"test-scene-address-api":"checks real addresses","test-address-resolution-api":"checks real addresses","test-record-chat-feedback-ring":"checks a real, sealed preview"};
 // The same clean start as the mock environment, without what turns it on: these tests set their own.

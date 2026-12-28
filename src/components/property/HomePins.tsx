@@ -1,14 +1,15 @@
-import { useEffect } from "react";
+import { useEffect,useRef } from "react";
 import { Marker,type Map as PropertyMap } from "maplibre-gl";
 import { homePath,useHomes } from "@/lib/homes/client";
+import { above,type At } from "@/lib/homes/pins";
 import { featurePopup } from "./featurePopup";
 
 /** A price where each home for sale stands. Only homes linked to an address on addr have a place on the map. */
-export default function HomePins({map}:{map:PropertyMap}) {
-  const {data}=useHomes();
+export default function HomePins({map,chosen}:{map:PropertyMap;chosen?:At|null}) {
+  const {data}=useHomes(),pins=useRef<{marker:Marker;at:At}[]>([]);
   useEffect(()=>{
     let popup:ReturnType<typeof featurePopup>|undefined;
-    const pins=(data?.homes??[]).flatMap(home=>{
+    const made=(data?.homes??[]).flatMap(home=>{
       if (!home.at) return [];
       const button=document.createElement("button");
       button.type="button";
@@ -31,9 +32,11 @@ export default function HomePins({map}:{map:PropertyMap}) {
         popup?.remove();
         popup=featurePopup(panel,16).setLngLat([lon,lat]).setDOMContent(panel).addTo(map);
       };
-      return [new Marker({element:button,anchor:"bottom"}).setLngLat([lon,lat]).addTo(map)];
+      return [{marker:new Marker({element:button,anchor:"bottom",offset:above(home.at)}).setLngLat([lon,lat]).addTo(map),at:home.at}];
     });
-    return ()=>{ popup?.remove();pins.forEach(pin=>pin.remove()); };
+    pins.current=made;
+    return ()=>{ popup?.remove();pins.current=[];made.forEach(({marker})=>marker.remove()); };
   },[map,data]);
+  useEffect(()=>{ for (const {marker,at} of pins.current) marker.setOffset(above(at,chosen)); },[map,data,chosen]);
   return null;
 }
