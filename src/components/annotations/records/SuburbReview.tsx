@@ -3,6 +3,7 @@
 import { useContext,useEffect,useRef,useState } from "react";
 import { X } from "lucide-react";
 import { apiError,getConnectionGeneration } from "../../../lib/annotations/api";
+import { downloadJson } from "../../../lib/annotations/drafts";
 import { sameEvidence,type ReviewStatus } from "../../../lib/annotations/model";
 import { localDay,saveCheck,statusLabel } from "../../../lib/records/checks";
 import { recordQuery } from "../../../lib/records/client";
@@ -29,6 +30,7 @@ export default function SuburbReview({item,row,version,blocked,saved,close}:{
   const [message,setMessage]=useState("");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
+  const [unsent,setUnsent]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
   const {source,metadata:m}=draft;
   const dirty=!sameEvidence(item,draft);
@@ -62,6 +64,7 @@ export default function SuburbReview({item,row,version,blocked,saved,close}:{
       if (error) {setError(error);return;}
     }
     if (!m.evidence.trim() || !m.observedOn) {setError("Enter the date and supporting evidence.");return;}
+    if (m.observedOn>localDay()) {setError("Choose an observation date no later than today.");return;}
     if (status==="rejected" && !draft.notes.trim()) {setError("Record the reason in review notes.");return;}
     setBusy(true);
     try {
@@ -71,9 +74,9 @@ export default function SuburbReview({item,row,version,blocked,saved,close}:{
       if (!response.ok) throw Error("Could not confirm this release. Reload before saving.");
       if (generation!==getConnectionGeneration()) throw Error("Connection changed. Reopen this workspace.");
       const record=await saveCheck(draft,status);
-      saved(record);setDraft(record);
+      saved(record);setDraft(record);setUnsent(false);
       setMessage("Saved revision "+record.revision+" · "+statusLabel(record.status));
-    } catch (e) { setError(apiError(e,"edit")); }
+    } catch (e) { setError(apiError(e,"read")+" Your changes are only in this window. Download them before you close it.");setUnsent(true); }
     finally {setBusy(false);}
   }
   return <dialog className="sq-dialog" aria-label="Suburb observation" ref={dialog} onCancel={e=>{e.preventDefault();dismiss();}}>
@@ -113,6 +116,7 @@ export default function SuburbReview({item,row,version,blocked,saved,close}:{
       {message && <p role="status">{message}</p>}{error && <p className="pr-error" role="alert">{error}</p>}
     </section>
     {editable && <footer>
+      {unsent && dirty && <button className="fw-button" disabled={busy} onClick={()=>downloadJson(draft,item.id+"-changes.json")}>Download changes</button>}
       <button className="fw-button fw-primary" disabled={busy || (!dirty && item.status==="in_review" && !!item.revision)}
         onClick={()=>save("in_review")}>{!dirty && item.status!=="in_review" ? "Reopen review" : "Save for review"}</button>
       {reviewer && item.revision>0 && item.status==="in_review" && <>
