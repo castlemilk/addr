@@ -5,7 +5,7 @@ process.removeAllListeners("warning"); // Node still calls its own SQLite an exp
 //   node scripts/mock/cli.mjs reset     throw the mock data away and make it again (add --all to remove the whole copy)
 //   node scripts/mock/cli.mjs run -- …  run any command inside the copy
 import { spawn,spawnSync } from "node:child_process";
-import { existsSync,mkdirSync,openSync,watch } from "node:fs";
+import { existsSync,mkdirSync,openSync,rmSync,watch } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
 import { buildSync } from "esbuild";
@@ -73,6 +73,8 @@ export async function start({production=false,quiet=false}={}) {
     const geo=go("service","bin/geoserver",["-bind","127.0.0.1","-port",ports.geo,"-db","data/australia_geo.db","-tiles","data/australia_tiles.mbtiles","-crm-noauth"]);
     const field=go("fieldwork","bin/fieldwork",["--listen","127.0.0.1:"+ports.fieldwork,"--dev","--sqlite","data/fieldwork-local/checks.db","--asset-dir","data/fieldwork-local/assets"]);
     if (production) {
+      // Next's own notes from a development run. One that was stopped while writing them leaves half a file, and a build reads it.
+      rmSync(path.join(root,".next/dev/types"),{recursive:true,force:true});
       const built=spawnSync(process.execPath,[...next,"build"],{cwd:root,env:webEnv(),stdio:quiet ? "ignore" : "inherit"});
       if (built.signal || built.status===130 || built.status===143) await cut();
       if (built.status!==0) throw Error("The build failed. `task mock -- --build` shows why.");
