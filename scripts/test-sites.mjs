@@ -170,6 +170,13 @@ assert.deepEqual(interpret("Find lots in Mooroolbark with SBO covering at least 
   {planningCode:"SBO",minControlPercent:1,ground:"buffered"});
 assert.deepEqual(interpret("Show properties with flood planning controls on Kipling Ave").query,
   {streetName:"KIPLING AVENUE",flood:"planning"});
+for (const [text,query] of [
+  ["lots over 600 m²",{minLotM2:600}],["Blocks over 1,000 square metres",{minLotM2:1000}],["sites with land under 800 sqm and slope under 5%",{maxLotM2:800,maxGrade:5}],
+  ["Lots in Mooroolbark over 600m2 on Cambridge Rd",{minLotM2:600,streetName:"CAMBRIDGE ROAD"}],["more than 700 m² of land and grade above 10%",{minLotM2:700,minGrade:10}],
+  ["land at least 500 m², land up to 900 m²",{minLotM2:500,maxLotM2:900}],["Properties smaller than 500 m2",{maxLotM2:500}],["slope less than 3 percent",{maxGrade:3}],["slope greater than 10%",{minGrade:10}],
+  ["sites with at least 20 m² of remaining land",{minRemainingM2:20}]]) assert.deepEqual(interpret(text).query,query,text);
+// A size on its own could be a roof or a yard, so it still has to say which.
+for (const text of ["over 600 m²","Cambridge Road and over 600 m²","roof over 600 m²","lots over 600","lots over 600 m","slope under 5 m","lots over 900 m² and land under 600 m²"]) assert(interpret(text).error,text);
 assert.deepEqual(interpret("The Ridge with less than 20 percent tree canopy").query,
   {streetName:"THE RIDGE",canopyBelow:20});
 assert.deepEqual(interpret("Sites on Cambridge Road with two photo dates").query,{streetName:"CAMBRIDGE ROAD",minPhotoPercent:0});
@@ -181,7 +188,7 @@ assert.deepEqual(out.exports.parseSiteQuestion("Sites with sewer flags inside on
   {...choices,sewerAvailable:true}).query,{sewerReview:"inside",streetName:"CAMBRIDGE ROAD"});
 assert.deepEqual(interpret("Sites with roof photo differences and photo overlap ≥ 80%").query,{photoReview:"roof",minPhotoPercent:80});
 assert.deepEqual(interpret("Find sites with flagged photos on Cambridge Road").query,{photoReview:"flagged",streetName:"CAMBRIDGE ROAD"});
-for(const q of ["roof replaced","tree removal","confirmed additions","photo overlap ≥ 101%","photo overlap ≥ 80","photo overlap < 20%","two photo dates or flood controls","Find lots","on Cambridge","canopy below 2","slope greater than 10%","canopy < 0%","canopy < 101%",
+for(const q of ["roof replaced","tree removal","confirmed additions","photo overlap ≥ 101%","photo overlap ≥ 80","photo overlap < 20%","two photo dates or flood controls","Find lots","on Cambridge","canopy below 2","canopy < 0%","canopy < 101%",
   "slope ≥ 1% or canopy < 1%","not in SBO","SBO covering at least 200%","Cambridge Road with flood study overlap",
   "Cambridge Road and Kipling Avenue","canopy < 2% and canopy < 7%","Kipling Avenue and cheap","strip at least 3 ft",
   "Cambridge Road with no flood risk","Cambridge Road with slope ≥ 10% and"]) {

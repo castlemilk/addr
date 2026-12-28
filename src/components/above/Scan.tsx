@@ -49,7 +49,7 @@ export default function Scan({coverage:c,live}:{coverage:Coverage;live:boolean})
           {label:"mixed",value:bands.mixed,tone:"part",note:"The shape holds together, but something nags: a tree, a shadow, too few lines, or many corners."},
           {label:"weak",value:bands.weak,tone:"weak",note:"The shape fails a check, the photo cuts it off, or the model wasn’t confident."}]}/></div>
         <p className={ui.note}>There aren’t enough fully checked areas yet to say how often addr is right, so it doesn’t.</p></div>
-      <div><h2>What’s been decided</h2><p>{number(decisions.reduce((sum,[,v])=>sum+v,0))} shapes in the {openedPhotos} photos someone has opened.</p>
+      <div><h2>What’s been decided</h2><p>{number(decisions.reduce((sum,[,v])=>sum+v,0))} shapes in the {openedPhotos} photos someone has opened: {number(opened.length)} squares of this scan and {number(openedPhotos-opened.length)} other photos.</p>
         <div className={ui.tools}><Counts rows={decisions}/></div>
         <p className={ui.note}>Some were agreed by a rule and not by a person. addr keeps the two apart.</p></div>
     </div><p className={ui.source}>Roof inventory, September 2026.</p></section>
