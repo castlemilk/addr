@@ -64,6 +64,7 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
 from . import scene_linear_promote as L
+from .review_lock import saving
 from .scene_extract import APP_RING_RULES, _ring_details, app_ring_issues, finalise_app_ring
 from .scene_linear_promote import Refusal, canonical, now_stamp, sha, snapshot_bytes, validate_id
 from .segmentation import iter_polygons
@@ -788,7 +789,7 @@ def promote(target_id, *, bands, marks=None, root=Path('.'), run_dir=RUN_DIR, ap
         raise Refusal('no_latest', f'{target_id} has no latest.json')
     if not (folder/'review.json').exists():
         raise Refusal('no_review', f'{target_id} has no review.json; bands are written onto a reviewed window only')
-    if (folder/'review.lock').exists():
+    if saving(folder):
         raise Refusal('review_locked', f'{target_id} is saving in the app (review.lock present); nothing written')
     latest_bytes = (folder/'latest.json').read_bytes()
     latest = json.loads(latest_bytes)
@@ -940,7 +941,7 @@ def rollback(window_id, *, root=Path('.'), run_dir=RUN_DIR, log=lambda text: pri
     if record.get('rolled_back_at'):
         raise Refusal('already_rolled_back', record['rolled_back_at'])
     folder = root/'data/scenes'/window_id
-    if (folder/'review.lock').exists():
+    if saving(folder):
         raise Refusal('review_locked', window_id)
     if L._file_sha(folder/'latest.json') != record['new_latest_sha256']:
         raise Refusal('changed_since_promotion', 'latest.json is not the promoted bytes')

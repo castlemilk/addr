@@ -37,7 +37,7 @@ export default function CheckHistory({item,restore}:{item:FieldCheck;restore?:(p
         {m.application && <p>{before ? "Active" : "Applied"} · {m.application.peerUuid ? "both registers" : "one source"} · approval r{m.application.approvedRevision}</p>}
         {before && !m.application && <p>Rolled back · approval r{before.approvedRevision}</p>}
         {restore && c.revision!==item.revision && <button type="button" className="fw-text-button" onClick={()=>restore(doc)}>Restore r{c.revision} as draft</button>}
-        <small>{new Date(c.timestamp).toLocaleString("en-AU")} · {c.actor}</small>
+        <small>{new Date(c.timestamp).toLocaleString("en-AU")} · {c.actorName && c.actorName!==c.actor ? `${c.actorName} (${c.actor})` : c.actor}</small>
         {m.action === "plan" ? <p>{m.brief}</p> : <>
           <p>{m.method && methods[m.method]} on {m.observedOn} · {m.share ? "Sharing selected" : "Private"}</p>
           <p>{m.evidence}</p>

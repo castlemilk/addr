@@ -296,12 +296,18 @@ func (s *Service) Call(ctx context.Context, method string, data Object) (result 
 		}
 		if req.ItemID != "" {
 			page, err := s.Store.ItemHistory(ctx, req.ProjectID, req.ItemID, req.Cursor, req.Limit)
+			if err == nil {
+				err = nameActors(ctx, page.Changes)
+			}
 			if err != nil {
 				return nil, err
 			}
 			return objectOf(page)
 		}
 		page, err := s.Store.Changes(ctx, req.ProjectID, req.Cursor, req.Limit)
+		if err == nil {
+			err = nameActors(ctx, page.Changes)
+		}
 		if err != nil {
 			return nil, err
 		}

@@ -5,7 +5,7 @@ import {
   scenePrincipal,
   saveScene,
 } from "@/lib/scene-store";
-import { ReviewError } from "@/lib/review-feedback";
+import { ReviewError, jsonBody } from "@/lib/review-feedback";
 import { sceneQueueFilter } from "@/lib/scene-queue";
 import { withAddressNames } from "@/lib/scene-address-store";
 export const dynamic = "force-dynamic";
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const principal = await scenePrincipal(request);
-    const body = await request.json();
+    const body = await jsonBody(request);
     const review = await saveScene(body.id, body.review, principal);
     return NextResponse.json({ review });
   } catch (e) {

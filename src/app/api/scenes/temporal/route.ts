@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { scenePath, scenePrincipal } from "@/lib/scene-store";
-import { ReviewError } from "@/lib/review-feedback";
+import { ReviewError, jsonBody } from "@/lib/review-feedback";
 
 export const dynamic = "force-dynamic";
 const execute = promisify(execFile);
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
   try {
     const principal = await scenePrincipal(request);
     if (!principal.scopes.includes("crm.roof.write")) throw new ReviewError("Roof editing access is required.", 403);
-    const body = await request.json();
+    const body = await jsonBody(request);
     scenePath(body.scene);
     const { stdout } = await execute(path.join(process.cwd(), "scripts/ml/.venv/bin/python"),
       ["-m", "scripts.ml.scene_temporal", "--start", body.scene], { cwd: process.cwd(), timeout: 60000, maxBuffer: 4*1024*1024 });

@@ -1,12 +1,25 @@
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { takeLock } from "./save-lock";
 
 import { REVIEW_STATUSES, REVIEW_ISSUES, type ReviewStatus, type ReviewFeedback } from "./review-types";
 import { validAnnotation, type RoofObject } from "./roof-annotations";
 export type { ReviewFeedback } from "./review-types";
 export class ReviewError extends Error {
   constructor(message: string, public status = 400) { super(message); }
+}
+/** A request's JSON object. Anything else is the sender's fault, not addr's. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function jsonBody(request: Request): Promise<any> {
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new ReviewError("Send this request as a JSON object.");
+  return body;
+}
+/** Next calls this computer "localhost" however it was asked for, so http://127.0.0.1 is the same app under its other name. */
+export function fromThisApp(request: { headers: Headers; nextUrl: { origin: string } }) {
+  const origin = request.headers.get("origin");
+  return !origin || origin.replace(/^(https?:\/\/)(?:127\.0\.0\.1|\[::1\])(?=:\d+$|$)/, "$1localhost") === request.nextUrl.origin;
 }
 export const validCohort = (name: string) => typeof name === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(name);
 export function boundarySignature(record: Record<string, unknown>): string {
@@ -59,23 +72,10 @@ export function feedbackFor(store: Record<string, ReviewFeedback>, cohort: strin
 // A save holds the lock for well under a second. One this old was left by a save that never finished, for example when addr
 // was stopped halfway, and it would refuse every later review until somebody removed the folder by hand.
 const LOCK_LEFT_MS = 60_000;
-async function takeLock(lock: string) {
-  for (let left = 1; ; left--) {
-    try { await mkdir(lock); return; }
-    catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
-    const age = await stat(lock).then(info => Date.now() - info.mtimeMs, () => 0);
-    if (!left || age < LOCK_LEFT_MS) throw new ReviewError("Another review is being saved. Retry in a moment.", 503);
-    // Moving it is one step, so only one save can clear the old lock. Another may have cleared it and started since.
-    const old = `${lock}.${randomUUID()}`;
-    if (!await rename(lock, old).then(() => true, () => false)) continue;
-    if (await stat(old).then(info => Date.now() - info.mtimeMs < LOCK_LEFT_MS, () => false)) { await rename(old, lock).catch(() => {}); continue; }
-    await rm(old, { recursive: true, force: true });
-  }
-}
 export async function saveFeedback(file: string, cohort: string, id: number, feedback: ReviewFeedback, principal: string): Promise<ReviewFeedback> {
   await mkdir(path.dirname(file), { recursive: true });
-  const lock = `${file}.lock`;
-  await takeLock(lock);
+  const lock = await takeLock(`${file}.lock`, LOCK_LEFT_MS);
+  if (!lock) throw new ReviewError("Another review is being saved. Retry in a moment.", 503);
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
     const store = await readFeedback(file);
@@ -85,10 +85,11 @@ export async function saveFeedback(file: string, cohort: string, id: number, fee
     const saved = { ...current, ...feedback, history: current ? [...history, previous as Omit<ReviewFeedback,"history">] : [], revision: feedback.revision + 1, updated_at: new Date().toISOString(), updated_by: principal };
     store[`${cohort}:${id}`] = saved;
     await writeFile(temporary, JSON.stringify(store, null, 2), "utf8");
+    if (!await lock.mine()) throw new ReviewError("This save was interrupted and another one started. Your draft is still here, and not saved.", 503);
     await rename(temporary, file);
     return saved;
   } finally {
     await rm(temporary, { force: true });
-    await rm(lock, { recursive: true, force: true });
+    await lock.release();
   }
 }

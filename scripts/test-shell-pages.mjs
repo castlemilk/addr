@@ -102,7 +102,7 @@ async function withFetch(payload, run) {
   try { await run(); } finally { globalThis.fetch = original; delete globalThis.window; }
 }
 
-// Reviews. useState order: 0 cohort, 1 ready, 2 data, 3 loading, 4 error, 5 reload, 6 id, 7 query, 8 filter, 9 page, 10 view, 11 layer, 12 editGeometry, 13 drafts, 14 saving, 15 message.
+// Reviews. useState order: 0 cohort, 1 ready, 2 data, 3 loading, 4 error, 5 reload, 6 id, 7 query, 8 filter, 9 page, 10 view, 11 layer, 12 editGeometry, 13 drafts, 14 saving, 15 message, 16 sets, 17 kept.
 const entry = (address_id, full_address, feedback) => ({ address_id, full_address, category: 'house', tags: [], area_m2: 120.4, face_count: 4, roofline_count: 4, roof_type: 'hipped',
   ring_meters: [], reference_ring_meters: [], parts: [], lines: [], site_image_url: '/site.png', boundary_source: 'model', boundary_signature: 'b', geometry_source: 'model', height_source: 'prior',
   stale_review: false, imagery_available: true, training_eligible: Boolean(feedback), model_signature: 'm', feedback });
@@ -118,6 +118,11 @@ const cohort = { cohort: 'suburban_benchmark', title: 'Suburban benchmark', desc
   ({ body } = render(reviews, { pathname, workspace, h1: '1 Test Street', presets: { 1: true, 2: cohort, 3: false, 6: 101 } }));
   assert(body.includes('1 of 2 reviewed') && body.includes('Export reviewed (1)'), 'reviews: header counts read "1 of 2 reviewed" and "Export reviewed (1)"');
   assert(body.includes('Save review') && body.includes('Discard draft'), 'reviews: the save bar stays in the page');
+  // Approved while looking at the unreviewed ones: that roof stays put, so Next roof goes on to the one after it.
+  const next = kept => render(reviews, { pathname, workspace, h1: '1 Test Street', presets: { 1: true, 2: cohort, 3: false, 6: 101, 8: 'unreviewed', 17: kept } }).html.match(/<button[^>]*aria-label="Next roof"[^>]*>/)[0];
+  assert(/ disabled=/.test(next(null)), 'reviews: an approved roof isn\'t one of the unreviewed ones');
+  assert(!/ disabled=/.test(next(JSON.stringify(['suburban_benchmark', 'unreviewed', '', 101]))), 'reviews: after a save under a filter, Next roof goes on');
+  assert(/ disabled=/.test(next(JSON.stringify(['suburban_benchmark', 'rejected', '', 101]))), 'reviews: it only stays in the list it was saved from');
   const nav = navLinks(render(reviews, { pathname, workspace, presets: { 1: true, 2: cohort, 3: false, 6: 101 } }).html);
   // Fieldwork's own links are plain anchors; test-workbench-nav.mjs runs the guard on those too.
   assert(nav.filter(l => !l.attrs.includes('href="/annotations')).every(l => l.attrs.includes('data-guarded="yes"')) && nav.at(-1).attrs.includes('href="/map"'), 'reviews: drafts guard on every nav link, Map link is "/map"');

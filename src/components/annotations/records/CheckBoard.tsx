@@ -59,7 +59,7 @@ function Timeline({item}:{item:FieldCheck}) {
     {error ? <p role="alert">{error}</p> : !rows ? <p role="status">Reading the history…</p> :
       <ol>{rows.map((change,index)=>{const doc=change.document as FieldCheck;
         return <li key={change.revision}><strong>{told(doc,rows[index+1]?.document as FieldCheck|undefined)}</strong>
-          <small>{change.actor}, {when(change.timestamp)}</small>{doc.notes && doc.notes!==(rows[index+1]?.document as FieldCheck|undefined)?.notes && <p>{doc.notes}</p>}</li>;})}</ol>}
+          <small>{change.actorName || change.actor}, {when(change.timestamp)}</small>{doc.notes && doc.notes!==(rows[index+1]?.document as FieldCheck|undefined)?.notes && <p>{doc.notes}</p>}</li>;})}</ol>}
     {more && <p>Earlier changes are in the full record.</p>}
   </section>;
 }

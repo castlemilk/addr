@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/benebsworth/addr/internal/annotation"
 	"github.com/benebsworth/addr/internal/annotation/migration"
@@ -181,6 +182,34 @@ func TestPlanBlocksStaleReviewAndLock(t *testing.T) {
 	for _, sp := range plan.Scenes {
 		if sp.SceneID == "stale" && !strings.Contains(sp.Reasons[0], "Carry edits forward") {
 			t.Fatalf("stale hint missing: %v", sp.Reasons)
+		}
+	}
+}
+
+func TestPlanWaitsForARunningSaveButNotAnAbandonedOne(t *testing.T) {
+	root := t.TempDir()
+	for id, age := range map[string]time.Duration{"running": time.Minute, "abandoned": time.Hour} {
+		writeScene(t, root, fixtureScene{id: id, signature: strings.Repeat("b", 64), reviewSignature: strings.Repeat("e", 64), reviewRevision: 3})
+		lock := filepath.Join(root, "data", "scenes", id, "review.lock")
+		if err := os.Mkdir(lock, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(lock, time.Now().Add(-age), time.Now().Add(-age)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	receipts, _ := LoadReceipts(filepath.Join(t.TempDir(), "push"))
+	plan, err := BuildPlan(context.Background(), Inputs{Root: root, Project: testProject, Mirror: testMirror(), Receipts: receipts, Head: headNever(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Past its lock, the abandoned scene is judged on its review.
+	if plan.Counts[ActionBlockedReviewLock] != 1 || plan.Counts[ActionBlockedStaleReview] != 1 {
+		t.Fatalf("counts=%v", plan.Counts)
+	}
+	for _, sp := range plan.Scenes {
+		if sp.SceneID == "running" && sp.Action != ActionBlockedReviewLock {
+			t.Fatalf("running: %s %v", sp.Action, sp.Reasons)
 		}
 	}
 }

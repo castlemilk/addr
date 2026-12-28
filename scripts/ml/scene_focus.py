@@ -167,6 +167,7 @@ from shapely.validation import make_valid
 from . import scene_lot
 from .imagery import PROVIDER_MAX_ZOOM
 from .review_authority import carried_undecided, review_authority_blocker
+from .review_lock import Locked, ReviewLock
 from .scene_addresses import image_projection, nearby
 from .scene_batch import signature
 from .scene_lot_tags import (
@@ -2198,10 +2199,9 @@ def repair_groups(root, window_id, *, registry=None, now=None):
     source_id = transform.get('source_scene_id')
     if not source_id:
         raise ValueError(f'{REPAIR_REFUSAL}: {wid} has no frame_transform.source_scene_id; nothing written')
-    lock = folder/'review.lock'
     try:
-        lock.mkdir()
-    except FileExistsError:
+        lock = ReviewLock(folder)
+    except Locked:
         raise ValueError(f'{REPAIR_REFUSAL}: {wid} is saving in the app (review.lock present); retry in a moment, nothing written') from None
     temporary = folder/'review.repair.tmp'
     try:
@@ -2223,6 +2223,7 @@ def repair_groups(root, window_id, *, registry=None, now=None):
         review['groups'] = list(review.get('groups') or []) + added
         review['updated_at'] = stamp
         temporary.write_text(json.dumps(review, indent=2))
+        lock.check()
         temporary.replace(path)
         after = path.read_bytes()
         row = {'version': REGISTRY_VERSION, 'role': REPAIR_ROLE, 'window_scene_id': wid, 'groups_added': [g['id'] for g in added], 'at': stamp,
@@ -2239,9 +2240,11 @@ def repair_groups(root, window_id, *, registry=None, now=None):
         return {'window_scene_id': wid, 'review_path': str(path), 'registry_path': written, 'revision': 1, 'updated_by': CARRY_BY,
                 'updated_at': stamp, 'groups_added': row['groups_added'], 'dropped_pointers': dropped, 'previous_review_sha256': row['previous_review_sha256'],
                 'new_review_sha256': row['new_review_sha256'], 'rows': 1 if registry is not None else 0}
+    except Locked as error:
+        raise ValueError(f'{REPAIR_REFUSAL}: {error}') from None
     finally:
         temporary.unlink(missing_ok=True)
-        lock.rmdir()
+        lock.release()
 
 
 # --- takeover (2026-10-02) -------------------------------------------------------------------------------------------
@@ -2398,11 +2401,10 @@ def takeover_window(root, window_id, *, registry=None, write=False, now=None):
         raise TakeoverRefused('no_window_scene', f'no saved window scene at data/scenes/{wid}/latest.json')
     if write and registry is None and not wid.startswith(SCRATCH_PREFIX):
         raise TakeoverRefused('registry_required', f'a registry file is required for {wid} (only a {SCRATCH_PREFIX}* scratch scene is taken over without one)')
-    lock = folder/'review.lock'
     if write:
         try:
-            lock.mkdir()
-        except FileExistsError:
+            lock = ReviewLock(folder)
+        except Locked:
             raise TakeoverRefused('review_locked', f'{wid} is saving in the app (review.lock present); retry in a moment, nothing written') from None
     temporary = folder/'review.takeover.tmp'
     try:
@@ -2442,6 +2444,7 @@ def takeover_window(root, window_id, *, registry=None, write=False, now=None):
         review['updated_at'] = stamp
         review['updated_by'] = TAKEOVER_BY
         temporary.write_bytes(_review_bytes(review))
+        lock.check()
         temporary.replace(path)
         after = path.read_bytes()
         row = {'version': REGISTRY_VERSION, 'role': TAKEOVER_ROLE, 'window_scene_id': wid, 'model_signature': latest['model_signature'],
@@ -2456,10 +2459,12 @@ def takeover_window(root, window_id, *, registry=None, write=False, now=None):
             written = str(registry)
         return {**result, 'written': True, 'updated_by': TAKEOVER_BY, 'updated_at': stamp, 'registry_path': written,
                 'new_review_sha256': row['new_review_sha256'], 'rows': 1 if registry is not None else 0}
+    except Locked as error:
+        raise TakeoverRefused('review_locked', str(error)) from None
     finally:
         temporary.unlink(missing_ok=True)
         if write:
-            lock.rmdir()
+            lock.release()
 
 
 def takeover_batch(root, window_ids, *, registry=None, write=False, now=None):

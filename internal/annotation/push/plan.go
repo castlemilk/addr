@@ -37,6 +37,8 @@ const (
 )
 
 const (
+	// The app and the Python tools clear a lock at the same age: src/lib/save-lock.ts, scripts/ml/review_lock.py.
+	reviewLockLeft   = 15 * time.Minute
 	InventoryFrozen  = "frozen"
 	InventoryOutside = "outside-frozen-inventory"
 	TagSuperseded    = "superseded-frame"
@@ -457,7 +459,9 @@ func planScene(ctx context.Context, in Inputs, idx *mirrorIndex, sceneID string,
 		sp.Reasons = append(sp.Reasons, reason)
 		return sp, nil, nil
 	}
-	if _, err := os.Stat(filepath.Join(sceneDir, "review.lock")); err == nil {
+	// A save makes this folder and touches it while it runs. An old one was left by a program that stopped halfway, and
+	// review.json is only ever replaced whole, so there is nothing to wait for.
+	if info, err := os.Stat(filepath.Join(sceneDir, "review.lock")); err == nil && !(info.IsDir() && time.Since(info.ModTime()) > reviewLockLeft) {
 		return fail(ActionBlockedReviewLock, "review.lock exists; finish or release the local review first")
 	}
 	latestRaw, err := os.ReadFile(filepath.Join(sceneDir, "latest.json"))

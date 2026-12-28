@@ -82,6 +82,7 @@ type Change struct {
 	Operation string          `json:"operation"`
 	Revision  int64           `json:"revision"`
 	Actor     string          `json:"actor"`
+	ActorName string          `json:"actorName,omitempty"`
 	Timestamp string          `json:"timestamp"`
 	Document  json.RawMessage `json:"document"`
 }

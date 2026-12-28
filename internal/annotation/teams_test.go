@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -185,6 +186,30 @@ func testTeamWorkspaces(t *testing.T, root *SQLStore) {
 	call(reader, "/mcp", Object{}, 403)
 	rpc(editor, "DeleteItem", Object{"id": item.ID, "expectedRevision": item.Revision}, 403)
 	rpc(reviewer, "DeleteItem", Object{"id": item.ID, "expectedRevision": item.Revision}, 403)
+	// Everyone sees who made each change by name. Account IDs are the owner's to see.
+	actors := func(id BridgeIdentity, data Object) string {
+		t.Helper()
+		out := []string{}
+		for _, entry := range rpc(id, "ListChanges", data, 200)["changes"].([]any) {
+			c := entry.(map[string]any)
+			if c["kind"] == "item" {
+				out = append(out, fmt.Sprint(c["actorName"], "=", c["actor"]))
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	oneItem := Object{"projectId": "property-data", "itemId": item.ID, "limit": 10}
+	everything := Object{"projectId": "property-data", "limit": 50}
+	for _, data := range []Object{oneItem, everything} {
+		for _, id := range []BridgeIdentity{editor, reviewer, reader} {
+			if got := actors(id, data); strings.Contains(got, "user:") || !strings.HasSuffix(got, "Sam=Sam") || !strings.Contains(got, "Rae=Rae") {
+				t.Fatalf("%s sees %s", id.UID, got)
+			}
+		}
+		if got := actors(owner, data); !strings.HasSuffix(got, "Sam=user:"+reviewer.UID) || !strings.Contains(got, "Rae=user:"+editor.UID) {
+			t.Fatal(got)
+		}
+	}
 	// Simulate a request authenticated before a role change reaching storage after it.
 	stale, err := w.resolve(t.Context(), editor)
 	if err != nil {
@@ -199,6 +224,12 @@ func testTeamWorkspaces(t *testing.T, root *SQLStore) {
 	rpc(owner, "SetTeamMember", change(editor, "Rae", "removed", 5), 200)
 	call(editor, "/api/v1/info", nil, 403)
 	rpc(editor, "ExportProject", Object{"projectId": "property-data"}, 403)
+	if got := actors(reader, oneItem); strings.Contains(got, "Rae") || strings.Contains(got, "user:") || !strings.Contains(got, "A former member=A former member") {
+		t.Fatal(got)
+	}
+	if got := actors(owner, oneItem); !strings.Contains(got, "Rae=user:"+editor.UID) {
+		t.Fatal(got)
+	}
 	rpc(owner, "SetTeamMember", change(stranger, "Rae", "editor", 6), 400)
 	audit := rpc(owner, "ListTeams", Object{}, 200)["events"].([]any)
 	if len(audit) != 6 || audit[0].(map[string]any)["previous"] != "viewer" || audit[0].(map[string]any)["role"] != "removed" || audit[0].(map[string]any)["actor"] != "user:"+owner.UID {

@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
 import { loadScene, sceneList, scenePrincipal } from "@/lib/scene-store";
-import { ReviewError } from "@/lib/review-feedback";
+import { ReviewError, jsonBody } from "@/lib/review-feedback";
 import { activeBuilding, rankAddressScenes } from "@/lib/scene-addresses";
 import { sceneAddressEvidence } from "@/lib/scene-address-store";
 const execute = promisify(execFile);
@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
   try {
     const principal = await scenePrincipal(request);
     if (!principal.scopes.includes("crm.object.write")) throw new ReviewError("Object editing access is required for analysis.", 403);
-    const body = await request.json(), id = addressId(body?.address_id);
+    const body = await jsonBody(request), id = addressId(body?.address_id);
     const found = await existing(id);
     if (found.scene) return NextResponse.json(found); // Opening a house never silently reruns its saved analysis.
     await execute(path.join(process.cwd(), "scripts/ml/.venv/bin/python"), ["-m", "scripts.ml.scene_extract", "--house-id", String(id), "--roof-models", "--detector-only"],

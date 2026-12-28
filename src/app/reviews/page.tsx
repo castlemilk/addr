@@ -64,6 +64,9 @@ export default function RoofReviewStudioPage() {
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   // Kept apart from the open set, so one that can't be opened still leaves the others to choose from.
   const [sets, setSets] = useState<Cohort["cohorts"]>([]);
+  // The roof just saved stays in the list it was opened from, even where its new status no longer fits the filter, so
+  // Next roof still has a place to go on from. It leaves the list once another roof is opened.
+  const [kept, setKept] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -102,11 +105,16 @@ export default function RoofReviewStudioPage() {
     const prevent = (event: BeforeUnloadEvent) => { event.preventDefault(); };
     window.addEventListener("beforeunload", prevent); return () => window.removeEventListener("beforeunload", prevent);
   }, [dirtyCount]);
-  const filtered = useMemo(() => (data?.entries || []).filter(entry => {
+  const matching = useMemo(() => (data?.entries || []).filter(entry => {
     const about = `${entry.full_address} ${entry.address_id} ${entry.tags.join(" ")}`.toLowerCase();
     const match = query.toLowerCase().split(/\s+/).every(word => about.includes(word));
     return match && (filter === "all" || (filter === "training" ? entry.training_eligible : filter === "edited" ? Boolean(entry.feedback?.annotation || entry.feedback?.objects?.length) : filter === "modeled" ? !entry.feedback?.annotation : statusFor(entry) === filter));
   }), [data, filter, query]);
+  const listKey = useCallback((roof: number) => JSON.stringify([cohort, filter, query, roof]), [cohort, filter, query]);
+  const filtered = useMemo(() => {
+    const saved = data?.entries?.find(entry => kept === listKey(entry.address_id));
+    return !data || !saved || matching.includes(saved) ? matching : data.entries.filter(entry => entry === saved || matching.includes(entry));
+  }, [data, kept, listKey, matching]);
   const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
   const entries = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
   const current = data?.entries?.find(e => e.address_id === id) || null;
@@ -121,7 +129,7 @@ export default function RoofReviewStudioPage() {
   const shapeIssues=activeAnnotation&&current?annotationIssues(activeAnnotation,current.ring_meters):[];
   const reviewed = data?.entries?.filter(e => statusFor(e) !== "unreviewed").length || 0;
   const approved = data?.entries?.filter(e => e.training_eligible).length || 0;
-  const select = useCallback((entry: Entry) => { setId(entry.address_id); setMessage(null); }, []);
+  const select = useCallback((entry: Entry) => { setId(entry.address_id); setKept(null); setMessage(null); }, []);
   const update = (change: Partial<ReviewFeedback>) => {
     if (!draft || !current) return;
     const next = { ...draft, ...change };
@@ -151,6 +159,7 @@ export default function RoofReviewStudioPage() {
         }
       }
       if (!response.ok) throw new Error(result.error || "Could not save review. Retry with your draft intact.");
+      if (index >= 0) setKept(listKey(target));
       setData(previous => previous ? { ...previous, entries: previous.entries.map(e => e.address_id === target ? { ...e, feedback: result.feedback, stale_review: false, annotation_stale:false, training_eligible:result.training_eligible } : e) } : previous);
       setDrafts(previous => { const next = { ...previous }; delete next[targetKey]; return next; });
       setMessage({ text: "Review saved. Your corrections are saved for review and training export." });
@@ -167,7 +176,7 @@ export default function RoofReviewStudioPage() {
   const location = current?.address_point || current?.centroid;
   const mapUrl = location ? `/map?lat=${location.lat}&lon=${location.lon}` : "/map";
   const index = filtered.findIndex(e => e.address_id === id);
-  const move = (offset: number) => { const target = filtered[index + offset]; if (target) { select(target); setPage(Math.floor((index + offset) / PAGE_SIZE)); } };
+  const move = (offset: number) => { const target = filtered[index + offset]; if (target) { select(target); setPage(Math.floor(matching.indexOf(target) / PAGE_SIZE)); } };
 
   return <div className={`review-shell daylight-tool ${daylightFonts}`}>
     {/* Shell header: workspace nav plus this page's actions. "Roof review" is the quiet workspace label

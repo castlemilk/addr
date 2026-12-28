@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { candidateList, candidateScene, importCandidate } from "@/lib/scene-candidate-store";
 import { scenePrincipal } from "@/lib/scene-store";
-import { ReviewError } from "@/lib/review-feedback";
+import { ReviewError, jsonBody } from "@/lib/review-feedback";
 export const dynamic = "force-dynamic";
 function failure(e: unknown) {
   return NextResponse.json({ error: e instanceof ReviewError ? e.message : "Candidate data is unavailable. Please retry." },
@@ -20,6 +20,6 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const principal = await scenePrincipal(request);
-    return NextResponse.json(await importCandidate(await request.json(), principal));
+    return NextResponse.json(await importCandidate(await jsonBody(request), principal));
   } catch (e) { return failure(e); }
 }

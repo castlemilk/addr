@@ -50,6 +50,7 @@ import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .review_lock import Locked, ReviewLock, saving
 from .scene_extract import LINEAR_MERGE, merge_linear_fragments
 
 REPO = Path(__file__).resolve().parents[2]
@@ -378,10 +379,9 @@ def validate_through_app(root, window_id, latest_bytes, model_files, review_byte
 def write_review(folder, review_bytes, expected_previous_sha, *, temp_name='review.linear-promote.tmp'):
     """review.json under the app's review.lock (mkdir), temp + replace; refuses if the file changed since it was read."""
     folder = Path(folder)
-    lock = folder/'review.lock'
     try:
-        lock.mkdir()
-    except FileExistsError:
+        lock = ReviewLock(folder)
+    except Locked:
         raise Refusal('review_locked', f'{folder.name} is saving in the app (review.lock present); nothing written') from None
     temporary = folder/temp_name
     try:
@@ -389,11 +389,14 @@ def write_review(folder, review_bytes, expected_previous_sha, *, temp_name='revi
         if sha(current) != expected_previous_sha:
             raise Refusal('changed_underfoot', f'{folder.name} review.json changed since it was read; nothing written')
         temporary.write_bytes(review_bytes)
+        lock.check()
         temporary.replace(folder/'review.json')
         return (folder/'review.json').read_bytes()
+    except Locked as error:
+        raise Refusal('review_locked', str(error)) from None
     finally:
         temporary.unlink(missing_ok=True)
-        lock.rmdir()
+        lock.release()
 
 
 def write_snapshot(folder, scene_bytes, sig):
@@ -442,7 +445,7 @@ def promote(window_id, *, root=Path('.'), run_dir=RUN_DIR, api='http://localhost
               'result_floor_m2': RESULT_FLOOR_M2, 'restore_verbatim': restore_verbatim, 'model_layer_lineage': list(MODEL_LAYER_LINEAGE)}
     if not (folder/'latest.json').exists():
         raise Refusal('no_latest', f'{window_id} has no latest.json')
-    if (folder/'review.lock').exists():
+    if saving(folder):
         raise Refusal('review_locked', f'{window_id} is saving in the app (review.lock present); nothing written')
     latest_bytes = (folder/'latest.json').read_bytes()
     latest = json.loads(latest_bytes)
@@ -587,7 +590,7 @@ def rollback(window_id, *, root=Path('.'), run_dir=RUN_DIR, registry=REGISTRY, l
     if record.get('rolled_back_at'):
         raise Refusal('already_rolled_back', record['rolled_back_at'])
     folder = root/'data/scenes'/window_id
-    if (folder/'review.lock').exists():
+    if saving(folder):
         raise Refusal('review_locked', window_id)
     if _file_sha(folder/'latest.json') != record['new_latest_sha256']:
         raise Refusal('changed_since_promotion', 'latest.json is not the promoted bytes')

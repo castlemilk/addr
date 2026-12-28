@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
 import { scenePrincipal } from "@/lib/scene-store";
-import { ReviewError } from "@/lib/review-feedback";
+import { ReviewError, jsonBody } from "@/lib/review-feedback";
 
 export const dynamic = "force-dynamic";
 const execute = promisify(execFile);
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
   try {
     const principal = await scenePrincipal(request);
     if (!principal.scopes.includes("crm.roof.write")) throw new ReviewError("Roof editing access is required.", 403);
-    const body = await request.json();
+    const body = await jsonBody(request);
     if (body.limit !== 12 || (body.resume && !/^[a-f0-9]{16}$/.test(body.resume)))
       throw new ReviewError("Start a bounded batch of 12 roofs.");
     return await command(["--start", "--limit", "12", ...(body.resume ? ["--resume", body.resume] : [])]);

@@ -42,6 +42,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from . import eyes_index
+from .review_lock import Locked, ReviewLock
 
 VERSION = 'decision-policy-v2'
 TABLE = 'decision_policy'
@@ -1052,15 +1053,15 @@ def apply_items(payloads):
 def _write_scene(root, scene_id, group, backup_dir, skipped):
     """Create or update one review.json; returns an audit entry or None when the scene was skipped."""
     folder = Path(root) / 'data/scenes' / scene_id
-    file, lock = folder / 'review.json', folder / 'review.lock'
+    file = folder / 'review.json'
     try:
         latest = json.loads((folder / 'latest.json').read_bytes())
     except (OSError, ValueError):
         skipped['latest_unreadable'] += len(group)
         return None
     try:
-        lock.mkdir()
-    except FileExistsError:
+        lock = ReviewLock(folder)
+    except Locked:
         skipped['locked_by_another_save'] += len(group)
         return None
     try:
@@ -1119,16 +1120,19 @@ def _write_scene(root, scene_id, group, backup_dir, skipped):
         after_bytes = json.dumps(saved, indent=2).encode()
         temp = folder / f'review.{VERSION}.tmp'
         temp.write_bytes(after_bytes)
+        try:
+            lock.check()
+        except Locked:
+            temp.unlink()
+            skipped['locked_by_another_save'] += len(group)
+            return None
         temp.replace(file)
         return {'scene_id': scene_id, 'path': str(file), 'existed': existed, 'backup': str(backup if existed else backup.parent / 'ABSENT'),
                 'before_sha256': sha256_bytes(before_bytes) if existed else None, 'after_sha256': sha256_bytes(after_bytes),
                 'revision_before': review.get('revision') if review else None, 'revision_after': saved['revision'],
                 'objects_total': len(objects), 'changes': changes}
     finally:
-        try:
-            lock.rmdir()
-        except OSError:
-            pass
+        lock.release()
 
 
 def apply_auto(root=Path('.'), *, dry_run=True, acknowledged=False, payloads=None, audit_path=None, backup_dir=None, skip_scenes=None):

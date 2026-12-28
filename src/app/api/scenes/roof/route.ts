@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
 import { loadScene, scenePath, scenePrincipal, validateSceneReview } from "@/lib/scene-store";
-import { ReviewError } from "@/lib/review-feedback";
+import { ReviewError, jsonBody } from "@/lib/review-feedback";
 import { transformPoint } from "@/lib/scene-types";
 import { validAnnotation } from "@/lib/roof-annotations";
 import { hasConventionalRoof } from "@/lib/scene-structure";
@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
   try {
     const principal = await scenePrincipal(request);
     if (!principal.scopes.includes("crm.roof.write")) throw new ReviewError("Roof editing access is required.", 403);
-    const body = await request.json();
+    const body = await jsonBody(request);
     if (!body || !["auto", "gabled", "hipped", "flat"].includes(body.form) ||
         typeof body.rise !== "number" || !Number.isFinite(body.rise) || body.rise < .1 || body.rise > 30 ||
         body.object?.kind !== "building") throw new ReviewError("Choose a building, roof form and rise from 0.1 to 30 metres.");
