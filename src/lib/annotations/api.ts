@@ -121,7 +121,7 @@ export const api = {
   // `tag` filters on the server (case-insensitive); `summary` returns light list entries (open items with item()).
   items: (projectId: string, cursor?: string, query?: string, limit = 20, options: { tag?: string; summary?: boolean; adapter?: string; status?: string } = {}) => call<{ items: Item[]; nextCursor?: string }>("listItems", { projectId, cursor, query, limit, adapter:options.adapter, status:options.status, ...(options.tag ? { tag: options.tag } : {}), ...(options.summary ? { summary: true } : {}) }),
   history: (projectId: string, itemId: string, cursor = "0") =>
-    call<{changes:{kind:string; id:string; actor:string; timestamp:string; revision:number; document:Item}[]; nextCursor:string; hasMore:boolean}>(
+    call<{changes:{kind:string; id:string; actor:string; actorName?:string; timestamp:string; revision:number; document:Item}[]; nextCursor:string; hasMore:boolean}>(
       "listChanges", {projectId,itemId,cursor,limit:50}),
   item: (id: string) => call<{ item: Item; labels: Label[]; labelsNextCursor?: string }>("getItem", { id }),
   saveItem: (item: Item, expectedRevision = item.revision) => call<{ item: Item }>("saveItem", { item: { ...item, tags: [...new Set(item.tags.map((tag) => tag.trim()).filter(Boolean))] }, expectedRevision }),

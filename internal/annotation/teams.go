@@ -355,6 +355,47 @@ func (ws Workspace) teamDetails(ctx context.Context, tx *sql.Tx, before int64, r
 	return history.Err()
 }
 
+// nameActors gives each change in a team its member's name. Only the owner sees
+// account IDs, or the name of someone who has left, as in the list of members.
+func nameActors(ctx context.Context, changes []Change) error {
+	ws, _ := ctx.Value(workspaceKey{}).(Workspace)
+	if ws.Role == "" || ws.registry == nil || len(changes) == 0 {
+		return nil
+	}
+	rows, err := ws.registry.root.db.QueryContext(ctx, "SELECT uid,name,role FROM fieldwork_members WHERE team_id=$1", ws.ID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	names := map[string]string{}
+	for rows.Next() {
+		var uid, name, role string
+		if err = rows.Scan(&uid, &name, &role); err != nil {
+			return err
+		}
+		if activeRole(role) || ws.Role == roleOwner {
+			names["user:"+uid] = name
+		}
+	}
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	for i := range changes {
+		if !strings.HasPrefix(changes[i].Actor, "user:") {
+			continue
+		}
+		name := names[changes[i].Actor]
+		if name == "" {
+			name = "A former member"
+		}
+		changes[i].ActorName = name
+		if ws.Role != roleOwner {
+			changes[i].Actor = name
+		}
+	}
+	return nil
+}
+
 // Authenticate each request and repeat the membership check in the very
 // transaction that changes documents. In PostgreSQL hold a share lock on the
 // team until commit. SQLite has already locked the write clock.

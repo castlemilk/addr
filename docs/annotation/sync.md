@@ -163,7 +163,8 @@ curl -fsS "$ANNOTATION_URL/api/v1/rpc/ListChanges" \
 ```
 
 The response is `{changes,nextCursor,hasMore}`. Each change has
-`{cursor,projectId,kind,id,operation,revision,actor,timestamp,document}`:
+`{cursor,projectId,kind,id,operation,revision,actor,timestamp,document}`. In a team it
+also has `actorName`, and `actor` is an account ID only for the team's owner:
 
 - `kind` is `project`, `label`, or `item`; `operation` is `create`, `update`, or
   `delete`. Upserts carry the complete current document.
