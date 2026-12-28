@@ -7,7 +7,7 @@ import { csv,download } from "@/lib/explorer/display";
 import { SAMPLE_ADDRESS } from "@/lib/explorer/street";
 import { ABOVE,SCAN,SCANNED,ladder,rung } from "@/lib/scan/ladder";
 import { ENOUGH,full,measures,parts,quarters,rate,squareName,squares,strips,total,type Measure,type Part,type Square } from "@/lib/scan/squares";
-import { number } from "@/lib/suburbs/format";
+import { count,number } from "@/lib/suburbs/format";
 import { Facts,Shell } from "../suburbs/Common";
 import { Columns,Counts,Finding,Scatter,Spread } from "../views/Charts";
 import Pick from "../views/Pick";
@@ -36,7 +36,7 @@ export default function Above({home,depth,localities}:{home:number;depth:Depth[]
   const [kept,keep]=useState(home);
   const [line,setLine]=useState(Math.max(0,lines.length-3));
   const measure=measures[key],here=squares[at],value=measure.read(here),other=kept!==at ? squares[kept] : undefined;
-  const inside=full.filter(parts[part].has);
+  const inside=squares.filter(parts[part].has);
   const title=(i:number)=>i===home ? "The square with number 27" : squareName(squares[i]);
   const onChart=full.indexOf(here);
 
@@ -76,7 +76,7 @@ export default function Above({home,depth,localities}:{home:number;depth:Depth[]
             {at!==home && <button type="button" className="su-text" onClick={()=>choose(home)}>Go to number 27</button>}
           </div>
           <Facts rows={[[parts[part].name+", trees for each roof",inside.length ? rate(inside,"trees").toFixed(2) : "—"],
-            ["Opened by a reviewer",here.opened ? here.decided+" shapes decided" : "Not yet"]]}/>
+            ["Opened by a reviewer",here.opened ? count(here.decided,"shape")+" decided" : "Not yet"]]}/>
         </div>
       </div>
       <p className={ui.source}>addr scan of Mooroolbark, September 2026. Counts are estimates and mostly unchecked.
