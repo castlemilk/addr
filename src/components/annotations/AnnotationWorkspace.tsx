@@ -9,7 +9,7 @@ import { ArrowLeft, ArrowRight, Check, CheckCheck, ChevronDown, Circle, Crop, Fo
 import { getAnnotationAdapter, getAnnotationAdapters } from "../../lib/annotations/adapters";
 import { useAnnotationImage } from "../../lib/annotations/assets";
 import { hasTeamSelection, api, apiError, connectionSettings, configureLocalFieldwork, setConnection } from "../../lib/annotations/api";
-import { downloadJson, readDraft, reconcileDraft, removeDraft, writeDraft, type LocalDraft } from "../../lib/annotations/drafts";
+import { downloadJson, downloadText, readDraft, reconcileDraft, removeDraft, unreadableDraft, writeDraft, type LocalDraft } from "../../lib/annotations/drafts";
 import { cloneItem, isDirty, LABEL_COLORS, normaliseItem, replaceVertex, STATUSES, uid, vertices, type AdapterInfo, type Geometry, type Item, type Label, type Position, type Project, type Tool } from "../../lib/annotations/model";
 import { collectQueuePage, LINK_SEEK_PAGES, mergeQueue, normaliseTag, parseQueueSearch, queueCounter, readQueueLink, sharedTags, TAG_SCAN_MAX_PAGES, writeQueueLink, type QueuePage } from "../../lib/annotations/queue";
 import { isReviewProject } from "../../lib/annotations/addr-scene";
@@ -92,7 +92,8 @@ export default function AnnotationWorkspace({ mapHref, localPort, reports }: { m
   const [adapters, setAdapters] = useState<AdapterInfo[]>([]);
   const [cursor, setCursor] = useState("");
   const [session, setSession] = useState<EditorSession | null>(null);
-  const [recovery, setRecovery] = useState<LocalDraft | null>(null);
+  // `raw` is a copy this browser kept but no editor can open. It can be downloaded or let go, never restored.
+  const [recovery, setRecovery] = useState<LocalDraft & { raw?: string } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeLabelId, setActiveLabelId] = useState("");
   const [tool, setTool] = useState<Tool>("select");
@@ -186,8 +187,9 @@ export default function AnnotationWorkspace({ mapHref, localPort, reports }: { m
       setSession({ saved: document, draft: cloneItem(document), past: [], future: [] });
       setViewState(annotationId ? { showInactive: true } : {}); setSelectedId(annotationId || null);
       setLabels(response.labels ?? []); setTool(document.adapter === "map" ? "pan" : "select");
-      const local = readDraft(id);
-      if (local && isDirty(document, local.item)) setRecovery(local);
+      const local = readDraft(id), raw = unreadableDraft(id);
+      if (raw) setRecovery({ item: document, baseRevision: document.revision, savedAt: "", raw });
+      else if (local && isDirty(document, local.item)) setRecovery(local);
       setPanel(null);
       return "opened";
     } catch (failure) {
@@ -564,7 +566,7 @@ export default function AnnotationWorkspace({ mapHref, localPort, reports }: { m
         </div>
         {(error || storageError) && <div className="fw-notice fw-error" role="alert"><div><strong>{accessRequired ? "Connection required" : storageError ? "Recovery copy unavailable" : "Could not complete the request"}</strong><p>{error || storageError}</p></div><div className="fw-notice-actions">{item && <button className="fw-button" onClick={() => downloadJson(item, `${item.id}-draft.json`)}>Download draft</button>}{accessRequired ? <button className="fw-button" onClick={() => navigate(() => setModal("connection"), "change connection settings")}>Open Connection</button> : <button className="fw-button" onClick={() => navigate(() => { if (item) void openItem(item.id); else if (projectId) void openProject(projectId); else void refresh(); }, "reload from the server")}><RefreshCw size={14} />Retry load</button>}<button className="fw-icon-button" aria-label="Dismiss error" onClick={() => { setError(""); setStorageError(""); }}><X size={16} /></button></div></div>}
         {notice && <div className="fw-notice fw-link-notice" role="status" data-testid="fw-link-notice"><div><strong>Link opened differently</strong><p>{notice}</p></div><div className="fw-notice-actions"><button className="fw-icon-button" aria-label="Dismiss notice" onClick={() => setNotice("")}><X size={16} /></button></div></div>}
-        {recovery && <div className="fw-notice fw-recovery" role="status"><div><strong>A local draft is available</strong><p>{recovery.baseRevision !== item?.revision ? "The server has a different revision. Restore to inspect your draft, or download it before comparing the server copy." : "Restore your unsaved changes from this device. They have not been sent to the server."}</p></div><div className="fw-notice-actions"><button className="fw-button fw-primary" onClick={() => { setSession((current) => current ? { ...current, draft: recovery.item, past: [current.draft], future: [] } : current); setRecovery(null); }}>Restore draft</button><button className="fw-button" onClick={() => downloadJson(recovery.item, `${recovery.item.id}-draft.json`)}>Download</button><button className="fw-button" onClick={() => { try { removeDraft(recovery.item.id); } catch {} setRecovery(null); }}>Use server copy</button></div></div>}
+        {recovery && <div className="fw-notice fw-recovery" role="status"><div><strong>{recovery.raw ? "A local draft can’t be opened" : "A local draft is available"}</strong><p>{recovery.raw ? "What this browser kept for this item is damaged. Download it if you need it, then use the server copy." : recovery.baseRevision !== item?.revision ? "The server has a different revision. Restore to inspect your draft, or download it before comparing the server copy." : "Restore your unsaved changes from this device. They have not been sent to the server."}</p></div><div className="fw-notice-actions">{!recovery.raw && <button className="fw-button fw-primary" onClick={() => { setSession((current) => current ? { ...current, draft: recovery.item, past: [current.draft], future: [] } : current); setRecovery(null); }}>Restore draft</button>}<button className="fw-button" onClick={() => recovery.raw ? downloadText(recovery.raw, `${recovery.item.id}-draft.txt`) : downloadJson(recovery.item, `${recovery.item.id}-draft.json`)}>Download</button><button className="fw-button" onClick={() => { try { removeDraft(recovery.item.id); } catch {} setRecovery(null); }}>Use server copy</button></div></div>}
         {accessRequired && !loading ? <div className="fw-welcome"><Settings2 size={30} /><h2>Sign in to Fieldwork</h2><p>Sign in with an allowed Google account or a workspace access token.<br />Your existing projects and feedback will be ready to review.</p><button className="fw-button fw-primary" onClick={() => navigate(() => setModal("connection"), "change connection settings")}><Settings2 size={17} />Sign in</button></div>
           : !projectsLoaded && !loading ? <div className="fw-welcome"><RefreshCw size={30} /><h2>Workspace unavailable</h2><p>Your projects could not be loaded.<br />Check the connection, then try again.</p><button className="fw-button fw-primary" onClick={() => void refresh()}><RefreshCw size={17} />Retry connection</button></div>
           : item && Editor ? <Editor key={item.id} {...editorProps!} /> : item ? <div className="fw-welcome"><Shapes size={30} /><h2>Viewer unavailable</h2><p>The “{item.adapter}” editor is not installed. Its saved data is preserved.</p></div> : <div className="fw-welcome">
