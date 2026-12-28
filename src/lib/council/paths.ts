@@ -9,8 +9,8 @@ const carry=(params?:Query|null)=>kept.flatMap(name=>{const value=params?.get(na
 const beside=(keys:string[])=>keys.length>0 && "with="+keys.join(",");
 
 /** One council, one lens. The lens is a page of its own, and the measure in it, the filters and any councils beside it follow in the query. */
-export const lensPath=(c:{state:string;slug:string},lens:string,{by,where,others=[]}:{by?:string;where?:Filter[];others?:string[]}={})=>
-  link(councilPath(c)+"/"+lens,[beside(others),by && "by="+by,!!where?.length && "where="+where.map(writeFilter).join(",")]);
+export const lensPath=(c:{state:string;slug:string},lens:string,{by,where,own,others=[]}:{by?:string;where?:Filter[];own?:boolean;others?:string[]}={})=>
+  link(councilPath(c)+"/"+lens,[beside(others),by && "by="+by,!!where?.length && "where="+where.map(writeFilter).join(","),!!own && "own=1"]);
 
 /** The two halves of the view. Your council comes first in `keys`. Moving between them keeps it, the others and the lens you were on. */
 export function analysePath(keys:string[],by?:string|null,params?:Query|null) {
