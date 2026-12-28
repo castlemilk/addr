@@ -421,6 +421,22 @@ try {
   assert.equal((await read(b,{view:"following"})).results.length,3);
   await send(b,{action:"follow",place:alias,value:false});
   assert.deepEqual((await read(b)).following.map(p=>p.key),["29991"]);
+  // A home can leave the register after someone followed it or wrote about it.
+  const gone=randomUUID();
+  const moved=(await send(a,post(first,"About a home that leaves"))).id;
+  const trail=JSON.parse(db.prepare("SELECT trail FROM posts WHERE id=?").get(moved).trail);
+  trail.at(-1).key=gone;
+  db.prepare("UPDATE posts SET place=?,trail=? WHERE id=?").run(gone,JSON.stringify(trail),moved);
+  db.prepare("INSERT INTO follows SELECT id,?,'1 Gone Lane','property' FROM members WHERE name=?").run(gone,b.name);
+  const remains=await read(b,{thread:moved});
+  assert.equal(remains.post.title,"About a home that leaves");
+  assert.deepEqual(remains.location.trail.map(p=>p.level),["country","state","suburb","street"],"Opens at the closest place left");
+  assert.deepEqual((await read(b,{view:"following"})).following.filter(p=>p.gone).map(p=>p.key),[gone]);
+  assert.deepEqual((await read(b,{view:"updates",following:1})).following.filter(p=>p.gone).map(p=>p.key),[gone]);
+  await send(b,{action:"follow",place:gone,value:true},404);
+  await send(b,{action:"follow",place:gone,value:false});
+  assert.deepEqual((await read(b)).following.map(p=>p.key),["29991"]);
+  await send(a,{action:"remove",id:moved,revision:remains.post.created});
   assert.equal((await read(guest,{count:alias})).count,1);
   assert.equal((await read(guest,{count:"29991"})).count,3);
   assert.equal((await read(a)).following.length,0);

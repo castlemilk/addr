@@ -117,6 +117,18 @@ export function Follow() {
   </button><ErrorLine text={error}/></div>;
 }
 
+/** Everything someone follows. A place that has left the register has no page, so this is where to stop following it. */
+export function Followed({url,updates=false}:{url:(key:string)=>string;updates?:boolean}) {
+  const {page:{following},announce}=useSession();
+  const {run,error,pending}=useAction();
+  if (!following.length) return null;
+  return <><div className="co-interest">
+    {following.map(p=>p.gone ? <span key={p.key}>{p.label}, no longer in the register <button type="button" className="su-text" disabled={pending}
+      aria-label={"Unfollow "+p.label} onClick={()=>run({action:"follow",place:p.key,value:false},()=>announce("Unfollowed "+p.label))}>Unfollow</button></span> :
+      <Link prefetch={false} href={url(p.key)} key={p.key}>{!updates && <Bell size={14}/>}{p.label}{updates && <ChevronRight size={14}/>}</Link>)}
+  </div><ErrorLine text={error}/></>;
+}
+
 export function Sidebar({browse}:{browse:(within:boolean)=>void}) {
   const {page:{location,children,following,mode}}=useSession();
   const place=current(location.trail);
@@ -140,7 +152,7 @@ export function Sidebar({browse}:{browse:(within:boolean)=>void}) {
     {(mode==="listing" || mode==="topics" || mode==="thread") && <VoiceGuide/>}
     {following.length>0 && <section className="co-followed">
       <h3><Bell size={16}/>Places you follow</h3>
-      <div className="co-places">{following.map(p=><PlaceLink key={p.key} place={p}/>)}</div>
+      <div className="co-places">{following.filter(p=>!p.gone).map(p=><PlaceLink key={p.key} place={p}/>)}</div>
     </section>}
     {mode==="topics" ? <section className="co-rules">
       <h3><BookOpen size={16}/>About these questions</h3>

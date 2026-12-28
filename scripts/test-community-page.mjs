@@ -39,6 +39,12 @@ const replies=render("view=replies",listing([australia],[state],{...me,results:[
 for (const text of ["<h1>Replies to me</h1>","Mark all read","Your places","My threads","2 new","replied to you","View reply","Places you follow"]) assert(replies.includes(text),"Keeps "+text);
 assert(render("view=mine",listing([australia],[state],{...me,results:[],more:false})).includes("No threads yet"));
 assert(render("view=following",listing([australia],[state],me)).includes("<h1>Following</h1>"));
+const left=render("view=following",listing([australia],[state],{...me,following:[suburb,{...street,label:"9 Gone Lane",gone:true}]}));
+assert(left.includes('aria-label="Unfollow 9 Gone Lane"') && left.match(/9 Gone Lane/g).length===2,"A place that left the register can still be unfollowed");
+const past=render("place=21755&offset=90",listing([australia,state,suburb],[street],{results:[],more:false}));
+assert(past.includes("No posts on this page") && past.includes("Back to page 1") && !past.includes("Clear filters"),"A page past the end leads back, and doesn’t blame filters");
+const cut=render("",listing([australia],[state],{results:[{...post,body:"a".repeat(359)+"\u{1f600}"}]}));
+assert(cut.includes("a</p>") && !/[\ud800-\udbff](?![\udc00-\udfff])/.test(cut),"Never shows half an emoji");
 
 const day=render("place=21755:EXAMPLE+STREET",listing([australia,state,suburb,street],[],{results:[{...post,hour:7}],hours:[{hour:7,notes:2,id:1,title:"Quiet until the school bus",author:member("example-one")}]}));
 for (const text of ["Example Street through the day","Quiet until the school bus","2 notes for this hour","Around 7 am","Say what 7 am is like","Only posts about 7 am"]) assert(day.includes(text),"Keeps "+text);

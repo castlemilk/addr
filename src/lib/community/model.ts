@@ -85,7 +85,8 @@ export const takesHour=(level:Level)=>level==="street" || level==="suburb";
 export type Page = {
   me:Member|null;
   localWriter?:boolean;
-  following:Place[];
+  /** `gone` marks a place that has left the register. Only the pages that list what someone follows check for it. */
+  following:(Place&{gone?:boolean})[];
   unread:number;
   latestReply:number;
   location:Location;

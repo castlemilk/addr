@@ -50,4 +50,6 @@ for (const text of ["Weekly digest","2 Jan – 8 Jan 2026","1 local update · 1 
 assert.equal(news.match(/data-act="true"/g).length,1);
 assert(news.includes('data-week-kind="closing"') && news.includes('aria-label="Filter weekly digest"'));
 assert(week().includes("Choose your first place") && week({places:saved,failed:1}).includes("Couldn’t check all sources"));
+const moved=week({places:[...saved,{id:"x",kind:"address",label:"9 Gone Lane"}],gone:[{id:"x",kind:"address",label:"9 Gone Lane"}],weeks:[{place:"21755",sal:"21755",landscape:"21755",today:"2026-01-08",start:"2026-01-01",threads:[],notices:[story("a","published")]}]});
+assert(moved.includes("9 Gone Lane is no longer in the register") && moved.includes("Remove it") && !moved.includes("Couldn’t check all sources"),"A home that left the register isn’t a failed check");
 console.log("Verified the local brief and weekly digest: every control, one date for each story, and gaps that say so.");

@@ -123,6 +123,8 @@ export function change(db:DatabaseSync, user:Viewer|null, cmd:MemberAction) {
         if (typeof cmd.value!=="boolean" || typeof cmd.place!=="string") throw new EvidenceError(400,"Choose a place to follow.");
         const {trail}=resolvePlace(cmd.place);
         const place=current(trail);
+        // A followed home can leave the register. Its own key still has to work here, or nobody could stop following it.
+        if (!cmd.value && db.prepare("DELETE FROM follows WHERE member=? AND place=?").run(user.id,cmd.place).changes) return;
         if (!cmd.value) {
           db.prepare("DELETE FROM follows WHERE member=? AND place=?").run(user.id,place.key);
         } else {

@@ -160,7 +160,7 @@ function Empty() {
 export default function WeeklyDigest() {
   const state=useSchedule(true);
   const {settings,today}=state;
-  const {places,weeks,failed,pending,reload}=useWeek(true,today);
+  const {places,weeks,failed,gone,drop,error,pending,reload}=useWeek(true,today);
   const [filter,setFilter]=useState<Group|"all">("all");
   const [localOnly,setLocalOnly]=useState(false);
   const stories=collect(weeks,settings);
@@ -221,6 +221,10 @@ export default function WeeklyDigest() {
           {failed>0 && <div className={styles.caution} role="alert">
             Couldn’t check all sources for {count(failed,"saved place")}. <button type="button" className="su-text" onClick={reload}>Try again</button>
           </div>}
+          {gone.map(place=><div key={place.id} className={styles.caution}>
+            {place.label} is no longer in the register, so there’s nothing to check. <button type="button" className="su-text" onClick={()=>drop(place)}>Remove it</button>
+          </div>)}
+          {error && <p role="alert">{error}</p>}
           {held && <p className={styles.caution}><Clock3 size={15}/>Some notices are waiting for a fresh source check.</p>}
           {weeks.length>0 && <>
             {stories.length>0 && settings.groups.length>1 && <div role="group" className={styles.filter} aria-label="Filter weekly digest">

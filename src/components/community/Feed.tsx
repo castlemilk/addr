@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useLayoutEffect, useState } from "react";
-import { Bell, CheckCheck, ChevronLeft, ChevronRight, MessageCircle, Search, SlidersHorizontal } from "lucide-react";
+import { CheckCheck, ChevronLeft, ChevronRight, MessageCircle, Search, SlidersHorizontal } from "lucide-react";
 import { current, pageSize, placeUrl, sorts, topics, topicsUrl, type Listing } from "@/lib/community/model";
 import { SearchBox, useQuery } from "../suburbs/Common";
 import { ErrorLine, useAction, useSession } from "./client";
 import { Summary } from "./Messages";
-import { FeedTabs, YourTabs } from "./Places";
+import { FeedTabs, Followed, YourTabs } from "./Places";
 import Hours from "./Hours";
 import Starters from "./Starters";
 import Avatar from "./Avatar";
@@ -72,9 +72,7 @@ export default function Feed({page}:{page:Listing}) {
     {(view==="area" || view==="following") && <FeedTabs following={view==="following"}/>}
     <ErrorLine text={error}/>
     {view==="area" && page.hours && <Hours key={place.key} notes={page.hours}/>}
-    {view==="following" && page.following.length>0 && <div className="co-interest">
-      {page.following.map(p=><Link prefetch={false} href={placeUrl(p.key)} key={p.key}><Bell size={14}/>{p.label}</Link>)}
-    </div>}
+    {view==="following" && <Followed url={placeUrl}/>}
     <div className="co-posts">
       {view!=="replies" && toolbar && <div className="co-sort">
         {choices ? <div className="co-tabs" role="group" aria-label="Location scope">
