@@ -16,6 +16,11 @@ export async function jsonBody(request: Request): Promise<any> {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new ReviewError("Send this request as a JSON object.");
   return body;
 }
+/** Next calls this computer "localhost" however it was asked for, so http://127.0.0.1 is the same app under its other name. */
+export function fromThisApp(request: { headers: Headers; nextUrl: { origin: string } }) {
+  const origin = request.headers.get("origin");
+  return !origin || origin.replace(/^(https?:\/\/)(?:127\.0\.0\.1|\[::1\])(?=:\d+$|$)/, "$1localhost") === request.nextUrl.origin;
+}
 export const validCohort = (name: string) => typeof name === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(name);
 export function boundarySignature(record: Record<string, unknown>): string {
   const centroid = record.centroid as { lat: number; lon: number } | undefined;

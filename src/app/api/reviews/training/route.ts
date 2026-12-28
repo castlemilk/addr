@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
-import { validCohort } from "@/lib/review-feedback";
+import { fromThisApp, validCohort } from "@/lib/review-feedback";
 
 const execute=promisify(execFile);
 export const dynamic="force-dynamic";
@@ -22,7 +22,7 @@ export async function GET(request:NextRequest) {
 }
 export async function POST(request:NextRequest) {
   try {
-    if(request.headers.get("origin")&&request.headers.get("origin")!==request.nextUrl.origin)return NextResponse.json({error:"Use this app to prepare training."},{status:403});
+    if(!fromThisApp(request))return NextResponse.json({error:"Use this app to prepare training."},{status:403});
     const body=await request.json().catch(()=>null);
     if(!body||!validCohort(body.cohort)||["all_roofs","crm_corrections"].includes(body.cohort))return NextResponse.json({error:"Choose a saved training review set."},{status:400});
     const service=process.env.GEO_SERVICE_URL||process.env.NEXT_PUBLIC_GEO_SERVICE_URL||"http://localhost:8085";

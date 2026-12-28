@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { NextRequest } from "next/server";
-import { ReviewError } from "./review-feedback";
+import { fromThisApp, ReviewError } from "./review-feedback";
 import { SCENE_LOCK_LEFT_MS, takeLock } from "./save-lock";
 import {
   SCENE_CLASSES,
@@ -252,10 +252,7 @@ export async function sceneList(filter: SceneQueueFilter = sceneQueueFilter({}),
   });
 }
 export async function scenePrincipal(request: NextRequest) {
-  if (
-    request.headers.get("origin") &&
-    request.headers.get("origin") !== request.nextUrl.origin
-  )
+  if (!fromThisApp(request))
     throw new ReviewError("Save through this app.", 403);
   const service =
     process.env.GEO_SERVICE_URL ||

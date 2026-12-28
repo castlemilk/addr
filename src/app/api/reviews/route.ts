@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readFile, readdir } from "fs/promises";
-import { boundarySignature, feedbackFor, parseFeedback, readFeedback, ReviewError, jsonBody, saveFeedback, validCohort, type ReviewFeedback } from "@/lib/review-feedback";
+import { boundarySignature, feedbackFor, parseFeedback, readFeedback, ReviewError, fromThisApp, jsonBody, saveFeedback, validCohort, type ReviewFeedback } from "@/lib/review-feedback";
 import { existsSync } from "fs";
 import path from "path";
 import { auditAnnotation, modelSignature } from "@/lib/review-model";
@@ -235,8 +235,7 @@ export async function POST(request: NextRequest) {
     if (!Number.isSafeInteger(body.address_id) || body.address_id <= 0 || !validCohort(body.cohort || "")) {
       throw new ReviewError("Choose a valid address and cohort.");
     }
-    const origin = request.headers.get("origin");
-    if (origin && origin !== request.nextUrl.origin) throw new ReviewError("Save reviews from this app.", 403);
+    if (!fromThisApp(request)) throw new ReviewError("Save reviews from this app.", 403);
     const service = process.env.GEO_SERVICE_URL || process.env.NEXT_PUBLIC_GEO_SERVICE_URL || "http://localhost:8085";
     let who;
     try {
