@@ -20,5 +20,7 @@ assert(full.includes("Not available"),"A measure this home doesn’t have reads 
 assert(!full.includes("Its square") && !full.includes("Twelve homes"),"Scan views stay with the scanned suburb");
 assert(show({uuid:id(3)},read([lot(3,900),lot(5,650)])).includes("needs its own reading, and 5 measured lots"),"Two lots are too few to call anything unusual");
 assert(show({uuid:id(3)},read([lot(3,900)])).includes("No neighbours to compare yet"));
+const long=url=>url.includes("street=") ? {results:list.filter(a=>a.uuid!==id(3)),page:{total:260}} : read(list)(url);
+assert(show({uuid:id(3)},long).includes("The biggest of 6 measured lots"),"A home past the first 200 on a long road is still in its own comparison");
 assert(show({uuid:id(3)},read([lot(5,650)])).includes("doesn’t hold this address"),"An address outside the register says so");
 console.log("A home beside its street: places, order, shared lots and gaps read correctly");

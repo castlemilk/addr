@@ -8,7 +8,9 @@ export async function requestEvidence<T>(url:string,signal:AbortSignal):Promise<
   const r=await fetch(url,{signal,cache:"no-store",headers:{Accept:"application/json"}});
   const type=r.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
   const data=type==="application/json" || type==="application/geo+json" ? await r.json() : null;
-  if (!r.ok || !data) throw new EvidenceRequestError((r.status<500 && data?.message) || "Property data is unavailable. Check the local service and try again.",r.status);
+  // The service names a bad value by its field in the API, which means nothing on a page.
+  const message=/^(?:validation errors?:|invalid parameter )/.test(data?.message) ? "This link has a value addr can’t use. Change that filter, or start again." : data?.message;
+  if (!r.ok || !data) throw new EvidenceRequestError((r.status<500 && message) || "Property data is unavailable. Check the local service and try again.",r.status);
   return data;
 }
 

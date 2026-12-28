@@ -12,10 +12,11 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   try {
     const id = request.nextUrl.searchParams.get("id");
+    const unreadable: string[] = [];
     return NextResponse.json(
-      id ? await withAddressNames(await loadScene(id)) : { scenes: await sceneList(sceneQueueFilter({
+      id ? await withAddressNames(await loadScene(id)) : { unreadable, scenes: await sceneList(sceneQueueFilter({
         kind:request.nextUrl.searchParams.get("kind"),status:request.nextUrl.searchParams.get("status"),query:request.nextUrl.searchParams.get("q"),issue:request.nextUrl.searchParams.get("issue"),
-      }), { reuseUnchanged: true }) },
+      }), { reuseUnchanged: true, unreadable }) },
     );
   } catch (e) {
     return NextResponse.json(

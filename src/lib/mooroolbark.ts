@@ -46,7 +46,7 @@ export function districtMap(): SuburbMap | null {
       String(r.title),
       Number(r.lon),
       Number(r.lat),
-      String(r.zone_context),
+      String(r.zone_context ?? "no_matched_lot"),
       landUseFor(Number(r.pfi), String(r.government_property))?.dwellingRoofApplicable === false ? 3 : Number(r.grade),
     ]);
     return { boundary, points };
@@ -363,7 +363,7 @@ function coverageTotals(db: DatabaseSync) {
       .get() as Totals;
     const zones = db
       .prepare(
-        `SELECT zone_context context,count(*) total,sum(roof_evidence) evidence,
+        `SELECT coalesce(zone_context,'no_matched_lot') context,count(*) total,sum(roof_evidence) evidence,
       sum(address_result='both_sources') agreement FROM coverage WHERE active AND numbered GROUP BY zone_context ORDER BY total DESC`,
       )
       .all() as ZoneRow[];

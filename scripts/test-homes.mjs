@@ -8,7 +8,7 @@ import path from "node:path";
 import ts from "typescript";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { readFeed,sameAddress,todayInAustralia } from "../src/lib/homes/listing.ts";
+import { coming,readFeed,sameAddress,todayInAustralia } from "../src/lib/homes/listing.ts";
 
 const today="2027-01-10";
 const source={name:"Test source",licence:"Shown with permission",mayShow:true,asOf:"2027-01-09",showUntil:"2027-02-01"};
@@ -42,6 +42,10 @@ for (const change of wrong) {
 assert.deepEqual(feed([home("a"),home("a",{price:"$2"}),null]).problems.length,2,"a repeated id and an empty row are both named");
 assert.deepEqual(feed([home("a",{until:"2027-01-09"}),home("b",{until:"2027-01-10"})]).homes.map(h=>h.id),["b"]);
 assert.deepEqual(feed([home("a",{opens:[{date:"2027-01-20",from:"10:00",to:"10:30"},{date:"2027-01-02",from:"10:00",to:"10:30"},{date:"2027-01-12",from:"10:00",to:"10:30"}]})]).homes[0].opens.map(o=>o.date),["2027-01-12","2027-01-20"]);
+{ // An open time goes once it has ended, by the home's own clock: 11:30 in Perth is 14:30 in Melbourne.
+  const opens=[{date:"2027-01-10",from:"11:00",to:"11:30"},{date:"2027-01-12",from:"09:00",to:"09:30"}],left=(state,now)=>coming({opens,state},new Date(now)).length;
+  assert.deepEqual([left("VIC","2027-01-10T00:29:00Z"),left("VIC","2027-01-10T00:30:00Z"),left("WA","2027-01-10T00:30:00Z"),left("WA","2027-01-10T03:30:00Z")],[2,1,2,1]);
+}
 assert.match(todayInAustralia(),/^\d{4}-\d\d-\d\d$/);
 assert.equal(todayInAustralia(new Date("2027-01-09T14:00:00Z")),"2027-01-10");
 
@@ -66,6 +70,7 @@ const stubs={
   [path.join(root,"src/components/community/Discuss")]:{__esModule:true,default:({place,label})=>React.createElement("a",{href:"/community?place="+place},label)},
   [path.join(root,"src/lib/address-details")]:{addressByKey:key=>key==="vicmap-addr-1" ? {district:true,address:{id:1,uuid:key,full_address:record,lat:-37.8,lon:145.3}} : {error:"absent",status:404}},
   [path.join(root,"src/lib/explorer/property")]:{registerContext:()=>({data:{metrics:{grade:2},items:[{kind:"lot",area:640}]},planning:{percent:0}}),propertyContext:async()=>({data:{metrics:{canopy:20}}})},
+  [path.join(root,"src/lib/records/effective")]:{effectiveContext:async c=>({...c,data:{metrics:{canopy:c.data.metrics.canopy+(state.correction??0)}}})},
   [path.join(root,"src/lib/scenarios/study")]:{prepare:()=>({})},
   [path.join(root,"src/lib/scenarios/packet")]:{evaluate:(_,{season,hour})=>({result:{scenario:"heat",shadePercent:season==="winter" ? 100-hour*4 : 10}})},
   [path.join(root,"src/lib/suburbs/database")]:{words:t=>t.toLowerCase(),suburbForAddress:()=>null,suburbBySlug:(state,slug)=>{ if (slug!=="testville") throw new Error("absent");return {name:"Testville",state,slug,salCode:"29999"}; }},
@@ -95,6 +100,8 @@ const check=(text,change={},landM2)=>checkClaims({text,landM2},{...facts,...chan
 assert.deepEqual(check("Sun-drenched north-facing garden on a level block with established trees. Flood free!",{},645),["agrees","agrees","agrees","unknown","agrees"]);
 assert.deepEqual(check("",{},700),["differs"]);
 assert.deepEqual(check("",{lotM2:null},700),["unknown"]);
+assert.deepEqual(check("",{sharedBy:12},55),["unknown"],"a unit's own land isn't the whole block's");
+assert.match(checkClaims({text:"",landM2:55},{...facts,sharedBy:12})[0].finding,/640 m², and 12 addresses share it/);
 assert.deepEqual(check("level block",{slope:12}),["differs"]);
 assert.deepEqual(check("no flood risk",{floodPercent:3}),["differs"]);
 assert(!["Flood free","no flood overlay","never floods"].some(t=>[0,3,null].some(floodPercent=>check(t,{floodPercent}).some(v=>v==="agrees" || v==="partly"))),"addr never backs a claim that a home won’t flood");
@@ -126,6 +133,11 @@ try {
   assert.deepEqual([detail.sun.winter.length,detail.sun.winter[0],detail.sun.winter[6],detail.sun.summer[6],detail.canopy],[15,0,48,90,20],"no sun before it’s up in July");
   assert.deepEqual(detail.checks.map(x=>x.verdict),["agrees","agrees"]);
   assert.match((await read.homeDetail("b")).sunIssue,/isn’t linked/);
+  state.correction=5;
+  assert.equal((await read.homeDetail("a")).canopy,20,"worked out once");
+  const clock=Date.now;
+  try { Date.now=()=>clock()+11*60_000;assert.equal((await read.homeDetail("a")).canopy,25,"a correction accepted since shows, as it does in the report"); }
+  finally { Date.now=clock;state.correction=0; }
   assert.equal(await read.homeDetail("nope"),null);
   assert.equal(read.homePhoto("a.png").bytes.toString(),"picture");
   for (const name of ["b.png","../homes.json","homes.json","A.png",""]) assert.equal(read.homePhoto(name),null,"no photo route to "+name);
@@ -151,6 +163,14 @@ assert.equal(ids(ordered(rows,"land",()=>undefined)),"abc","unknown land goes la
 assert.equal(ids(ordered(rows,"sun",h=>({a:10,b:80})[h.id])),"bac","unknown sun goes last");
 const fit=wants=>{ const {fits,unread}=fitting(rows,{steepest:30,large:false,dry:false,...wants});return [ids(fits),unread]; };
 assert.deepEqual([fit({}),fit({steepest:5}),fit({large:true}),fit({dry:true})],[["abc",0],["a",1],["a",1],["a",1]],"a home with no reading is counted apart, never let through");
+// Every unit on a block would otherwise look like it came with all of the land.
+const unit={...rows[0],id:"u",street:"1/7 Nowhere Street",beds:1,baths:2,reading:{lotM2:5000,slope:3,floodPercent:0,sharedBy:12}};
+assert.equal(ids(ordered([unit,...rows],"land",()=>undefined)),"abuc");
+assert.deepEqual(fitting([unit],{steepest:30,large:true,dry:false}),{fits:[],unread:1});
+list([unit]);
+assert.match(text(html(Homes)),/5,000 m² of land shared by 12 addresses/);
+assert.match(text(html(Homes)),/1 bedroom .*2 bathrooms/);
+assert.match(text(html(Body,{detail:{home:unit,source,canopy:null,checks:[]}})),/5,000 m² of ground, shared by 12 addresses.*Mapped land, all addresses 5,000 m²/);
 list(rows);
 const page=html(Homes);
 assert.equal([...page.matchAll(/<h1[\s>]/g)].length,1);

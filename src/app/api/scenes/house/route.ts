@@ -14,8 +14,11 @@ function addressId(value: unknown) {
 }
 async function existing(id: number, reuseUnchanged = false) {
   // Read the winning scene afresh. Re-analysis and other writes also rescan all links.
-  const scenes = rankAddressScenes(await sceneList(undefined, { reuseUnchanged }), id);
+  const unreadable: string[] = [];
+  const scenes = rankAddressScenes(await sceneList(undefined, { reuseUnchanged, unreadable }), id);
   const found = scenes[0];
+  // A scene that can't be read might be this home's, so never offer a fresh analysis over it.
+  if (!found && unreadable.length) throw new ReviewError(`addr can’t tell whether this home has a saved scene, because it can’t read ${unreadable.join(", ")}.`, 503);
   if (!found) return { scene: null };
   const data = await loadScene(found.id), objects = data.stale ? data.model.objects : data.review?.objects || data.model.objects;
   const buildings = objects.filter(activeBuilding);

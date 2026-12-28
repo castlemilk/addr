@@ -165,7 +165,7 @@
 .band-low { color: var(--review-bad); }.band-medium { color: var(--review-fix); }.band-high { color: var(--review-good); }.band-unassessed { color: var(--p-muted); }
 .processing-number { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .processing-review { font-size: 12px; color: var(--p-muted); white-space: nowrap; }
-.review-needs_adjustment, .review-stale { color: var(--review-fix); }.review-confirmed { color: var(--review-good); }.review-rejected { color: var(--review-bad); }
+.review-needs_adjustment, .review-stale, .review-unreadable { color: var(--review-fix); }.review-confirmed { color: var(--review-good); }.review-rejected { color: var(--review-bad); }
 .processing-row-open { width: 26px; height: 28px; border: none; color: var(--p-muted); }
 .processing-pagination { border-top: 1px solid var(--p-line); display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 16px; color: var(--p-muted); font-size: 12px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .processing-pagination > span:first-child { margin-right: auto; }

@@ -106,3 +106,10 @@ export function sameAddress(home:Pick<Listing,"street"|"postcode">,address:strin
   const name=plain(home.street).split(" ").find(w=>/^[a-z]{3,}$/.test(w) && !["unit","flat","shop","lot","apt"].includes(w));
   return numbers.length>0 && !!name && [home.postcode,...numbers,name].every(w=>there.includes(w));
 }
+
+const zones:Record<string,string>={NSW:"Sydney",ACT:"Sydney",VIC:"Melbourne",TAS:"Hobart",QLD:"Brisbane",SA:"Adelaide",NT:"Darwin",WA:"Perth"};
+/** The open times that haven't ended yet, by the clock where the home is. */
+export function coming({opens,state}:Pick<Listing,"opens"|"state">,now=new Date()) {
+  const here=now.toLocaleString("sv-SE",{timeZone:"Australia/"+(zones[state]??"Melbourne")}).slice(0,16);
+  return opens.filter(o=>o.date+" "+o.to>here);
+}

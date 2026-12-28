@@ -45,8 +45,8 @@ export function Body({detail}:{detail:HomeDetail}) {
         {property && <SaveButton item={{kind:"address",id:property,label:home.street+", "+home.suburb}}/>}</div></header>
     {home.photos.length>0 && <div className={styles.gallery} data-count={Math.min(3,home.photos.length)}>{home.photos.slice(0,3).map(photo=><figure key={photo.file}><Shot photo={photo} sizes="(max-width:760px) 92vw, 60vw"/></figure>)}</div>}
     <Day key={home.id} detail={detail}/>
-    <Section id="ground" title={r?.lotM2!=null ? unit(r.lotM2," m²",0)+" of ground" : "The ground"} action={report && <Link className="su-text" href={report} prefetch={false}>Full property report <ArrowRight size={16} aria-hidden/></Link>}>
-      <div className={shared.pair}><Facts rows={[["Mapped land",unit(r?.lotM2," m²",0)],["Slope across it",percent(r?.slope)],["Under trees",percent(canopy)],["Under a flood planning control",percent(r?.floodPercent)]]}/>
+    <Section id="ground" title={r?.lotM2!=null ? unit(r.lotM2," m²",0)+" of ground"+(r.sharedBy ? ", shared by "+number(r.sharedBy)+" addresses" : "") : "The ground"} action={report && <Link className="su-text" href={report} prefetch={false}>Full property report <ArrowRight size={16} aria-hidden/></Link>}>
+      <div className={shared.pair}><Facts rows={[[r?.sharedBy ? "Mapped land, all addresses" : "Mapped land",unit(r?.lotM2," m²",0)],["Slope across it",percent(r?.slope)],["Under trees",percent(canopy)],["Under a flood planning control",percent(r?.floodPercent)]]}/>
         <div><p className="su-note">A dash means addr has no reading. {r?.floodPercent===0 ? "No flood control is mapped here, which can’t show the home won’t flood." : "Check anything that matters with the council and on the title."}</p>
           {report && <p><Link className="su-text" href={report+"/street"} prefetch={false}>See it beside its street <ArrowRight size={16} aria-hidden/></Link></p>}</div></div>
     </Section>

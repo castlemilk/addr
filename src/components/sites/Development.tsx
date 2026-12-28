@@ -71,8 +71,11 @@ export function SaveSites({query}:{query:SiteQuery}) {
   const id="site:"+q;
   const saved=items.some(item=>item.id===id);
   const label=["Mooroolbark sites",query.streetName&&nice(query.streetName),query.zoneCode,query.planningCode,
-    query.minLotM2!=null && "from "+query.minLotM2+" m²",query.flood].filter(Boolean).join(" · ");
+    query.minLotM2!=null && "from "+query.minLotM2+" m²",query.flood].filter(Boolean);
+  // Two searches on one street would otherwise be saved under the same name.
+  const named=["streetName","zoneCode","planningCode","minLotM2","flood"],more=[...new URLSearchParams(q).keys()].filter(k=>!named.includes(k)).length;
+  if (more) label.push(more+(more===1 ? " more filter" : " more filters"));
   return <div className={styles.saveSites}><button className="ex-btn" type="button" aria-pressed={saved}
-    onClick={()=>toggle({kind:"site",id,label,query:q})}>{saved ? <BookmarkCheck size={16}/> : <Bookmark size={16}/>}{saved?"Saved":"Save search"}</button>
+    onClick={()=>toggle({kind:"site",id,label:label.join(" · "),query:q})}>{saved ? <BookmarkCheck size={16}/> : <Bookmark size={16}/>}{saved?"Saved":"Save search"}</button>
     <Link prefetch={false} href="/reports">Saved searches</Link>{error && <p role="alert">{error}</p>}</div>;
 }

@@ -45,6 +45,7 @@ import SceneReviewProgress from "@/components/scenes/SceneReviewProgress";
 import SceneAddressControls from "@/components/scenes/SceneAddressControls";
 import SceneQueueNavigator from "@/components/scenes/SceneQueueNavigator";
 import { filterExclusion, frameFilterAllows, frameFilterValue, holdInView, lotAnchorTitle, lotScopeAllows, lotScopeSummary, lotScopeValue, lotTitle, matchesSceneQueue, resolveLotAnchor, sceneProgress, sceneQueueFilter, sceneSummary, sceneTitle, type FrameFilter, type LotScope, type SceneSummary } from "@/lib/scene-queue";
+import { mergeSceneReview } from "@/lib/scene-review-merge";
 import { sceneVisibility } from "@/lib/scene-visibility";
 import { objectHeightRange, withObjectHeight, withObjectRoofAnnotation } from "@/lib/scene-height";
 import { isPavedSurface } from "@/lib/scene-surface";
@@ -180,6 +181,7 @@ const evidenceWords = (evidence: Record<string, unknown>) => Object.entries(evid
 
 export default function SceneReviewPage() {
   const [scenes, setScenes] = useState<SceneSummary[]>([]),
+    [unreadable, setUnreadable] = useState<string[]>([]),
     [id, setId] = useState(""),
     [data, setData] = useState<SceneData | null>(null),
     [draft, setDraft] = useState<SceneReview | null>(null);
@@ -253,6 +255,7 @@ export default function SceneReviewPage() {
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
     [reload, setReload] = useState(0),
+    [conflict, setConflict] = useState(false),
     [undo, setUndo] = useState<SceneReview[]>([]),
     [lastDecision, setLastDecision] = useState<SceneReview | null>(null);
   const [extractId, setExtractId] = useState("29790"),
@@ -319,6 +322,7 @@ export default function SceneReviewPage() {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
     setScenes(result.scenes);
+    setUnreadable(result.unreadable ?? []);
     return result.scenes as SceneSummary[];
   }, []);
   useEffect(() => {
@@ -804,6 +808,7 @@ export default function SceneReviewPage() {
           body: JSON.stringify({ id, review: next }),
         });
         const result = await response.json();
+        setConflict(response.status === 409);
         if (!response.ok) throw new Error(result.error);
         setData((old) =>
           old ? { ...old, review: result.review, stale: false } : old,
@@ -839,6 +844,29 @@ export default function SceneReviewPage() {
     },
     [data, id, selectedId, kind, status, query, issue, skipped, frameFilter, sceneLotRows, lotAnchor, lotScope, vegetationFilter],
   );
+  // Another session saved first. Bring its work in under this draft, which stays unsaved until the reviewer saves it.
+  const takeLatest = async () => {
+    if (!data || !draft || saving.current) return;
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/scenes?id=${encodeURIComponent(id)}`);
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      if (result.stale || result.model.model_signature !== data.model.model_signature)
+        throw new Error("This scene was analysed again, so your draft no longer fits it. Note what you changed, then discard the draft and reload.");
+      const { review, clashes } = mergeSceneReview(fresh(data), draft, fresh(result));
+      setData(result);
+      setDraft(review);
+      setUndo([]);
+      setLastDecision(null);
+      setConflict(false);
+      setError("");
+      setMessage(`The other session’s changes are in, and yours are still here to save.${clashes.length
+        ? ` You both changed ${clashes.join(", ")}. The draft has your version. Theirs is in the saved history.` : ""}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The other session’s changes could not be read. Your draft is still here.");
+    } finally { setBusy(false); }
+  };
   const decide = useCallback(
     (right: boolean) => {
       if (!draft || !effective || busy || layer === "model" || instanceMode || effective.status === "superseded") return;
@@ -1378,7 +1406,7 @@ export default function SceneReviewPage() {
           </details>
         </aside>
         <main className="scene-main">
-          {hub ? <SceneStart scenes={scenes} loading={listLoading} error={listError} onRetry={retryList} /> : <>
+          {hub ? <SceneStart scenes={scenes} unreadable={unreadable} loading={listLoading} error={listError} onRetry={retryList} /> : <>
           <div className="scene-heading">
             <div>
               <h1>
@@ -1438,14 +1466,15 @@ export default function SceneReviewPage() {
                   className="review-text-button"
                   disabled={busy}
                   onClick={() => {
-                    if (dirty)
+                    if (dirty && conflict) void takeLatest();
+                    else if (dirty)
                       setError(
                         "Your draft is retained. Save again or discard before reloading.",
                       );
                     else setReload((n) => n + 1);
                   }}
                 >
-                  Reload scene
+                  {dirty && conflict ? "Bring in their changes" : "Reload scene"}
                 </button>
               </p>
             ) : (

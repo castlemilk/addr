@@ -33,8 +33,10 @@ const topics:Topic[]=[
 export function checkClaims(home:Pick<Listing,"text"|"landM2">,facts:Facts):ClaimCheck[] {
   const checks:ClaimCheck[]=[];
   if (home.landM2!=null) {
-    const {lotM2}=facts,gap=lotM2 ? Math.abs(home.landM2-lotM2)/lotM2*100 : 0;
-    checks.push({claim:n(home.landM2)+" m² of land",...(lotM2==null ? missing("measured land area") : {
+    const {lotM2,sharedBy}=facts,gap=lotM2 ? Math.abs(home.landM2-lotM2)/lotM2*100 : 0;
+    checks.push({claim:n(home.landM2)+" m² of land",...(lotM2==null ? missing("measured land area") :
+      sharedBy ? {verdict:"unknown" as const,from:"Mapped property outline",
+        finding:"The mapped outline is "+n(lotM2)+" m², and "+sharedBy+" addresses share it. The title says how much of it goes with this home."} : {
       verdict:gap<=2 ? "agrees" as const : gap<=5 ? "partly" as const : "differs" as const,from:"Mapped property outline",
       finding:"The mapped outline is "+n(lotM2)+" m²."+(gap>2 ? " Check the title for the size that counts." : "")})});
   }

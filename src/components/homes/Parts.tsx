@@ -19,8 +19,8 @@ export function Shot({photo,sizes}:{photo?:Photo;sizes:string}) {
 }
 
 export function Rooms({home}:{home:Home}) {
-  const rooms=[[BedDouble,home.beds,"bedrooms"],[Bath,home.baths,"bathrooms"],[Car,home.cars,"car spaces"]] as const;
-  return <ul className={styles.rooms}>{rooms.map(([Icon,n,name])=>n!=null && <li key={name}><Icon size={19} aria-hidden/>{n}<span className="sr-only"> {name}</span></li>)}</ul>;
+  const rooms=[[BedDouble,home.beds,"bedroom"],[Bath,home.baths,"bathroom"],[Car,home.cars,"car space"]] as const;
+  return <ul className={styles.rooms}>{rooms.map(([Icon,n,name])=>n!=null && <li key={name}><Icon size={19} aria-hidden/>{n}<span className="sr-only"> {name+(n===1 ? "" : "s")}</span></li>)}</ul>;
 }
 
 /** Sun by the hour. Press or slide to move the hour for the whole page. */

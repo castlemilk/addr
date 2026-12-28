@@ -410,3 +410,31 @@ func TestGeometryOnlyUpdatePreservesProperties(t *testing.T) {
 		t.Fatalf("properties lost on geometry-only update: %v", got)
 	}
 }
+
+// The limit used to cut the list before distances were measured, so a close place late in the table never showed.
+func TestListPoisNearestCountsAfterMeasuring(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	ctx := context.Background()
+	for i := range 6 {
+		if _, err := store.CreatePoi(ctx, crm.Poi{Name: "far", Latitude: -37 - float64(i)/10, Longitude: 144}, "test"); err != nil {
+			t.Fatalf("CreatePoi: %v", err)
+		}
+	}
+	for range 3 {
+		if _, err := store.CreatePoi(ctx, crm.Poi{Name: "near", Latitude: -37.8, Longitude: 145.3}, "test"); err != nil {
+			t.Fatalf("CreatePoi: %v", err)
+		}
+	}
+	lat, lon := -37.8, 145.3
+	near, err := store.ListPois(ctx, crm.PoiQuery{NearLat: &lat, NearLon: &lon, Limit: 2})
+	if err != nil {
+		t.Fatalf("ListPois: %v", err)
+	}
+	if len(near) != 2 || near[0].Name != "near" {
+		t.Fatalf("near = %+v, want the first two of the three close places", near)
+	}
+	if all, err := store.ListPois(ctx, crm.PoiQuery{Limit: 4}); err != nil || len(all) != 4 {
+		t.Fatalf("plain list = %d, %v, want 4", len(all), err)
+	}
+}

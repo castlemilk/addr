@@ -216,7 +216,7 @@ def inventory(root=Path('.')):
     found = query(suburb['bounds'], root)
     boundary = unary_union([shape(f['geometry']) for f in suburb['boundary']['features']])
     found['features'] = [f for f in found['features'] if boundary.covers(shape(f['geometry']).centroid)]
-    reviews = {}
+    reviews, unreadable = {}, set()
     address_index = load_index(root)
     address_names = {}
     for feature in found['features']:
@@ -224,12 +224,20 @@ def inventory(root=Path('.')):
         sid = props['scene_id']
         if sid not in reviews:
             path = root/'data/scenes'/sid/'review.json'
-            saved = json.loads(path.read_text()) if path.exists() else {}
+            # A damaged review says so on its own roofs and leaves the rest of the list alone.
+            try:
+                saved = json.loads(path.read_text()) if path.exists() else {}
+                broken = not isinstance(saved, dict)
+            except ValueError:
+                broken = True
+            if broken:
+                saved = {}
+                unreadable.add(sid)
             reviews[sid] = (saved.get('model_signature'), {o['id']: o for o in saved.get('objects', [])})
             address_names.update(catalog([o.get('address_id') for o in saved.get('objects', [])], root=root))
         signature, reviewed = reviews[sid]
         obj = reviewed.get(props['object_id'])
-        props['review_status'] = ('stale' if signature != props['model_signature'] else obj['status']) if obj else 'candidate'
+        props['review_status'] = ('stale' if signature != props['model_signature'] else obj['status']) if obj else 'unreadable' if sid in unreadable else 'candidate'
         props['issue_count'] = len(obj.get('review_issues', [])) if obj else 0
         props['key'] = sid+'/'+props['object_id']
         # Use the reviewer's current object identity (e.g. an explicitly linked

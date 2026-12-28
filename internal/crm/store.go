@@ -696,8 +696,13 @@ func (s *Store) ListPois(ctx context.Context, query PoiQuery) ([]Poi, error) {
 		sqlQuery += ` AND lon BETWEEN ? AND ?`
 		args = append(args, *query.MinLon, *query.MaxLon)
 	}
-	sqlQuery += ` ORDER BY id LIMIT ?`
-	args = append(args, limit)
+	sqlQuery += ` ORDER BY id`
+	near := query.NearLat != nil && query.NearLon != nil
+	// The nearest ones can sit anywhere in the table, so a distance search counts its limit after measuring.
+	if !near {
+		sqlQuery += ` LIMIT ?`
+		args = append(args, limit)
+	}
 
 	rows, err := s.db.QueryContext(ctx, sqlQuery, args...)
 	if err != nil {
@@ -707,7 +712,7 @@ func (s *Store) ListPois(ctx context.Context, query PoiQuery) ([]Poi, error) {
 	if err != nil {
 		return nil, err
 	}
-	if query.NearLat != nil && query.NearLon != nil {
+	if near {
 		radius := 500.0
 		if query.RadiusM != nil && *query.RadiusM > 0 {
 			radius = *query.RadiusM
@@ -721,7 +726,7 @@ func (s *Store) ListPois(ctx context.Context, query PoiQuery) ([]Poi, error) {
 				filtered = append(filtered, poi)
 			}
 		}
-		pois = filtered
+		pois = filtered[:min(len(filtered), limit)]
 	}
 	return pois, nil
 }
