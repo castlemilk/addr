@@ -7,6 +7,7 @@ import { existsSync,mkdirSync,writeFileSync } from "node:fs";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
 import { graphicsArgs } from "../browser-graphics.mjs";
+import { looks } from "./lib/looks.mjs";
 import { join } from "./lib/pictures.mjs";
 import { cookie,screens } from "./check.mjs";
 import { home } from "./copy.mjs";
@@ -34,12 +35,12 @@ async function picture(page,file,{width,deviceScaleFactor:ratio}) {
 const plain=text=>text.replace(/\s+/g," ").toLowerCase();
 
 const browser=await puppeteer.launch({executablePath:chrome,headless:true,args:graphicsArgs(),protocolTimeout:120000});
-const results=[];
 async function open({size,view,screen:{phone,...screen}}) {
   // A phone keeps some of it behind a panel or a menu, so its list can say other words and presses.
   if (size==="phone") screen={...screen,...phone};
   // A window of its own, so nothing one screen saves is there for the next.
   const context=await browser.createBrowserContext(),page=await context.newPage(),faults=[];
+  let result;
   try {
     await page.setViewport(view);
     const signed=await cookie(screen);
@@ -54,7 +55,7 @@ async function open({size,view,screen:{phone,...screen}}) {
     const shows=async word=>page.waitForFunction(text=>{
       const fields=[...document.querySelectorAll("input,textarea,select,[aria-label],[title],[placeholder]")].map(e=>[e.value,e.getAttribute("aria-label"),e.title,e.placeholder].join(" ")).join(" ");
       return (document.body.innerText+" "+fields).replace(/\s+/g," ").toLowerCase().includes(text);
-    },{timeout:20000},plain(word)).then(()=>true,()=>false);
+    },{timeout:20000,polling:200},plain(word)).then(()=>true,()=>false);
     for (const word of screen.seen ?? []) if (!await shows(word)) faults.push("doesn’t show “"+word+"”");
     await page.evaluate(()=>document.fonts.ready.then(()=>null));
     const spill=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
@@ -89,16 +90,17 @@ async function open({size,view,screen:{phone,...screen}}) {
       await target.click().catch(()=>target.evaluate(e=>e.click()));
       if (seen && !await shows(seen)) faults.push("doesn’t show “"+seen+"” after “"+press+"”");
     }
-    results.push({name:screen.name,path:screen.path,size,file,faults:[...new Set(faults)]});
-  } catch (error) { results.push({name:screen.name,path:screen.path,size,faults:[...faults,String(error.message).slice(0,200)]}); }
+    result={name:screen.name,path:screen.path,size,file,faults:[...new Set(faults)]};
+  } catch (error) { result={name:screen.name,path:screen.path,size,faults:[...faults,String(error.message).slice(0,200)]}; }
   finally { await context.close().catch(()=>{}); }
-  const last=results.at(-1);
-  console.log((last.faults.length ? "✗ " : "✓ ")+size+"  "+screen.name+last.faults.map(f=>"\n    "+f).join(""));
+  console.log((result.faults.length ? "✗ " : "✓ ")+size+"  "+screen.name+result.faults.map(f=>"\n    "+f).join(""));
+  return result;
 }
 mkdirSync(out,{recursive:true});
-try { await Promise.all(Array.from({length:3},async ()=>{for (let job;(job=jobs.shift());) await open(job);})); }
+let results;
+try { results=await looks(jobs,open); }
 finally { await browser.close(); }
 writeFileSync(path.join(out,"results.json"),JSON.stringify(results,null,1));
-const bad=results.filter(r=>r.faults.length).length;
-console.log("\n"+(results.length-bad)+" of "+results.length+" are right. The pictures are in "+out);
+const bad=results.filter(r=>r.faults.length).length,slow=results.filter(r=>r.first && !r.faults.length).length;
+console.log("\n"+(results.length-bad)+" of "+results.length+" are right"+(slow ? ", "+slow+" of them on the second look" : "")+". The pictures are in "+out);
 if (bad) process.exitCode=1;
