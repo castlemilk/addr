@@ -50,7 +50,8 @@ export function SearchBox({value,label,onChange,placeholder,delay=240}:{
   const input=useRef<HTMLInputElement>(null);
   const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const [last,setLast]=useState(value);
-  if (value!==last) {setLast(value);setTerm(value);}
+  // The trimmed term comes back as the value. Keep the space someone has just typed between two words.
+  if (value!==last) {setLast(value);if (value!==term.trim()) setTerm(value);}
   useEffect(()=>()=>clearTimeout(timer.current),[]);
   const submit=(v:string)=>{clearTimeout(timer.current);onChange(v.trim());};
   return <form className="su-search" role="search" aria-label={label} onSubmit={e=>{e.preventDefault();submit(term);}}>
