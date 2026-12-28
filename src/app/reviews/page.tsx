@@ -143,11 +143,11 @@ export default function RoofReviewStudioPage() {
         // Somebody else saved this roof first. Load what they saved and move the draft on to it, so a second press of Save
         // goes over it on purpose. Theirs stays in the saved history. A changed outline or model is a different matter.
         const latest = await fetch(`/api/reviews?cohort=${encodeURIComponent(cohort)}`).then(r => r.ok ? r.json() as Promise<Cohort> : null, () => null);
-        const saved = latest?.entries?.find(e => e.address_id === target), revision = saved?.feedback?.revision || 0;
+        const saved = latest?.entries?.find(e => e.address_id === target), revision = saved?.feedback?.revision || 0, by = saved?.feedback?.updated_by;
         if (saved && revision !== submitted.revision && saved.boundary_signature === current.boundary_signature && saved.model_signature === current.model_signature) {
           setData(previous => previous ? { ...previous, entries: previous.entries.map(e => e.address_id === target ? saved : e) } : previous);
           setDrafts(previous => ({ ...previous, [targetKey]: { ...submitted, revision } }));
-          throw new Error(`${saved.feedback?.updated_by || "Someone else"} saved this roof while you had it open: ${labels[statusFor(saved)]}${saved.feedback?.notes ? `, “${saved.feedback.notes}”` : ""}. Your draft is still here. Save again to put it over theirs, or discard it.`);
+          throw new Error(`${by && by !== "local" ? by : "Someone else"} saved this roof while you had it open: ${labels[statusFor(saved)]}${saved.feedback?.notes ? `, “${saved.feedback.notes}”` : ""}. Your draft is still here. Save again to put it over theirs, or discard it.`);
         }
       }
       if (!response.ok) throw new Error(result.error || "Could not save review. Retry with your draft intact.");
