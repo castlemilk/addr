@@ -91,12 +91,14 @@ function SceneRow({ scene, opened, note }: { scene: SceneStartRowScene; opened?:
 export type SceneStartProps = {
   /** The list the page already requested for its rail; null before the first response. */
   scenes: ReadonlyArray<SceneStartScene> | null;
+  /** Scenes with a damaged file, left out of `scenes`. */
+  unreadable?: ReadonlyArray<string>;
   loading: boolean;
   error?: string;
   onRetry?: () => void;
 };
 
-export default function SceneStart({ scenes, loading, error = "", onRetry }: SceneStartProps) {
+export default function SceneStart({ scenes, unreadable = [], loading, error = "", onRetry }: SceneStartProps) {
   const [recent] = useState<RecentScene[]>(() => readRecentScenes());
   const [tileQuery, setTileQuery] = useState("");
   const groups = useMemo(() => groupScenes(scenes || []), [scenes]);
@@ -123,7 +125,12 @@ export default function SceneStart({ scenes, loading, error = "", onRetry }: Sce
           {onRetry && <button type="button" className="review-text-button" onClick={onRetry}>Retry listing</button>}
         </p>
       )}
-      {listed && total === 0 && <p className="scene-start-state">No saved scenes yet. Capture a map area to start.</p>}
+      {listed && unreadable.length > 0 && (
+        <p className="review-notice scene-start-state" role="status">
+          {unreadable.length === 1 ? "One scene has a damaged file and isn’t listed" : `${unreadable.length} scenes have a damaged file and aren’t listed`}: {unreadable.join(", ")}. Nothing in them was changed.
+        </p>
+      )}
+      {listed && total === 0 && unreadable.length === 0 && <p className="scene-start-state">No saved scenes yet. Capture a map area to start.</p>}
       {(listed || recent.length > 0) && (total > 0 || recent.length > 0) && (
         <div className="scene-start-sections">
           <section className="scene-start-section" aria-labelledby="scene-start-recent">

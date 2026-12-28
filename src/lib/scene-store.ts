@@ -142,6 +142,8 @@ export async function readSceneSnapshot(id: string) {
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT")
       throw new ReviewError("This scene has not been extracted yet.", 404);
+    if (e instanceof SyntaxError)
+      throw new ReviewError("The saved scene could not be read. It has been preserved.", 503);
     throw e;
   }
   let review: SceneReview | null = null;
@@ -203,7 +205,8 @@ export async function loadScene(id: string): Promise<SceneData> {
     image_url: `/api/scenes/image?id=${id}&version=${model.image_sha256}`,
   };
 }
-export async function sceneList(filter: SceneQueueFilter = sceneQueueFilter({}), options?: { reuseUnchanged: boolean }) {
+/** One damaged file leaves its own scene out and never the rest. Pass `unreadable` to be told which scenes those are. */
+export async function sceneList(filter: SceneQueueFilter = sceneQueueFilter({}), options?: { reuseUnchanged?: boolean; unreadable?: string[] }) {
   let directories;
   try {
     directories = await readdir(root, { withFileTypes: true });
@@ -235,7 +238,9 @@ export async function sceneList(filter: SceneQueueFilter = sceneQueueFilter({}),
           : (await read()).summary;
       } catch (e) {
         if (e instanceof ReviewError && e.status === 404) return null;
-        throw e;
+        if (!options?.unreadable) throw e;
+        options.unreadable.push(id);
+        return null;
       }
     }));
     for (const scene of batch) if (scene) scenes.push(scene);
@@ -555,7 +560,7 @@ export async function sceneReviewTransaction<T>(
     const next = validateSceneReview(value, model);
     if (next.revision !== (review?.revision || 0))
       throw new ReviewError(
-        "This scene changed in another session. Reload; your draft is preserved.",
+        "This scene changed in another session. Your draft is still here, and not saved.",
         409,
       );
     const previous = review?.objects || model.objects;
