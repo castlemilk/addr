@@ -30,8 +30,9 @@ const LIMIT=200;
 const Tube=({share,own}:{share:number|null;own?:boolean})=>
   <span className={ui.stop}><span className={ui.tube} data-own={own}>{share!=null && <i style={{height:Math.max(4,share*100)+"%"}}/>}</span></span>;
 
-function Street({uuid,name,properties,address}:{uuid:string;name:string;properties:Properties;address:string}) {
-  const lots=lotsOf(properties.results,uuid);
+function Street({uuid,name,properties,address,home}:{uuid:string;name:string;properties:Properties;address:string;home:Properties["results"][number]}) {
+  // A long street stops at LIMIT, and this home can sit past that. It still has to be in its own comparison.
+  const lots=lotsOf([...properties.results,home],uuid);
   const [key,show]=useState<StreetKey>("areaM2");
   const [at,choose]=useState(()=>Math.max(0,lots.findIndex(a=>isOwn(a,uuid))));
   const places=streetMeasures.map(m=>({...m,place:placeAmong(lots,uuid,m.key)}));
@@ -136,7 +137,7 @@ export default function Beside({uuid}:{uuid:string}) {
     {pending && !broken && <Loading text="Reading the street…"/>}
     {broken && <Failure message={broken.error!} retry={broken.retry}/>}
     {first.data && !selected && <p className="su-note">The address list for {suburb?.name ?? "this suburb"} doesn’t hold this address, so there’s no street to set it beside.</p>}
-    {street.data && <Street key={uuid} uuid={address!.uuid} name={name} properties={street.data} address={line}/>}
+    {street.data && selected && <Street key={uuid} home={selected} uuid={address!.uuid} name={name} properties={street.data} address={line}/>}
     {address && suburb?.salCode===SCANNED && <Square lat={address.lat} lon={address.lon}/>}
     {suburb?.salCode===SCANNED && /^CAMBRIDGE (?:RD|ROAD)$/i.test(selected?.street ?? "") && <Closeups uuid={address!.uuid}/>}
     {address && suburb?.salCode===SCANNED && <FloodMaps key={"flood-"+address.uuid} uuid={address.uuid} street={selected?.street}/>}
