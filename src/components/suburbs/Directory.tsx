@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef,useState } from "react";
+import { Fragment,useRef,useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { publicSite } from "@/lib/public/mode";
@@ -24,14 +24,17 @@ import type { View } from "./MapFrame";
 
 const choices=(publicSite ? publicMeasures : Object.keys(measures)) as readonly Measure[];
 
+const drawn=["min","max","postcode","coverage","sort"];
 function Filters({apply,measure}:{apply:(p:Patch)=>void;measure:Measure}) {
   const {params}=useQuery();
   return <form className="su-filters" onSubmit={e=>{
     e.preventDefault();
+    // The boxes are drawn again with what was applied, so the button keeps the focus.
+    (e.nativeEvent as SubmitEvent).submitter?.focus();
     const values=new FormData(e.currentTarget);
     apply(Object.fromEntries(["min","max","postcode","coverage","sort"].map(k=>[k,String(values.get(k)??"")])));
   }}>
-    <label>Minimum<input name="min" type="number" step="any" placeholder="Any" defaultValue={params.get("min")??""}/></label>
+    <Fragment key={drawn.map(k=>params.get(k)).join("/")}><label>Minimum<input name="min" type="number" step="any" placeholder="Any" defaultValue={params.get("min")??""}/></label>
     <label>Maximum<input name="max" type="number" step="any" placeholder="Any" defaultValue={params.get("max")??""}/></label>
     <label>Postcode<input name="postcode" inputMode="numeric" placeholder="Any" pattern="[0-9]{4}" maxLength={4} defaultValue={params.get("postcode")??""}/></label>
     <label>Coverage<select name="coverage" defaultValue={params.get("coverage")??""}>
@@ -40,7 +43,7 @@ function Filters({apply,measure}:{apply:(p:Patch)=>void;measure:Measure}) {
     </select></label>
     <label>Order<select name="sort" defaultValue={params.get("sort")??""}>
       <option value="">Highest first</option><option value="ascending">Lowest first</option><option value="name">Name A–Z</option>
-    </select></label>
+    </select></label></Fragment>
     <button className="su-button su-primary">Apply</button>
     <button type="button" className="su-text" onClick={()=>apply({min:null,max:null,coverage:null,postcode:null,sort:null,bbox:null})}>Clear</button>
   </form>;
@@ -74,7 +77,7 @@ export default function Directory({release}:{release:Release}) {
   const view=useRef<View|null>(null);
   const list=useRef<HTMLUListElement>(null);
   const [hover,highlight]=useState<string>();
-  const state=params.get("state")?.toUpperCase()??"";
+  const state=states.find(s=>s===params.get("state")?.toUpperCase())??"";
   const raw=params.get("measure")??"population";
   const measure=choices.some(m=>m===raw) ? raw as Measure : "population";
   const active=["min","max","coverage","postcode","sort"].filter(k=>params.has(k)).length;
@@ -96,6 +99,8 @@ export default function Directory({release}:{release:Release}) {
   const choose=(v:MapRow)=>change({pick:v[0]});
   const matches=data.data;
   const saved=amend(subset(params,overviewKeys),{offset:null,pick:null,compare:null});
+  // Moving the map isn’t a new search, though a saved one opens where the map was.
+  const savedId="search:"+amend(new URLSearchParams(saved),{map:null});
   const savedName=[params.get("q"),state||"Australia",measures[measure],params.get("min")&&"from "+params.get("min"),
     params.get("max")&&"to "+params.get("max"),params.get("coverage"),params.get("postcode")].filter(Boolean).join(" · ");
   const go=(code:string)=>move({state:code,map:null,bbox:null});
@@ -113,7 +118,7 @@ export default function Directory({release}:{release:Release}) {
       <div className="su-actions">
         <button className="su-button su-primary" aria-expanded={compare} onClick={()=>setCompare(!compare)}>
           {compare ? "Close comparison" : "Compare"+(codes.length ? " ("+codes.length+")" : "")}</button>
-        {!publicSite && <SaveButton item={{id:"search:"+saved,kind:"search",label:savedName,query:saved.toString()}}/>}
+        {!publicSite && <SaveButton item={{id:savedId,kind:"search",label:savedName,query:saved.toString()}}/>}
         <Discuss includeUpdates place={state||"AU"} label={"Discuss "+(state||"Australia")}/>
       </div>
     </Masthead>
@@ -128,7 +133,7 @@ export default function Directory({release}:{release:Release}) {
           {choices.map(value=><option key={value} value={value}>{measures[value]}</option>)}</select></label>
       <button className="su-button" aria-expanded={filters} onClick={()=>setFilters(!filters)}><SlidersHorizontal size={15}/>Filters{active?" · "+active:""}</button>
     </div>
-    {filters && <Filters apply={move} measure={measure} key={["min","max","postcode","coverage","sort",measure].map(k=>params.get(k)).join("/")}/>}
+    {filters && <Filters apply={move} measure={measure}/>}
     <div className={"su-discovery "+ui.discovery}>
       <div className="su-list" id="list">
         <div className="su-list-head"><strong aria-live="polite">{matches ? count(matches.page.total,"locality","localities") : "Localities"}</strong><span>{measures[measure]}</span></div>
