@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { listDrafts, readDraft, reconcileDraft, writeDraft } from "./drafts.ts";
+import { listDrafts, readDraft, reconcileDraft, unreadableDraft, writeDraft } from "./drafts.ts";
 
 const records = new Map();
 globalThis.window = { location: { origin: "https://fieldwork.example" } };
@@ -63,4 +63,18 @@ test("the private draft list is scoped by service, workspace and item prefix",()
   assert.deepEqual(listDrafts("").map(d=>d.item.id).sort(),[fact.id,edited.id]);
   localStorage.setItem("fieldwork.api.url","https://other.example");
   assert.deepEqual(listDrafts("fact-"),[]);
+});
+
+test("a copy no editor can open is kept as it is, and a good one is not called damaged", () => {
+  const whole = { ...edited, title: "A photo", status: "unreviewed", source: { url: "/a.png" }, tags: [], annotations: [{ id: "a", labelId: "", geometry: { type: "Point", coordinates: [0.1, 0.2] } }] };
+  writeDraft(whole, 4);
+  assert.equal(unreadableDraft(whole.id), null);
+  const key = [...records.keys()].find(name => name.endsWith(whole.id));
+  for (const raw of ["{", JSON.stringify({ item: { ...whole, annotations: [null] }, baseRevision: 4 }), JSON.stringify({ item: { ...whole, source: undefined }, baseRevision: 4 })]) {
+    records.set(key, raw);
+    assert.equal(unreadableDraft(whole.id), raw);
+    assert.equal(records.get(key), raw);
+  }
+  records.clear();
+  assert.equal(unreadableDraft(whole.id), null);
 });

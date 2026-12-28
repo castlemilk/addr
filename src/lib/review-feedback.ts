@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
@@ -56,14 +56,26 @@ export async function readFeedback(file: string): Promise<Record<string, ReviewF
 export function feedbackFor(store: Record<string, ReviewFeedback>, cohort: string, id: number): ReviewFeedback | undefined {
   return store[`${cohort}:${id}`] ?? (cohort === "suburban_benchmark" ? store[String(id)] : undefined);
 }
+// A save holds the lock for well under a second. One this old was left by a save that never finished, for example when addr
+// was stopped halfway, and it would refuse every later review until somebody removed the folder by hand.
+const LOCK_LEFT_MS = 60_000;
+async function takeLock(lock: string) {
+  for (let left = 1; ; left--) {
+    try { await mkdir(lock); return; }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
+    const age = await stat(lock).then(info => Date.now() - info.mtimeMs, () => 0);
+    if (!left || age < LOCK_LEFT_MS) throw new ReviewError("Another review is being saved. Retry in a moment.", 503);
+    // Moving it is one step, so only one save can clear the old lock. Another may have cleared it and started since.
+    const old = `${lock}.${randomUUID()}`;
+    if (!await rename(lock, old).then(() => true, () => false)) continue;
+    if (await stat(old).then(info => Date.now() - info.mtimeMs < LOCK_LEFT_MS, () => false)) { await rename(old, lock).catch(() => {}); continue; }
+    await rm(old, { recursive: true, force: true });
+  }
+}
 export async function saveFeedback(file: string, cohort: string, id: number, feedback: ReviewFeedback, principal: string): Promise<ReviewFeedback> {
   await mkdir(path.dirname(file), { recursive: true });
   const lock = `${file}.lock`;
-  try { await mkdir(lock); }
-  catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new ReviewError("Another review is being saved. Retry in a moment.", 503);
-    throw error;
-  }
+  await takeLock(lock);
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
     const store = await readFeedback(file);

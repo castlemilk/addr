@@ -23,6 +23,17 @@ export function readDraft(id: string): LocalDraft | null {
     return raw ? decodeDraft(id,raw) : null;
   } catch { return null; }
 }
+const drawable = (item: Item) => !!item.source && typeof item.source === "object" && typeof item.title === "string" && typeof item.status === "string" &&
+  typeof item.notes === "string" && Array.isArray(item.tags) && item.tags.every(tag => typeof tag === "string") &&
+  item.annotations.every(mark => typeof mark?.id === "string" && Array.isArray(mark.geometry?.coordinates));
+/** What this browser kept for an item when no editor can open it. It stays where it is until the person decides. */
+export function unreadableDraft(id: string): string | null {
+  try {
+    const raw = localStorage.getItem(draftKey(id));
+    if (!raw) return null;
+    try { return drawable(decodeDraft(id,raw).item) ? null : raw; } catch { return raw; }
+  } catch { return null; }
+}
 /** Only index drafts in this workspace. A legacy prefix also prefixes scoped
  * keys, so require a bare item ID immediately after the prefix. */
 export function listDrafts(idPrefix: string): LocalDraft[] {

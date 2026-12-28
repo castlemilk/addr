@@ -18,6 +18,35 @@ interface CohortEntry {
   tags?: string[];
 }
 
+type CohortFile = { title?: string; description?: string; entries: CohortEntry[] };
+/** One review set, or nothing when its file is damaged. */
+async function readCohort(name: string): Promise<CohortFile | null> {
+  try {
+    const item: unknown = JSON.parse(await readFile(path.join(REPO_ROOT, "data", "cohorts", `${name}.json`), "utf8"));
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    const entries = (item as { entries?: unknown }).entries ?? [];
+    return Array.isArray(entries) ? { ...item, entries } : null;
+  } catch { return null; }
+}
+/** The sets on this computer. A new install has none, and one damaged file must not hide the others. */
+async function cohortList(roofs: Record<number, Record<string, unknown>>) {
+  const names = (await readdir(path.join(REPO_ROOT, "data", "cohorts")).catch(() => [] as string[])).filter(name => name.endsWith(".json")).map(name => name.slice(0, -5));
+  const sets = (await Promise.all(names.map(async name => {
+    const item = await readCohort(name);
+    return item ? [{ name, title: item.title || name, count: item.entries.length }] : [];
+  }))).flat();
+  return [...sets, { name: "crm_corrections", title: "CRM corrections", count: Object.values(roofs).filter(r => r.boundary_source === "crm").length },
+    { name: "all_roofs", title: "All captured roofs", count: Object.keys(roofs).length }];
+}
+/** The roofs the map shows, by address. */
+async function capturedRoofs() {
+  const file = path.join(REPO_ROOT, "public", "address-roofs.json"), byId: Record<number, Record<string, unknown>> = {};
+  if (!existsSync(file)) return byId;
+  const raw = JSON.parse(await readFile(file, "utf-8"));
+  for (const r of Array.isArray(raw) ? raw : raw.records || []) byId[Number(r.address_id)] = r as Record<string, unknown>;
+  return byId;
+}
+
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const cohortName = searchParams.get("cohort") || "suburban_benchmark";
@@ -26,28 +55,15 @@ export async function GET(request: NextRequest) {
   const cohortFile = path.join(REPO_ROOT, "data", "cohorts", `${cohortName}.json`);
   const isCorrections = cohortName === "crm_corrections";
   const isAll = cohortName === "all_roofs";
-  if (!isCorrections && !isAll && !existsSync(cohortFile)) {
-    return NextResponse.json(
-      { error: `Cohort '${cohortName}' not found.` },
-      { status: 404 }
-    );
-  }
-
   try {
-    const cohortData = isCorrections || isAll
-      ? { title: isCorrections ? "CRM corrections" : "All captured roofs", description: "Review captured boundaries against aerial imagery.", entries: [] }
-      : JSON.parse(await readFile(cohortFile, "utf-8"));
-
-    // Read address-roofs.json
-    const addressRoofsFile = path.join(REPO_ROOT, "public", "address-roofs.json");
-    const recordsById: Record<number, Record<string, unknown>> = {};
-    if (existsSync(addressRoofsFile)) {
-      const rawRecords = JSON.parse(await readFile(addressRoofsFile, "utf-8"));
-      const recordList = Array.isArray(rawRecords) ? rawRecords : rawRecords.records || [];
-      for (const r of recordList) {
-        recordsById[Number(r.address_id)] = r as Record<string, unknown>;
-      }
+    const recordsById = await capturedRoofs();
+    if (!isCorrections && !isAll && !existsSync(cohortFile)) {
+      return NextResponse.json({ error: `Cohort '${cohortName}' not found.`, cohorts: await cohortList(recordsById) }, { status: 404 });
     }
+    const cohortData: CohortFile | null = isCorrections || isAll
+      ? { title: isCorrections ? "CRM corrections" : "All captured roofs", description: "Review captured boundaries against aerial imagery.", entries: [] }
+      : await readCohort(cohortName);
+    if (!cohortData) return NextResponse.json({ error: "This review set’s file is damaged, so it can’t be opened. Saved reviews are unchanged.", cohorts: await cohortList(recordsById) }, { status: 500 });
 
     // Virtual sets reuse source-backed artifacts from the evaluated benchmark.
     const artifactCohort = isCorrections || isAll ? "suburban_benchmark" : cohortName;
@@ -68,15 +84,9 @@ export async function GET(request: NextRequest) {
     const objectFile = path.join(REPO_ROOT,"data","reviews","cohorts",artifactCohort,"objects.json");
     const objectReport = existsSync(objectFile) ? JSON.parse(await readFile(objectFile,"utf8")) : {};
     if (isCorrections || isAll) {
-      cohortData.entries = Object.values(recordsById).filter(record => !isCorrections || record.boundary_source === "crm");
+      cohortData.entries = Object.values(recordsById).filter(record => !isCorrections || record.boundary_source === "crm") as unknown as CohortEntry[];
     }
-    const cohortFiles = (await readdir(path.join(REPO_ROOT, "data", "cohorts"))).filter(name => name.endsWith(".json"));
-    const cohorts = await Promise.all(cohortFiles.map(async name => {
-      const item = JSON.parse(await readFile(path.join(REPO_ROOT, "data", "cohorts", name), "utf8"));
-      return { name: name.slice(0, -5), title: item.title || name.slice(0, -5), count: item.entries?.length ?? 0 };
-    }));
-    cohorts.push({ name: "crm_corrections", title: "CRM corrections", count: Object.values(recordsById).filter(r => r.boundary_source === "crm").length });
-    cohorts.push({ name: "all_roofs", title: "All captured roofs", count: Object.keys(recordsById).length });
+    const cohorts = await cohortList(recordsById);
 
     const entries = (cohortData.entries || []).map((entry: CohortEntry) => {
       const id = Number(entry.address_id);
@@ -246,8 +256,9 @@ export async function POST(request: NextRequest) {
     if (body.cohort === "crm_corrections") {
       if (record.boundary_source !== "crm") throw new ReviewError("This address is not in CRM corrections.", 404);
     } else if (body.cohort !== "all_roofs") {
-      const cohort = JSON.parse(await readFile(path.join(REPO_ROOT, "data", "cohorts", `${body.cohort}.json`), "utf8"));
-      if (!cohort.entries?.some((e: {address_id: number}) => e.address_id === body.address_id)) throw new ReviewError("This address is not in this cohort.", 404);
+      const cohort = await readCohort(body.cohort);
+      if (!cohort) throw new ReviewError("This review set can’t be read on this computer. Your draft has been kept.", 404);
+      if (!cohort.entries.some((e: {address_id: number}) => e.address_id === body.address_id)) throw new ReviewError("This address is not in this cohort.", 404);
     }
     const signature = boundarySignature(record);
     if (body.boundary_signature !== signature) throw new ReviewError("The captured boundary changed. Reload it before saving your assessment.", 409);

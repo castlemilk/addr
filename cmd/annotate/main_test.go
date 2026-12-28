@@ -76,6 +76,29 @@ func TestImportStopsWithoutOverwriting(t *testing.T) {
 	}
 }
 
+// Fieldwork's own exports hold these. The import used to save the project and its first items, then stop for good.
+func TestImportRefusesWhatCannotBePutBackBeforeSaving(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls++; fmt.Fprint(w, `{}`) }))
+	defer server.Close()
+	for want, items := range map[string]string{
+		"1 checks that were already approved": `{"id":"fact-1","adapter":"addr-fact","status":"approved"},{"id":"fact-2","adapter":"addr-fact","status":"in_review"}`,
+		"1 items with an assistant's":         `{"id":"photo","adapter":"image","status":"approved","agentReviews":[{"id":"ar_1"}]}`,
+		"not \"home\"":                        `{"id":"photo","adapter":"image","projectId":"another"}`,
+		"in the file twice":                   `{"id":"photo","adapter":"image"},{"id":"photo","adapter":"image"}`,
+		"isn't valid":                         `"photo"`,
+	} {
+		data := `{"schemaVersion":1,"project":{"id":"home"},"labels":[],"items":[` + items + `]}`
+		err := run(context.Background(), []string{"import", "--url", server.URL}, strings.NewReader(data), io.Discard, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), "nothing was imported") || !strings.Contains(err.Error(), want) {
+			t.Fatalf("%s: %v", want, err)
+		}
+	}
+	if calls != 0 {
+		t.Fatalf("%d requests were made for files that can't be imported", calls)
+	}
+}
+
 func TestMCPBridgeNotificationsAndSSE(t *testing.T) {
 	t.Setenv("ANNOTATION_TOKEN", "private-test-token")
 	requests := 0

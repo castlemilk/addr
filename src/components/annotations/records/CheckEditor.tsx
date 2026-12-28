@@ -192,7 +192,7 @@ export default function CheckEditor({record,field,saved,previous,dimension,live,
           recovery.baseRevision !== base.revision && <p>Current r{base.revision}. Compare the two below before applying the draft as a new observation.</p>}
         <details><summary>Compare draft</summary>
           <p>Local · {String(recovery.item.metadata?.value || (recovery.item.metadata?.action==="plan" ? "Assignment" : "Flag"))} · {String(recovery.item.metadata?.evidence || recovery.item.metadata?.brief || "")}</p>
-          <p>Saved · {base.metadata.value || (base.metadata.action==="plan" ? "Assignment" : saved ? "Flag" : "No check")} · {base.metadata.evidence || base.metadata.brief}</p>
+          <p>{saved ? <>Saved · {base.metadata.value || (base.metadata.action==="plan" ? "Assignment" : "Flag")} · {base.metadata.evidence || base.metadata.brief}</> : "No check saved"}</p>
         </details>
         <div className="pr-actions">
           <button className="fw-button" onClick={restore} disabled={!writable || blocked || conflict || !canRestore}>Restore draft</button>

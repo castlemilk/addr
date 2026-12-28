@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { load as cheerio } from "cheerio";
 import { load } from "./property-layer-fixtures.mjs";
 
-const { correctionGroups, adminView, adminHref, ADMIN_VIEWS, decisions, dueLabel, handedOut, readerFor, today } = load("src/lib/annotations/admin.ts");
+const { correctionGroups, effectIn, adminView, adminHref, ADMIN_VIEWS, decisions, dueLabel, handedOut, readerFor, today } = load("src/lib/annotations/admin.ts");
 
 // Links people already have keep their meaning.
 for (const [search, view] of [["", "today"], ["?view=today", "today"], ["?properties=1&addressUuid=a", "readings"], ["?properties=1&view=people", "readings"],
@@ -98,6 +98,7 @@ assert.equal(today(checks, reader("editor", "Rae"), now).needs, 1, "a check with
 assert.equal(decisions(checks, reader("reviewer", "Kit")), 2); assert.equal(decisions(checks, reader("editor", "Rae")), 0);
 assert.deepEqual(handedOut(checks), [{ name: "Rae", count: 2 }, { name: "Jo", count: 1 }, { name: "Lee", count: 1 }], "decided and closed checks aren't open");
 const say = day => dueLabel(check("x", "unreviewed", day ? ["due:" + day] : []), now);
+assert.equal(say("2028-01-09"), "Due 9 January 2028", "a day more than a year off names its year");
 assert.deepEqual([say("2026-12-23"), say("2026-12-22"), say("2026-12-20"), say("2026-12-24"), say("2027-01-09"), say(""), say("soon")],
   ["Due today", "1 day late", "3 days late", "Due tomorrow", "Due 9 January", "", ""]);
 
@@ -106,6 +107,17 @@ const correction = (id, metadata, status = "approved") => ({ id, status, tags: [
 assert.deepEqual(correctionGroups([correction("ready", {}), correction("used", { application: { approvedRevision: 2 } }), correction("private", { share: false }),
   correction("same", { value: "5.9" }), correction("flag", { action: "flag", value: "" }), correction("test", { independent: true }), correction("waiting", {}, "in_review")])
   .map(group => [group.id, group.items.map(item => item.id)]), [["ready", ["ready"]], ["used", ["used"]], ["held", ["private"]]]);
+
+// addr stops using a correction when its own reading changes. The approval stays as it was, so only addr's record can tell.
+const bound = (id, version, metadata, revision = 3) => ({ ...correction(id, metadata), revision, source: { original: "5.9", version } });
+const applied = bound("used", "v1", { application: { approvedRevision: 2 } });
+const row = { version: "v1", applied: { sourceVersion: "v1", revision: 3 } };
+assert.equal(effectIn({ fieldwork: "connected", readings: [row] }, applied), "used");
+assert.equal(effectIn({ fieldwork: "connected", readings: [{ version: "v1" }] }, applied), "current", "an application addr passed over is not in use");
+assert.equal(effectIn({ fieldwork: "connected", readings: [{ version: "v2" }] }, applied), "changed");
+assert.equal(effectIn({ fieldwork: "unavailable", readings: [{ version: "v1" }] }, applied), undefined, "no answer is not a no");
+assert.deepEqual(correctionGroups([bound("old", "v0", { application: { approvedRevision: 2 } }), bound("late", "v0", {}), bound("used", "v1", { application: { approvedRevision: 2 } }), bound("mine", "v0", { share: false })],
+  { old: "changed", late: "changed", used: "used", mine: "changed" }).map(group => [group.id, group.items.map(item => item.id)]), [["used", ["used"]], ["changed", ["old", "late"]], ["held", ["mine"]]]);
 
 // Two readings share one scale, from zero.
 const { comparison } = load("src/components/annotations/records/Compare.tsx");

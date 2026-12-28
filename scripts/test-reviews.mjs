@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, utimes, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -37,6 +37,13 @@ try {
   assert.equal(feedbackFor({ 27: input }, "another", 27), undefined);
   const approved = parseFeedback({ ...input, status: "approved", issues: [], rejected_cuts: [] });
   assert.equal(approved.status, "approved");
+  // A save that is still going keeps its turn. One that never finished doesn't block every later review.
+  await mkdir(`${file}.lock`);
+  await assert.rejects(saveFeedback(file, "third", 27, parseFeedback(input), "reviewer"), e => e.status === 503);
+  await utimes(`${file}.lock`, new Date(Date.now() - 3600e3), new Date(Date.now() - 3600e3));
+  const turns = await Promise.allSettled(Array.from({ length: 5 }, () => saveFeedback(file, "third", 27, parseFeedback(input), "reviewer")));
+  assert.equal(turns.filter(turn => turn.status === "fulfilled").length, 1, "one save gets the turn, once");
+  assert.equal((await readFeedback(file))["third:27"].revision, 1);
   await writeFile(file, "invalid-json");
   await assert.rejects(saveFeedback(file, "benchmark", 27, input, "reviewer"), e => e.status === 503);
   assert.equal(await readFile(file, "utf8"), "invalid-json");

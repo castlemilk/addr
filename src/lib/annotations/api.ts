@@ -155,6 +155,7 @@ export const api = {
     }
   },
 };
+const noAnswer=(cause: unknown)=>cause instanceof Error && cause.name==="TypeError" && /fetch|load failed|network/i.test(cause.message);
 export function apiError(error: unknown, action:"edit"|"read"|"plan"="edit"): string {
   const failure = ConnectError.from(error);
   if (failure.code===Code.PermissionDenied && hasTeamSelection()) return "Team access changed or your role does not allow this action. Refresh the workspace.";
@@ -163,7 +164,8 @@ export function apiError(error: unknown, action:"edit"|"read"|"plan"="edit"): st
     if (action==="plan") return "A selected field was already saved. Reload this property to see the other check.";
     return "This item changed on the server." + (action==="edit" ? " Your draft is kept. Download it before loading the latest version to compare." : " Refresh to see the latest revision.");
   }
-  if (failure.code === Code.Unavailable) return "The server could not be reached. Check your connection and retry." +
+  // A browser that gets no answer at all says "Failed to fetch" or "Load failed", which tells nobody what to do.
+  if (failure.code === Code.Unavailable || (failure.code === Code.Unknown && noAnswer(failure.cause))) return "The server could not be reached. Check your connection and retry." +
     (action==="edit" ? " Your local draft is kept on this device." : "");
   return failure.rawMessage || "The request could not be completed. Try again.";
 }

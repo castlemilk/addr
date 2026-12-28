@@ -38,6 +38,7 @@ type Cohort = { cohort: string; title: string; description: string; total_roofs:
   cohorts: Array<{ name: string; title: string; count: number }>; contact_sheet_url?: string };
 const labels: Record<ReviewStatus, string> = { unreviewed: "To review", needs_adjustment: "Needs correction", approved: "Approved", rejected: "Rejected" };
 const issueLabels: Record<string, string> = { boundary: "Roof boundary", apex: "Ridge / apex", roof_planes: "Roof planes", vegetation: "Vegetation", wrong_building: "Wrong building" };
+const filters = ["all", ...Object.keys(labels), "training", "edited", "modeled"];
 const PAGE_SIZE = 20;
 const initialFeedback = (entry: Entry): ReviewFeedback => ({ status: entry.feedback?.status || "unreviewed", notes: entry.feedback?.notes || "", rejected_cuts: entry.feedback?.rejected_cuts || [], issues: entry.feedback?.issues || [], boundary_verified: !entry.stale_review && !entry.annotation_stale && (entry.feedback?.boundary_verified || false), revision: entry.feedback?.revision || 0,
   annotation:entry.annotation_stale?null:entry.feedback?.annotation, objects:entry.annotation_stale ? entry.object_candidates || [] : entry.feedback?.objects || entry.object_candidates || [], model_signature:entry.model_signature,
@@ -61,6 +62,8 @@ export default function RoofReviewStudioPage() {
   const [drafts, setDrafts] = useState<Record<string, ReviewFeedback>>({});
   const [saving, setSaving] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  // Kept apart from the open set, so one that can't be opened still leaves the others to choose from.
+  const [sets, setSets] = useState<Cohort["cohorts"]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -68,8 +71,9 @@ export default function RoofReviewStudioPage() {
       const params = new URLSearchParams(window.location.search);
       setCohort(params.get("cohort") || "suburban_benchmark");
       setId(Number(params.get("id")) || null);
-      setQuery(params.get("q") || ""); setFilter(params.get("status") || "all");
-      setPage(Math.max(0, Number(params.get("page")) || 0)); setReady(true);
+      const status = params.get("status") || "all";
+      setQuery(params.get("q") || ""); setFilter(filters.includes(status) ? status : "all");
+      setPage(Math.max(0, Math.floor(Number(params.get("page"))) || 0)); setReady(true);
     };
     readUrl(); window.addEventListener("popstate", readUrl);
     return () => window.removeEventListener("popstate", readUrl);
@@ -79,7 +83,7 @@ export default function RoofReviewStudioPage() {
     const controller = new AbortController();
     setLoading(true); setError(""); setData(null);
     fetch(`/api/reviews?cohort=${encodeURIComponent(cohort)}`, { signal: controller.signal })
-      .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error || "Could not load reviews."); if (!Array.isArray(body.entries)) throw new Error("Could not load reviews."); return body as Cohort; })
+      .then(async response => { const body = await response.json(); if (Array.isArray(body.cohorts) && !controller.signal.aborted) setSets(body.cohorts); if (!response.ok) throw new Error(body.error || "Could not load reviews."); if (!Array.isArray(body.entries)) throw new Error("Could not load reviews."); return body as Cohort; })
       .then(body => { setData(body); setId(current => body.entries.some(e => e.address_id === current) ? current : body.entries[0]?.address_id ?? null); })
       .catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Could not load reviews."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -99,7 +103,8 @@ export default function RoofReviewStudioPage() {
     window.addEventListener("beforeunload", prevent); return () => window.removeEventListener("beforeunload", prevent);
   }, [dirtyCount]);
   const filtered = useMemo(() => (data?.entries || []).filter(entry => {
-    const match = `${entry.full_address} ${entry.address_id} ${entry.tags.join(" ")}`.toLowerCase().includes(query.toLowerCase());
+    const about = `${entry.full_address} ${entry.address_id} ${entry.tags.join(" ")}`.toLowerCase();
+    const match = query.toLowerCase().split(/\s+/).every(word => about.includes(word));
     return match && (filter === "all" || (filter === "training" ? entry.training_eligible : filter === "edited" ? Boolean(entry.feedback?.annotation || entry.feedback?.objects?.length) : filter === "modeled" ? !entry.feedback?.annotation : statusFor(entry) === filter));
   }), [data, filter, query]);
   const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
@@ -134,6 +139,17 @@ export default function RoofReviewStudioPage() {
       const response = await fetch("/api/reviews", { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ ...submitted, address_id: target, cohort, boundary_signature: current.boundary_signature, model_signature:current.model_signature }) });
       const result = await response.json();
+      if (response.status === 409) {
+        // Somebody else saved this roof first. Load what they saved and move the draft on to it, so a second press of Save
+        // goes over it on purpose. Theirs stays in the saved history. A changed outline or model is a different matter.
+        const latest = await fetch(`/api/reviews?cohort=${encodeURIComponent(cohort)}`).then(r => r.ok ? r.json() as Promise<Cohort> : null, () => null);
+        const saved = latest?.entries?.find(e => e.address_id === target), revision = saved?.feedback?.revision || 0, by = saved?.feedback?.updated_by;
+        if (saved && revision !== submitted.revision && saved.boundary_signature === current.boundary_signature && saved.model_signature === current.model_signature) {
+          setData(previous => previous ? { ...previous, entries: previous.entries.map(e => e.address_id === target ? saved : e) } : previous);
+          setDrafts(previous => ({ ...previous, [targetKey]: { ...submitted, revision } }));
+          throw new Error(`${by && by !== "local" ? by : "Someone else"} saved this roof while you had it open: ${labels[statusFor(saved)]}${saved.feedback?.notes ? `, “${saved.feedback.notes}”` : ""}. Your draft is still here. Save again to put it over theirs, or discard it.`);
+        }
+      }
       if (!response.ok) throw new Error(result.error || "Could not save review. Retry with your draft intact.");
       setData(previous => previous ? { ...previous, entries: previous.entries.map(e => e.address_id === target ? { ...e, feedback: result.feedback, stale_review: false, annotation_stale:false, training_eligible:result.training_eligible } : e) } : previous);
       setDrafts(previous => { const next = { ...previous }; delete next[targetKey]; return next; });
@@ -167,7 +183,8 @@ export default function RoofReviewStudioPage() {
         <div className="review-queue-top">
           <label htmlFor="cohort">Review set</label>
           <select id="cohort" value={cohort} disabled={Boolean(saving)} onChange={e => { setCohort(e.target.value); setId(null); setPage(0); setFilter("all"); setQuery(""); setMessage(null); }}>
-            {(data?.cohorts || [{ name: cohort, title: "Suburban benchmark", count: 12 }]).map(c => <option key={c.name} value={c.name}>{c.title} ({c.count})</option>)}
+            {!sets.some(c => c.name === cohort) && <option value={cohort}>{cohort}</option>}
+            {sets.map(c => <option key={c.name} value={c.name}>{c.title} ({c.count})</option>)}
           </select>
           <div className="review-search"><Search size={16} /><input ref={searchRef} aria-label="Search roofs" placeholder="Address, ID or tag" value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} />{query && <button aria-label="Clear search" onClick={() => { setQuery(""); setPage(0); searchRef.current?.focus(); }}><X size={15} /></button>}</div>
           <div className="review-filter"><SlidersHorizontal size={14} /><label className="sr-only" htmlFor="review-status-filter">Filter review status</label><select id="review-status-filter" value={filter} onChange={e => { setFilter(e.target.value); setPage(0); }}><option value="all">All statuses</option>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}<option value="training">Ready for training</option><option value="edited">Edited roofs / objects</option><option value="modeled">Model only</option></select><span>{filtered.length}</span></div>
