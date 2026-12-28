@@ -35,14 +35,14 @@ function land(places:Place[]) {
   return say(m("land_homes"),first.value)+" of the land is zoned "+first.name+", and "+say(m("land_homes"),then.value)+" "+then.name+".";
 }
 
-const lines:Record<string,(places:Place[])=>(false|{by:string;ask:string;fact:string|null|undefined})[]>={
+const lines:Record<string,(places:Place[])=>(false|{by:string;ask:string;fact:string|false|null|undefined})[]>={
   land:p=>[{by:"zone",ask:"Which suburbs are zoned for homes, and which are kept rural or green?",fact:land(p)}],
   people:p=>[{by:"age",ask:"Where do young families and older people live?",fact:between(p,"age") && "The median age runs "+between(p,"age")+"."}],
   homes:p=>[{by:"rented",ask:"Where do people rent, and where do they own?",fact:holding(p,"the rented homes",x=>part(x,"rented",x.homes)) ?? (between(p,"rented") && "Renting runs "+between(p,"rented")+".")}],
   work:p=>[{by:"income",ask:"How different are household incomes and jobs?",fact:between(p,"income") && "The typical week’s income runs "+between(p,"income")+"."}],
   business:p=>[{by:"land_work",ask:"Where is land set aside for shops, offices and industry?",fact:holding(p,"the land zoned for it",x=>part(x,"land_work",x.areaKm2)) ??
       (typical(p,m("land_work"))!=null && say(m("land_work"),typical(p,m("land_work")))+" of the land is zoned for it.") as string|null},
-    {by:"supermarkets",ask:"Which suburbs have shops and pubs of their own?",fact:shops(p.filter(x=>(x.figures.supermarkets ?? 0)>0).length,p.length)}],
+    {by:"supermarkets",ask:"Which suburbs have shops and pubs of their own?",fact:measured(p,m("supermarkets"))>0 && shops(p.filter(x=>(x.figures.supermarkets ?? 0)>0).length,measured(p,m("supermarkets")))}],
   overlays:p=>{
     const flood=measured(p,m("flood"))>0,fire=measured(p,m("bushfire"))>0,mapped=[fire && "bushfire",flood && "flood",measured(p,m("heritage"))>0 && "heritage"].filter(Boolean).join(", ").replace(/, ([^,]*)$/," and $1");
     return [fire && {by:"bushfire",ask:"Where do "+mapped+" controls apply?",fact:living(p,"bushfire",["4"],"where 80% or more of the land is bushfire-prone.") ?? say(m("bushfire"),typical(p,m("bushfire")))+" of the land is bushfire-prone."},

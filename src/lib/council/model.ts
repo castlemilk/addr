@@ -1,6 +1,6 @@
 import { count,number } from "../suburbs/format";
 import type { Found } from "./credits";
-import { groupOf,measures,MISSING,ZONE,type Measure,type Values } from "./lenses";
+import { groupOf,measures,MISSING,ZONE,zones,type Measure,type Values } from "./lenses";
 
 export type Place=Values & {
   sal:string;name:string;path:string;
@@ -96,7 +96,7 @@ export function half(places:Place[],amount:(p:Place)=>number|null) {
   return {all,sum,top:top.map(row=>row.place),of:rows.length};
 }
 
-export type Finding={id:string;by:string;figure:string;text:string;names?:Place[];where?:Filter};
+export type Finding={id:string;by:string;figure:string;text:string;names?:Place[];where?:Filter;places?:number};
 /** Patterns worth a look, each from the figures and with the words that say how it was counted. A council without a reading skips it. */
 export function findings(places:Place[]):Finding[] {
   const list:Finding[]=[],all=total(places).people,people=(n:number)=>number(about(n));
@@ -108,7 +108,7 @@ export function findings(places:Place[]):Finding[] {
     const m=measures.get(id);
     if (!m || !measured(places,m)) return;
     const found=keep(places,[where]),sum=total(found).people;
-    if (sum>=50 && all>0) list.push({id,by:id,figure:people(sum),text:(sum>=all*.995 ? "people, nearly everyone here, live in " : "people live in ")+count(found.length,"suburb")+" "+what+".",where});
+    if (sum>=50 && all>0) list.push({id,by:id,figure:people(sum),text:(sum>=all*.995 ? "people, nearly everyone here, live in " : "people live in ")+count(found.length,"suburb")+" "+what+".",where,places:found.length});
   };
   const part=(p:Place,id:string)=>{const v=p.figures[id];return v==null ? null : v/100;};
   const homes=(id:string)=>(p:Place)=>{const v=part(p,id);return v==null || p.homes==null ? null : p.homes*p.share*v;};
@@ -156,7 +156,7 @@ export function sheet(council:Council,places:Place[],credits:string[]) {
   // A leading sign would run as a formula in a spreadsheet. Numbers keep theirs.
   const cell=(value:string|number|null)=>value==null ? "" : typeof value==="number" ? String(value) : '"'+value.replace(/^(?=[=+\-@\t\r])/,"'").replaceAll('"','""')+'"';
   const rows:(string|number|null)[][]=[["SAL code","Suburb","Share of its people in "+council.name+" (%)","People in the whole suburb","Homes in the whole suburb","Area (km²)","Largest zone",...list.map(m=>m.label+(m.unit==="%" || m.unit==="change" ? " (%)" : m.unit==="km" ? " (km)" : m.unit==="m" ? " (m)" : ""))],
-    ...places.map(p=>[p.sal,p.name,Math.round(p.share*1000)/10,p.people,p.homes,p.areaKm2,p.zone,...list.map(m=>p.figures[m.id] ?? null)]),
+    ...places.map(p=>[p.sal,p.name,Math.round(p.share*1000)/10,p.people,p.homes,p.areaKm2,zones.find(([key])=>key===p.zone)?.[1] ?? null,...list.map(m=>p.figures[m.id] ?? null)]),
     [],...credits.map(text=>[text])];
   return "\ufeff"+rows.map(row=>row.map(cell).join(",")).join("\r\n")+"\r\n";
 }

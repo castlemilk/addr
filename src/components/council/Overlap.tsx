@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeftRight,MapPinned } from "lucide-react";
-import { lenses,measures } from "@/lib/council/lenses";
+import { lenses,lower,measures } from "@/lib/council/lenses";
 import { about,measured,opening,total,type Detail } from "@/lib/council/model";
 import { asks,fact,fullest,levels,overlap,share,sideName,sides } from "@/lib/council/overlap";
 import { count,number } from "@/lib/suburbs/format";
@@ -13,7 +13,6 @@ import { Part } from "./Sections";
 import type { View } from "./useLens";
 import ui from "./overlap.module.css";
 
-const lower=(text:string)=>text[0].toLowerCase()+text.slice(1);
 function Side({label,value,other,view,change}:{label:string;value:string;other:string;view:View;change:(id:string)=>void}) {
   return <label className={ui.side}><span>{label}</span><select value={value} onChange={event=>change(event.target.value)}>{lenses.map(lens=>{
     const list=lens.measures.filter(m=>sides.includes(m) && m.id!==other && measured(view.places,m));
@@ -29,7 +28,7 @@ export default function Overlap({view,detail}:{view:View;detail:Detail}) {
   const across=[read("across"),measures.get(usual?.across ?? ""),opening(places,["bushfire","age","rented"],down.id)].find(m=>m && m!==down && sides.includes(m));
   if (!across || !measured(places,down) || !measured(places,across)) return null;
   const {squares,left}=overlap(places,down,across),asked=/^([0-2])([0-2])$/.exec(params.get("at") ?? ""),same=ready.find(q=>q.down===down.id && q.across===across.id);
-  const [i,j]=asked ? [Number(asked[1]),Number(asked[2])] : same?.at ?? fullest(squares),chosen=squares[i][j],all=total(places).people,most=Math.max(1,...squares.flat().map(s=>s.sum.people));
+  const [i,j]=asked ? [Number(asked[1]),Number(asked[2])] : same?.at ?? fullest(squares),chosen=squares[i][j],all=total(detail.places).people,most=Math.max(1,...squares.flat().map(s=>s.sum.people));
   const set=(a:string,b:string,at?:string)=>change({down:a,across:b,at:at ?? null}),rows=levels(down),columns=levels(across);
   const people=about(chosen.sum.people),names=[...chosen.places].sort((a,b)=>(b.people ?? 0)*b.share-(a.people ?? 0)*a.share);
   const open=()=>{
@@ -47,7 +46,7 @@ export default function Overlap({view,detail}:{view:View;detail:Detail}) {
     </div>
     <div className={ui.answer} aria-live="polite">
       <p><strong>{chosen.places.length ? "In "+count(chosen.places.length,"suburb")+", " : "There’s no suburb where "}{fact(down,i)} and {fact(across,j)}.</strong></p>
-      {chosen.places.length>0 && <p>{people>0 ? count(people,"person","people")+" "+(people===1 ? "lives" : "live")+" there, "+share(chosen.sum.people,all)+" of the council. That counts everyone in "+(chosen.places.length===1 ? "that suburb" : "those suburbs")+", so read it as "+(chosen.places.length===1 ? "a place" : "places")+" to look at, not a count of people affected." : "Nobody was counted living there."}</p>}
+      {chosen.places.length>0 && <p>{people>0 ? count(people,"person","people")+" "+(people===1 ? "lives" : "live")+" there, "+share(chosen.sum.people,all)+" of the council. That counts everyone in "+(chosen.places.length===1 ? "that suburb" : "those suburbs")+", so read it as "+(chosen.places.length===1 ? "a place" : "places")+" to look at, not a count of people affected." : chosen.places.some(p=>p.people!=null) ? "Nobody was counted living there." : "Population not available."}</p>}
     </div>
     <div className={ui.body}>
       <table className={ui.grid}><caption>Press a square to see its suburbs</caption>

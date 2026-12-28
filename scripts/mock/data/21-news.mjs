@@ -53,7 +53,7 @@ export async function build({data,root,run,world}) {
 
   // Housing figures: approvals and rents for councils, and national and state series.
   const month=n=>date(n*30.4+35).slice(0,7),quarter=n=>{const d=new Date(ago(n*91+100));return d.getUTCFullYear()+"-Q"+(Math.floor(d.getUTCMonth()/3)+1);},figure=(measure,period,value,before,place,rest={})=>({id:measure+place+period,title:"Made-up "+measure+" for "+period,url:url(measure+"-"+place.replace(":","-")+"-"+period),publishedOn:date(3),places:[place],observation:{measure,period,value,...(before && {previous:{period:before[0],value:before[1]}}),...rest}});
-  const some=["Maroondah","Knox","Placeholder Ranges","Ipsum","Whimsy","Tempor"];
+  const some=["Maroondah","Knox","Yarra Ranges","Ipsum","Whimsy","Tempor"];
   add("mock-approvals","dwelling approvals","data",["AU"],[[3,[...some.map((name,n)=>figure("approvals",month(0),[34,0,1,212,18,7][n],[month(1),[41,3,1,180,18,0][n]],lga(name),{preliminary:n<2})),...["VIC","NSW","QLD","TAS"].map((s,n)=>figure("approvals",month(0),4100-n*900,[month(1),4000-n*850],s)),figure("approvals",month(0),14200,[month(1),13900],"AU")]],[0,[]]]);
   add("mock-rents","rent figures","data",["VIC"],[[3,some.slice(0,2).map((name,n)=>figure("weeklyRent",quarter(0),[520,488][n],[quarter(4),[495,500][n]],lga(name)))],[0,[]]]);
   add("mock-national","national statistics","data",["AU"],[[3,[figure("population",quarter(1),28123456,[quarter(5),27700000],"AU"),figure("meanPrice",quarter(1),987000,[quarter(2),981000],"AU",{preliminary:true}),figure("completions",quarter(1),43210,[quarter(5),44000],"AU"),figure("firstBuyerLoans",quarter(1),29876,undefined,"AU")]],[0,[]]]);

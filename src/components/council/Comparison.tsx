@@ -42,8 +42,10 @@ export default function Comparison({councils,near,choices}:{councils:Glance[];ne
         <form onSubmit={event=>{
           event.preventDefault();
           const text=String(new FormData(event.currentTarget).get("council") ?? "").trim().toLowerCase(),match=choices.find(o=>(o.name+", "+o.state).toLowerCase()===text) ?? choices.find(o=>o.name.toLowerCase()===text);
-          if (match && !keys.includes(match.key)) go([...keys,match.key]);
-        }}><label htmlFor="add-council">Add a council</label><div><input id="add-council" name="council" list="councils" placeholder="Council name" autoComplete="off" required/><datalist id="councils">{choices.filter(o=>!keys.includes(o.key)).map(o=><option key={o.key} value={o.name+", "+o.state}/>)}</datalist>
+          const box=event.currentTarget.elements.namedItem("council") as HTMLInputElement;
+          if (match && !keys.includes(match.key)) {event.currentTarget.reset();go([...keys,match.key]);return;}
+          box.setCustomValidity(match ? match.name+" is already here." : "No council by that name. Choose one from the list.");box.reportValidity();
+        }}><label htmlFor="add-council">Add a council</label><div><input id="add-council" name="council" list="councils" placeholder="Council name" autoComplete="off" required onInput={event=>event.currentTarget.setCustomValidity("")}/><datalist id="councils">{choices.filter(o=>!keys.includes(o.key)).map(o=><option key={o.key} value={o.name+", "+o.state}/>)}</datalist>
           <button>Add</button></div></form>
         {beside.length>0 && <><p>Next door</p><div className={ui.near}>{beside.map(c=><button key={c.code} type="button" aria-label={"Add "+c.name} onClick={()=>go([...keys,keyOf(c)])}><Plus size={16} aria-hidden/>{c.name}</button>)}</div></>}
       </> : <p>That’s the most at once. Take one off to add another.</p>}</div>

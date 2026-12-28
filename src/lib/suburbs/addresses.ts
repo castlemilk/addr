@@ -1,4 +1,5 @@
 import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
+import { STREET_ABBREVS } from "../address-terms";
 import { EvidenceError } from "../explorer/evidence-error";
 import { haversineDistance } from "../geo-engine";
 import { explorerLink } from "../explorer/street";
@@ -32,8 +33,8 @@ function exact(db:DatabaseSync,sal:string,key:string) {
 }
 
 export function normalStreet(q:string) {
-  return words(q).replace(/^(unit|apt|suite) /,"").replace(/\brd$/,"road").replace(/\bst$/,"street")
-    .replace(/\bave$/,"avenue").replace(/\bdr$/,"drive").replace(/\besp$/,"esplanade");
+  // Addresses are stored in full, so a short ending becomes the word it stands for.
+  return words(q).replace(/^(unit|apt|suite) /,"").replace(/\b[a-z]+$/,end=>STREET_ABBREVS[end]?.[0] ?? end);
 }
 
 function criteria(db:DatabaseSync,q:PropertySearch) {

@@ -124,6 +124,9 @@ try {
   assert.equal(why(north.places,"overlays").ask,"Where do bushfire and heritage controls apply?","No flood reading, so flood isn't promised");
   assert.equal(why(bare,"land").none,"addr doesn’t have planning zones for this council yet.");
   assert.equal(why(bare,"business").by,"supermarkets");
+  const blind=bare.map(p=>({...p,figures:{...p.figures,supermarkets:null}}));
+  assert.equal(why(blind,"business").none,"addr doesn’t have planning zones for this council yet.","No count of supermarkets isn't a count of none");
+  assert.equal(why([...bare,...blind],"business").fact,"0 suburbs of 3 have a supermarket.");
   assert.equal(why(north.places,"services").fact,"1,000 people live 5 km or more from a supermarket.");
   for (const places of [north.places,reach.places,bare,[]]) for (const {lens,hook} of lib.hooks(places)) {
     assert(!/undefined|NaN|Infinity|No reading/.test(JSON.stringify(hook)),lens.id+" reads well");
@@ -166,6 +169,7 @@ try {
   const odd={...north.places[0],name:'=HYPERLINK("x")'},sheet=lib.sheet(north.council,[odd],["Credit"]);
   assert(sheet.includes(`"'=HYPERLINK(""x"")"`) && sheet.trimEnd().endsWith('"Credit"'));
   assert(!/undefined|NaN/.test(sheet));
+  assert(sheet.includes(',"Rural",') && !sheet.includes('"rural"'),"A zone has its name in the spreadsheet, not its code");
 
   // The first screen: two things to do, and no list until someone asks for one.
   const start=await page("src/components/council/Start.tsx"),first=(query,props={})=>{globalThis.pageQuery=query;return start({active:"analyse",list,example:lib.glance(["vic/northvale","vic/odells-reach"]),...props},()=>undefined);};
@@ -173,6 +177,7 @@ try {
   for (const text of ["Analyse my council","Compare my council","Which council is yours?",'href="/council" aria-current="page"','href="/council/compare"','href="/council/vic/northvale/homes"',"Northvale’s answers","Vicmap Planning zones"]) assert(land.includes(text),"Starts with "+text);
   for (const text of ["3 suburbs ·","How far each lens reaches","none"]) assert(!land.includes(">"+text),"Leaves out "+text);
   assert(first("q=odell").includes('href="/council/vic/odells-reach"') && !first("q=odell").includes("<strong>Northvale<"),"Search finds a name with or without its apostrophe");
+  assert(first("q=O%27Dell").includes('href="/council/vic/odells-reach"'),"However the apostrophe is typed");
   for (const query of ["state=VIC","state=all"]) assert(first(query).includes("2 council areas"));
   assert(first("q=zzz").includes("No council matches"));
   const other=first("state=VIC",{active:"compare"});
@@ -182,7 +187,7 @@ try {
   // Step one, the overview.
   const overview=await page("src/components/council/Overview.tsx"),over=(query,detail=north)=>{globalThis.pageQuery=query;return overview({detail},()=>undefined);};
   const top=over("with=vic/odells-reach");
-  for (const text of ["<h1>Northvale</h1>","3 suburbs and towns","7,200","2,900","What stands out in Northvale","Explore more of Northvale",'href="/council/vic/northvale/overlays?with=vic/odells-reach&by=bushfire&where=bushfire.4"',
+  for (const text of ["<h1>Northvale</h1>","3 suburbs and towns","7,200","2,900","What stands out in Northvale","See this suburb<","Explore more of Northvale",'href="/council/vic/northvale/overlays?with=vic/odells-reach&by=bushfire&where=bushfire.4"',
     'href="/council/vic/northvale/land?with=vic/odells-reach"','href="/council/compare?with=vic/northvale,vic/odells-reach"',"addr doesn’t have house prices for this council yet."]) assert(top.replaceAll("&amp;","&").includes(text),"The overview shows "+text);
   for (const text of ["Narrow it down","suburbs in view","next door"]) assert(!top.includes(text),"The overview leaves out "+text);
   assert.equal(top.match(/<li>/g).length,8,"All eight lenses are there at once");
@@ -202,6 +207,20 @@ try {
   assert(render("own=1",reach).includes("2</strong> suburbs and towns"),"Leaves out what is mostly next door");
   assert(render("by=rented&and=nonsense&pick=nobody").includes('aria-pressed="true">Largest zone'),"A measure from another lens is ignored");
   assert(render("",reach).includes("No reading"));
+
+  // What one lens holds back, what it carries on, and figures nobody has.
+  assert(render("own=1&where=bushfire.4").includes('href="/council/vic/northvale/people?where=bushfire.4&own=1"'),"Leaving out other councils' suburbs lasts from lens to lens");
+  assert(render("pick=20004",reach).includes("<strong>No reading</strong> for largest zone"));
+  assert(render("",reach).includes('aria-label="No reading: 1 suburb, population not available"') && render("",reach).includes('aria-label="Conservation: 1 suburb, about 0 people"'),"Not counted isn't nobody");
+  assert(render("where=zone.none",reach).includes("<strong>—</strong> people"));
+  const offered=full.slice(full.indexOf("Choose what to match"),full.indexOf("</select>"));
+  assert(offered.includes("Rented") && !/Flood planning area|House prices/.test(offered),"No filter for what has no readings here");
+  const fits={...north,landFits:true,council:{...north.council,areaKm2:31}};
+  assert(render("where=bushfire.0-1-2-3-4",fits).includes("<strong>31</strong> km²"),"Part of a council is never larger than all of it");
+  const small={...north,places:north.places.map(p=>p.name==="Cedar" ? {...p,share:.4} : p)};
+  assert(render("own=1&down=rented&across=bushfire&at=20",small,"homes").includes("5,000 people live there, 74% of the council."),"A share is of the whole council, whatever is left out");
+  assert(render("down=low&across=elevation&own=1&where=nothing",{...reach,places:reach.places.filter(p=>p.name==="Dogwood")},"overlays").includes("Population not available."));
+  assert.equal(lib.lower("ABS advantage decile")+lib.lower("GP clinics")+lib.lower("Rented"),"ABS advantage decileGP clinicsrented");
 
   const asked=render("down=rented&across=bushfire&at=12&by=zone",north,"homes");
   for (const text of ["In 1 suburb, 20 to 30% of homes are rented and 50% or more of the land is bushfire-prone.","1,200 people live there, 17% of the council.","That counts everyone in that suburb","Down the side","Across the top",'aria-label="Swap the two sides"',

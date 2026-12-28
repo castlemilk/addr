@@ -9,6 +9,7 @@ import { communityAreas, communityMatches } from "@/lib/community/search";
 import { placeUrl, type PlaceChoice } from "@/lib/community/model";
 import { locationPath } from "@/lib/suburbs/types";
 import { addressPartsForLookup, combineMatches, coordinateQuery, numberedAddress, pinPosition, type Location, type Match } from "@/lib/address-matches";
+import { count } from "@/lib/suburbs/format";
 import { addressLabel } from "@/lib/location-lookup";
 import { isDistrictAddress } from "@/lib/explorer/street";
 import { historyLink } from "@/lib/history/links";
@@ -287,7 +288,7 @@ export default function AddressSearch({ location, onSelect, destination, propert
         </span>
           : addressOnly && !results.length ? "No registered address found. Try a street number and suburb, or use the map for places."
           : current?.invalid ? "Enter valid latitude and longitude, in that order."
-          : results.length ? guidance ?? results.length+" results. Use the arrow keys to choose."
+          : results.length ? guidance ?? count(results.length,"result")+". Use the arrow keys to choose."
           : brief ? "No matching places. Try another suburb or postcode."
           : community ? "No matching communities. Try another suburb, postcode or street."
           : "No matches. Try a street, suburb or latitude and longitude."}

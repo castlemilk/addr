@@ -9,7 +9,7 @@ import { buildSync } from "esbuild";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const modules=["sites/screening","design/economics","suburbs/links","suburbs/format","suburbs/types","suburbs/search","suburbs/database","suburbs/valuation","../components/suburbs/ReportEvidence"];
+const modules=["sites/screening","design/economics","suburbs/links","suburbs/format","suburbs/types","suburbs/search","suburbs/database","suburbs/valuation","suburbs/addresses","../components/suburbs/ReportEvidence"];
 // Compile the report's CSS modules too, keeping both outputs in memory.
 const code=buildSync({stdin:{contents:modules.map(n=>'export * from "./src/lib/'+n+'"').join("\n"),resolveDir:process.cwd()},
   bundle:true,platform:"node",format:"cjs",packages:"external",jsx:"automatic",write:false,
@@ -20,6 +20,10 @@ const load=createRequire(import.meta.url),font=()=>({variable:"font"});
 new Function("module","exports","require",code)(out,out.exports,id=>
   id==="next/font/google" ? {Funnel_Display:font,Funnel_Sans:font} : load(id));
 const {screenSites,meetsScreening,readBudget,economics,returnToSearch,returnToSuburb,select,Selection,snapshot,valuation}=out.exports;
+
+// An address list keeps its streets in full, so every ending people shorten finds them.
+for (const [typed,stored] of [["27 Example Pde","27 example parade"],["example ln","example lane"],["Example Ct","example court"],["example cres","example crescent"],["example st","example street"],["unit 3 example av","3 example avenue"],["example way","example way"],["st example","st example"],["27","27"]])
+  assert.equal(out.exports.normalStreet(typed),stored,typed);
 
 // An illustrative extrusion must not turn placeholder heights and pitch
 // into evidence. The same outline can support a measured plan area.

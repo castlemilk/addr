@@ -1,6 +1,6 @@
 // The made-up country behind the suburb, council and news data. Each state is a crooked grid of invented suburbs, and a
-// council is a block of it, so neighbours share an edge the way real ones do. Only Mooroolbark, the states and three council
-// names that the council view opens with are real words. Every figure is made up. Codes start at 9001 in each state, past the last real one.
+// council is a block of it, so neighbours share an edge the way real ones do. Only Mooroolbark, the states and four council
+// names that the council view and /everything open with are real words. Every figure is made up. Codes start at 9001 in each state, past the last real one.
 import * as world from "../world.mjs";
 
 export const label="Mock source, made up";
@@ -12,7 +12,7 @@ const LONG="The Completely Invented Upper Placeholder and Lower Lorem";
 // `cols` and `rows` say how many suburbs each council is wide and deep. Councils are named from the south-west.
 const layouts={
   NSW:{centre:[149.2,-32.2],step:[.05,.045],cols:[3,2,10],rows:[4,4],councils:["Ipsum","Dolor","Grand Example","Sit Amet","Consectetur","Notional Coast"]},
-  VIC:{centre:world.centre,step:[.031,.024],middle:[8,4],cols:[4,4,4,4],rows:[3,3,3],councils:["Lorem Plains","Fableton","Knox","Oddment","Pretend Plains","Whitehorse","Maroondah","Placeholder Ranges","Hypothetical Hills","Figment","Mockingbird",LONG]},
+  VIC:{centre:world.centre,step:[.031,.024],middle:[8,4],cols:[4,4,4,4],rows:[3,3,3],councils:["Lorem Plains","Fableton","Knox","Oddment","Pretend Plains","Whitehorse","Maroondah","Yarra Ranges","Hypothetical Hills","Figment","Mockingbird",LONG]},
   QLD:{centre:[146.5,-22.4],step:[.09,.08],cols:[5,5],rows:[2,2,2],councils:["Tryout Downs","Whimsy","Madeup Tablelands","Storybook","Dummy Bay","Sketch River"]},
   SA:{centre:[138.9,-33.2],step:[.05,.045],cols:[4,4],rows:[2,3],councils:["Adipiscing","Elit Valley","Tempor","Incididunt"]},
   WA:{centre:[118,-30],step:[.12,.1],cols:[4,4],rows:[2,3],councils:["Labore","Magna Aliqua","Veniam","Far Sample"]},

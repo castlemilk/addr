@@ -3,6 +3,7 @@ import { numberedAddress, type Location, type Match } from "../address-matches";
 import { findStreets } from "./addresses";
 import { searchSuburbs } from "./search";
 import { words } from "./database";
+import { count } from "./format";
 import { regionBounds,stateCode,stateNames,states,type Suburb } from "./types";
 
 function destination(s:Suburb,street?:string):Match {
@@ -23,7 +24,7 @@ export function globalSuggestions(query:string,point?:Location):Match[] {
     if (state) {
       const [west,south,east,north]=regionBounds(state);
       results.push({type:"place",stateArea:state,id:-1-states.indexOf(state),title:stateNames[state],
-        subtitle:state+" · "+release.states[state].toLocaleString("en-AU")+" localities",
+        subtitle:state+" · "+count(release.states[state],"locality","localities"),
         lat:(south+north)/2,lon:(west+east)/2});
     }
     const streets=findStreets(query,4);
@@ -33,9 +34,9 @@ export function globalSuggestions(query:string,point?:Location):Match[] {
       row.ambiguous=same.length>1 || (/^\d{4}$/.test(query) && matches.length>1);
       results.push(row);
     }
-    for (const {suburb,street,count} of streets) {
+    for (const {suburb,street,count:homes} of streets) {
       const row=destination(suburb,street);
-      row.subtitle+=" · "+count.toLocaleString("en-AU")+" addresses";
+      row.subtitle+=" · "+count(homes,"address","addresses");
       row.ambiguous=streets.some(item=>item.street===street && item.suburb.salCode!==suburb.salCode);
       results.push(row);
     }

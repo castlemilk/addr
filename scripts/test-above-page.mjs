@@ -20,4 +20,6 @@ assert(bare.includes("Arrow keys move between squares") && bare.includes("Solar 
 assert(!/solar (homes|panels) in/i.test(bare),"Marks are never counted as solar homes");
 const full=show({home,depth:[{label:"Population",value:15000},{label:"House median",value:1000}],localities:15329});
 assert(full.includes("15,329") && full.includes("1,000"));
+const sum=column=>rows.reduce((n,row)=>n+row[column],0);
+assert(bare.includes("Whole suburb, trees for each roof</dt><dd>"+(sum(3)/sum(2)).toFixed(2)+"</dd>"),"The whole suburb’s figure counts every square");
 console.log("Mooroolbark from above: squares match the inventory, and gaps stay gaps");

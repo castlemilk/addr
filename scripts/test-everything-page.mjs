@@ -16,4 +16,5 @@ for (const {pathname,hash} of links) {
 const names=[...main.matchAll(/<li><a [^>]*>([^<]+)</g)].map(([,name])=>name);
 assert.equal(new Set(names).size,names.length,"Nothing is listed twice");
 assert(html.includes(names.length+" things to try"));
+assert(readFileSync("src/components/suburbs/Comparison.tsx","utf8").includes("slice(0,6)") && names.includes("Compare up to six suburbs"),"Says how many suburbs fit beside each other");
 console.log("Everything addr does: "+names.length+" features, each with a page to open");

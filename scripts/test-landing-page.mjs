@@ -38,6 +38,7 @@ assert(plain.includes("45% of the open ground") && plain.includes("at 16 Cambrid
 assert(plain.includes("7,874 trees") && !plain.includes("being paid off"),"No Census lines without the snapshot");
 const read=render("",{homes:{houses:95.4,mortgage:46.2,outright:31.8,rented:20.4}});
 for (const text of ["nearly all homes are separate houses","nearly half are still being paid off","2021 Census","owned outright"]) assert(read.includes(text),"Reads "+text);
+assert(render("",{homes:{houses:65.7,mortgage:34.6,outright:23.7,rented:36.4}}).includes("more than half of homes are separate houses"));
 
 assert(render("open=report").includes("Read up on any address") && render("open=report").includes("Read the report for"));
 const photos=render("open=history");
