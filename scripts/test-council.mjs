@@ -177,6 +177,7 @@ try {
   for (const text of ["Analyse my council","Compare my council","Which council is yours?",'href="/council" aria-current="page"','href="/council/compare"','href="/council/vic/northvale/homes"',"Northvale’s answers","Vicmap Planning zones"]) assert(land.includes(text),"Starts with "+text);
   for (const text of ["3 suburbs ·","How far each lens reaches","none"]) assert(!land.includes(">"+text),"Leaves out "+text);
   assert(first("q=odell").includes('href="/council/vic/odells-reach"') && !first("q=odell").includes("<strong>Northvale<"),"Search finds a name with or without its apostrophe");
+  assert(first("q=O%27Dell").includes('href="/council/vic/odells-reach"'),"However the apostrophe is typed");
   for (const query of ["state=VIC","state=all"]) assert(first(query).includes("2 council areas"));
   assert(first("q=zzz").includes("No council matches"));
   const other=first("state=VIC",{active:"compare"});

@@ -21,7 +21,7 @@ import head from "./council.module.css";
 import comparison from "./comparison.module.css";
 import ui from "./start.module.css";
 
-const plain=(text:string)=>text.normalize("NFKD").replace(/[^\x00-\x7F]/g,"").toLowerCase();
+const plain=(text:string)=>text.normalize("NFKD").replace(/[^\x00-\x7F]|'/g,"").toLowerCase();
 
 /** The first screen: two things to do, then which council. The list only opens once someone asks for it. */
 export default function Start({active,list,example}:{active:Half;list:Listed[];example:Glance[]}) {
