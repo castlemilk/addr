@@ -40,4 +40,8 @@ assert(/<button[^>]*disabled[^>]*>[^]{0,900}?Address CRM/.test(point),"No addres
 // Dark map turns the shared palette, so the panel must not carry colours of its own.
 const sheet=css("map"),block=sheet.slice(sheet.indexOf(".address-app {"),sheet.indexOf("width: 100%;"));
 assert(!/#[0-9a-f]{3}/i.test(block) && readFileSync("src/app/map/page.tsx","utf8").includes('data-daylight={isDarkMode ? "night" : undefined}'));
+// A price stands above the house number on the same point. The number is 26px tall, or reaches 31px up on the chosen home.
+const {above}=await import("../src/lib/homes/pins.ts"),home={lat:-37.1,lon:145.1};
+assert(above(home)[1]<=-13 && above(home,{lat:-37.1,lon:145.2})[1]===above(home)[1] && above(home,{...home})[1]<=-31);
+assert(/\.map-selected-number \{[^}]*bottom: 18px;[^}]*height: 23px;/.test(sheet) && /\.custom-address-marker, \.map-stage \.custom-poi-marker \{ width: 26px; height: 26px;/.test(sheet));
 console.log("Verified the map panel: address first, then what to open, then the layer switches.");

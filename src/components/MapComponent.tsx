@@ -1288,7 +1288,7 @@ export default function MapComponent({
         {sceneMap && <NearbyMarkers map={sceneMap} addresses={showAddresses ? nearbyAddresses : undefined}
           unitAddress={showAddresses ? unitAddress : undefined}
           places={showPois ? nearbyPlaces : undefined} origin={selectedLocation} selectedUuid={selectedAddress?.uuid} onSelect={onLocationSelect} />}
-        {sceneMap && showHomes && <HomePins map={sceneMap}/>}
+        {sceneMap && showHomes && <HomePins map={sceneMap} chosen={selectedLocation}/>}
         <div className="map-toolbar" role="group" aria-label="Map view">
           <div className="map-segment">
             <button type="button" aria-pressed={layerMode !== "satellite"} onClick={() => setBasemap(externalDarkMode ? "dark" : "streets")}>Map</button>

@@ -7,6 +7,7 @@ import { existsSync,mkdirSync,writeFileSync } from "node:fs";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
 import { graphicsArgs } from "../browser-graphics.mjs";
+import { join } from "./lib/pictures.mjs";
 import { cookie,screens } from "./check.mjs";
 import { home } from "./copy.mjs";
 import { app } from "./env.mjs";
@@ -19,6 +20,17 @@ const out=process.env.OUT_DIR || path.join(home,"pictures");
 const only=option("only")?.toLowerCase(),states=option("states")?.split(","),wide=option("size");
 const list=(await screens()).filter(s=>(!only || s.name.toLowerCase().includes(only)) && (!states || states.includes(s.state)));
 const jobs=Object.entries(sizes).filter(([name])=>!wide || name===wide).flatMap(([size,view])=>list.map(screen=>({size,view,screen})));
+/** The longest picture Chrome takes in one go, in its own pixels. Further down it repeats the top of the page and says nothing. */
+const TALLEST=8000;
+/** The whole page. A long one is taken in pieces and joined, and a piece that starts like the page does is a fault. */
+async function picture(page,file,{width,deviceScaleFactor:ratio}) {
+  const tall=await page.evaluate(()=>document.documentElement.scrollHeight),step=Math.floor(TALLEST/ratio);
+  if (tall<=step) {await page.screenshot({path:file,fullPage:true});return [];}
+  const pieces=[];
+  for (let y=0;y<tall;y+=step) pieces.push(Buffer.from(await page.screenshot({clip:{x:0,y,width,height:Math.min(step,tall-y)},captureBeyondViewport:true})));
+  const {height,repeats}=await join(pieces,file);
+  return [...(repeats ? ["has a picture that repeats the top of the page"] : []),...(Math.abs(height-tall*ratio)>ratio*2 ? ["has a picture "+height+" px tall for a page of "+tall*ratio] : [])];
+}
 const plain=text=>text.replace(/\s+/g," ").toLowerCase();
 
 const browser=await puppeteer.launch({executablePath:chrome,headless:true,args:graphicsArgs(),protocolTimeout:120000});
@@ -54,7 +66,19 @@ async function open({size,view,screen:{phone,...screen}}) {
       await wait(200);scrollTo({top:0,behavior:"instant"});await wait(60);
     });
     const file=[screen.area,screen.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80),size].join("-")+".png";
-    await page.screenshot({path:path.join(out,file),fullPage:true}).catch(()=>page.screenshot({path:path.join(out,file)}));
+    // The street in the footer is drawn once it is near. A page that has one has to show it.
+    const blank=await page.evaluate(async ()=>{
+      const street=document.querySelector("footer canvas");
+      if (!street?.getClientRects().length) return false;
+      street.scrollIntoView({block:"end",behavior:"instant"});
+      const drawn=()=>street.width>2 && street.height>40 && street.getContext("2d").getImageData(street.width>>1,street.height-30,1,1).data[3]>0;
+      for (let i=0;i<100 && !drawn();i++) await new Promise(done=>setTimeout(done,100));
+      const none=!drawn();
+      scrollTo({top:0,behavior:"instant"});
+      return none;
+    });
+    if (blank) faults.push("leaves the street in the footer blank");
+    faults.push(...await picture(page,path.join(out,file),view).catch(error=>["has no whole picture: "+String(error.message).slice(0,120)]));
     for (const {press,seen} of screen.act ?? []) {
       const target=/\[|^[.#]/.test(press) ? await page.waitForSelector(press,{timeout:8000}).catch(()=>null) : (await page.evaluateHandle(words=>{
         const clean=t=>(t ?? "").replace(/\s+/g," ").trim().toLowerCase(),all=[...document.querySelectorAll("button,a,summary,label,[role=button],[role=tab],[role=radio]")].filter(e=>e.getClientRects().length);
