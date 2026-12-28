@@ -66,6 +66,7 @@ const stubs={
   [path.join(root,"src/components/community/Discuss")]:{__esModule:true,default:({place,label})=>React.createElement("a",{href:"/community?place="+place},label)},
   [path.join(root,"src/lib/address-details")]:{addressByKey:key=>key==="vicmap-addr-1" ? {district:true,address:{id:1,uuid:key,full_address:record,lat:-37.8,lon:145.3}} : {error:"absent",status:404}},
   [path.join(root,"src/lib/explorer/property")]:{registerContext:()=>({data:{metrics:{grade:2},items:[{kind:"lot",area:640}]},planning:{percent:0}}),propertyContext:async()=>({data:{metrics:{canopy:20}}})},
+  [path.join(root,"src/lib/records/effective")]:{effectiveContext:async c=>({...c,data:{metrics:{canopy:c.data.metrics.canopy+(state.correction??0)}}})},
   [path.join(root,"src/lib/scenarios/study")]:{prepare:()=>({})},
   [path.join(root,"src/lib/scenarios/packet")]:{evaluate:(_,{season,hour})=>({result:{scenario:"heat",shadePercent:season==="winter" ? 100-hour*4 : 10}})},
   [path.join(root,"src/lib/suburbs/database")]:{words:t=>t.toLowerCase(),suburbForAddress:()=>null,suburbBySlug:(state,slug)=>{ if (slug!=="testville") throw new Error("absent");return {name:"Testville",state,slug,salCode:"29999"}; }},
@@ -128,6 +129,11 @@ try {
   assert.deepEqual([detail.sun.winter.length,detail.sun.winter[0],detail.sun.winter[6],detail.sun.summer[6],detail.canopy],[15,0,48,90,20],"no sun before it’s up in July");
   assert.deepEqual(detail.checks.map(x=>x.verdict),["agrees","agrees"]);
   assert.match((await read.homeDetail("b")).sunIssue,/isn’t linked/);
+  state.correction=5;
+  assert.equal((await read.homeDetail("a")).canopy,20,"worked out once");
+  const clock=Date.now;
+  try { Date.now=()=>clock()+11*60_000;assert.equal((await read.homeDetail("a")).canopy,25,"a correction accepted since shows, as it does in the report"); }
+  finally { Date.now=clock;state.correction=0; }
   assert.equal(await read.homeDetail("nope"),null);
   assert.equal(read.homePhoto("a.png").bytes.toString(),"picture");
   for (const name of ["b.png","../homes.json","homes.json","A.png",""]) assert.equal(read.homePhoto(name),null,"no photo route to "+name);

@@ -3,6 +3,7 @@ import path from "node:path";
 import { addressByKey } from "../address-details";
 import { propertyContext,registerContext } from "../explorer/property";
 import { districtFile } from "../mooroolbark";
+import { effectiveContext } from "../records/effective";
 import { localRegisterFile } from "../register-files";
 import { evaluate } from "../scenarios/packet";
 import { sunPosition } from "../scenarios/simulate";
@@ -18,7 +19,9 @@ export function listingsFile() {
   return path.resolve(/*turbopackIgnore: true*/ process.env.ADDR_LISTINGS_FILE || "data/listings/homes.json");
 }
 
-let kept:{key:string;feed:Feed;list?:HomeList;details:Map<string,Promise<HomeDetail|null>>}|undefined;
+let kept:{key:string;feed:Feed;list?:HomeList;details:Map<string,{at:number;work:Promise<HomeDetail|null>}>}|undefined;
+/** A correction accepted in Fieldwork changes no file here, so a home is worked out again after this long. */
+const KEEP=10*60_000;
 /** Readings come from these, so a register that was replaced, or missing for a moment, has its homes read again. */
 const registers=()=>[localRegisterFile(),districtFile].map(file=>statSync(file,{throwIfNoEntry:false})?.mtimeMs).join("/");
 const absent:Feed={homes:[],problems:[],reason:"None have been added."};
@@ -82,7 +85,8 @@ async function sunFor(home:Home,signal:AbortSignal):Promise<Pick<HomeDetail,"sun
   if (!home.property) return none("This home isn’t linked to an address that addr has measured.");
   const found=addressByKey(home.property);
   if ("error" in found) return none("addr has no record of this address.");
-  const context=await propertyContext(found.address,signal,found.district),canopy=context.data.metrics.canopy??null;
+  // The report and Sun and shade read a home with its accepted corrections, so the same home here has to as well.
+  const context=await effectiveContext(await propertyContext(found.address,signal,found.district),signal),canopy=context.data.metrics.canopy??null;
   const source=prepare(context),issue=source.unavailable??source.screenIssue;
   if (issue) return {canopy,sunIssue:issue};
   const sun:SunHours={summer:[],winter:[]};
@@ -95,17 +99,18 @@ async function sunFor(home:Home,signal:AbortSignal):Promise<Pick<HomeDetail,"sun
   return {sun,canopy};
 }
 
-/** One home with everything addr can say about it. The sun takes a moment, so each answer is kept while the file stands. */
+/** One home with everything addr can say about it. The sun takes a moment, so each answer is kept for a while. */
 export async function homeDetail(id:string):Promise<HomeDetail|null> {
   const {homes,source}=homesForSale(),{details}=kept!,home=homes.find(h=>h.id===id);
   if (!home || !source) return null;
-  let work=details.get(id);
+  const had=details.get(id);
+  let work=had && Date.now()-had.at<KEEP ? had.work : undefined;
   if (!work) {
     work=sunFor(home,AbortSignal.timeout(60_000)).catch(()=>{
       details.delete(id);
       return {sunIssue:"The sun couldn’t be worked out just now.",canopy:null};
     }).then(light=>({home,source,...light,checks:checkClaims(home,{...(home.reading??{lotM2:null,slope:null,floodPercent:null}),...light})}));
-    details.set(id,work);
+    details.set(id,{at:Date.now(),work});
   }
   return work;
 }
