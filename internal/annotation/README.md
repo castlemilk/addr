@@ -411,7 +411,9 @@ can be resumed after interruption; they are not one database transaction.
 `fieldwork-changes.ndjson`. It replays the append-only feed through the returned
 checkpoint, retaining later edits and deletions without the 32 MiB export cap.
 The state file uses the standard `{kind,document}` and checkpoint format for
-`annotate import --format ndjson` into an empty installation. Upload the pulled
+`annotate import --format ndjson` into an empty installation, unless it holds decided
+property or suburb checks or an assistant's assessments, which that import refuses:
+back up the database itself to keep those. Upload the pulled
 bundle assets with `annotation-migrate upload` first. Keep its
 `fieldwork-assets.json` catalog alongside `manifest.json` and `blobs/`: upload
 validates that catalog and sends every referenced blob, including assets added
