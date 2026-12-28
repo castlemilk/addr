@@ -8,13 +8,16 @@ import ts from "typescript";
 // Compile the small server-owned store in isolation; never touch live reviews.
 const dir = await mkdtemp(path.join(tmpdir(), "addr-review-test-"));
 try {
-  for (const name of ["roof-annotations", "review-types", "review-feedback"]) {
+  for (const name of ["roof-annotations", "review-types", "save-lock", "review-feedback"]) {
     const source = await readFile(`src/lib/${name}.ts`, "utf8");
-    const code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText.replace('"./review-types"', '"./review-types.mjs"').replace('"./roof-annotations"', '"./roof-annotations.mjs"');
+    const code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText.replace('"./review-types"', '"./review-types.mjs"').replace('"./roof-annotations"', '"./roof-annotations.mjs"').replace('"./save-lock"', '"./save-lock.mjs"');
     await writeFile(path.join(dir, `${name}.mjs`), code);
   }
-  const { parseFeedback, saveFeedback, readFeedback, feedbackFor, validCohort } = await import(pathToFileURL(path.join(dir, "review-feedback.mjs")));
+  const { ReviewError, jsonBody, parseFeedback, saveFeedback, readFeedback, feedbackFor, validCohort } = await import(pathToFileURL(path.join(dir, "review-feedback.mjs")));
   const file = path.join(dir, "feedback.json");
+  assert.deepEqual(await jsonBody(new Request("http://x", { method: "POST", body: '{"id":"a"}' })), { id: "a" });
+  for (const body of ["", "{", "null", "[]", '"text"', "3"])
+    await assert.rejects(jsonBody(new Request("http://x", { method: "POST", body })), e => e instanceof ReviewError && e.status === 400, body);
   const cut = [[0, 0], [8, 0]];
   const input = { status: "needs_adjustment", notes: "Ridge intersects canopy", issues: ["apex"], boundary_verified: true, rejected_cuts: [cut], revision: 0 };
   assert.equal(validCohort("../../private"), false);

@@ -18,12 +18,13 @@
 // scripts/test-scene-recapture.mjs (CommonJS loader for read-only helpers).
 import {createHash, randomBytes} from 'node:crypto';
 import {existsSync, readFileSync} from 'node:fs';
-import {appendFile, cp, mkdir, mkdtemp, readFile, rename, rm, rmdir, writeFile} from 'node:fs/promises';
+import {appendFile, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import ts from 'typescript';
+import {SCENE_LOCK_LEFT_MS, saving, takeLock} from '../src/lib/save-lock.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CARRY_BY = 'scripts.ml.scene_focus carry';
@@ -109,7 +110,7 @@ async function forward(id) {
   const dir = path.join(ROOT, 'data/scenes', id);
   const reviewPath = path.join(dir, 'review.json');
   if (!existsSync(reviewPath)) throw new Refusal('no_review', `${id} has no review.json`);
-  if (existsSync(path.join(dir, 'review.lock'))) throw new Refusal('review_locked', `${id} is saving in the app (review.lock present); nothing written`);
+  if (await saving(path.join(dir, 'review.lock'), SCENE_LOCK_LEFT_MS)) throw new Refusal('review_locked', `${id} is saving in the app (review.lock present); nothing written`);
   const reviewBytes = await readFile(reviewPath);
   const review = JSON.parse(reviewBytes.toString('utf8'));
   const latest = await readJson(path.join(dir, 'latest.json'));
@@ -240,20 +241,18 @@ async function forward(id) {
   if (sha256(again) !== summary.previous_review_sha256) throw new Refusal('changed_underfoot', `${id} review.json changed since it was read; nothing written`);
   const check = JSON.parse(again.toString('utf8'));
   if (check.revision !== 1 || check.updated_by !== CARRY_BY) throw new Refusal('changed_underfoot', `${id} review.json is no longer the carry's revision 1; nothing written`);
-  const lock = path.join(dir, 'review.lock');
-  try { await mkdir(lock); } catch (e) {
-    if (e.code === 'EEXIST') throw new Refusal('review_locked', `${id} is saving in the app (review.lock present); retry in a moment, nothing written`);
-    throw e;
-  }
+  const lock = await takeLock(path.join(dir, 'review.lock'), SCENE_LOCK_LEFT_MS);
+  if (!lock) throw new Refusal('review_locked', `${id} is saving in the app (review.lock present); retry in a moment, nothing written`);
   const temp = path.join(dir, 'review.carry-forward.tmp');
   let written;
   try {
     await writeFile(temp, outText);
+    if (!await lock.mine()) throw new Refusal('review_locked', `${id}: this save was stopped and its lock was cleared; nothing written`);
     await rename(temp, reviewPath);
     written = await readFile(reviewPath);
   } finally {
     await rm(temp, {force: true});
-    await rmdir(lock);
+    await lock.release();
   }
   const back = JSON.parse(written.toString('utf8'));
   if (back.revision !== 1 || back.updated_by !== FORWARD_BY || back.model_signature !== latest.model_signature || back.objects.length !== out.objects.length)

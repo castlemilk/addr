@@ -22,6 +22,7 @@ from shapely.errors import GEOSException
 from shapely.geometry import Polygon, box
 
 from .annotation_check import check_annotation
+from .review_lock import Locked, ReviewLock
 from .roof_eave_junctions import eave_junctions
 from .roof_line_fit import image_segments
 from .roof_structure import _parts_from_faces, audit_roof
@@ -189,10 +190,9 @@ def validate_id(value):
 def publish_repair(scene_id, candidate, original_bytes, image_bytes, root):
     """Use the same review mutex as the API, then compare input identities again."""
     folder = root/'data/scenes'/validate_id(scene_id)
-    lock = folder/'review.lock'
     try:
-        lock.mkdir()
-    except FileExistsError:
+        lock = ReviewLock(folder)
+    except Locked:
         return None, 'review_in_progress'
     try:
         if (folder/'review.json').exists():
@@ -217,9 +217,12 @@ def publish_repair(scene_id, candidate, original_bytes, image_bytes, root):
             return result
         if fixed(original) != fixed(candidate):
             raise ValueError('Repair changed fields outside the roof surface')
+        lock.check()
         return save_scene(candidate, image_bytes, root), 'published'
+    except Locked:
+        return None, 'review_in_progress'
     finally:
-        lock.rmdir()
+        lock.release()
 
 
 def run_review(scene_ids, root=Path('.'), *, repair=False, max_repairs=12, protected=()):

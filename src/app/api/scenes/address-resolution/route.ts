@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { scenePrincipal } from "@/lib/scene-store";
-import { ReviewError } from "@/lib/review-feedback";
+import { ReviewError, jsonBody } from "@/lib/review-feedback";
 import { invalidateAddressEvidence } from "@/lib/scene-address-store";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   try {
     const principal = await scenePrincipal(request);
     if (!principal.scopes.includes("crm.address.write")) throw new ReviewError("Address editing access is required.", 403);
-    const body = await request.json();
+    const body = await jsonBody(request);
     const response = await command({ ...body, actor: principal.principal }, true);
     if (response.ok) invalidateAddressEvidence();
     return response;

@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
 import { scenePrincipal } from "@/lib/scene-store";
-import { ReviewError, validCohort } from "@/lib/review-feedback";
+import { ReviewError, jsonBody, validCohort } from "@/lib/review-feedback";
 import { regionIssue } from "@/lib/scene-region";
 import { loadScene } from "@/lib/scene-store";
 const execute = promisify(execFile);
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
         "Object editing access is required for extraction.",
         403,
       );
-    const body = await request.json();
+    const body = await jsonBody(request);
     if (
       !body ||
       typeof body !== "object" ||

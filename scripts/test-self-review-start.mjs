@@ -23,7 +23,7 @@ new Function('exports', 'require', code)(exports, id => {
   if (id === 'next/server') return { NextResponse: { json: (body, init) => Response.json(body, init) } };
   if (id === 'node:util') return { promisify: () => execute };
   if (id === '@/lib/scene-store') return { scenePrincipal: async () => ({ scopes: allowed ? ['crm.roof.write'] : [] }) };
-  if (id === '@/lib/review-feedback') return { ReviewError };
+  if (id === '@/lib/review-feedback') return { ReviewError, jsonBody: request => request.json() };
   return require(id);
 });
 const request = body => ({ json: async () => body });

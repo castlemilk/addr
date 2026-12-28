@@ -4,12 +4,12 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { loadScene, objectScope, scenePrincipal, validateSceneReview } from "@/lib/scene-store";
 import { MAX_TRACE_SOURCES, replaceInstances } from "@/lib/scene-instances";
-import { ReviewError } from "@/lib/review-feedback";
+import { ReviewError, jsonBody } from "@/lib/review-feedback";
 import { polygonIssues, type ScenePoint } from "@/lib/scene-types";
 
 export async function POST(request: NextRequest) {
   try {
-    const principal=await scenePrincipal(request), body=await request.json();
+    const principal=await scenePrincipal(request), body=await jsonBody(request);
     if(!body || !["split","merge","trace"].includes(body.operation) || !Array.isArray(body.ids) ||
       body.ids.length<(body.operation==="merge"?2:1) || body.ids.length>(body.operation==="trace"?MAX_TRACE_SOURCES:body.operation==="split"?1:8) || new Set(body.ids).size!==body.ids.length)
       throw new ReviewError(`Choose one outline to split, two to eight to merge, or up to ${MAX_TRACE_SOURCES} to trace again.`);

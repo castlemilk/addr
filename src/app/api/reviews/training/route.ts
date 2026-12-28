@@ -23,8 +23,8 @@ export async function GET(request:NextRequest) {
 export async function POST(request:NextRequest) {
   try {
     if(request.headers.get("origin")&&request.headers.get("origin")!==request.nextUrl.origin)return NextResponse.json({error:"Use this app to prepare training."},{status:403});
-    const body=await request.json();
-    if(!validCohort(body.cohort)||["all_roofs","crm_corrections"].includes(body.cohort))return NextResponse.json({error:"Choose a saved training review set."},{status:400});
+    const body=await request.json().catch(()=>null);
+    if(!body||!validCohort(body.cohort)||["all_roofs","crm_corrections"].includes(body.cohort))return NextResponse.json({error:"Choose a saved training review set."},{status:400});
     const service=process.env.GEO_SERVICE_URL||process.env.NEXT_PUBLIC_GEO_SERVICE_URL||"http://localhost:8085";
     const response=await fetch(`${service}/crm.v1.CrmService/WhoAmI`,{method:"POST",headers:{"Content-Type":"application/json",...(request.headers.get("authorization")?{Authorization:request.headers.get("authorization")!}:{})},body:"{}",signal:AbortSignal.timeout(5000)});
     if(!response.ok)return NextResponse.json({error:"Sign in with roof editing access."},{status:response.status===403?403:401});

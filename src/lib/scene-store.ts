@@ -1,7 +1,6 @@
 import {
   readFile,
   writeFile,
-  mkdir,
   rename,
   rm,
   readdir,
@@ -12,6 +11,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { NextRequest } from "next/server";
 import { ReviewError } from "./review-feedback";
+import { SCENE_LOCK_LEFT_MS, takeLock } from "./save-lock";
 import {
   SCENE_CLASSES,
   SCENE_REVIEW_ISSUES,
@@ -538,18 +538,9 @@ export async function sceneReviewTransaction<T>(
   principal: { principal: string; scopes: string[] },
   operation: (data: SceneData, commit: (value: SceneReview, options?: { feedbackImport?: boolean }) => Promise<SceneReview>) => Promise<T>,
 ): Promise<T> {
-  const directory = scenePath(id),
-    lock = path.join(directory, "review.lock");
-  try {
-    await mkdir(lock);
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "EEXIST")
-      throw new ReviewError(
-        "Another review is saving. Retry in a moment.",
-        503,
-      );
-    throw e;
-  }
+  const directory = scenePath(id);
+  const lock = await takeLock(path.join(directory, "review.lock"), SCENE_LOCK_LEFT_MS);
+  if (!lock) throw new ReviewError("Another review is saving. Retry in a moment.", 503);
   const temp = path.join(directory, `review.${randomUUID()}.tmp`);
   try {
     const data = await loadScene(id);
@@ -611,6 +602,7 @@ export async function sceneReviewTransaction<T>(
       history: review ? [...history, old as Omit<SceneReview, "history">] : [],
     };
     await writeFile(temp, JSON.stringify(saved, null, 2));
+    if (!await lock.mine()) throw new ReviewError("This save was interrupted and another one started. Your draft is still here, and not saved.", 503);
     await rename(temp, path.join(directory, "review.json"));
     committed = true;
     return saved;
@@ -618,6 +610,6 @@ export async function sceneReviewTransaction<T>(
     return await operation(data, commit);
   } finally {
     await rm(temp, { force: true });
-    await rm(lock, { recursive: true, force: true });
+    await lock.release();
   }
 }

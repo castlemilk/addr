@@ -9,7 +9,7 @@ const directory=await mkdtemp(path.join(tmpdir(),'addr-candidate-checks-'));
 const hash=text=>createHash('sha256').update(text).digest('hex');
 const write=(file,value)=>writeFile(file,JSON.stringify(value));
 try {
- for(const name of ['scene-candidate-checks','review-feedback','review-types','roof-annotations']) {
+ for(const name of ['scene-candidate-checks','review-feedback','save-lock','review-types','roof-annotations']) {
   const code=ts.transpileModule(await readFile(`src/lib/${name}.ts`,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText.replaceAll(/from "\.\/([a-z-]+)"/g,'from "./$1.mjs"');
   await writeFile(path.join(directory,`${name}.mjs`),code);
  }

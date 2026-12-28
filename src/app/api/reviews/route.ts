@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readFile, readdir } from "fs/promises";
-import { boundarySignature, feedbackFor, parseFeedback, readFeedback, ReviewError, saveFeedback, validCohort, type ReviewFeedback } from "@/lib/review-feedback";
+import { boundarySignature, feedbackFor, parseFeedback, readFeedback, ReviewError, jsonBody, saveFeedback, validCohort, type ReviewFeedback } from "@/lib/review-feedback";
 import { existsSync } from "fs";
 import path from "path";
 import { auditAnnotation, modelSignature } from "@/lib/review-model";
@@ -231,8 +231,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    if (!body || typeof body !== "object" || !Number.isSafeInteger(body.address_id) || body.address_id <= 0 || !validCohort(body.cohort || "")) {
+    const body = await jsonBody(request);
+    if (!Number.isSafeInteger(body.address_id) || body.address_id <= 0 || !validCohort(body.cohort || "")) {
       throw new ReviewError("Choose a valid address and cohort.");
     }
     const origin = request.headers.get("origin");
