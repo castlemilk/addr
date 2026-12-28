@@ -81,7 +81,7 @@ export interface RoofPreviewData {
 }
 export const reviewLabels: Record<string, string> = {
   candidate: "Unreviewed", confirmed: "Confirmed", needs_adjustment: "Needs edit", rejected: "Rejected",
-  superseded: "Replaced", stale: "Feedback needs recovery",
+  superseded: "Replaced", stale: "Feedback needs recovery", unreadable: "Review can’t be read",
 };
 export const count = (n: number) => n.toLocaleString("en-AU");
 export function duration(seconds: number) {

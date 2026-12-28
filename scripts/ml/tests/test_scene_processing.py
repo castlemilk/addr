@@ -4,6 +4,8 @@ import json
 import sqlite3
 import time
 
+import pytest
+
 from scripts.ml import eyes_index
 from scripts.ml import scene_processing as s
 from scripts.ml.scene_suburb import SUBDIR
@@ -61,6 +63,18 @@ def test_interrupted_worker_is_not_shown_as_processing(tmp_path, monkeypatch):
     assert result['queue'][1]['status'] == 'interrupted'
     assert result['suburb']['coverage']['features'][1]['properties']['scene_id'] == ids[1]
     assert result['suburb']['coverage']['features'][1]['properties']['status'] == 'interrupted'
+
+
+@pytest.mark.parametrize('damage', ['{"objects": [', '[]'])
+def test_a_damaged_review_marks_its_own_roofs_and_keeps_the_rest(tmp_path, monkeypatch, damage):
+    _, ids = setup_run(tmp_path, monkeypatch)
+    monkeypatch.setattr(s, 'query', lambda *args: {'features': [feature(ids[0]), feature(ids[1])]})
+    folder = tmp_path/'data/scenes'/ids[0]
+    folder.mkdir(parents=True)
+    (folder/'review.json').write_text(damage)
+    result = s.inventory(tmp_path)
+    assert [f['properties']['review_status'] for f in result['features']] == ['unreadable', 'candidate']
+    assert (folder/'review.json').read_text() == damage
 
 
 def test_reviews_stay_separate_and_stale_approval_is_not_reused(tmp_path, monkeypatch):

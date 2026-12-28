@@ -34,7 +34,7 @@ export interface HiddenLowRoof {
 const BAND_RANK: Record<string, number> = Object.fromEntries(EVIDENCE_BANDS.map((b, i) => [b.id, i]));
 /** The bands that count as "higher" than low. A not-assessed capture is unknown, not higher. */
 const HIGHER_THAN_LOW = new Set<string>(["medium", "high"]);
-const REVIEW_RANK: Record<string, number> = { candidate: 0, needs_adjustment: 1, stale: 2, confirmed: 3, rejected: 4, superseded: 5 };
+const REVIEW_RANK: Record<string, number> = { candidate: 0, needs_adjustment: 1, stale: 2, confirmed: 3, rejected: 4, superseded: 5, unreadable: 6 };
 const collator = new Intl.Collator("en-AU", { numeric: true, sensitivity: "base" });
 
 type Props = ProcessingRoof["properties"];
