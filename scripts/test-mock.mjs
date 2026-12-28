@@ -82,4 +82,8 @@ for (const file of [...source("src"),...source("scripts/public"),...source("cmd"
 for (const file of ["Taskfile.public.yml","Dockerfile","deploy/deephost/Dockerfile"]) assert.doesNotMatch(readFileSync(file,"utf8"),/ADDR_MOCK|\.mock/,file);
 assert.match(readFileSync(".gitignore","utf8"),/^\/\.mock\/$/m);
 assert.match(readFileSync(".dockerignore","utf8"),/^\.mock$/m);
+// The run on Cuttlefish starts by hand only and is given no secrets: this repo is public.
+const run=readFileSync("deploy/cuttlefish/mock-browser.yaml","utf8");
+assert.deepEqual(run.match(/^ *(?:- )?kind: .*$/gm).map(line=>line.trim()),["kind: Workflow","- kind: manual"]);
+assert.doesNotMatch(run,/secretRef|\$\{\{/);
 console.log("mock environment tests passed");
