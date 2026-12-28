@@ -18,6 +18,7 @@ import {
   CRM_SCOPE_LABELS,
 } from "@/lib/crm-client";
 import type { CrmDrawKind } from "@/lib/crm-client";
+import { clashText, emptyMeta, metaForm as metaFields, rebase, savedAt, type MetaForm } from "@/lib/crm-form";
 import {
   X,
   KeyRound,
@@ -146,14 +147,9 @@ export default function CrmPanel({
   const [drawingAttempt, setDrawingAttempt] = useState(0);
   const [drawingError, setDrawingError] = useState("");
   const hasDrawing = !!pendingGeometry && pendingGeometry.addressId === addressId;
-  const [metaForm, setMetaForm] = useState({
-    status: "",
-    ownerName: "",
-    ownerEmail: "",
-    ownerPhone: "",
-    notes: "",
-    tags: "",
-  });
+  const [metaForm, setMetaForm] = useState(emptyMeta);
+  // The saved copy the form started from. Anything different in the form was typed here.
+  const [metaBase, setMetaBase] = useState(emptyMeta);
   const [poiForm, setPoiForm] = useState({
     name: "",
     category: "",
@@ -199,28 +195,29 @@ export default function CrmPanel({
     }
   }, [token]);
 
-  const load = useCallback(async () => {
+  const read = useCallback(async () => {
     if (!addressId) return;
     setBusy(true);
     setError(null);
     try {
-      const response = await crmClient.getAddressCrm({ addressId });
-      setState(response);
-      const meta = response.meta;
-      setMetaForm({
-        status: meta?.status ?? "",
-        ownerName: meta?.ownerName ?? "",
-        ownerEmail: meta?.ownerEmail ?? "",
-        ownerPhone: meta?.ownerPhone ?? "",
-        notes: meta?.notes ?? "",
-        tags: (meta?.tags ?? []).join(", "),
-      });
+      return await crmClient.getAddressCrm({ addressId });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
   }, [addressId]);
+  // Reading the record again, after a place or a boundary is saved, keeps words typed here and not saved yet.
+  const show = (response: GetAddressCrmResponse) => {
+    setState(response);
+    const next = rebase(metaBase, metaForm, metaFields(response.meta));
+    setMetaForm(next.form);
+    setMetaBase(next.base);
+  };
+  const load = async () => {
+    const response = await read();
+    if (response) show(response);
+  };
 
   // Sign in on open: probe anonymous access first, fall back to any stored
   // key. Anonymous-first heals stale stored keys (a noauth dev server signs
@@ -297,13 +294,14 @@ export default function CrmPanel({
     };
   }, [isOpen]);
 
+  const showLatest = useEffectEvent(show);
   // Load address state once authenticated
   useEffect(() => {
     if (!isOpen || !principal || !addressId || hasDrawing) return;
     let stale = false;
-    queueMicrotask(() => { if (!stale) void load(); });
+    queueMicrotask(() => { if (!stale) void read().then(response => { if (!stale && response) showLatest(response); }); });
     return () => { stale = true; };
-  }, [isOpen, principal, addressId, refreshToken, load, hasDrawing]);
+  }, [isOpen, principal, addressId, refreshToken, read, hasDrawing]);
 
   // Persist a completed boundary drawing. A new roof drawing replaces the
   // existing roof override (if any): records carry a single ring, and the
@@ -337,19 +335,23 @@ export default function CrmPanel({
     setBusy(true);
     setError(null);
     try {
-      await crmClient.updateAddressMeta({
-        addressId,
-        status: metaForm.status,
-        ownerName: metaForm.ownerName,
-        ownerEmail: metaForm.ownerEmail,
-        ownerPhone: metaForm.ownerPhone,
-        notes: metaForm.notes,
-        tags: metaForm.tags
-          .split(",")
-          .map((tag) => tag.trim())
-          .filter(Boolean),
-      });
-      await load();
+      // Saving writes every field, so start from the record as it is now, not as it was when this opened.
+      const response = await crmClient.getAddressCrm({ addressId });
+      const latest = metaFields(response.meta);
+      const { form, clashes } = rebase(metaBase, metaForm, latest);
+      setState(response);
+      setMetaForm(current => rebase(metaForm, current, form).form);
+      setMetaBase(latest);
+      if (clashes.length) {
+        setError(clashText(clashes, latest, response.meta?.updatedBy));
+        return;
+      }
+      const { tags, ...rest } = form;
+      const { meta } = await crmClient.updateAddressMeta({ addressId, ...rest, tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) });
+      const saved: MetaForm = metaFields(meta);
+      setState(current => current && Object.assign(current.clone(), { meta }));
+      setMetaForm(current => rebase(form, current, saved).form);
+      setMetaBase(saved);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -615,7 +617,7 @@ export default function CrmPanel({
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] text-slate-500">
                     {state.meta?.updatedAt
-                      ? `last edit ${state.meta.updatedAt} by ${state.meta.updatedBy}`
+                      ? `last edit ${savedAt(state.meta.updatedAt)} by ${state.meta.updatedBy}`
                       : "no CRM edits yet"}
                   </span>
                   <button
@@ -704,7 +706,7 @@ export default function CrmPanel({
                             <span className="text-slate-400">({feature.label})</span>
                           )}
                           <span className="text-[10px] text-slate-500">
-                            {feature.updatedAt} · {feature.updatedBy}
+                            {savedAt(feature.updatedAt)} · {feature.updatedBy}
                           </span>
                         </div>
                         <div className="flex items-center space-x-1">

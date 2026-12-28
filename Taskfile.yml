@@ -240,6 +240,8 @@ tasks:
       - node scripts/test-address-enrichment.mjs
       - node scripts/test-studio-site.mjs
       - node scripts/test-crm-boundary.mjs
+      - node scripts/test-crm-form.mjs
+      - node scripts/test-scene-list.mjs
       - node scripts/test-scene-recapture.mjs
       - node scripts/test-scene-recapture-wiring.mjs
       - node scripts/test-scene-types-gaps.mjs
