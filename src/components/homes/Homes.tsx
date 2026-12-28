@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect,useState } from "react";
+import { useCallback,useEffect,useRef,useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { homePath,useHomes } from "@/lib/homes/client";
 import { sunHours,type Home,type HomeDetail,type HomeList,type Season } from "@/lib/homes/types";
 import { clock,lightAt,sunOn } from "@/lib/sun";
 import { count,number } from "@/lib/suburbs/format";
-import { Failure,Loading,Shell } from "../suburbs/Common";
+import { Failure,Loading,Shell,useQuery } from "../suburbs/Common";
 import HourSky from "../views/HourSky";
 import Pick from "../views/Pick";
 import Track from "../views/Track";
@@ -18,9 +18,35 @@ import styles from "./homes.module.css";
 type Light=Pick<HomeDetail,"sun"|"sunIssue">;
 export type Order="sun"|"price"|"land";
 export type Wants={steepest:number;large:boolean;dry:boolean};
-const STEEP=30,melbourne={lat:-37.8,lon:145};
+const STEEP=30,HOUR=15,melbourne={lat:-37.8,lon:145};
 const days={summer:"15 January",winter:"15 July"};
 const sunAt=(season:Season,hour:number)=>season==="summer" ? sunOn(melbourne,11,15,hour) : sunOn(melbourne,10,196,hour);
+
+type Choices={hour:number;season:Season;order:Order;wants:Wants};
+/** What an address asks for. Anything it leaves out or gets wrong is as the page first opens. */
+export function asked(params:Pick<URLSearchParams,"get">):Choices {
+  const hour=Number(params.get("hour")),slope=params.get("slope"),steepest=Number(slope),order=params.get("order");
+  return {hour:sunHours.includes(hour) ? hour : HOUR,season:params.get("season")==="summer" ? "summer" : "winter",order:order==="price" || order==="land" ? order : "sun",
+    wants:{steepest:slope && Number.isInteger(steepest) && steepest>=0 && steepest<STEEP ? steepest : STEEP,large:params.get("large")==="1",dry:params.get("dry")==="1"}};
+}
+/** The same choices for the address, with whatever the page opens with left out. */
+export const inAddress=({hour,season,order,wants:{steepest,large,dry}}:Choices)=>({hour:hour===HOUR ? null : hour,season:season==="winter" ? null : season,order:order==="sun" ? null : order,
+  slope:steepest===STEEP ? null : steepest,large:large ? 1 : null,dry:dry ? 1 : null});
+
+/** Keeps the choices in the address, so Back and a shared link open the same list. A drag settles first, because a browser
+ *  limits how often an address can change. `settle` writes at once, before a link is followed. */
+function useChoices() {
+  const {params,change}=useQuery(),[first]=useState(()=>asked(params));
+  const [hour,setHour]=useState(first.hour),[season,setSeason]=useState(first.season),[order,setOrder]=useState(first.order),[wants,setWants]=useState(first.wants);
+  const late=useRef<()=>void>(undefined);
+  const settle=useCallback(()=>{late.current?.();late.current=undefined;},[]);
+  useEffect(()=>{
+    late.current=()=>change(inAddress({hour,season,order,wants}));
+    const timer=setTimeout(settle,250);
+    return ()=>clearTimeout(timer);
+  },[hour,season,order,wants,change,settle]);
+  return {hour,setHour,season,setSeason,order,setOrder,wants,setWants,settle};
+}
 
 /** Keep the homes that fit. A home with no reading can't be shown to fit, so it's counted apart.
  * Land that a whole block of units shares isn't a reading of one unit's land. */
@@ -77,8 +103,7 @@ function Row({home,light,hour,season,choose}:{home:Home;light?:Light;hour:number
 
 export function Listings({data}:{data:HomeList}) {
   const {homes,source}=data,light=useLight(homes);
-  const [hour,setHour]=useState(15),[season,setSeason]=useState<Season>("winter"),[order,setOrder]=useState<Order>("sun");
-  const [wants,setWants]=useState<Wants>({steepest:STEEP,large:false,dry:false});
+  const {hour,setHour,season,setSeason,order,setOrder,wants,setWants,settle}=useChoices();
   const at=sunHours.indexOf(hour),{fits,unread}=fitting(homes,wants);
   const rows=ordered(fits,order,h=>light[h.id]?.sun?.[season][at]),waiting=homes.filter(h=>!light[h.id]).length;
   const clear=()=>setWants({steepest:STEEP,large:false,dry:false});
@@ -88,7 +113,7 @@ export function Listings({data}:{data:HomeList}) {
     <Track label="Hour of the day" at={at} choose={i=>setHour(sunHours[i])} play={900} every={3} stops={sunHours.map(h=>{
       const {altitude}=sunAt(season,h);
       return {label:clock(h),name:clock(h),say:altitude>0 ? "The sun is "+Math.round(altitude)+" degrees high in Melbourne" : "The sun is down in Melbourne",picture:<HourSky light={lightAt(altitude,h<12)} altitude={altitude}/>};})}/>
-    <div className={styles.split}>
+    <div className={styles.split} onClickCapture={settle}>
       <form className={styles.filters} onSubmit={event=>event.preventDefault()} aria-label="Narrow it down">
         <h2>Narrow it down</h2>
         <Pick label="Time of year" value={season} choose={setSeason} options={[["summer","Summer"],["winter","Winter"]]}/>

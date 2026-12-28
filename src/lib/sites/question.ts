@@ -30,6 +30,10 @@ const quantity=String.raw`(\d+(?:\.\d+)?|\.\d+)`;
 const minimum="(?:at least|min(?:imum)?(?: of)?|>=|≥)";
 const maximum="(?:at most|max(?:imum)?(?: of)?|<=|≤)";
 const below="(?:under|less than|below|<)";
+// Land and slope are measured to a fraction, so "over 600" and "at least 600" ask for the same lots. The form shows the value as "from" or "to".
+const from="(?:"+minimum+"|over|above|(?:more|greater|bigger|larger|steeper) than|>)";
+const upTo="(?:"+maximum+"|"+below+"|up to|(?:smaller|flatter) than)";
+const land="(?:lot area|land area|lot size|land size|block size|area|land)",squareMetres="m(?:²|2)";
 function threshold(subject:string,comparison:string,unit:string) {
   const measure=comparison+String.raw`\s*`+quantity+String.raw`\s*`+unit;
   const after=new RegExp("^"+subject+" (?:(?:is|of) )?"+measure+"$");
@@ -50,21 +54,23 @@ const hydroNames:Record<string,string>={
   "vicmap hydrant":"hydrants","vicmap water tank":"tanks",
 };
 const thresholds=[
-  ["minLotM2",threshold("(?:lot area|land area|lot size|area)",minimum,"m(?:²|2)")],
-  ["maxLotM2",threshold("(?:lot area|land area|lot size|area)",maximum,"m(?:²|2)")],
+  ["minLotM2",threshold(land,from,squareMetres)],
+  ["maxLotM2",threshold(land,upTo,squareMetres)],
   ["minFrontageM",threshold("frontage",minimum,"m")],
   ["minDepthM",threshold("(?:equivalent )?depth",minimum,"m")],
-  ["maxGrade",threshold("(?:slope|grade)",maximum,"%")],
+  ["maxGrade",threshold("(?:slope|grade)",upTo,"%")],
   ["maxCoveragePercent",threshold("(?:building coverage|built)",maximum,"%")],
   ["minRemainingM2",threshold("(?:remaining land|remaining area)",minimum,"m(?:²|2)")],
   ["minCombinedM2",threshold("(?:combined area|adjoining pair)",minimum,"m(?:²|2)")],
   ["minPhotoPercent",threshold("(?:photo overlap|both photos cover)",minimum,"%")],
-  ["minGrade",threshold("(?:slope|grade)",minimum,"%")],
+  ["minGrade",threshold("(?:slope|grade)",from,"%")],
   ["canopyBelow",threshold("(?:lot )?(?:(?:tree )?canopy(?: cover)?)",below,"%")],
   ["blockTreesBelow",threshold("block (?:tree cover|trees|canopy)",below,"%")],
   ["minHeatC",threshold("(?:block heat|surface excess|heat excess)",minimum,"°? *c")],
   ["minStripWidth",threshold("(?:nature )?strip(?: width)?",minimum,"m(?: wide)?")],
 ] as const;
+// "Lots over 600 m²" means their land, but only where the size stands alone. "Sites with 20 m² of remaining land" doesn't.
+const sized=new RegExp("^(?:all )?(?:lots|sites|properties|blocks)(?: in mooroolbark)? (?:(?:of|with|that are) )?(?=(?:"+from+"|"+upTo+")"+String.raw`\s*`+quantity+String.raw`\s*`+squareMetres+"(?:,| (?:and|with|where|on|having|have|along) |$))");
 const codePattern=new RegExp("^(?:zone |overlay |code )?([a-z][a-z0-9]*)(?: (?:covers? |covering )?"+minimum+String.raw`\s*`+quantity+String.raw`\s*%(?: of (?:the )?(?:site|lot))?)?$`);
 const conditions:Record<string,SiteQuery>={
   "corner blocks":{corner:"candidate"},"corner candidate":{corner:"candidate"},"mapped heritage":{heritage:"mapped"},
@@ -93,9 +99,9 @@ const conditions:Record<string,SiteQuery>={
 /** Recognise a conjunction of complete, explicit filters. The text never
  * leaves the browser. Every clause must resolve before the form changes. */
 export function parseSiteQuestion(input:string,context:Context):ParseResult {
-  const text=words(input).replace(/[?.]$/,"").replace(/\bper ?cent\b/g,"%").replace(/\bmet(?:re|er)s?\b/g,"m")
+  const text=words(input).replace(/[?.]$/,"").replace(/\bper ?cent\b/g,"%").replace(/\b(?:sq(?:uare)?\.? ?met(?:re|er)s?|sqm)\b/g,"m²").replace(/\bmet(?:re|er)s?\b/g,"m").replace(/(\d),(?=\d{3}\b)/g,"$1")
     .replace(/^(?:find|show(?: me)?|list|give me|which|what|how many) /,"")
-    .replace(/^(?:all )?(?:lots|sites|properties)(?: in mooroolbark)?(?: |$)/,"")
+    .replace(sized,"lot size ").replace(/^(?:all )?(?:lots|sites|properties|blocks)(?: in mooroolbark)?(?: |$)/,"")
     .replace(/^(?:on|in|along|with|where|having|have|are) /,"");
   if (!text) return {error:"Add a street, mapped code or measurement with its units."};
   if (/\bor\b/.test(text)) return {error:"All filters must match. Run separate searches for alternatives."};
@@ -137,7 +143,7 @@ export function parseSiteQuestion(input:string,context:Context):ParseResult {
         }
       }
     }
-    if (!filter) return {error:"Couldn’t match “"+part+"”. Use a full street, a listed code, slope ≥ 10%, canopy < 15%, strip ≥ 5 m or photo overlap ≥ 80%."};
+    if (!filter) return {error:"Couldn’t match “"+part+"”. Use a full street, a listed code, land over 600 m², slope under 5%, canopy < 15%, strip ≥ 5 m or photo overlap ≥ 80%."};
     if ((filter.heatScope || filter.heatBlock || filter.minHeatC!=null || filter.blockTreesBelow!=null) && !context.heatAvailable) {
       return {error:"Heat filters need the local neighbourhood heat layer."};
     }

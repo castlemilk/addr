@@ -16,4 +16,6 @@ const live=show({coverage,live:true}),old=show({coverage,live:false});
 assert(live.includes("installed register just now") && old.includes("21 November 2026"),"The page says when it counted");
 assert(live.includes("2 run off the edge") || live.includes("isn’t sure of the roof’s form"));
 assert(live.includes("94%") && live.includes("—"),"A group with nothing in it has no share");
+const reviewed=inventory.scenes.filter(s=>s.review),onSquares=reviewed.filter(s=>/^mooroolbark-\d+-17-/.test(s.id)).length;
+assert(live.includes(reviewed.length+" photos someone has opened: "+onSquares+" squares of this scan and "+(reviewed.length-onSquares)+" other photos."),"Says why the two counts of opened photos differ");
 console.log("From photos to roofs: every written-down count is in a record");

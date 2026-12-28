@@ -23,6 +23,12 @@ export function rebase(base:MetaForm,typed:MetaForm,latest:MetaForm) {
   return {form,base:next,clashes};
 }
 
+/** What closing the panel would lose, named, or nothing. */
+export function unsaved(base:MetaForm,typed:MetaForm,place:Record<string,string>,placeBase:Record<string,string>) {
+  const lost=[...fields.filter(f=>typed[f]!==base[f]).map(f=>names[f].toLowerCase()),...(Object.keys(place).some(k=>place[k]!==placeBase[k]) ? ["the place you were adding or editing"] : [])];
+  return lost.length ? new Intl.ListFormat("en-AU",{type:"conjunction"}).format(lost) : "";
+}
+
 export function clashText(clashes:Field[],latest:MetaForm,by="Someone else") {
   return "Not saved. "+by+" changed this since you opened it. "+clashes.map(field=>names[field]+": "+(latest[field] ? "now “"+latest[field]+"”" : "now empty")).join(". ")+
     ". Your words are still here. Save again to replace "+(clashes.length>1 ? "those" : "that")+".";

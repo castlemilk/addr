@@ -18,7 +18,7 @@ import {
   CRM_SCOPE_LABELS,
 } from "@/lib/crm-client";
 import type { CrmDrawKind } from "@/lib/crm-client";
-import { clashText, emptyMeta, metaForm as metaFields, rebase, savedAt, type MetaForm } from "@/lib/crm-form";
+import { clashText, emptyMeta, metaForm as metaFields, rebase, savedAt, unsaved, type MetaForm } from "@/lib/crm-form";
 import {
   X,
   KeyRound,
@@ -69,6 +69,25 @@ const STATUS_OPTIONS = ["", "lead", "quoted", "won", "lost", "archived"];
 // They are observations for the reviewer, never labels or accuracy claims.
 export const PIPELINE_CHECKPOINT_CATEGORY = "pipeline-checkpoint";
 export const isHttpUrl = (value: string) => /^https?:\/\/\S+$/i.test(value.trim());
+
+const emptyPoi = { name: "", category: "", phone: "", website: "", notes: "" };
+const poiFields = (poi: Poi) => ({ name: poi.name, category: poi.category ?? "", phone: poi.phone ?? "", website: poi.website ?? "", notes: poi.notes ?? "" });
+
+/** Takes the keyboard to the answer that changes nothing, and back to where it was after. */
+function Question({ text, yes, go, no }: { text: string; yes: string; go: () => void; no: () => void }) {
+  const keep = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const from = document.activeElement;
+    keep.current?.focus();
+    return () => { if (from instanceof HTMLElement && from.isConnected) from.focus(); };
+  }, []);
+  return <div role="group" aria-label={text} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-xs text-red-200">
+    <p className="min-w-0 flex-1">{text}</p>
+    <div className="flex shrink-0 gap-2">
+      <button ref={keep} type="button" onClick={no} className="rounded-lg bg-slate-800 px-3 py-1.5 font-semibold text-slate-100 hover:bg-slate-700">Keep it</button>
+      <button type="button" onClick={go} className="rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-500">{yes}</button>
+    </div></div>;
+}
 
 function CopyableCode({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
@@ -150,14 +169,10 @@ export default function CrmPanel({
   const [metaForm, setMetaForm] = useState(emptyMeta);
   // The saved copy the form started from. Anything different in the form was typed here.
   const [metaBase, setMetaBase] = useState(emptyMeta);
-  const [poiForm, setPoiForm] = useState({
-    name: "",
-    category: "",
-    phone: "",
-    website: "",
-    notes: "",
-  });
+  const [poiForm, setPoiForm] = useState(emptyPoi);
   const [editingPoi, setEditingPoi] = useState<Poi | null>(null);
+  // One question at a time: what's about to go, and how. Nothing happens until it's answered.
+  const [asking, setAsking] = useState<{ id: string; text: string; yes: string; go: () => void } | null>(null);
   // Read-only disclosure of a spatial feature's provenance properties (e.g. reviewer source keys).
   const [shownProperties, setShownProperties] = useState<Set<string>>(() => new Set());
   const toggleProperties = (id: string) =>
@@ -398,7 +413,7 @@ export default function CrmPanel({
           addressId,
         });
       }
-      setPoiForm({ name: "", category: "", phone: "", website: "", notes: "" });
+      setPoiForm(emptyPoi);
       setEditingPoi(null);
       await load();
     } catch (err) {
@@ -423,12 +438,19 @@ export default function CrmPanel({
 
   if (!isOpen) return null;
 
+  const ask = (id: string, text: string, yes: string, go: () => void) => setAsking({ id, text, yes, go: () => { setAsking(null); go(); } });
+  const question = (id: string) => asking?.id === id && <Question text={asking.text} yes={asking.yes} go={asking.go} no={() => setAsking(null)} />;
+  const leave = () => {
+    const lost = unsaved(metaBase, metaForm, poiForm, editingPoi ? poiFields(editingPoi) : emptyPoi);
+    if (lost && state) ask("close", `Close without saving? You changed ${lost}.`, "Close and lose it", onClose);
+    else onClose();
+  };
   const inputClass =
     "w-full px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-slate-700 text-xs text-slate-100 focus:outline-none focus:border-blue-500";
 
   return (
     <dialog ref={dialog} data-daylight="night" className="address-crm" aria-labelledby="crm-title" aria-describedby="crm-address"
-      onCancel={event => { event.preventDefault(); if (!hasDrawing) onClose(); }}>
+      onCancel={event => { event.preventDefault(); if (asking) setAsking(null); else if (!hasDrawing) leave(); }}>
       <div className="crm-content">
         {/* Header */}
         <header className="crm-header">
@@ -446,11 +468,12 @@ export default function CrmPanel({
                 {principal.name} · {principal.roles.join(", ")}
               </span>
             )}
-            <button onClick={onClose} disabled={hasDrawing} aria-label="Close Address CRM" className="p-1.5 rounded-lg hover:bg-slate-800">
+            <button onClick={leave} disabled={hasDrawing} aria-label="Close Address CRM" className="p-1.5 rounded-lg hover:bg-slate-800">
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
+        {question("close")}
         {!hasDrawing && addressUuid && <div className="crm-fieldwork">
           <div><strong>Property data</strong><p>Compare mapped values, add dated observations and review changes.</p></div>
           <a href={FIELDWORK_URL+recordQuery(addressUuid)}>Fieldwork <ExternalLink size={14}/></a>
@@ -737,7 +760,7 @@ export default function CrmPanel({
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => deleteFeature(feature.id)}
+                            onClick={() => ask("feature-" + feature.id, `Delete the ${FeatureKind[feature.kind].replace("FEATURE_KIND_", "").toLowerCase()} boundary${feature.label ? ` “${feature.label}”` : ""}? It can’t be brought back.`, "Delete boundary", () => void deleteFeature(feature.id))}
                             aria-label={`Delete boundary ${feature.label || feature.id}`}
                             disabled={busy}
                             className="p-1 rounded hover:bg-red-500/20 text-red-300"
@@ -759,6 +782,7 @@ export default function CrmPanel({
                           </button>
                         </div>
                       </div>
+                      {question("feature-" + feature.id)}
                       {shownProperties.has(feature.id.toString()) && (
                         <dl
                           id={`crm-feature-properties-${feature.id.toString()}`}
@@ -794,8 +818,7 @@ export default function CrmPanel({
                 {state.pois.length > 0 && (
                   <div className="space-y-1.5">
                     {state.pois.map((poi) => (
-                      <div
-                        key={poi.id.toString()}
+                      <React.Fragment key={poi.id.toString()}><div
                         className={
                           poi.category === PIPELINE_CHECKPOINT_CATEGORY
                             ? "flex items-start justify-between px-2.5 py-2 rounded-lg bg-cyan-950/40 border border-cyan-900 text-xs"
@@ -850,20 +873,14 @@ export default function CrmPanel({
                             aria-label={`Edit place ${poi.name}`}
                             onClick={() => {
                               setEditingPoi(poi);
-                              setPoiForm({
-                                name: poi.name,
-                                category: poi.category ?? "",
-                                phone: poi.phone ?? "",
-                                website: poi.website ?? "",
-                                notes: poi.notes ?? "",
-                              });
+                              setPoiForm(poiFields(poi));
                             }}
                             className="p-1 rounded hover:bg-slate-700"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => deletePoi(poi.id)}
+                            onClick={() => ask("poi-" + poi.id, `Delete “${poi.name}”? It can’t be brought back.`, "Delete place", () => void deletePoi(poi.id))}
                             aria-label={`Delete place ${poi.name}`}
                             disabled={busy}
                             className="p-1 rounded hover:bg-red-500/20 text-red-300"
@@ -871,7 +888,7 @@ export default function CrmPanel({
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                      </div>
+                      </div>{question("poi-" + poi.id)}</React.Fragment>
                     ))}
                   </div>
                 )}
@@ -917,7 +934,7 @@ export default function CrmPanel({
                     <button
                       onClick={() => {
                         setEditingPoi(null);
-                        setPoiForm({ name: "", category: "", phone: "", website: "", notes: "" });
+                        setPoiForm(emptyPoi);
                       }}
                       className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs"
                     >
