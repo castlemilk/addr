@@ -485,6 +485,9 @@ func (c *client) importProject(ctx context.Context, data []byte, format string, 
 	if snapshot.SchemaVersion != 1 || len(snapshot.Project) == 0 {
 		return errors.New("expected a Fieldwork export with schemaVersion 1 and a project")
 	}
+	if err := importable(snapshot); err != nil {
+		return err
+	}
 	entries := []exportLine{{Kind: "project", Document: snapshot.Project}}
 	for _, doc := range snapshot.Labels {
 		entries = append(entries, exportLine{Kind: "label", Document: doc})
@@ -500,6 +503,53 @@ func (c *client) importProject(ctx context.Context, data []byte, format string, 
 		}
 	}
 	return json.NewEncoder(output).Encode(map[string]any{"imported": len(entries), "items": len(snapshot.Items), "labels": len(snapshot.Labels)})
+}
+
+// importable refuses a file the server would stop at, before anything is saved. A half-imported project can't be tried again,
+// because an import never writes over what is there. Decisions are only accepted on a saved revision, and the server alone
+// writes an assistant's assessments, so an export that holds either can't be put back whole.
+func importable(snapshot exportDocument) error {
+	var project struct{ ID string }
+	if json.Unmarshal(snapshot.Project, &project) != nil {
+		return errors.New("nothing was imported: the project isn't a JSON object")
+	}
+	decided, assessed := 0, 0
+	seen := map[string]bool{}
+	check := func(kind string, documents []json.RawMessage) error {
+		for index, raw := range documents {
+			var doc struct {
+				ID, ProjectID, Adapter, Status string
+				AgentReviews                   []json.RawMessage
+			}
+			if json.Unmarshal(raw, &doc) != nil {
+				return fmt.Errorf("nothing was imported: %s %d isn't valid", kind, index+1)
+			}
+			if doc.ProjectID != "" && doc.ProjectID != project.ID {
+				return fmt.Errorf("nothing was imported: %s %q belongs to project %q, not %q", kind, doc.ID, doc.ProjectID, project.ID)
+			}
+			if doc.ID != "" && seen[kind+doc.ID] {
+				return fmt.Errorf("nothing was imported: %s %q is in the file twice", kind, doc.ID)
+			}
+			seen[kind+doc.ID] = true
+			if (doc.Adapter == "addr-fact" || doc.Adapter == "addr-suburb") && (doc.Status == "approved" || doc.Status == "rejected") {
+				decided++
+			}
+			if len(doc.AgentReviews) > 0 {
+				assessed++
+			}
+		}
+		return nil
+	}
+	if err := check("label", snapshot.Labels); err != nil {
+		return err
+	}
+	if err := check("item", snapshot.Items); err != nil {
+		return err
+	}
+	if decided+assessed > 0 {
+		return fmt.Errorf("nothing was imported: this export can't be put back whole. It holds %d checks that were already approved or rejected and %d items with an assistant's assessment, and Fieldwork accepts neither from a file", decided, assessed)
+	}
+	return nil
 }
 
 func (c *client) seed(ctx context.Context, imageURL string, output io.Writer) error {
@@ -602,7 +652,9 @@ Write commands (push without --dry-run, save-*, delete-*, import, seed, and rpc
 methods other than the known reads) refuse any origin that is not localhost or a
 loopback IP unless --allow-live is passed or FIELDWORK_PUSH_ALLOW_LIVE=1 is set.
 Export automatically pages the change feed when a project exceeds 32 MiB.
-Imports create documents only and stop on conflicts without overwriting.
+Imports create documents only and stop on conflicts without overwriting. A file
+with decided property or suburb checks, or an assistant's assessments, is refused
+before anything is saved: Fieldwork accepts neither from a file.
 Seed adds explicitly labelled examples and preserves an existing example project.
 The mcp command proxies newline-delimited JSON-RPC over authenticated HTTP.
 Agents never edit a review project (an id ending in -review, e.g.
