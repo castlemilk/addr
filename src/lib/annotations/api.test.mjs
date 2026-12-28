@@ -182,3 +182,12 @@ test("team denials never sign the user out or fall back to personal storage", as
   assert.equal(calls.length,1);
   assert.equal(retry,false);
 });
+
+test("a request nobody answered says so, and a request that was answered keeps its own words", () => {
+  const { apiError } = fixture({});
+  for (const said of ["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource."])
+    assert.match(apiError(new TypeError(said)), /^The server could not be reached\..*draft is kept/);
+  assert.match(apiError(new TypeError("Failed to fetch"), "read"), /^The server could not be reached\. Check your connection and retry\.$/);
+  assert.equal(apiError(new TypeError("x is undefined")), "x is undefined");
+  assert.equal(apiError(new connect.ConnectError("reading is below 0", connect.Code.InvalidArgument)), "reading is below 0");
+});
