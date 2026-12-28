@@ -49,8 +49,6 @@ export default function RoofReviewStudioPage() {
   const [cohort, setCohort] = useState("suburban_benchmark");
   const [ready, setReady] = useState(false);
   const [data, setData] = useState<Cohort | null>(null);
-  // Kept apart from the open set, so one that can't be opened still leaves the others to choose from.
-  const [sets, setSets] = useState<Cohort["cohorts"]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
@@ -64,6 +62,8 @@ export default function RoofReviewStudioPage() {
   const [drafts, setDrafts] = useState<Record<string, ReviewFeedback>>({});
   const [saving, setSaving] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  // Kept apart from the open set, so one that can't be opened still leaves the others to choose from.
+  const [sets, setSets] = useState<Cohort["cohorts"]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
