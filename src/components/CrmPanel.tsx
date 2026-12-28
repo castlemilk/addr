@@ -73,10 +73,14 @@ export const isHttpUrl = (value: string) => /^https?:\/\/\S+$/i.test(value.trim(
 const emptyPoi = { name: "", category: "", phone: "", website: "", notes: "" };
 const poiFields = (poi: Poi) => ({ name: poi.name, category: poi.category ?? "", phone: poi.phone ?? "", website: poi.website ?? "", notes: poi.notes ?? "" });
 
-/** Takes the keyboard to the answer that changes nothing. */
+/** Takes the keyboard to the answer that changes nothing, and back to where it was after. */
 function Question({ text, yes, go, no }: { text: string; yes: string; go: () => void; no: () => void }) {
   const keep = useRef<HTMLButtonElement>(null);
-  useEffect(() => { keep.current?.focus(); }, []);
+  useEffect(() => {
+    const from = document.activeElement;
+    keep.current?.focus();
+    return () => { if (from instanceof HTMLElement && from.isConnected) from.focus(); };
+  }, []);
   return <div role="group" aria-label={text} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-xs text-red-200">
     <p className="min-w-0 flex-1">{text}</p>
     <div className="flex shrink-0 gap-2">
