@@ -11,7 +11,7 @@ import { prepare } from "../scenarios/study";
 import { suburbBySlug,suburbForAddress,words } from "../suburbs/database";
 import { locationPath } from "../suburbs/types";
 import { checkClaims } from "./claims";
-import { photoName,readFeed,sameAddress,todayInAustralia,type Feed } from "./listing";
+import { coming,photoName,readFeed,sameAddress,todayInAustralia,type Feed } from "./listing";
 import { sunHours,type Home,type HomeDetail,type HomeList,type Listing,type Place,type Season,type SunHours } from "./types";
 
 /** Listings live beside addr's other local data and never in the repository. */
@@ -77,7 +77,10 @@ export function homeCount() { return current().feed.homes.length; }
 
 export function homesForSale():HomeList {
   const now=current(),{homes,source,reason}=now.feed;
-  return now.list??={homes:homes.map(open),source,reason};
+  const list=now.list??={homes:homes.map(open),source,reason};
+  // The readings are kept, and an open time leaves as soon as it ends.
+  const left=list.homes.map(home=>{const opens=coming(home);return opens.length===home.opens.length ? home : {...home,opens};});
+  return left.every((home,i)=>home===list.homes[i]) ? list : {...list,homes:left};
 }
 
 async function sunFor(home:Home,signal:AbortSignal):Promise<Pick<HomeDetail,"sun"|"sunIssue"|"canopy">> {
@@ -112,7 +115,7 @@ export async function homeDetail(id:string):Promise<HomeDetail|null> {
     }).then(light=>({home,source,...light,checks:checkClaims(home,{...(home.reading??{lotM2:null,slope:null,floodPercent:null}),...light})}));
     details.set(id,{at:Date.now(),work});
   }
-  return work;
+  return {...await work,home};
 }
 
 const kinds:Record<string,string>={webp:"image/webp",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",avif:"image/avif"};

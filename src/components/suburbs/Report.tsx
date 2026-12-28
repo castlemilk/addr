@@ -189,7 +189,7 @@ function Body({p}:{p:Property}) {
     {p.warnings.map(w=><p className="su-note" key={w}>{w}</p>)}
     <div id="overview" className={ui.opening}>
       <div className={shared.figures} data-lead>
-        <Figure value={unit(p.metrics?.lot," m²")} label="of land" note={p.pinCount>1 ? "Shared by "+number(p.pinCount)+" addresses" : "Mapped lot outline"}/>
+        <Figure value={unit(p.metrics?.lot," m²")} label={p.metrics?.lot==null ? "land area" : "of land"} note={p.pinCount>1 ? "Shared by "+number(p.pinCount)+" addresses" : "Mapped lot outline"}/>
         <Figure value={model.pending ? "…" : unit(planM2," m²")} label="under roof" note={planM2!=null && p.metrics?.lot && p.pinCount<=1 ? percent(Math.round(planM2/p.metrics.lot*100))+" of the block, by addr’s roof model" : "addr’s roof model"}/>
         <Figure value={percent(p.metrics?.canopy)} label="under tree crowns" note="addr’s tree scan"/>
       </div>

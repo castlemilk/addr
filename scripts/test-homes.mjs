@@ -8,7 +8,7 @@ import path from "node:path";
 import ts from "typescript";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { readFeed,sameAddress,todayInAustralia } from "../src/lib/homes/listing.ts";
+import { coming,readFeed,sameAddress,todayInAustralia } from "../src/lib/homes/listing.ts";
 
 const today="2027-01-10";
 const source={name:"Test source",licence:"Shown with permission",mayShow:true,asOf:"2027-01-09",showUntil:"2027-02-01"};
@@ -42,6 +42,10 @@ for (const change of wrong) {
 assert.deepEqual(feed([home("a"),home("a",{price:"$2"}),null]).problems.length,2,"a repeated id and an empty row are both named");
 assert.deepEqual(feed([home("a",{until:"2027-01-09"}),home("b",{until:"2027-01-10"})]).homes.map(h=>h.id),["b"]);
 assert.deepEqual(feed([home("a",{opens:[{date:"2027-01-20",from:"10:00",to:"10:30"},{date:"2027-01-02",from:"10:00",to:"10:30"},{date:"2027-01-12",from:"10:00",to:"10:30"}]})]).homes[0].opens.map(o=>o.date),["2027-01-12","2027-01-20"]);
+{ // An open time goes once it has ended, by the home's own clock: 11:30 in Perth is 14:30 in Melbourne.
+  const opens=[{date:"2027-01-10",from:"11:00",to:"11:30"},{date:"2027-01-12",from:"09:00",to:"09:30"}],left=(state,now)=>coming({opens,state},new Date(now)).length;
+  assert.deepEqual([left("VIC","2027-01-10T00:29:00Z"),left("VIC","2027-01-10T00:30:00Z"),left("WA","2027-01-10T00:30:00Z"),left("WA","2027-01-10T03:30:00Z")],[2,1,2,1]);
+}
 assert.match(todayInAustralia(),/^\d{4}-\d\d-\d\d$/);
 assert.equal(todayInAustralia(new Date("2027-01-09T14:00:00Z")),"2027-01-10");
 
