@@ -95,6 +95,8 @@ const check=(text,change={},landM2)=>checkClaims({text,landM2},{...facts,...chan
 assert.deepEqual(check("Sun-drenched north-facing garden on a level block with established trees. Flood free!",{},645),["agrees","agrees","agrees","unknown","agrees"]);
 assert.deepEqual(check("",{},700),["differs"]);
 assert.deepEqual(check("",{lotM2:null},700),["unknown"]);
+assert.deepEqual(check("",{sharedBy:12},55),["unknown"],"a unit's own land isn't the whole block's");
+assert.match(checkClaims({text:"",landM2:55},{...facts,sharedBy:12})[0].finding,/640 m², and 12 addresses share it/);
 assert.deepEqual(check("level block",{slope:12}),["differs"]);
 assert.deepEqual(check("no flood risk",{floodPercent:3}),["differs"]);
 assert(!["Flood free","no flood overlay","never floods"].some(t=>[0,3,null].some(floodPercent=>check(t,{floodPercent}).some(v=>v==="agrees" || v==="partly"))),"addr never backs a claim that a home won’t flood");
@@ -151,6 +153,14 @@ assert.equal(ids(ordered(rows,"land",()=>undefined)),"abc","unknown land goes la
 assert.equal(ids(ordered(rows,"sun",h=>({a:10,b:80})[h.id])),"bac","unknown sun goes last");
 const fit=wants=>{ const {fits,unread}=fitting(rows,{steepest:30,large:false,dry:false,...wants});return [ids(fits),unread]; };
 assert.deepEqual([fit({}),fit({steepest:5}),fit({large:true}),fit({dry:true})],[["abc",0],["a",1],["a",1],["a",1]],"a home with no reading is counted apart, never let through");
+// Every unit on a block would otherwise look like it came with all of the land.
+const unit={...rows[0],id:"u",street:"1/7 Nowhere Street",beds:1,baths:2,reading:{lotM2:5000,slope:3,floodPercent:0,sharedBy:12}};
+assert.equal(ids(ordered([unit,...rows],"land",()=>undefined)),"abuc");
+assert.deepEqual(fitting([unit],{steepest:30,large:true,dry:false}),{fits:[],unread:1});
+list([unit]);
+assert.match(text(html(Homes)),/5,000 m² of land shared by 12 addresses/);
+assert.match(text(html(Homes)),/1 bedroom .*2 bathrooms/);
+assert.match(text(html(Body,{detail:{home:unit,source,canopy:null,checks:[]}})),/5,000 m² of ground, shared by 12 addresses.*Mapped land, all addresses 5,000 m²/);
 list(rows);
 const page=html(Homes);
 assert.equal([...page.matchAll(/<h1[\s>]/g)].length,1);

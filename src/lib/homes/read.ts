@@ -61,9 +61,9 @@ function open(listing:Listing):Home {
   const {address,district}=found;
   let reading:Home["reading"];
   try {
-    const {data:{metrics,items},planning}=registerContext(address,district);
+    const {data:{metrics,items,pinCount},planning}=registerContext(address,district);
     const lots=items.filter(i=>i.kind==="lot");
-    reading={lotM2:metrics.lot ?? (lots.length===1 ? lots[0].area : undefined) ?? null,slope:metrics.grade??null,floodPercent:planning ? planning.percent : null};
+    reading={lotM2:metrics.lot ?? (lots.length===1 ? lots[0].area : undefined) ?? null,slope:metrics.grade??null,floodPercent:planning ? planning.percent : null,...(pinCount>1 && {sharedBy:pinCount})};
   } catch {
     // The register is being replaced. Every reading stays unknown until it's back.
   }

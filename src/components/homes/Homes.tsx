@@ -22,12 +22,13 @@ const STEEP=30,melbourne={lat:-37.8,lon:145};
 const days={summer:"15 January",winter:"15 July"};
 const sunAt=(season:Season,hour:number)=>season==="summer" ? sunOn(melbourne,11,15,hour) : sunOn(melbourne,10,196,hour);
 
-/** Keep the homes that fit. A home with no reading can't be shown to fit, so it's counted apart. */
+/** Keep the homes that fit. A home with no reading can't be shown to fit, so it's counted apart.
+ * Land that a whole block of units shares isn't a reading of one unit's land. */
 export function fitting(homes:Home[],{steepest,large,dry}:Wants) {
   const fits:Home[]=[];
   let unread=0;
   for (const home of homes) {
-    const r=home.reading,tests=[steepest<STEEP && (r?.slope==null ? null : r.slope<=steepest),large && (r?.lotM2==null ? null : r.lotM2>=1000),
+    const r=home.reading,tests=[steepest<STEEP && (r?.slope==null ? null : r.slope<=steepest),large && (r?.lotM2==null || r.sharedBy ? null : r.lotM2>=1000),
       dry && (r?.floodPercent==null ? null : r.floodPercent===0)];
     if (tests.some((t,i)=>t===false && [steepest<STEEP,large,dry][i])) continue;
     if (tests.includes(null)) unread++; else fits.push(home);
@@ -36,7 +37,7 @@ export function fitting(homes:Home[],{steepest,large,dry}:Wants) {
 }
 /** Highest sun first, lowest price first or most land first. Anything unknown goes last and keeps its place. */
 export function ordered(homes:Home[],order:Order,sun:(home:Home)=>number|undefined) {
-  const value=(h:Home)=>order==="sun" ? negative(sun(h)) : order==="price" ? h.low??h.high : negative(h.reading?.lotM2);
+  const value=(h:Home)=>order==="sun" ? negative(sun(h)) : order==="price" ? h.low??h.high : negative(h.reading?.sharedBy ? null : h.reading?.lotM2);
   return homes.map((home,i)=>({home,i,v:value(home)??Infinity})).sort((a,b)=>a.v===b.v ? a.i-b.i : a.v-b.v).map(x=>x.home);
 }
 const negative=(v:number|null|undefined)=>v==null ? undefined : -v;
@@ -70,7 +71,7 @@ function Row({home,light,hour,season,choose}:{home:Home;light?:Light;hour:number
       {values ? <><HourBars label={"Sun at "+home.street+" by hour"} values={values} hour={hour} choose={choose}/>
         <p><strong>{values[sunHours.indexOf(hour)]}% of the open ground is in sun</strong> at {clock(hour)} on {days[season]}.</p></> :
         <p className="su-note" role={light ? undefined : "status"}>{light ? "No sun reading. "+light.sunIssue : "Working out the sun…"}</p>}
-      <p>{[r?.lotM2!=null && number(r.lotM2)+" m² of land",r?.slope!=null && number(r.slope,1)+"% slope",home.opens[0] && "open "+openText(home.opens[0])].filter(Boolean).join(", ").replace(/^./,c=>c.toUpperCase())}</p>
+      <p>{[r?.lotM2!=null && number(r.lotM2)+" m² of land"+(r.sharedBy ? " shared by "+number(r.sharedBy)+" addresses" : ""),r?.slope!=null && number(r.slope,1)+"% slope",home.opens[0] && "open "+openText(home.opens[0])].filter(Boolean).join(", ").replace(/^./,c=>c.toUpperCase())}</p>
     </div></article>;
 }
 

@@ -10,8 +10,8 @@ export type Listing={
   status:"for-sale"|"under-offer";text:string;photos:Photo[];opens:Opening[];agent:{name:string;link?:string};until?:string;
 };
 export type Place={name:string;state:string;sal:string;path:string};
-/** What addr itself measured. A missing reading is null, never zero. */
-export type Reading={lotM2:number|null;slope:number|null;floodPercent:number|null};
+/** What addr itself measured. A missing reading is null, never zero. `sharedBy` is how many addresses the lot serves, when that's more than one. */
+export type Reading={lotM2:number|null;slope:number|null;floodPercent:number|null;sharedBy?:number};
 export type Season="summer"|"winter";
 export const sunHours=[6,7,8,9,10,11,12,13,14,15,16,17,18,19,20];
 /** The share of open ground in direct sun at each of `sunHours`, trees counted. */
