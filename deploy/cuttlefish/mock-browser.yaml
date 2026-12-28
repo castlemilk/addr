@@ -1,0 +1,87 @@
+# Opens every screen of addr on made-up data in Chromium and keeps the pictures. See docs/local-mock.md.
+# Started by hand only. addr's repo is public, so never give this a github or cron trigger.
+apiVersion: cuttlefish.dev/v1alpha1
+kind: Workflow
+metadata:
+  name: addr-mock-browser
+  description: "addr on made-up data: council screens in Chromium, then every screen, with pictures"
+spec:
+  nodes:
+    - id: checkout
+      taskRef: { name: pipeline/checkout, version: "0.6.1" }
+      inputs:
+        repo: { value: https://github.com/castlemilk/addr }
+        ref: { value: main }
+      run:
+        timeout: 10m
+
+    - id: screens
+      image: node:26.13.1-trixie
+      run:
+        timeout: 3h
+        # Under a quarter of the rig, so other projects' jobs keep most of it.
+        resources:
+          cpu: "4"
+          memory: 10Gi
+      script: |
+        set -eu
+        : "${CUTTLE_ARTIFACT_DIR:?Cuttlefish gave this job nowhere to keep pictures}"
+
+        # Everything below is installed in this container and goes when it does.
+        apt-get update -qq
+        apt-get install -y -qq --no-install-recommends chromium fonts-liberation golang-go python3-pip
+        npm install -g --silent pnpm@11.23.0
+        pip install -q --break-system-packages --root-user-action=ignore uv==0.11.32
+        go env -w GOTOOLCHAIN=auto # Debian's Go fetches the version go.mod asks for.
+        go install github.com/go-task/task/v3/cmd/task@v3.55.0
+        export CI=1 PATH="$HOME/go/bin:$PATH"
+        task setup
+
+        # Chromium's own sandbox doesn't start for root in a container. The container is the wall here,
+        # and the pages can only reach this container.
+        export CHROME_PATH=/usr/local/bin/addr-chromium
+        printf '#!/bin/sh\nexec chromium --no-sandbox --disable-dev-shm-usage "$@"\n' > "$CHROME_PATH"
+        chmod +x "$CHROME_PATH"
+
+        # Checks some screens, then keeps their results and pictures, right or wrong.
+        look() {
+          name=$1; shift
+          echo "== $name =="
+          OUT_DIR="/tmp/pictures/$name" task mock:browser -- "$@" || true
+          if [ ! -f "/tmp/pictures/$name/results.json" ]; then
+            echo "The $name check stopped before it finished."
+            cp -R .mock/logs "$CUTTLE_ARTIFACT_DIR/logs" || true
+            exit 1
+          fi
+          node --input-type=module - "$name" <<'JS'
+        import { copyFileSync,existsSync,mkdirSync,readFileSync } from "node:fs";
+        import { execFileSync } from "node:child_process";
+        import path from "node:path";
+        import sharp from "sharp";
+        const name=process.argv[2],from=path.join("/tmp/pictures",name),keep=process.env.CUTTLE_ARTIFACT_DIR,small=path.join("/tmp/small",name);
+        const results=JSON.parse(readFileSync(path.join(from,"results.json"),"utf8")),wrong=results.filter(r=>r.faults.length);
+        mkdirSync(small,{recursive:true});mkdirSync(path.join(keep,name+"-wrong"),{recursive:true});
+        copyFileSync(path.join(from,"results.json"),path.join(keep,name+"-results.json"));
+        for (const {file,faults} of results) {
+          if (!file || !existsSync(path.join(from,file))) continue;
+          const to=file.replace(/png$/,"jpg");
+          await sharp(path.join(from,file),{limitInputPixels:false}).jpeg({quality:78}).toFile(path.join(small,to));
+          if (faults.length) copyFileSync(path.join(small,to),path.join(keep,name+"-wrong",to));
+        }
+        execFileSync("tar",["-cf",path.join(keep,name+"-pictures.tar"),"-C",small,"."]);
+        console.log("Kept "+results.length+" results and their pictures, "+wrong.length+" wrong.");
+        if (wrong.length) process.exitCode=1;
+        JS
+        }
+        wrong=0
+        look council --only council || wrong=1
+        look all || wrong=1
+        exit $wrong
+
+  edges:
+    - id: checkout-screens
+      from: { node: checkout, port: workingDir }
+      to: { node: screens, port: workingDir }
+
+  triggers:
+    - kind: manual

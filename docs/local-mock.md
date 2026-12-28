@@ -24,6 +24,12 @@ Every page carries a yellow "Mock data, all made up" mark. The front page of wha
 | `task mock:reset -- --all` | Removes the whole copy. |
 | `node scripts/mock/cli.mjs run -- <command>` | Runs any of addr's scripts inside the copy, on its data. |
 
+### Without Chrome on your computer
+
+[`deploy/cuttlefish/mock-browser.yaml`](../deploy/cuttlefish/mock-browser.yaml) runs `task mock:browser` on main in a Linux container on a Cuttlefish rig: the council screens first, then all of them. Someone has to start it by hand. Give it no other trigger, because this repo is public.
+
+It needs a Cuttlefish project for addr with this workflow in it, and no secrets. addr's repo doesn't have to be linked to the project, because the job downloads the public copy. The run keeps `council-results.json` and `all-results.json`, a folder with the pictures of the screens that are wrong, and every picture in a `.tar`. It ends as failed when any screen is wrong.
+
 Ports are 3108, 8185 and 18338. Change them with `MOCK_WEB_PORT`, `MOCK_GEO_PORT` and `MOCK_FIELDWORK_PORT`. The real services keep 3008, 8085 and 8095, so both can run at once.
 
 ## Why it can't touch real data
