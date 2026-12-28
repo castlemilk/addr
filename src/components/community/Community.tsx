@@ -5,6 +5,7 @@ import BriefLink from "../brief/BriefLink";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Bell, ChevronDown, MessageSquare, MessagesSquare, PenLine, RefreshCw, Search } from "lucide-react";
+import { forgetPosts } from "@/lib/community/unfinished";
 import { current, placeUrl, type CommunityPage } from "@/lib/community/model";
 import { updateKeys } from "@/lib/updates/model";
 import { subset } from "@/lib/suburbs/links";
@@ -83,6 +84,7 @@ type Dialog="post"|"browse"|"search"|"join"|"login"|"edit";
 function Board({page,pending,reload,failed}:{page:CommunityPage;pending:boolean;reload:()=>void;failed?:string}) {
   const [dialog,open]=useState<Dialog>();
   const [initial,setInitial]=useState<PostDraft>();
+  const [round,again]=useState(0);
   const after=useRef<((name:string)=>void)|undefined>(undefined);
   const router=useRouter();
   const params=useSearchParams();
@@ -134,13 +136,13 @@ function Board({page,pending,reload,failed}:{page:CommunityPage;pending:boolean;
       <Sidebar browse={within=>open(within?"browse":"search")}/>
     </div>
     {(dialog==="join" || dialog==="login" || dialog==="edit") && <Profile mode={dialog} close={close}
-      signedOut={()=>{close();if (personal) router.replace("/community");}}
+      signedOut={()=>{forgetPosts();close();if (personal) router.replace("/community");}}
       done={name=>{
         const next=after.current;
         close();
         next?.(name);
       }}/>}
-    {dialog==="post" && page.me && <Compose close={close} initial={initial}/>}
+    {dialog==="post" && page.me && <Compose key={round} close={close} initial={initial} restart={()=>again(round+1)}/>}
     {(dialog==="browse" || dialog==="search") && <LocationDialog within={dialog==="browse"} close={close}/>}
     <div role="status" className="co-toast">{notice}</div>
     </Frame>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowUpRight, Eye, MessageCirclePlus, Paperclip, Sparkles, WandSparkles } from "lucide-react";
@@ -10,18 +10,22 @@ import { bodyLimit, current, takesHour, placeLabel, placeUrl, reasons, threadUrl
 import { specialist, suggestTurn } from "@/lib/community/dialogue";
 import { count } from "@/lib/suburbs/format";
 import { clock } from "@/lib/sun";
+import { keepPost, unfinishedPost } from "@/lib/community/unfinished";
 import { ErrorLine, Modal, nonce, PostingGuide, useAction, useSession, useWriter } from "./client";
 import Avatar, { Handle } from "./Avatar";
 import { Content, DraftAnswers } from "./Transcript";
 import { TurnEditor, VoiceSelect } from "./Voices";
 
 export type PostDraft=Pick<Thread,"title"|"topic"|"body"|"sources"|"hour"> & {persona?:Voice;replies?:Turn[]};
-export function Compose({close,original,initial}:{close:()=>void;original?:Message|Thread;initial?:PostDraft}) {
+export function Compose({close,original,initial:suggested,restart}:{close:()=>void;original?:Message|Thread;initial?:PostDraft;restart?:()=>void}) {
   const {page:{location:{trail},me},announce}=useSession();
   const router=useRouter();
   const root=original && "title" in original ? original : undefined;
   const post=!original || !!root;
-  const [place,choose]=useState(current(trail).key);
+  const slot=suggested?.title??"";
+  const [kept]=useState(()=>original || !me ? undefined : unfinishedPost(me.name,slot));
+  const initial=kept??suggested;
+  const [place,choose]=useState(()=>trail.find(p=>p.key===kept?.place)?.key??current(trail).key);
   const [sources,attach]=useState<Citation[]>(initial?.sources??[]);
   const [picker,pickSource]=useState(false);
   const [title,setTitle]=useState(root?.title??initial?.title??"");
@@ -35,7 +39,7 @@ export function Compose({close,original,initial}:{close:()=>void;original?:Messa
   const [preview,showPreview]=useState(false);
   const editorScroll=useRef<number|undefined>(undefined);
   const writer=useWriter();
-  const [draft]=useState(nonce);
+  const [draft]=useState(()=>kept?.nonce??nonce());
   const [editing]=useState(original && {id:original.id,revision:original.edited??original.created});
   const {run,pending,error,thread}=useAction();
   const join=useRef<HTMLAnchorElement>(null);
@@ -49,6 +53,18 @@ export function Compose({close,original,initial}:{close:()=>void;original?:Messa
     if (!preview) editorScroll.current=undefined;
   },[preview]);
   useEffect(()=>{if (thread) join.current?.focus();},[thread]);
+  // Kept as it's typed, so Escape, a reload or signing in again never costs someone their words.
+  const by=original ? undefined : me?.name;
+  const written=!!(title.trim() || body.trim() || turns.some(t=>t.body.trim())) && (!suggested || !!kept || title!==suggested.title || body!==suggested.body ||
+    JSON.stringify(turns)!==JSON.stringify(suggested.replies??[]));
+  const keep=useCallback(()=>!!by && keepPost(by,slot,written ? {place,title,topic,body,sources,persona,hour,replies:turns,nonce:draft} : undefined) && written,
+    [by,slot,written,place,title,topic,body,sources,persona,hour,turns,draft]);
+  useEffect(()=>{keep();},[keep]);
+  const leave=()=>{
+    const stays=keep();
+    close();
+    if (stays) announce("Your unfinished post is kept in this tab");
+  };
   useEffect(()=>{
     if (turns.length>priorCount.current) {
       const first=form.current?.querySelectorAll<HTMLTextAreaElement>(".co-draft-turn textarea")[priorCount.current];
@@ -82,7 +98,7 @@ export function Compose({close,original,initial}:{close:()=>void;original?:Messa
       rows=>setTurns(turns.map((turn,i)=>i===index ? {...turn,body:rows[0].body} : turn)));
   }
   return <><Modal title={original ? (post ? "Edit post" : "Edit reply") : preview ? "Q&A preview" : qa ? "Review Q&A" : "New post"}
-    close={preview ? ()=>showPreview(false) : close} busy={pending} wide={qa}>
+    close={preview ? ()=>showPreview(false) : leave} busy={pending} wide={qa}>
     <form ref={form} className="co-form" onSubmit={e=>{
       e.preventDefault();
       if (!ready) return;
@@ -91,6 +107,7 @@ export function Compose({close,original,initial}:{close:()=>void;original?:Messa
           ()=>{close();announce("Changes saved");});
       } else {
         run({action:"post",place,title,topic,body,nonce:draft,sources:refs,persona,replies:qa ? turns : undefined,hour:timed ? hour : undefined},id=>{
+          keepPost(me.name,slot);
           close();
           if (id) router.push(threadUrl(id));
         });
@@ -109,6 +126,7 @@ export function Compose({close,original,initial}:{close:()=>void;original?:Messa
         <SourceList sources={sources} mode="preview"/>
         <DraftAnswers replies={turns} owner={me}/>
       </article> : <>
+        {kept && restart && <p className="co-fine" role="status">This is the post you left unfinished. <button type="button" className="su-text" disabled={busy} onClick={()=>{keepPost(me.name,slot);restart();}}>Start again</button></p>}
         {original ? <div className="co-identity">
           <Avatar member={original.author??me} size={34}/><Handle member={original.author??me}/>
         </div> : <>
@@ -159,7 +177,7 @@ export function Compose({close,original,initial}:{close:()=>void;original?:Messa
       {thread && <Link ref={join} className="su-text" href={threadUrl(thread)}>Join the existing discussion</Link>}
       <div className="co-form-end" data-compose={qa && !preview}><small>{qa ? "1 post + "+count(turns.length,"reply","replies") :
         body.length.toLocaleString("en-AU")+" / 4,000"}</small>
-        <button type="button" className="su-text" disabled={pending} onClick={preview ? ()=>showPreview(false) : close}>
+        <button type="button" className="su-text" disabled={pending} onClick={preview ? ()=>showPreview(false) : leave}>
           {preview ? "Back to edit" : "Cancel"}</button>
         {qa && !preview && <button type="button" className="su-text co-preview-button" disabled={!ready}
           aria-label="Preview Q&A" onClick={()=>{

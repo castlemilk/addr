@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import BriefLink from "../brief/BriefLink";
-import { useState,useSyncExternalStore,type KeyboardEvent } from "react";
+import { useEffect,useRef,useState,useSyncExternalStore,type KeyboardEvent } from "react";
 import { CalendarDays,ChevronRight,House,MapPinned,ScanSearch,X } from "lucide-react";
 import { weeklyUrl } from "@/lib/brief/week";
 import { addressParts } from "@/lib/explorer/display";
@@ -103,7 +103,11 @@ const open=(tab:Tab)=>{
 };
 
 export default function Shortlist() {
-  const {items,toggle,error}=useShortlist();
+  const {items,toggle,restore,error,damaged}=useShortlist();
+  const [gone,setGone]=useState<{item:SavedItem;at:number}[]>([]);
+  const last=gone.at(-1),undo=useRef<HTMLButtonElement>(null);
+  // The X that was pressed is gone, so the keyboard goes to the button that brings it back.
+  useEffect(()=>{if (last) undo.current?.focus({preventScroll:true});},[last]);
   const addresses=items.filter(item=>item.kind==="address");
   const places=items.filter(item=>item.kind==="suburb" || item.kind==="street");
   const searches=items.filter(item=>!isPlace(item));
@@ -120,7 +124,7 @@ export default function Shortlist() {
   };
   const [choice,choose]=useState<string[]>();
   const selected=choice?.filter(id=>addresses.some(a=>a.id===id))??addresses.slice(0,4).map(v=>v.id);
-  const drop=(item:SavedItem)=><button className="su-icon" onClick={()=>toggle(item)} aria-label={"Remove "+item.label}><X size={18}/></button>;
+  const drop=(item:SavedItem)=><button className="su-icon" onClick={()=>{setGone([...gone,{item,at:items.indexOf(item)}]);toggle(item);}} aria-label={"Remove "+item.label}><X size={18}/></button>;
   return <Shell active="Saved"><main className={"su-width su-profile su-shortlist "+ui.page}>
     <header className={ui.top}><h1>Saved</h1>
       <p>Saved in this browser only. Anyone using the same browser profile can see this list.</p>
@@ -130,6 +134,9 @@ export default function Shortlist() {
         {items.some(isPlace) && <Link className={ui.weekly} href={weeklyUrl} prefetch={false}><CalendarDays size={16} aria-hidden/>Weekly digest</Link>}</div>
     </header>
     {error && <p role="alert">{error}</p>}
+    {damaged && <p className="su-note" role="status">Part of this list can’t be read, so it isn’t shown. addr keeps a copy of it in this browser before it saves any change.</p>}
+    {last && <div className={ui.undo}><span role="status">Removed {last.item.label}</span>
+      <button ref={undo} type="button" onClick={()=>{restore(last.item,last.at);setGone(gone.slice(0,-1));}}>Undo</button></div>}
     <div role="tabpanel" id="properties" aria-labelledby="tab-properties" hidden={tab!=="properties"}><Section title={addresses.length>1 ? "Side by side" : "Homes"} action={<Link className="su-button" href="/suburbs?coverage=installed">Find properties</Link>}>
       {addresses.length ? <>
         {addresses.length>1 && <CompareProperties ids={selected}/>}
