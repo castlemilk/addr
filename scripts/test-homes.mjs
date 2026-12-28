@@ -146,7 +146,7 @@ try {
 } finally { rmSync(folder,{recursive:true,force:true}); }
 
 // The pages.
-const {default:Homes,ordered,fitting}=app("components/homes/Homes.tsx"),{Body}=app("components/homes/Home.tsx"),{ForSale}=app("components/homes/Parts.tsx");
+const {default:Homes,ordered,fitting,asked,inAddress}=app("components/homes/Homes.tsx"),{Body}=app("components/homes/Home.tsx"),{ForSale}=app("components/homes/Parts.tsx");
 const html=(type,props={})=>renderToStaticMarkup(React.createElement(type,props)),text=s=>s.replace(/<[^>]+>/g," ").replace(/&#x27;/g,"'").replace(/\s+/g," ");
 const list=(homes,more={})=>{ state.evidence["/api/homes"]={data:{homes,source,...more}}; };
 list([],{source:undefined,reason:"No listings are installed."});
@@ -163,6 +163,15 @@ assert.equal(ids(ordered(rows,"land",()=>undefined)),"abc","unknown land goes la
 assert.equal(ids(ordered(rows,"sun",h=>({a:10,b:80})[h.id])),"bac","unknown sun goes last");
 const fit=wants=>{ const {fits,unread}=fitting(rows,{steepest:30,large:false,dry:false,...wants});return [ids(fits),unread]; };
 assert.deepEqual([fit({}),fit({steepest:5}),fit({large:true}),fit({dry:true})],[["abc",0],["a",1],["a",1],["a",1]],"a home with no reading is counted apart, never let through");
+{ // The address holds every choice, and nothing when the page is as it first opens.
+  const plain=asked(new URLSearchParams()),query=choices=>new URLSearchParams(Object.entries(inAddress(choices)).filter(([,v])=>v!=null).map(([k,v])=>[k,String(v)]));
+  assert.deepEqual(plain,{hour:15,season:"winter",order:"sun",wants:{steepest:30,large:false,dry:false}});
+  assert.equal(query(plain).size,0);
+  const chosen={hour:9,season:"summer",order:"land",wants:{steepest:0,large:true,dry:true}};
+  assert.equal(query(chosen).toString(),"hour=9&season=summer&order=land&slope=0&large=1&dry=1");
+  assert.deepEqual(asked(query(chosen)),chosen);
+  for (const bad of ["hour=3&order=cheap&season=spring&slope=-1&large=yes","hour=&slope=&order=","slope=99","slope=4.5","hour=9.5"]) assert.deepEqual(asked(new URLSearchParams(bad)),plain,bad);
+}
 // Every unit on a block would otherwise look like it came with all of the land.
 const unit={...rows[0],id:"u",street:"1/7 Nowhere Street",beds:1,baths:2,reading:{lotM2:5000,slope:3,floodPercent:0,sharedBy:12}};
 assert.equal(ids(ordered([unit,...rows],"land",()=>undefined)),"abuc");
