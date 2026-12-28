@@ -115,7 +115,8 @@ export async function homeDetail(id:string):Promise<HomeDetail|null> {
     }).then(light=>({home,source,...light,checks:checkClaims(home,{...(home.reading??{lotM2:null,slope:null,floodPercent:null}),...light})}));
     details.set(id,{at:Date.now(),work});
   }
-  return {...await work,home};
+  const detail=await work;
+  return detail && {...detail,home};
 }
 
 const kinds:Record<string,string>={webp:"image/webp",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",avif:"image/avif"};
