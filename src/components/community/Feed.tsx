@@ -12,9 +12,11 @@ import Hours from "./Hours";
 import Starters from "./Starters";
 import Avatar from "./Avatar";
 
-function Empty({view,filtered,clear}:{view:string;filtered:boolean;clear:()=>void}) {
+function Empty({view,filtered,clear,past}:{view:string;filtered:boolean;clear:()=>void;past?:()=>void}) {
   const {compose,page:{location:{trail}}}=useSession();
   const place=current(trail);
+  if (past) return <div className="co-empty"><h2>No posts on this page</h2><p>Some may have been deleted since you opened the list.</p>
+    <button className="su-button" onClick={past}>Back to page 1</button></div>;
   if (filtered) return <div className="co-empty"><Search size={28}/><h2>No matching posts</h2>
     <button className="su-button" onClick={clear}>Clear filters</button></div>;
   const personal=view!=="area";
@@ -96,7 +98,7 @@ export default function Feed({page}:{page:Listing}) {
       </div>}
       {page.results.map(post=><Summary key={post.response?.id??post.id} post={post}/>)}
       {preview && <Starters starters={preview}/>}
-      {!page.results.length && !preview?.prompts.length && <Empty view={view} filtered={!!(q||topic||offset||params.has("hour"))} clear={clear}/>}
+      {!page.results.length && !preview?.prompts.length && <Empty view={view} filtered={!!(q||topic||params.has("hour"))} clear={clear} past={offset ? ()=>go(0) : undefined}/>}
       {(page.more || offset>0) && <div className="co-pager">
         <button className="su-text" disabled={!offset} onClick={()=>go(Math.max(0,offset-pageSize))}><ChevronLeft size={16}/>Previous</button>
         <span>Page {Math.floor(offset/pageSize)+1}</span>
