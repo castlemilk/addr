@@ -251,9 +251,9 @@ export function SiteEvidence({property:p,profile,design}:{property:Property;prof
       </div>
       <div>
         <h3>Services and drainage</h3>
-        {!!p.serviceAreas?.areas.length && <Facts rows={p.serviceAreas.areas.map(area=>[area.role,area.name])}/>}
+        {!!p.serviceAreas?.areas.length && <Facts rows={p.serviceAreas.areas.map(area=>[area.role,area.name+(area.relation==="nearby" ? " (nearby, not at this address)" : area.relation==="boundary" ? " (on the edge of its area)" : "")])}/>}
         {!p.serviceAreas?.areas.length && <p>No provider areas verified at this address.</p>}
-        {p.stormwater && <p>{number(p.stormwater.pipes)} nearby pipe records · {number(p.stormwater.pits)} pits.</p>}
+        {p.stormwater && <p>{count(p.stormwater.pipes,"nearby pipe record")} · {count(p.stormwater.pits,"pit")}.</p>}
         {design && <p className="su-meta">{design.utilities.available ? number(design.utilities.records.length)+" local utility records in the search area." :
           "Detailed utility records are unavailable."}</p>}
         <p className="su-meta">Provider boundaries and nearby assets cannot confirm a connection, easement, depth or capacity.</p>

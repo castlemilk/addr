@@ -152,7 +152,7 @@ function Body({p}:{p:Property}) {
     {id:"trees",icon:TreePine,name:"Trees",from:"addr tree scan",estimate:true,text:p.metrics?.canopy!=null && percent(p.metrics.canopy)+" of the lot is under tree crowns."},
     {id:"trees",icon:Ruler,name:"Street edge",from:"Road reserve and photos",estimate:true,text:strip?.strip && "The nature strip on "+streetLabel(strip.name)+" is "+unit(strip.strip.widthM," m")+" wide."},
     {id:"services",icon:Scan,name:"Planning",from:"Planning map",pending:design.pending,text:zones.length>0 && zones.join(", ")+(p.planning ? ". "+percent(p.planning.percent)+" of the lot is in flood planning controls." : ".")},
-    {id:"services",icon:Plug,name:"Services",from:"Service area maps",text:providers.length>0 && providers.join(" and ")+"."},
+    {id:"services",icon:Plug,name:"Services",from:"Service area maps",text:providers.length>0 && new Intl.ListFormat("en-AU").format(providers)+"."},
     {id:"history",icon:Images,name:"Photo history",from:"Dated aerial photos",pending:detail.pending,text:packet?.panel && history && percent(history.coveragePercent)+" of the lot is on both dates."},
     {id:value.data ? "value" : "overview",icon:ChartNoAxesCombined,name:"Value",from:"Official sales evidence",pending:value.pending,text:value.data && (value.data.available ?
       money(value.data.lowAud)+" to "+money(value.data.highAud)+"." : "No price. There aren’t enough sales to compare.")},
