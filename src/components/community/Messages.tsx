@@ -136,7 +136,7 @@ export function Summary({post}:{post:Thread}) {
   const message=response??post;
   return <article className="co-summary">
     <Byline message={message}>{response && <span>replied to you</span>}<ThreadPlace post={post}/></Byline>
-    <h2><ThreadLink url={url}>{post.title}</ThreadLink></h2>
+    <h2 dir="auto"><ThreadLink url={url}>{post.title}</ThreadLink></h2>
     {message.body && <p className="co-excerpt">{excerpt(message.body)}</p>}
     {!response && post.answer?.author && <div className="co-answer">
       <Avatar member={post.answer.author} size={36}/>

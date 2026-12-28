@@ -32,7 +32,7 @@ export function branches<T extends {id:number;parent:number|null;score?:number}>
 
 export function Content({text}:{text:string}) {
   // Keep user input as text. Only http(s) URLs can become outbound links.
-  return <p className="co-body">{text.split(/(https?:\/\/[^\s<>"']+)/gi).map((part,i)=>{
+  return <p className="co-body" dir="auto">{text.split(/(https?:\/\/[^\s<>"']+)/gi).map((part,i)=>{
     if (i%2===0) return part;
     // A closing bracket belongs to the address only when it was opened there, as in Example_(place).
     let link=part.replace(/[.,;:!?]+$/,"");
@@ -56,7 +56,7 @@ export function DraftAnswers({replies,owner}:{replies:Turn[];owner?:Member}) {
       <div>
         {owner ? <Handle member={{...owner,persona}}/> : <span className="co-author">{voices[persona].name}</span>}
         {parent && <span className="co-to">{owner ? "In reply to " : " to "}{voices[parent.persona].name}</span>}
-        {owner ? <Content text={body.trim()}/> : <p>{body}</p>}
+        {owner ? <Content text={body.trim()}/> : <p dir="auto">{body}</p>}
       </div>
     </div>;
   });

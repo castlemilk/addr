@@ -121,7 +121,7 @@ export default function Thread({page}:{page:Conversation}) {
     <article className="co-original">
       <Byline message={post}><ThreadPlace post={post}/></Byline>
       {!post.author && <ThreadPlace post={post}/>}
-      <h1>{post.title}</h1>
+      <h1 dir="auto">{post.title}</h1>
       {post.body && <Content text={post.body}/>}
       {post.sources && <SourceList sources={post.sources} mode="posted"/>}
       <Actions message={post} thread={post.id}>
