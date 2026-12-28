@@ -62,7 +62,9 @@ spec:
         for (const {file,faults} of results) {
           if (!file || !existsSync(path.join(from,file))) continue;
           const to=file.replace(/png$/,"jpg");
-          await sharp(path.join(from,file),{limitInputPixels:false}).jpeg({quality:78}).toFile(path.join(small,to));
+          // A JPEG holds 65,535 pixels down, and the longest page is taller on a phone. One picture never stops the rest.
+          try { await sharp(path.join(from,file),{limitInputPixels:false}).resize({height:60000,fit:"inside",withoutEnlargement:true}).jpeg({quality:78}).toFile(path.join(small,to)); }
+          catch (error) { console.log("No picture kept for "+file+": "+error.message);continue; }
           if (faults.length) copyFileSync(path.join(small,to),path.join(keep,name+"-wrong",to));
         }
         execFileSync("tar",["-cf",path.join(keep,name+"-pictures.tar"),"-C",small,"."]);
