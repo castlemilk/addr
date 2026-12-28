@@ -120,6 +120,15 @@ export function comments(db:DatabaseSync,viewer:number,root:number,after:number)
   return {comments:replies.slice(0,replyPageSize).map(r=>message(r,viewer)),more:replies.length>replyPageSize,lastReplyId};
 }
 
+/** A place, or nothing when it has left the register since someone posted there or followed it. */
+function known(key:string):Location|undefined {
+  try { return resolvePlace(key); }
+  catch (error) {
+    if (error instanceof EvidenceError && error.status===404) return;
+    throw error;
+  }
+}
+
 export function read(db:DatabaseSync,user:Viewer|null,query:URLSearchParams):CommunityPage {
   const viewer=user?.id??0;
   if (query.has("thread")) {
@@ -129,7 +138,8 @@ export function read(db:DatabaseSync,user:Viewer|null,query:URLSearchParams):Com
     if (!row) throw unavailable();
     const post=thread(row,viewer);
     if (!post.removed) post.sources=threadSources(db,[root]).get(root);
-    const location=resolvePlace(current(post.trail).key);
+    // What people wrote about a home stays readable after the home leaves the register. Open it at the closest place left.
+    const location=post.trail.toReversed().reduce<Location|undefined>((found,place)=>found??known(place.key),undefined)??resolvePlace("AU");
     const after=query.has("after") ? id(Number(query.get("after"))) : 0;
     return {...context(db,user,location),mode:"thread",post,...comments(db,viewer,root,after)};
   }
@@ -151,13 +161,9 @@ export function read(db:DatabaseSync,user:Viewer|null,query:URLSearchParams):Com
     if (following && !user) throw signIn();
     const location=resolvePlace(following ? "AU" : query.get("place")??"AU");
     const page=context(db,user,location);
-    const trails=following ? page.following.flatMap(p=>{
-      try { return [resolvePlace(p.key).trail]; }
-      catch (error) {
-        if (error instanceof EvidenceError && error.status===404) return [];
-        throw error;
-      }
-    }) : [location.trail];
+    const found=following ? page.following.map(p=>known(p.key)?.trail) : [];
+    if (following) page.following=page.following.map((p,i)=>found[i] ? p : {...p,gone:true});
+    const trails=following ? found.filter(trail=>trail!==undefined) : [location.trail];
     const feed=readUpdates(query,trails);
     const links=linked(db,trails.map(trail=>current(trail).key),feed.results);
     return {...page,mode:"updates",feed,links,draftable:following ? [] : draftable(location.trail,feed)};
@@ -198,7 +204,7 @@ export function read(db:DatabaseSync,user:Viewer|null,query:URLSearchParams):Com
   }
   if (topic) {where.push("p.topic=?");values.push(topic);}
   if (hour!=null) {where.push("p.id IN (SELECT thread FROM hours WHERE hour=?)");values.push(hour);}
-  if (q) {where.push("instr(lower(p.title||' '||p.body),?)>0");values.push(q);}
+  if (q) {where.push("instr(lowered(p.title||' '||p.body),?)>0");values.push(q);}
   const records=db.prepare("SELECT "+fields+","+headline+extra+source+join+
     "WHERE "+where.join(" AND ")+" ORDER BY "+order+" LIMIT ? OFFSET ?").all(...values,pageSize+1,offset);
   const results:Thread[]=records.slice(0,pageSize).map(row=>({...thread(row,viewer),sourceCount:Number(row.sources)}));
@@ -210,7 +216,9 @@ export function read(db:DatabaseSync,user:Viewer|null,query:URLSearchParams):Com
     });
   } else if (view!=="replies") answers(db,results,viewer);
   const preview=view==="area" && query.get("starters")==="1" && !q && !topic && hour==null && !offset && results.length<pageSize;
-  return {...context(db,user,location),mode:"listing",results,more:records.length>pageSize,
+  const page=context(db,user,location);
+  if (view==="following") page.following=page.following.map(p=>known(p.key) ? p : {...p,gone:true});
+  return {...page,mode:"listing",results,more:records.length>pageSize,
     hours:view==="area" ? hourNotes(db,current(location.trail)) : undefined,
     starters:preview ? starters(db,location.trail) : undefined};
 }

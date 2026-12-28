@@ -11,6 +11,9 @@ import { Compose, Confirm } from "./Compose";
 import Avatar, { Handle } from "./Avatar";
 import { LocationIcon } from "./PlaceThumbnail";
 
+// Never cut an emoji in half.
+const excerpt=(body:string)=>body.slice(0,360).replace(/[\ud800-\udbff]$/,"");
+
 function ago(time:number) {
   const seconds=Math.floor((Date.now()-time)/1000);
   if (seconds<60) return "Just now";
@@ -133,12 +136,12 @@ export function Summary({post}:{post:Thread}) {
   const message=response??post;
   return <article className="co-summary">
     <Byline message={message}>{response && <span>replied to you</span>}<ThreadPlace post={post}/></Byline>
-    <h2><ThreadLink url={url}>{post.title}</ThreadLink></h2>
-    {message.body && <p className="co-excerpt">{message.body.slice(0,360)}</p>}
+    <h2 dir="auto"><ThreadLink url={url}>{post.title}</ThreadLink></h2>
+    {message.body && <p className="co-excerpt">{excerpt(message.body)}</p>}
     {!response && post.answer?.author && <div className="co-answer">
       <Avatar member={post.answer.author} size={36}/>
       <div><Handle member={post.answer.author}/>
-        <ThreadLink url={threadUrl(post.id,post.answer.id)} className="co-answer-link">{post.answer.body.slice(0,360)}</ThreadLink>
+        <ThreadLink url={threadUrl(post.id,post.answer.id)} className="co-answer-link">{excerpt(post.answer.body)}</ThreadLink>
       </div>
     </div>}
     <Actions message={message} thread={post.id}>

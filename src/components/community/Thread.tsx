@@ -106,10 +106,12 @@ export default function Thread({page}:{page:Conversation}) {
     else select(id);
   }
   function form(message:Message) {
-    if (target!==message.id || message.removed || post.removed) return null;
     const key=page.me?.name+":"+message.id;
+    // The message can be deleted while someone is answering it. Their words stay until they take them or discard them.
+    const closed=!!(message.removed || post.removed);
+    if (target!==message.id || (closed && !drafts[key]?.body.trim())) return null;
     const save=(draft?:ReplyDraft)=>remember(prev=>({...prev,[key]:draft}));
-    return <Reply key={key} thread={post.id} target={message} initial={drafts[key]} save={save}
+    return <Reply key={key} thread={post.id} target={message} closed={closed} initial={drafts[key]} save={save}
       close={()=>{save();select(undefined);}} posted={id=>{
       if (collapsed.has(message.id)) toggle(message.id);
       jump(id);
@@ -119,7 +121,7 @@ export default function Thread({page}:{page:Conversation}) {
     <article className="co-original">
       <Byline message={post}><ThreadPlace post={post}/></Byline>
       {!post.author && <ThreadPlace post={post}/>}
-      <h1>{post.title}</h1>
+      <h1 dir="auto">{post.title}</h1>
       {post.body && <Content text={post.body}/>}
       {post.sources && <SourceList sources={post.sources} mode="posted"/>}
       <Actions message={post} thread={post.id}>
@@ -132,7 +134,7 @@ export default function Thread({page}:{page:Conversation}) {
         <option>Oldest</option><option>Newest</option><option>Top</option>
       </select>}
     </div>
-    {!post.removed && (target===post.id ? form(post) :
+    {form(post) ?? (!post.removed &&
       <button className="co-write" type="button" onClick={()=>open(post.id)}>Write a reply… <ReplyIcon size={17}/></button>)}
     {rows.map(({message:m,depth,parent,children})=>{
       const folded=collapsed.has(m.id);

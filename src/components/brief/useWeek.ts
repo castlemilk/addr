@@ -58,12 +58,12 @@ export function useSchedule(digest=false) {
     due:!!schedule && !!today && cycle(today,schedule.weekday)>schedule.readOn};
 }
 
-type Result={key:string;weeks:Week[];failed:number};
+type Result={key:string;weeks:Week[];failed:number;gone:string[]};
 
 // No endpoint receives a list or a review history. Read each public place
 // separately, with a small bound on concurrent requests for long shortlists.
 export function useWeek(enabled:boolean,today:string) {
-  const {items,ready}=useShortlist();
+  const {items,ready,toggle:drop,error}=useShortlist();
   const places=useMemo(()=>items.filter(isPlace),[items]);
   const [attempt,retry]=useState(0);
   const [result,setResult]=useState<Result>();
@@ -73,7 +73,7 @@ export function useWeek(enabled:boolean,today:string) {
     if (!query) return;
     const controller=new AbortController();
     const ids:string[]=JSON.parse(query)[2];
-    const weeks:Week[]=[];
+    const weeks:Week[]=[],gone:string[]=[];
     let next=0,failed=0;
     async function read() {
       while (next<ids.length && !controller.signal.aborted) {
@@ -82,6 +82,8 @@ export function useWeek(enabled:boolean,today:string) {
         try {
           const response=await fetch("/api/brief?"+params,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]),
             cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
+          // A saved home can leave the register. Trying again won’t bring it back, so it isn’t a failed check.
+          if (response.status===404) {gone.push(ids[index]);continue;}
           if (!response.ok) throw Error();
           const week:Week=await response.json();
           if (week.today!==today || (!week.notices && !week.threads)) throw Error();
@@ -91,10 +93,10 @@ export function useWeek(enabled:boolean,today:string) {
       }
     }
     Promise.all(Array.from({length:Math.min(ids.length,3)},read)).then(()=>{
-      if (!controller.signal.aborted) setResult({key:query,weeks:weeks.filter(Boolean),failed});
+      if (!controller.signal.aborted) setResult({key:query,weeks:weeks.filter(Boolean),failed,gone});
     });
     return ()=>controller.abort();
   },[query,today]);
   const data=result?.key===query ? result : undefined;
-  return {places,weeks:data?.weeks??[],pending:!ready || (!!query && !data),failed:data?.failed??0,reload};
+  return {places,weeks:data?.weeks??[],pending:!ready || (!!query && !data),failed:data?.failed??0,gone:places.filter(p=>data?.gone.includes(p.id)),drop,error,reload};
 }

@@ -36,8 +36,8 @@ export default function Hours({notes}:{notes:HourNote[]}) {
     </Track>
     <div className="co-hours-do">
       <button type="button" className="su-button su-small" onClick={()=>startPost({title:"",body:"",topic:"Discussion",hour})}><PenLine size={15}/>Say what {clock(hour)} is like</button>
-      {chosen==null ? note && <button type="button" className="su-text" onClick={()=>change({hour:String(hour),offset:null})}>Only posts about {clock(hour)}</button> :
-        <button type="button" className="su-text" onClick={()=>change({hour:null,offset:null})}>Posts about any hour</button>}
+      {note && (chosen==null || Number(chosen)!==hour) && <button type="button" className="su-text" onClick={()=>change({hour:String(hour),offset:null})}>Only posts about {clock(hour)}</button>}
+      {chosen!=null && <button type="button" className="su-text" onClick={()=>change({hour:null,offset:null})}>Posts about any hour</button>}
     </div>
   </section>;
 }
