@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 type Object = map[string]any
@@ -111,8 +112,10 @@ func checkID(id string) error {
 	}
 	return nil
 }
+
+// Limits count characters, as the message says and the forms do. A degree sign or an accent is one.
 func checkText(name, value string, min, max int) error {
-	if len(strings.TrimSpace(value)) < min || len(value) > max {
+	if len(strings.TrimSpace(value)) < min || utf8.RuneCountInString(value) > max {
 		return invalid("%s must be %d–%d characters", name, min, max)
 	}
 	return nil

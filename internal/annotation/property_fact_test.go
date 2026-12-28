@@ -131,6 +131,22 @@ func TestInvalidPropertyChecks(t *testing.T) {
 	}
 }
 
+// The forms allow 3,000 characters. A degree sign takes two bytes, and used to push evidence that fits over the limit.
+func TestTextLimitsCountCharacters(t *testing.T) {
+	v := propertyCheckFixture()
+	v.Metadata["evidence"] = strings.Repeat("20° ", 749) + "20°"
+	if err := (propertyFactAdapter{}).Validate(&v); err != nil {
+		t.Fatalf("2,999 characters: %v", err)
+	}
+	v.Metadata["evidence"] = strings.Repeat("°", 3001)
+	if err := (propertyFactAdapter{}).Validate(&v); !errors.Is(err, ErrInvalid) {
+		t.Fatal("3,001 characters were accepted")
+	}
+	if checkText("title", strings.Repeat("é", 300), 1, 300) != nil || checkText("title", strings.Repeat("é", 301), 1, 300) == nil {
+		t.Fatal("a title isn't counted in characters")
+	}
+}
+
 func TestPropertyCheckCitesOneEvidenceRevision(t *testing.T) {
 	ctx := context.Background()
 	s := openTestStore(t)
