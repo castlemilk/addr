@@ -3,7 +3,7 @@
 import { useState,type ReactNode } from "react";
 import Link from "next/link";
 import { Download } from "lucide-react";
-import { groups,lensOf,measures,MISSING,ZONE,zones,type Measure } from "@/lib/council/lenses";
+import { groups,lensOf,lower,measures,MISSING,ZONE,zones,type Measure } from "@/lib/council/lenses";
 import { creditsFor,inWords } from "@/lib/council/credits";
 import { lensPath } from "@/lib/council/paths";
 import { counted,sheet,split,total,type Detail,type Beside as NextTo,type Place } from "@/lib/council/model";
@@ -16,13 +16,13 @@ import ui from "./sections.module.css";
 export function Part({title,note,action,tone,id,children}:{title:string;note?:ReactNode;action?:ReactNode;tone?:boolean;id?:string;children:ReactNode}) {
   return <section className={ui.part} data-tone={tone} id={id}><header><div><h2>{title}</h2>{note && <p>{note}</p>}</div>{action}</header>{children}</section>;
 }
-const lower=(m:Measure)=>m.id===ZONE ? "largest zone" : /^(ABS|GP)/.test(m.label) ? m.label : m.label[0].toLowerCase()+m.label.slice(1);
 
 const FIRST=12;
 export function Table({view,shown,detail}:{view:View;shown:Place[];detail:Detail}) {
-  const {by,filters,lens}=view,[sort,setSort]=useState("name"),[every,setEvery]=useState(false);
+  const {by,filters,lens}=view,[chosen,setSort]=useState("name"),[every,setEvery]=useState(false);
   const columns=[...new Set([by,...lens.measures.filter(m=>m.id!==ZONE),...filters.flatMap(f=>measures.get(f.id) ?? [])])];
-  const order=measures.get(sort),rows=[...shown];
+  // A column goes when its filter does, and its order with it.
+  const sort=chosen==="people" || columns.some(m=>m.id===chosen) ? chosen : "name",order=measures.get(sort),rows=[...shown];
   if (sort==="people") rows.sort((a,b)=>(b.people ?? -1)-(a.people ?? -1));
   else if (order && order.id!==ZONE) rows.sort((a,b)=>(b.figures[sort] ?? -Infinity)-(a.figures[sort] ?? -Infinity));
   function save() {
@@ -69,7 +69,7 @@ export function Key({lists}:{lists:Band[][]}) {
 export function Beside({by,council,near,tone}:{by:Measure;council:NextTo;near:NextTo[];tone?:boolean}) {
   const rows=[council,...near].map(c=>({c,list:bands(c.places,by)}));
   if (rows.length<2) return null;
-  return <Part tone={tone} title={council.name+" and the councils next door"} note={by.id===ZONE ? "All the land in each council, by zone." : "Where people live in each council, by their suburb’s "+lower(by)+"."}>
+  return <Part tone={tone} title={council.name+" and the councils next door"} note={by.id===ZONE ? "All the land in each council, by zone." : "Where people live in each council, by their suburb’s "+lower(by.label)+"."}>
     <div className={ui.beside}>{rows.map(({c,list},i)=><div key={c.code} data-here={i===0}><p>{i ? <Link href={lensPath(c,lensOf(by.id).id,{by:by.id})} prefetch={false}>{c.name}</Link> : <strong>{c.name}</strong>}<small>{counted(c.places,"people",total(c.places).people)} people</small></p>
       {list.some(b=>b.key!==MISSING) ? <Stack list={list}/> : <p className={ui.gap}>No readings here</p>}</div>)}</div>
     <Key lists={rows.map(r=>r.list)}/>

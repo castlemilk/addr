@@ -52,6 +52,8 @@ export const lenses:Lens[]=[
     measures:[{id:"price",label:"Median house price",unit:"$",edges:[500000,750000,1000000,1500000]},{id:"growth",label:"Change over a year",unit:"change",edges:[-5,0,5,10]}]},
 ];
 
+/** A label inside a sentence. Names made of initials keep their capitals. */
+export const lower=(text:string)=>/^(ABS|GP)/.test(text) ? text : text[0].toLowerCase()+text.slice(1);
 export const measures=new Map(lenses.flatMap(lens=>lens.measures.map(m=>[m.id,m] as const)));
 export const lensOf=(id:string)=>lenses.find(lens=>lens.measures.some(m=>m.id===id)) ?? lenses[0];
 

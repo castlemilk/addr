@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeftRight,MapPinned } from "lucide-react";
-import { lenses,measures } from "@/lib/council/lenses";
+import { lenses,lower,measures } from "@/lib/council/lenses";
 import { about,measured,opening,total,type Detail } from "@/lib/council/model";
 import { asks,fact,fullest,levels,overlap,share,sideName,sides } from "@/lib/council/overlap";
 import { count,number } from "@/lib/suburbs/format";
@@ -13,7 +13,6 @@ import { Part } from "./Sections";
 import type { View } from "./useLens";
 import ui from "./overlap.module.css";
 
-const lower=(text:string)=>text[0].toLowerCase()+text.slice(1);
 function Side({label,value,other,view,change}:{label:string;value:string;other:string;view:View;change:(id:string)=>void}) {
   return <label className={ui.side}><span>{label}</span><select value={value} onChange={event=>change(event.target.value)}>{lenses.map(lens=>{
     const list=lens.measures.filter(m=>sides.includes(m) && m.id!==other && measured(view.places,m));

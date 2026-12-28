@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft,ArrowRight,Check,X } from "lucide-react";
-import { groups,lenses,MISSING,ZONE,zones,type Measure } from "@/lib/council/lenses";
+import { groupOf,groups,lenses,lower,MISSING,ZONE,zones,type Measure } from "@/lib/council/lenses";
 import { nothing } from "@/lib/council/credits";
 import { hook } from "@/lib/council/hooks";
 import { keyOf } from "@/lib/council/links";
@@ -50,7 +50,7 @@ function Groups({view}:{view:View}) {
 
 function Picked({place,by,council,close}:{place:Place;by:Measure;council:string;close:()=>void}) {
   return <div className={ui.picked}><button type="button" className="su-icon" aria-label="Close" onClick={close}><X size={18}/></button>
-    <h3>{place.name}</h3><p><strong>{reading(by,place)}</strong> {by.id===ZONE ? "covers the most land" : by.label.toLowerCase()}</p>
+    <h3>{place.name}</h3><p><strong>{reading(by,place)}</strong> {groupOf(by,place)===MISSING ? "for "+lower(by.label) : by.id===ZONE ? "covers the most land" : lower(by.label)}</p>
     <p>{place.people==null ? "Population not available" : count(place.people,"person","people")+" in 2021"}{place.also.length>0 && ". "+Math.round(place.share*100)+"% live in "+council+", the rest in "+place.also.map(a=>a.name).join(" and ")}</p>
     <Link href={place.path} prefetch={false}>Open the suburb <ArrowRight size={16} aria-hidden/></Link></div>;
 }
@@ -90,7 +90,7 @@ export default function Lenses({detail,lens:id}:{detail:Detail;lens:string}) {
           {landFits && <p><strong>{number(filters.length || own || c.areaKm2==null ? Math.min(about(sum.areaKm2),c.areaKm2 ?? Infinity) : c.areaKm2)}</strong> km²</p>}
           {filters.length>0 && <button type="button" onClick={()=>view.setFilters([])}><X size={16} aria-hidden/>Clear</button>}
         </div>
-        <CouncilMap key={c.code} places={places} shown={visible} outline={outline} measure={by} pick={pick} onPick={view.setPick} label={c.name+" by "+by.label.toLowerCase()}/>
+        <CouncilMap key={c.code} places={places} shown={visible} outline={outline} measure={by} pick={pick} onPick={view.setPick} label={c.name+" by "+lower(by.label)}/>
         {chosen && <Picked place={chosen} by={by} council={c.name} close={()=>view.setPick(undefined)}/>}
         {!shown.length && <p className={ui.empty}>No suburb matches all of these. Take a filter off to see more.</p>}
       </section>

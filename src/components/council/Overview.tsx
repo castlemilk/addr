@@ -20,7 +20,7 @@ import parts from "./sections.module.css";
 function Card({f,href}:{f:Finding;href:string}) {
   return <article className={parts.finding}><strong>{f.figure}</strong><p>{f.text}</p>
     {f.names && <p className={parts.names}>{f.names.slice(0,5).map((p,i)=><span key={p.sal}>{i>0 && ", "}<Link href={p.path} prefetch={false}>{p.name}</Link></span>)}{f.names.length>5 && " and "+(f.names.length-5)+" more"}</p>}
-    <Link className={parts.go} href={href} prefetch={false}>{f.where ? "See these suburbs" : "See it on the map"}<ArrowRight size={16} aria-hidden/></Link></article>;
+    <Link className={parts.go} href={href} prefetch={false}>{!f.where ? "See it on the map" : f.places===1 ? "See this suburb" : "See these suburbs"}<ArrowRight size={16} aria-hidden/></Link></article>;
 }
 
 /** Step one: who this council is, what stands out, and the eight ways in. Each opens a page of its own. */
