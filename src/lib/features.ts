@@ -35,7 +35,7 @@ export const features:Group[]=[
   {name:"Trying a change",features:[["Move an extension around the block",design("proposal")],["Distance to every boundary",design("planning")],["Its shadow at any hour",design("proposal")],
     ["Runoff, a tank and rain",design("rain")],["Site report to print",designLink(SAMPLE_ADDRESS)]]},
   {name:"A suburb",features:[["People, ages, work and study",suburb("population")],["Homes and how they’re held",suburb("homes")],["Prices, rents and listings counted",suburb("market")],["Schools, shops, doctors and transport",suburb("lifestyle")],
-    ["Land, heat, trees, flood and fire",suburb("environment")],["Zones, heritage and council",suburb("planning")],["Every address, on a map",suburb("properties")],["Compare up to four suburbs","/suburbs#compare"],
+    ["Land, heat, trees, flood and fire",suburb("environment")],["Zones, heritage and council",suburb("planning")],["Every address, on a map",suburb("properties")],["Compare up to six suburbs",suburb("compare")],
     ["Mooroolbark from above",suburb()+"/above"],["How sure the scan is",suburb()+"/scan"]]},
   {name:"People and news",features:[["Communities, from country to street","/community"],["Posts, votes, topics and sources","/community?place=21755"],["A street or suburb through the day","/community?place=21755"],["Draft a question and its answers","/community?view=topics&place=21755"],
     ["Updates from council and government","/community?view=updates&place=21755"],["Local brief","/brief?place=21755"],["Weekly digest and alerts","/brief/weekly"],["Following, my threads and replies","/community?view=following"]]},
