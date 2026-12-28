@@ -19,6 +19,15 @@ function valid(item:SavedItem) {
   if (item.kind==="street") return item.id.length<=160 && /^[1-8]\d{4}:.+$/.test(item.id);
   return ["search","site"].includes(item.kind) && typeof item.query==="string";
 }
+const stored=()=>{try {return localStorage.getItem(key);} catch {return null;}};
+/** Whether some of the saved text can't be shown here. Saving over it would lose that part for good. */
+function damaged(value:string|null) {
+  if (value===null) return false;
+  try {
+    const items=JSON.parse(value);
+    return !Array.isArray(items) || !items.every(valid);
+  } catch {return true;}
+}
 function read() {
   try {
     const value=localStorage.getItem(key)??"[]";
@@ -45,6 +54,8 @@ export function useShortlist() {
   const [error,setError]=useState("");
   function write(next:SavedItem[]) {
     try {
+      const last=localStorage.getItem(key);
+      if (last!==null && damaged(last)) localStorage.setItem(key+":damaged:"+Date.now(),last);
       localStorage.setItem(key,JSON.stringify(next));
       window.dispatchEvent(new Event(changed));
       setError("");
@@ -55,11 +66,16 @@ export function useShortlist() {
     const rest=all.filter(other=>other.id!==item.id);
     write(all.length===rest.length ? [versions ? {...item,review:{at:Date.now(),versions}} : item,...rest] : rest);
   }
+  /** Puts back what `toggle` took out, where it was, with its review. */
+  function restore(item:SavedItem,at:number) {
+    const all=read();
+    if (!all.some(other=>other.id===item.id)) write([...all.slice(0,at),item,...all.slice(at)]);
+  }
   function review(id:string,versions:Review["versions"]) {
     const at=Date.now();
     write(read().map(item=>item.id===id ? {...item,review:{at,versions}} : item));
   }
-  return {items:items??empty,ready:items!==null,toggle,review,error};
+  return {items:items??empty,ready:items!==null,toggle,restore,review,error,damaged:items!==null && damaged(stored())};
 }
 
 export function SaveButton({item,primary=false}:{item:SavedItem;primary?:boolean}) {
