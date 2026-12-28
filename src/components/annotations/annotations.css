@@ -330,7 +330,7 @@
 .fw-app .fw-decision-target { white-space:normal; }
 .fw-app .fw-inspector-footer .fw-button { padding:7px 8px; }
 .fw-app .fw-inspector-footer { padding:12px; }
-.fw-app .fw-queue-filter-scope { font-size:11px; margin-bottom:2px; }
+.fw-app .fw-queue-filter-scope { padding:0 16px; font-size:11px; margin-bottom:2px; }
 @media (min-width:961px) {
   .fw-layout[data-wide=true] { grid-template-columns:minmax(0,1fr); }
   .fw-layout[data-wide=true] > :is(.fw-queue,.fw-inspector) { display:none; }

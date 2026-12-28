@@ -7,7 +7,7 @@ import { nothing } from "@/lib/council/credits";
 import { hook } from "@/lib/council/hooks";
 import { keyOf } from "@/lib/council/links";
 import { analysePath,lensPath } from "@/lib/council/paths";
-import { about,counted,keep,measured,SMALLEST,split,toggle,total,type Detail,type Place } from "@/lib/council/model";
+import { about,counted,noun,keep,measured,SMALLEST,split,toggle,total,type Detail,type Place } from "@/lib/council/model";
 import { count,number } from "@/lib/suburbs/format";
 import CouncilMap,{ reading } from "./CouncilMap";
 import Overlap from "./Overlap";
@@ -86,7 +86,7 @@ export default function Lenses({detail,lens:id}:{detail:Detail;lens:string}) {
       <section className={ui.view} aria-label="Map">
         <div className={ui.result} aria-live="polite">
           <p><strong>{filters.length ? sum.places+" of "+all.places : all.places}</strong> {all.places===1 ? "suburb" : "suburbs and towns"}</p>
-          <p><strong>{counted(seen,"people",sum.people)}</strong> people</p><p><strong>{counted(seen,"homes",sum.homes)}</strong> homes</p>
+          <p><strong>{counted(seen,"people",sum.people)}</strong> {noun("people",sum.people)}</p><p><strong>{counted(seen,"homes",sum.homes)}</strong> {noun("homes",sum.homes)}</p>
           {landFits && <p><strong>{number(filters.length || own || c.areaKm2==null ? Math.min(about(sum.areaKm2),c.areaKm2 ?? Infinity) : c.areaKm2)}</strong> km²</p>}
           {filters.length>0 && <button type="button" onClick={()=>view.setFilters([])}><X size={16} aria-hidden/>Clear</button>}
         </div>

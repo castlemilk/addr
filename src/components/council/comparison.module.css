@@ -11,13 +11,14 @@
 .lens { padding:20px max(16px,4vw,calc((100vw - 1360px)/2)) 0 }
 .lens h2 { font-size:clamp(24px,2.3vw,33px) }
 .lens p { font-size:15px }
-.lens>div { margin-top:12px }
+.lens>:is(div,p) { margin-top:12px }
 .maps { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px }
 .maps[data-count="3"] { grid-template-columns:repeat(3,minmax(0,1fr)) }
 .maps[data-count="4"] { grid-template-columns:repeat(4,minmax(0,1fr));gap:22px }
 .map { position:relative;height:270px;padding:16px;border-radius:0 26px 26px 26px;background:var(--addr-sky) }
 .map button { position:absolute;top:10px;right:10px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--addr-page) }
 .maps h3 { margin-top:14px;font-size:24px }
+.maps h3+div { margin-top:10px }
 .maps article p { margin:3px 0 12px;font-size:15px }
 .maps .gap.gap { padding:12px 16px;border-radius:0 14px 14px 14px;background:var(--addr-tint) }
 .scroll { overflow-x:auto }

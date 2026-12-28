@@ -143,7 +143,7 @@ def observations():
             old.unlink()
         for i, text in enumerate(words):
             note = {'version': 'roof-agent-observation-v1', 'tier': 3, 'training_eligible': False, 'human_approval': False, 'review_id': review, 'identity': _identity(ROOT, sid, oid), 'scope': SCOPE,
-                    'agent': 'Mock assistant', 'summary': text, 'observation': text, 'uncertainty': 'The drawing has no texture to read.', 'recommendation': 'Check the far end.'}
+                    'reviewer': 'Mock assistant', 'observed': text, 'hypothesis': '', 'ambiguity': 'The drawing has no texture to read.', 'next_action': 'Check the far end.'}
             key = sha(json.dumps(note, sort_keys=True, separators=(',', ':')))
             (folder/f'{key}.json').write_text(json.dumps({**note, 'observation_id': key, 'recorded_at': iso(3-i, 4)}))
 

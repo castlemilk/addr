@@ -5,6 +5,8 @@ export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
   publicDir: "public",
   resolve: { alias: { "@": fileURLToPath(new URL("../../src", import.meta.url)) } },
+  // Next fills this in for addr itself. Here nothing does, and a browser has no process of its own.
+  define: { "process.env.NEXT_PUBLIC_ADDR_MOCK": JSON.stringify(process.env.NEXT_PUBLIC_ADDR_MOCK ?? "") },
   build: { outDir: "dist", emptyOutDir: true },
   server: {
     host: "127.0.0.1",

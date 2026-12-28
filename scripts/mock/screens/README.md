@@ -13,6 +13,7 @@ export default [{
   store:{"addr.scenes.recent":[]},            // optional: what this browser has saved before the page opens
   seen:["Median house price"],              // words on the screen in a browser, once it has loaded
   act:[{press:"Compare",seen:"Side by side"}], // optional: a button or link to press by its words, or a CSS selector, and what shows then
+  phone:{seen:["Suburbs"],act:[]},          // optional: what differs on a phone, where some of it is behind a panel or a menu
 }];
 export const signedIn=[{as:"Pat_Example",...}]; // optional: screens that only a made-up community member sees
 ```

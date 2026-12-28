@@ -18,7 +18,7 @@ const checkpoint=(name,id,state,seen,read,{status=200,...more}={})=>({name,path:
 export default [
   // Saved scenes. The first address opens whatever the reviewer had last, or the list.
   {name:"Scenes, none chosen",path:"/scenes",state:"large",needs:scenes,text:["Scene review"],reads:[has("/api/scenes",home(29790),"map-a31010822250fb97")],seen:["Choose a scene","One roof on its own"]},
-  scene("Scene with every kind of object",home(29790),"full",["27 MOCKINGBIRD PARADE","Solar arrays1","Skylights3","Chimneys2","72 annotations"],{read:["roof-29790"],reads:[has(`/api/scenes/roof-observations?scene=${home(29790)}&object=roof-29790`,"source_model_sha256")],
+  scene("Scene with every kind of object",home(29790),"full",["27 MOCKINGBIRD PARADE","Solar arrays 1","Skylights 3","Chimneys 2","72 annotations"],{read:["roof-29790"],reads:[has(`/api/scenes/roof-observations?scene=${home(29790)}&object=roof-29790`,"source_model_sha256")],
     act:[{press:"Compare",seen:"Your edits"},{press:"Edit roof lines",seen:"Roof lines"}]}),
   scene("Scene nobody has reviewed, trees only",home(29790),"partial",["Tree canopy"],{query:"&kind=tree"}),
   scene("Scene with every review status",home(25218),"full",["Needs edit"],{query:"&status=all",read:["superseded","needs_adjustment","redrawn-"]}),
