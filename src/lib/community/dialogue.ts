@@ -22,10 +22,10 @@ function fact(source:Citation) {
   if (!data) return "";
   const {measure,period,value,previous}=data;
   const area=geography(source);
-  const when=describe(measure,period);
-  const time=(period.includes("Q") && measure!=="population" ? "the " : "")+when;
+  const during=(value:string)=>(value.includes("Q") && measure!=="population" ? "the " : "")+describe(measure,value);
+  const time=during(period);
   const amount=measure==="meanPrice" || measure==="weeklyRent" ? money : number;
-  const change=previous ? " The figure for "+describe(measure,previous.period)+" was "+amount(previous.value)+"." : "";
+  const change=previous ? " The figure for "+during(previous.period)+" was "+amount(previous.value)+"." : "";
   const provisional=data.preliminary ? " That’s a preliminary figure." : "";
   const current={
     approvals:value ? "The report counts "+count(value,"dwelling")+" approved across "+area+" in "+time+"." :

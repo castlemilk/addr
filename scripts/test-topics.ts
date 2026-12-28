@@ -371,7 +371,7 @@ export async function testTopics(directory:string) {
     assert.deepEqual(featured([housing,prompt,nearby],trail),[nearby,prompt,housing]);
     const evidence=buildDialogue({...housing,sources:[{...housing.sources[0],observation:{
       measure:"weeklyRent",period:"2026-Q2",value:610,previous:{period:"2026-Q1",value:580}}}]},trail);
-    assert.match(evidence.replies[0].body,/\$610.*June quarter 2026.*March quarter 2026.*\$580/);
+    assert.match(evidence.replies[0].body,/\$610.*the June quarter 2026.*for the March quarter 2026.*\$580/);
     assert.match(suggestTurn(evidence,"theo","What about the whole year?"),/quarter a year apart/);
     assert(!suggestTurn({...prompt,sources:[{...prompt.sources[0],closesOn:"2020-01-01"}]},"gus","").includes("send"));
     const updated={...housing,sources:[{...housing.sources[0],changedSincePost:true}]};
