@@ -2,7 +2,7 @@
 
 import { useCallback,useEffect,useRef,useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight,SlidersHorizontal } from "lucide-react";
 import { homePath,useHomes } from "@/lib/homes/client";
 import { sunHours,type Home,type HomeDetail,type HomeList,type Season } from "@/lib/homes/types";
 import { clock,lightAt,sunOn } from "@/lib/sun";
@@ -106,6 +106,7 @@ export function Listings({data}:{data:HomeList}) {
   const {hour,setHour,season,setSeason,order,setOrder,wants,setWants,settle}=useChoices();
   const at=sunHours.indexOf(hour),{fits,unread}=fitting(homes,wants);
   const rows=ordered(fits,order,h=>light[h.id]?.sun?.[season][at]),waiting=homes.filter(h=>!light[h.id]).length;
+  const [open,setOpen]=useState(false),narrowed=[wants.steepest<STEEP,wants.large,wants.dry].filter(Boolean).length;
   const clear=()=>setWants({steepest:STEEP,large:false,dry:false});
   return <>
     <header className={views.title}><h1>Homes with sun at {clock(hour)}</h1>
@@ -114,14 +115,15 @@ export function Listings({data}:{data:HomeList}) {
       const {altitude}=sunAt(season,h);
       return {label:clock(h),name:clock(h),say:altitude>0 ? "The sun is "+Math.round(altitude)+" degrees high in Melbourne" : "The sun is down in Melbourne",picture:<HourSky light={lightAt(altitude,h<12)} altitude={altitude}/>};})}/>
     <div className={styles.split} onClickCapture={settle}>
-      <form className={styles.filters} onSubmit={event=>event.preventDefault()} aria-label="Narrow it down">
+      <form className={styles.filters} data-open={open} onSubmit={event=>event.preventDefault()} aria-label="Narrow it down">
         <h2>Narrow it down</h2>
+        <button type="button" className={styles.narrow} aria-expanded={open} onClick={()=>setOpen(!open)}><SlidersHorizontal size={18} aria-hidden/>Narrow it down{narrowed>0 && ", "+narrowed+" on"}</button>
         <Pick label="Time of year" value={season} choose={setSeason} options={[["summer","Summer"],["winter","Winter"]]}/>
         <label>Steepest slope <output>{wants.steepest===STEEP ? "Any" : "Up to "+wants.steepest+"%"}</output>
           <input type="range" min={0} max={STEEP} value={wants.steepest} onChange={event=>setWants({...wants,steepest:Number(event.target.value)})}/></label>
         <label className={styles.tick}><input type="checkbox" checked={wants.large} onChange={event=>setWants({...wants,large:event.target.checked})}/>Land over 1,000 m²</label>
         <label className={styles.tick}><input type="checkbox" checked={wants.dry} onChange={event=>setWants({...wants,dry:event.target.checked})}/><span>Not under a flood control<small>Leaves out homes where one is mapped. It can’t show a home won’t flood.</small></span></label>
-        <div><p>Order by</p><Pick label="Order by" value={order} choose={setOrder} options={[["sun","Sun now"],["price","Price"],["land","Land"]]}/></div>
+        <div className={styles.order}><p>Order by</p><Pick label="Order by" value={order} choose={setOrder} options={[["sun","Sun now"],["price","Price"],["land","Land"]]}/></div>
       </form>
       <div>
         <p role="status" className={styles.count}>{count(rows.length,"home")}{rows.length<homes.length && " of "+number(homes.length)}{unread>0 && ". Another "+number(unread)+" left out, because addr has no reading to check"}

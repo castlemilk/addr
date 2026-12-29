@@ -63,8 +63,8 @@ assert(empty.includes("of daylight in the middle of June") && !empty.includes("l
 assert(full.includes("The lines of the roof") && full.includes("Hips"),"A measured roof shows its lines");
 for (const id of [...sections,"value","benchmarks"]) assert(full.includes('id="'+id+'"') && (id==="history" || full.includes('href="#'+id+'"')),id+" is on the page and in its links");
 for (const text of ["600 m² of land, and a roof of 80 m² in 4 faces.","Save property","Download","Print","Local brief","Discuss property","Open in Explorer","Filltown properties","Turn the roof left",
-  "600 m², 15% built on.","Slopes 4.2%, down to the NNE.","60.1 m² gets four hours of sun or more on 15 July.","10 mm of rain puts 800 L on it.",
-  "Land area","Building coverage","Frontage","Mapped buildings","Possible pool","Test a footprint","outside the mapped buildings",
+  "600 m², 15% built on.","Slopes 4.2%, down to the north.","60.1 m² of the sloping roof gets four hours of sun or more on 15 July.","10 mm of rain puts 800 L on it.",
+  "No flood planning control is mapped on the lot. That doesn’t rule out flooding.","General residential (GRZ1), Design control (DDO8).","Land area","Building coverage","Frontage","Mapped buildings","Possible pool","Test a footprint","outside the mapped buildings",
   "Slope","Ground relief","Mean elevation","Lowest ground","Down 1.5 m from one end to the other","Survey marks nearby","Not recorded","Inspect slope",
   "Area with at least 4 h of sun","Additional area without tree shade","Modelled roof facets","Modelled on 15 July","Face by face","mostly unchecked",
   "Roof seen from above","Lands on the roof","Replay a recorded storm","Over the whole site, 20 mm of rain produces 1,500 L","The nature strip on Example Street is 3.5 m wide.",
@@ -72,6 +72,10 @@ for (const text of ["600 m² of land, and a roof of 80 m² in 4 faces.","Save pr
   "GRZ1 · General residential","99.94%","Lot in flood planning controls","Locality mapped as bushfire prone","Example Water","3 nearby pipe records",
   "Valuation unavailable","No authorised comparable transactions","Example method","Filltown house medians","Within 500 m","Fence height","Saved comparisons","Sources and coverage"])
   assert(full.includes(text),"Keeps "+text);
+// The answers people come for most are the first ones, and a control on the lot says how much of it.
+const asked=[...full.slice(full.indexOf('aria-label="The short answers"')).matchAll(/<strong>([^<]+)<\/strong><span>/g)].slice(0,4).map(m=>m[1]);
+assert.deepEqual(asked,["Land","Value","Flood","Planning"]);
+assert(render({...complete,planning:{percent:12.5,note:"Planning note.",codes:["LSIO"]}}).includes("12.5% of the lot is in a flood planning control."),"Says how much is covered");
 // The downloaded report is built from these lists.
 for (const [name,reading] of [["Roof peak height","4.5 m"],["Eave height","2.5 m"],["Mean pitch","28.4°"],["Roof form","hipped"],["Roof material","tile"]])
   assert(full.includes("<dt>"+name+"</dt><dd>"+reading+"</dd>"),"Keeps the measurement "+name);

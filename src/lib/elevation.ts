@@ -28,6 +28,12 @@ export function downhill(bearing:number | null) {
   return ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(bearing / 22.5) % 16];
 }
 
+/** The same way in words, for a sentence. Eight of them are as fine as anyone says aloud. */
+export function towards(bearing:number | null) {
+  if (bearing == null) return undefined;
+  return ["north","north-east","east","south-east","south","south-west","west","north-west"][Math.round(bearing / 45) % 8];
+}
+
 export function activeProfile(site:SiteElevation | undefined, selected?:string) {
   return site?.profiles.find((_,i)=>selected==="profile-"+i) ?? site?.profiles[0];
 }

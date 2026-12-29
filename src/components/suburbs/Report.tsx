@@ -7,7 +7,7 @@ import BriefLink from "../brief/BriefLink";
 import Discuss from "../community/Discuss";
 import { updatesUrl } from "@/lib/community/model";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight,Box,ChartNoAxesCombined,CloudRain,Download,Images,LandPlot,MapPin,Mountain,Plug,Newspaper,Printer,ScanSearch,Search,Scan,Sun,TreePine,Ruler,type LucideIcon } from "lucide-react";
+import { ArrowRight,Box,ChartNoAxesCombined,CloudRain,Download,Images,LandPlot,MapPin,Mountain,Plug,Newspaper,Printer,ScanSearch,Search,Scan,Sun,TreePine,Ruler,Waves,type LucideIcon } from "lucide-react";
 import AddressSearch from "../property/AddressSearch";
 import { ForSale } from "../homes/Parts";
 import { near } from "@/lib/homes/client";
@@ -17,7 +17,7 @@ import PhotoPreview from "../explorer/PhotoPreview";
 import ReportNav from "./ReportNav";
 import ui from "./report.module.css";
 import { propertyPath } from "@/lib/property-links";
-import { downhill } from "@/lib/elevation";
+import { towards } from "@/lib/elevation";
 import { useEvidence } from "@/lib/sites/client";
 import { sunAssessment } from "@/lib/sites/roof";
 import { designLink,explorerLink } from "@/lib/explorer/street";
@@ -99,6 +99,12 @@ function Answers({rows}:{rows:Answer[]}) {
         <span>{text || (pending ? "Checking…" : "Not available")}</span>{text && <small data-estimate={estimate}>{from}</small>}</a></li>)}</ul></div>;
 }
 
+/** The register writes names in capitals. The words come first, because few people know a code. */
+export function controlName({code,name}:{code:string;name:string}) {
+  const words=name.replace(/\s*[-–]\s*schedule\b.*$/i,"").trim().toLowerCase();
+  return words && words!==code.toLowerCase() ? words[0].toUpperCase()+words.slice(1)+" ("+code+")" : code;
+}
+
 function summary(p:Property,roofM2?:number|null,faces?:number) {
   const lot=p.metrics?.lot;
   if (p.pinCount>1) return "One of "+number(p.pinCount)+" registered addresses "+(lot==null ? "at this pin." : "on one site of "+unit(lot," m²")+".");
@@ -140,22 +146,25 @@ function Body({p}:{p:Property}) {
   const light=sunAssessment(estimated,{sun:true,season:"winter",trees:true,min:4});
   const planM2=model.data?.measurements.planM2;
   const strip=p.frontages.find(f=>f.strip);
-  const way=downhill(p.elevation?.downhillBearing??null);
-  const zones=design.data?.planning.available ? design.data.planning.controls.map(c=>c.code) : p.district?.zoneCodes??[];
+  const way=towards(p.elevation?.downhillBearing??null);
+  const zones=design.data?.planning.available ? design.data.planning.controls.map(controlName) : p.district?.zoneCodes??[];
   const providers=[...new Set(p.serviceAreas?.areas.filter(a=>a.relation!=="nearby").map(a=>a.name))];
   const nearbyLot=sites.data?.nearby?.metrics?.area?.median;
+  // What people most often come for is first. The rest follow the report.
   const answers:Answer[]=[
     {id:"land",icon:LandPlot,name:"Land",from:"Mapped lot outline",text:p.metrics?.lot!=null && unit(p.metrics.lot," m²")+(p.metrics.built!=null ? ", "+percent(p.metrics.built)+" built on" : "")+"."},
+    {id:value.data ? "value" : "overview",icon:ChartNoAxesCombined,name:"Value",from:"Official sales evidence",pending:value.pending,text:value.data && (value.data.available ?
+      money(value.data.lowAud)+" to "+money(value.data.highAud)+"." : "No price. There aren’t enough sales to compare.")},
+    {id:"services",icon:Waves,name:"Flood",from:"Planning map",text:p.planning && (p.planning.percent>0 ? percent(p.planning.percent)+" of the lot is in a flood planning control." :
+      "No flood planning control is mapped on the lot. That doesn’t rule out flooding.")},
+    {id:"services",icon:Scan,name:"Planning",from:"Planning map",pending:design.pending,text:zones.length>0 && zones.join(", ")+"."},
     {id:"ground",icon:Mountain,name:"Ground",from:"Elevation model",estimate:true,text:p.elevation && "Slopes "+percent(p.elevation.gradePercent)+(way ? ", down to the "+way : "")+"."},
-    {id:"roof",icon:Sun,name:"Roof and sun",from:"addr roof model",estimate:true,pending:model.pending,text:light && unit(light.total," m²")+" gets four hours of sun or more on 15 July."},
+    {id:"roof",icon:Sun,name:"Roof and sun",from:"addr roof model",estimate:true,pending:model.pending,text:light && unit(light.total," m²")+" of the sloping roof gets four hours of sun or more on 15 July."},
     {id:"rain",icon:CloudRain,name:"Rain on the roof",from:"addr roof model",estimate:true,pending:model.pending,text:planM2!=null && "10 mm of rain puts "+number(planM2*10)+" L on it."},
     {id:"trees",icon:TreePine,name:"Trees",from:"addr tree scan",estimate:true,text:p.metrics?.canopy!=null && percent(p.metrics.canopy)+" of the lot is under tree crowns."},
     {id:"trees",icon:Ruler,name:"Street edge",from:"Road reserve and photos",estimate:true,text:strip?.strip && "The nature strip on "+streetLabel(strip.name)+" is "+unit(strip.strip.widthM," m")+" wide."},
-    {id:"services",icon:Scan,name:"Planning",from:"Planning map",pending:design.pending,text:zones.length>0 && zones.join(", ")+(p.planning ? ". "+percent(p.planning.percent)+" of the lot is in flood planning controls." : ".")},
     {id:"services",icon:Plug,name:"Services",from:"Service area maps",text:providers.length>0 && new Intl.ListFormat("en-AU").format(providers)+"."},
     {id:"history",icon:Images,name:"Photo history",from:"Dated aerial photos",pending:detail.pending,text:packet?.panel && history && percent(history.coveragePercent)+" of the lot is on both dates."},
-    {id:value.data ? "value" : "overview",icon:ChartNoAxesCombined,name:"Value",from:"Official sales evidence",pending:value.pending,text:value.data && (value.data.available ?
-      money(value.data.lowAud)+" to "+money(value.data.highAud)+"." : "No price. There aren’t enough sales to compare.")},
     {id:profile.data ? "benchmarks" : "land",icon:Search,name:"Nearby",from:"Mapped lots",pending:sites.pending,text:nearbyLot!=null && "The middle lot within 500 m is "+unit(nearbyLot," m²")+"."},
   ].map(row=>({...row,text:row.text || undefined}));
   return <main className={"su-width su-profile su-report "+ui.report} ref={report}>

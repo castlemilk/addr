@@ -4,7 +4,7 @@ import {ArrowUpRight,Images} from "lucide-react";
 import ui from "./report.module.css";
 
 const sections=[["overview","Overview"],["land","Land"],["ground","Ground"],["roof","Roof and sun"],["light","Daylight"],["rain","Rain"],["trees","Trees and street"],
-  ["services","Planning"],["value","Value"],["benchmarks","Nearby"],["observations","Records"]] as const;
+  ["services","Planning and flood"],["value","Value"],["benchmarks","Nearby"],["observations","Records"]] as const;
 
 export default function ReportNav({photos,hasValue,hasBenchmarks,ready}:{
   photos?:string;hasValue:boolean;hasBenchmarks:boolean;ready:boolean;
