@@ -13,17 +13,17 @@ const units=kind("units"),empty=kind("empty"),noLot=kind("no-lot"),unsure=kind("
 const shop=extra(3),large=extra(17),cut=at(21,pretend),missed=at(24,example),heritage=homes[40],overlaid=at(6,sample),reserve=official(extras.find(e=>e.kind==="reserve")),town=extras.find(e=>e.kind==="townhouse");
 
 // One home, on one of the explorer's tabs.
-const property=(label,h,more,state,seen,has=[],rest={})=>({name:"Property: "+label,path:"/explore?"+query(h)+more,state,needs:data,text:["Find sites"],
+const property=(label,h,more,state,seen,has=[],rest={})=>({name:"Property: "+label,path:"/explore?"+query(h)+more,state,needs:data,text:["Councils"],
   reads:[{path:"/api/explore?"+query(h)+(rest.with ?? ""),status:rest.status ?? 200,has:has.length ? has : [h.uuid]}],seen,...(rest.act && {act:rest.act})});
 const past=(label,h,state,seen,has)=>property("photo history, "+label,h,"&view=history",state,seen,has,{with:"&history=1"});
 const what=(label,h,more,state,seen,has=["\"scenarios\":{"])=>property("scenario, "+label,h,"&view=scenarios&scenario="+more,state,seen,has,{with:"&scenarios=1"});
-const area=(label,params,state,seen,has,status=200)=>({name:"Compare: "+label,path:"/explore?view=area&"+params,state,needs:data,text:["Find sites"],
+const area=(label,params,state,seen,has,status=200)=>({name:"Compare: "+label,path:"/explore?view=area&"+params,state,needs:data,text:["Councils"],
   reads:[{path:"/api/explore/area?"+new URLSearchParams([...new URLSearchParams(params)].filter(([k])=>k==="metric" || k==="suburb")),status,has}],seen});
-const sites=(label,params,state,seen,filter="",has=["\"sites\":"],status=200)=>({name:"Find sites: "+label,path:"/explore?view=sites"+(params && "&"+params),state,needs:data+"/analysis.sqlite",text:["Find sites"],
+const sites=(label,params,state,seen,filter="",has=["\"sites\":"],status=200)=>({name:"Find sites: "+label,path:"/explore?view=sites"+(params && "&"+params),state,needs:data+"/analysis.sqlite",text:["Councils"],
   reads:[{path:"/api/v1/sites?overview=map",status:200,has:["\"outlines\":"]},...(filter ? [{path:"/api/v1/sites?"+filter,status,has}] : [])],seen});
-const design=(label,h,tool,state,seen,has=["\"assessment\":"],status=200)=>({name:"Site design: "+label,path:"/explore?"+query(h)+"&view=design"+(tool && "&tool="+tool),state,needs:data+"/analysis.sqlite",text:["Find sites"],
+const design=(label,h,tool,state,seen,has=["\"assessment\":"],status=200)=>({name:"Site design: "+label,path:"/explore?"+query(h)+"&view=design"+(tool && "&tool="+tool),state,needs:data+"/analysis.sqlite",text:["Councils"],
   reads:[{path:"/api/v1/properties/"+h.uuid+"/design?detail=true",status,has}],seen});
-const storm=(label,date,more,state,seen,has,status=200)=>({name:"Recorded rain: "+label,path:"/explore?"+query(ours)+"&view=design&tool=storms&rainDate="+date+more,state,needs:"data/observations/mooroolbark",text:["Find sites"],
+const storm=(label,date,more,state,seen,has,status=200)=>({name:"Recorded rain: "+label,path:"/explore?"+query(ours)+"&view=design&tool=storms&rainDate="+date+more,state,needs:"data/observations/mooroolbark",text:["Councils"],
   reads:[{path:"/api/v1/properties/"+ours.uuid+"/rainfall?date="+date+more.replace(/&(?:through|creek)=[^&]*/g,"")+"&includeMonth=true&includePeaks=true",status,has}],seen});
 const register=(label,params,state,text)=>({name:"Mooroolbark register: "+label,path:"/mooroolbark"+(params && "?"+params),state,needs:data+"/mooroolbark",text:["Property coverage",...text],seen:text});
 const report=(label,h,state,seen,has=[])=>({name:"Property report: "+label,path:"/reports/"+h.uuid,state,needs:data,text:["Property report"],
@@ -67,8 +67,8 @@ export default [
   property("a lot larger than the plan",large,"&layer=overview","large",["17 Specimen Close"],["This site extends beyond"]),
   property("an address nobody has",{id:1,uuid:"00000000-0000-4000-a000-000000000000"},"","error",["Property unavailable","Try again"],["That address is absent from the local register."],{status:404}),
   property("a reserve with no number",reserve,"","error",["Property unavailable"],["This district record is unavailable."],{status:404}),
-  {name:"Property: a broken address number",path:"/explore?address=abc",state:"error",needs:data,text:["Find sites"],reads:[{path:"/api/explore?address=abc",status:400,has:["Choose a valid address identifier."]}],seen:["Property unavailable"]},
-  {name:"Property: search as you type",path:"/explore?"+query(ours),state:"full",needs:data,text:["Find sites"],reads:[{path:"/api/explore/search?q=27%20mocking",status:200,has:["MOCKINGBIRD PARADE"]},{path:"/api/explore/search?q=zzzz",status:200,has:["\"results\":[]"]}],seen:["27 Mockingbird Parade"]},
+  {name:"Property: a broken address number",path:"/explore?address=abc",state:"error",needs:data,text:["Councils"],reads:[{path:"/api/explore?address=abc",status:400,has:["Choose a valid address identifier."]}],seen:["Property unavailable"]},
+  {name:"Property: search as you type",path:"/explore?"+query(ours),state:"full",needs:data,text:["Councils"],reads:[{path:"/api/explore/search?q=27%20mocking",status:200,has:["MOCKINGBIRD PARADE"]},{path:"/api/explore/search?q=zzzz",status:200,has:["\"results\":[]"]}],seen:["27 Mockingbird Parade"]},
   // Two photos of one lot
   past("nothing changed",ours,"full",["Photo coverage","No large differences flagged"],["\"coveragePercent\":100","\"spots\":[]"]),
   past("changes to check",at(5,mockingbird),"full",["Photo coverage","Start review"],["\"kind\":\"roof\"","\"kind\":\"canopy\""]),

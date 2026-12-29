@@ -141,7 +141,7 @@ export default function Explorer() {
         }}/>;
   return <div className={daylightFonts+(sites ? " explorer ex-sites" : history ? " explorer ex-history" :
     area || design || scenarios ? " explorer" : " explorer ex-property")}>
-    <SiteHeader active={sites ? "Find sites" : "Property"} tools={sites && <>
+    <SiteHeader active={sites ? "Find sites" : "Property"} search={false} tools={sites && <>
       <div className="ex-search">{search}</div>
       <Link className="ex-btn ex-compare-sites" href="/explore?view=area&suburb=MOOROOLBARK-VICMAP" aria-label="Compare sites">
         <ChartNoAxesCombined size={16} aria-hidden/><span>Compare sites</span></Link>

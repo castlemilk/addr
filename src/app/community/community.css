@@ -164,7 +164,7 @@
   border-radius:9px;min-width:130px;box-shadow:0 5px 18px #1c1a4521 }
 .co-more>div button { display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;color:var(--ink);font-size:14px;border-radius:5px }
 .co-more>div button:hover { background:var(--paper) }
-.co .co-toast:not(:empty) { position:fixed;bottom:24px;left:50%;transform:translateX(-50%);max-width:90vw;
+.co .co-toast:not(:empty) { position:fixed;bottom:calc(var(--addr-bar,0px) + 24px);left:50%;transform:translateX(-50%);max-width:90vw;
   background:var(--ink);color:white;border-radius:9px;padding:11px 18px;box-shadow:0 4px 12px #1c1a4520;z-index:8;font-size:14px }
 
 .co-thread { margin-top:20px }

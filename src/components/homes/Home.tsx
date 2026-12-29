@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight,ArrowUpRight } from "lucide-react";
-import { near,useHome } from "@/lib/homes/client";
+import { homePath,near,useHome } from "@/lib/homes/client";
+import { useVisit } from "@/lib/recent-places";
 import { verdicts } from "@/lib/homes/claims";
 import { sunHours,type HomeDetail,type Season } from "@/lib/homes/types";
 import { clock } from "@/lib/sun";
@@ -63,6 +64,8 @@ export function Body({detail}:{detail:HomeDetail}) {
 
 export default function Home({id}:{id:string}) {
   const {data,error,pending,retry}=useHome(id);
+  const home=data?.home;
+  useVisit(home && {kind:"home",id,title:home.street,detail:"For sale, "+home.suburb+" "+home.state,path:homePath(id)});
   return <Shell active="Homes" briefPlace={data?.home.property??data?.home.place?.sal}><main className="su-width">
     {pending && <Loading text="Opening the home…"/>}
     {error && <><Failure message={error} retry={retry}/><p><Link className="su-text" href="/homes" prefetch={false}>All homes for sale</Link></p></>}

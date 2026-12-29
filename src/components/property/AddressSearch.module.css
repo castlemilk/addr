@@ -33,6 +33,13 @@
 .field button { display: inline-flex; justify-content: center; align-items: center; cursor: pointer; }
 .clear { width: 32px; height: 32px; border-radius: 6px; }
 .clear:hover { background: var(--hover); }
+/* In the menu the box is narrow and its answers are not. */
+.inHeader .field { border-radius:99px;background:var(--addr-page) }
+.inHeader .popup { right:auto;width:max(100%,min(420px,92vw)) }
+.past { display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:4px 14px }
+.popup .past strong { display:inline-flex;align-items:center;gap:7px;color:var(--secondary);font-size:13px;font-weight:600 }
+.past button { min-height:44px;padding-inline:10px;margin-right:-10px;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer }
+.kept { padding:10px 14px 12px;border-top:1px solid var(--border);font-size:13px;color:var(--secondary) }
 .hero { container-type: inline-size; }
 .hero .field { height: 64px; border-radius: 13px; padding: 7px 7px 7px 19px; gap: 12px; box-shadow: 0 5px 18px #1c1a4510, 0 1px 3px #1c1a450a; }
 .hero .field input { font-size: 16px; }
@@ -87,6 +94,9 @@
 @media (prefers-reduced-motion: no-preference) {
   .spinner { animation: wait 1s linear infinite; }
   @keyframes wait { to { transform: rotate(360deg); } }
+}
+@media (max-width: 920px) {
+  .inHeader .popup { right:0;width:auto; }
 }
 @media (max-width: 760px) {
   .field input { font-size: 16px; }

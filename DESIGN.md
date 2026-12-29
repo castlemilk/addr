@@ -94,10 +94,16 @@ example, and the main screens. It reads the shared colours from `daylight.css`.
 
 ### Public header and footer
 
-`src/components/shell/SiteHeader.tsx` is the one menu, on the home page and on every `Shell`
-page: Map, Property, Suburbs, Find sites, Community and Local brief, then Saved. Homes joins once
-there is one for sale. A dark pill marks the current page. On a phone the links take their own line
-and slide sideways, so no page drops out of the menu. A page's own tools go under it, as Community's do.
+`src/components/shell/SiteHeader.tsx` tops the home page and every `Shell` page. It has one search, one menu,
+and Saved. The menu is Map, Suburbs, Councils and Community, and Homes joins once there is one for sale.
+
+- The search finds an address, suburb, street or council. An address opens its report. Pressed while empty, it lists the last places opened and what is saved. `src/lib/recent-places.ts` keeps that list in the browser and nowhere else, and Clear empties it.
+- A page is never given two searches. One that is a search itself, like the map or the suburb list, passes `search={false}` and keeps its own.
+- Pages that belong to an entry stand in a row under it: Find sites under Map, and the local brief and weekly digest under Community. The entry stays marked on each.
+- On a phone the menu is a bar along the bottom with an icon over each name, so every entry is in sight. The current one stands on sun. On a wider screen it is a dark pill.
+- Anything else that floats at the bottom of a phone adds `var(--addr-bar,0px)`, and so does a page that fills the screen. The footer's street ends above the bar.
+- A page's own tools go under the header, as Community's do.
+
 `AddrMark` is the logo on every public page and in the browser tab.
 
 `PageNote` fills a page that has nothing to show: a wrong address, a fault, or a register this copy
@@ -396,7 +402,7 @@ The addr wordmark links to the public page at `/`. There are two menus.
 
 Every public page has `src/components/shell/SiteHeader.tsx`: the map, the
 explorer and Find sites included. A page puts its own controls in `tools`. On a
-narrow screen the menu slides on its own line, starting at the current page. The
+phone the menu is a bar along the bottom. The
 explorer keeps a pale bar under it for changing the property or the view.
 
 Every workbench page has `WorkbenchHeader.tsx`, which carries Fieldwork's

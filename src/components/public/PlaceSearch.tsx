@@ -16,7 +16,7 @@ type Found={term:string;places:Suburb[];failed?:boolean;close?:boolean};
 const go=(s:Suburb,to:Destination)=>to==="brief" ? briefUrl(s.salCode) : to==="news" ? updatesUrl(s.salCode) : locationPath(s);
 
 /** Finds a suburb by name, state or postcode. The public site has no address list, so it never asks for a street or a number. */
-export default function PlaceSearch({destination="suburb",initialQuery=""}:{destination?:Destination;initialQuery?:string}) {
+export default function PlaceSearch({destination="suburb",initialQuery="",header}:{destination?:Destination;initialQuery?:string;/** In the menu of every page. */header?:boolean;propertyMode?:"report"}) {
   const router=useRouter(),id=useId(),input=useRef<HTMLInputElement>(null);
   const [query,setQuery]=useState(initialQuery),[open,setOpen]=useState(!!initialQuery),[active,setActive]=useState(-1);
   const [found,setFound]=useState<Found>(),[again,retry]=useState(0),enter=useRef(false);
@@ -56,7 +56,7 @@ export default function PlaceSearch({destination="suburb",initialQuery=""}:{dest
 
   const say=!current ? "Searching…" : !places.length ? "No suburb matches. Try another name or a postcode." :
     current.close ? "Nothing has that name. Did you mean:" : unsure ? "More than one place has this name. Choose by state or postcode." : count(places.length,"suburb")+" found. Use the arrow keys to choose.";
-  return <form role="search" aria-label="Suburb search" method="get" action={destination==="brief" ? "/brief" : "/suburbs"} className={styles.search+" "+styles.hero}
+  return <form role="search" aria-label="Suburb search" method="get" action={destination==="brief" ? "/brief" : "/suburbs"} className={styles.search+" "+(header ? styles.inHeader : styles.hero)}
     onBlur={event=>{if (!event.currentTarget.contains(event.relatedTarget)) {setOpen(false);setActive(-1);}}}
     onSubmit={event=>{
       event.preventDefault();
@@ -70,7 +70,7 @@ export default function PlaceSearch({destination="suburb",initialQuery=""}:{dest
       else if (!current && term) enter.current=true;
     }}>
     <div className={styles.field}>
-      <Search size={21} aria-hidden/>
+      <Search size={header ? 18 : 21} aria-hidden/>
       <input ref={input} name="q" type="text" autoComplete="off" spellCheck={false} enterKeyHint="search" maxLength={128} role="combobox" aria-autocomplete="list"
         aria-label="Search for a suburb or postcode" aria-expanded={expanded} aria-controls={expanded ? id : undefined}
         aria-activedescendant={expanded && active>=0 && places[active] ? id+"-"+active : undefined}
@@ -86,7 +86,7 @@ export default function PlaceSearch({destination="suburb",initialQuery=""}:{dest
         }}/>
       {expanded && !current && <LoaderCircle size={17} className={styles.spinner} aria-hidden/>}
       {query && <button type="button" className={styles.clear} aria-label="Clear search" onClick={()=>{setQuery("");setActive(-1);input.current?.focus();}}><X size={17}/></button>}
-      <button type="submit" className={styles.submit} aria-label="Search suburbs"><span>Search</span><ArrowRight size={19}/></button>
+      {!header && <button type="submit" className={styles.submit} aria-label="Search suburbs"><span>Search</span><ArrowRight size={19}/></button>}
     </div>
     {expanded && <div className={styles.popup}>
       <div role="status" className={!places.length ? styles.state : unsure ? styles.group : "sr-only"}>

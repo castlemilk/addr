@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, Bookmark, BookmarkCheck, CalendarDays, CheckCheck, ChevronDown, Clock3, Newspaper, RefreshCw } from "lucide-react";
-import { weeklyUrl } from "@/lib/brief/week";
+import { ArrowRight, Bookmark, BookmarkCheck, CheckCheck, ChevronDown, Clock3, Newspaper, RefreshCw } from "lucide-react";
 import { briefUrl, changes, versions, type Brief } from "@/lib/brief/model";
 import { originalLandscape } from "@/lib/community/landscapes";
 import { current, placeLabel } from "@/lib/community/model";
@@ -98,7 +97,6 @@ function Reader({list}:{list:List}) {
   return <>
     <div className={styles.tools}>
       <div className={styles.title}><Newspaper size={24} aria-hidden/>Local brief</div>
-      <Link prefetch={false} href={weeklyUrl} className={styles.weekly}><CalendarDays size={16} aria-hidden/>Weekly digest</Link>
       {places.length>0 && <label className={styles.picker}>
         <Bookmark size={15} aria-hidden/><span>Saved</span> ({places.length})<ChevronDown size={15} aria-hidden/>
         <select aria-label="Open saved place" value={places.some(v=>v.id===key) ? key : ""}
@@ -118,7 +116,7 @@ function Reader({list}:{list:List}) {
 export default function LocalBrief() {
   const list=useShortlist();
   const place=useSearchParams().get("place");
-  return <Shell active="Local brief" briefPlace={place??undefined}><main className={"su-width "+styles.page}>
+  return <Shell active="Local brief" briefPlace={place??undefined} search={false}><main className={"su-width "+styles.page}>
     {list.ready ? <Reader list={list}/> : <div className={styles.pending}><Loading text="Opening local brief…"/></div>}
   </main></Shell>;
 }

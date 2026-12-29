@@ -4,8 +4,6 @@
 .tools { gap:18px;margin-bottom:20px;flex-wrap:wrap }
 .title { gap:10px;font-size:25px;line-height:1.1;letter-spacing:-.03em;font-weight:640 }
 .title svg { color:var(--accent) }
-.weekly { display:inline-flex;align-items:center;gap:6px;font-size:14px;min-height:40px;color:var(--accent);font-weight:570 }
-.weekly:hover { text-decoration:underline;text-underline-offset:4px }
 .tools form { width:min(515px,55%);margin-left:auto }
 .tools form>div:first-child { height:50px;padding:5px 6px 5px 16px;box-shadow:none;border-radius:12px }
 .tools form>div>button[type=submit] { color:white;font-size:14px;font-weight:580;padding-inline:15px }
@@ -18,7 +16,6 @@
   .tools.tools { gap:8px 16px }
   .tools.tools form { width:100% }
   .tools .title { font-size:21px;gap:6px }
-  .weekly { margin-left:auto;font-size:13px }
 }
 @media (max-width:470px) {
   .tools .picker { gap:3px;margin-left:0;font-size:13px }
@@ -28,7 +25,6 @@
 @media (max-width:386px) {
   .tools .title { font-size:19px }
   .title>svg { display:none }
-  .weekly { gap:4px }
   .tools .picker { gap:2px }
 }
 .picker:focus-within { outline:3px solid var(--addr-focus);outline-offset:2px }

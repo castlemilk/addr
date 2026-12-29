@@ -2,12 +2,6 @@
   --studio:#131130;
   --ice:var(--addr-sun);
 }
-.lookup { margin-left:auto;flex:1;max-width:340px;min-width:0 }
-.find { display:none }
-@media(max-width:969px) {
-  .lookup { display:none }
-  .find { display:grid;place-items:center;margin-left:auto;width:40px;min-height:40px;border-radius:50%;color:var(--accent);background:var(--mint) }
-}
 :global(.su) :global(.su-report).report { max-width:1360px;padding-top:18px }
 .report :is(h1,h2,h3) { letter-spacing:-.025em }
 .report :global(.su-section) { padding-block:clamp(38px,4.4vw,64px) }

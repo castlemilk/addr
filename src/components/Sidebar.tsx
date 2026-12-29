@@ -40,6 +40,7 @@ import CheckControls from "./records/CheckControls";
 import type { MapChecks } from "./records/useMapChecks";
 import { recordQuery } from "@/lib/records/client";
 import { FIELDWORK_URL } from "@/lib/fieldwork-url";
+import { useVisit } from "@/lib/recent-places";
 import AddressSearch from "@/components/property/AddressSearch";
 import PinAddresses from "@/components/property/PinAddresses";
 import GroundProfile from "./property/GroundProfile";
@@ -452,6 +453,9 @@ export default function Sidebar({
         ...(marks?.request?.ufi && marks.data?.marks.some(m=>m.ufi===marks.request?.ufi)
           ? {markUfi:String(marks.request.ufi)} : {}) })
     : null;
+  // A place someone picked, not each point the map looked up on the way.
+  useVisit(propertyLink && address && explicitlySelected ? {kind:"address",id:address.uuid,title:street,detail:locality,
+    path:"/map?"+new URLSearchParams({address:String(address.id),addressUuid:address.uuid,lat:String(address.lat),lon:String(address.lon)})} : undefined);
   const areaQuery = new URLSearchParams({ view:"area", suburb:district ? DISTRICT : address?.suburb?.toUpperCase() || "ALL",
     metric:elevationVisible ? "grade" : streetVisible ? "strip" : "lot" });
   if (address && verifiedAddress) {
@@ -463,7 +467,7 @@ export default function Sidebar({
   return (
     <aside aria-label="Map sidebar" className="address-sidebar" inert={drawing}>
       <div className="address-header">
-        <SiteHeader active="Map" tools={<>
+        <SiteHeader active="Map" search={false} tools={<>
           <a href={FIELDWORK_URL+recordQuery(verifiedAddress ? address?.uuid : undefined)} className={iconButton} aria-label="Fieldwork" title="Open Fieldwork">
             <ScanLine className="w-4 h-4" aria-hidden="true" />
           </a>

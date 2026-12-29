@@ -342,7 +342,7 @@
 
 /* The district map fills the screen under the site menu, which holds the address search. */
 .explorer.ex-sites { padding-bottom:0; }
-.ex-sites .ex-district { height:calc(100dvh - 76px); }
+.ex-sites .ex-district { height:calc(100dvh - 116px); }
 .ex-sites .ex-search { order:0; min-width:0; }
 .ex-sites .ex-compare-sites { flex:none; font-size:14px; font-weight:600; min-height:44px; }
 @media(max-width:1500px) {

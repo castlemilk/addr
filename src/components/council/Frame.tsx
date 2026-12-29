@@ -2,22 +2,16 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { SiteFooter } from "@/components/public/shell";
 import { daylightFonts } from "@/lib/daylight-fonts";
 import { COUNCILS,SIDE } from "@/lib/council/links";
-import { AddrMark } from "../shell/AddrMark";
-import head from "../shell/SiteHeader.module.css";
+import SiteHeader from "../shell/SiteHeader";
 import ui from "./frame.module.css";
 
-/** The side of addr for people who look after an area. Its two tabs are the menu, so the header only holds the way back to the public side. */
-export default function Frame({children}:{children:ReactNode}) {
+/** The side of addr for people who look after an area. It has the menu of every page, with its own name beside the mark. */
+export default function Frame({children,search}:{children:ReactNode;search?:boolean}) {
   return <><div className={"su "+daylightFonts}>
-    <header className={"su-head "+head.head}>
-      <Link className={head.brand} href="/" aria-label="addr home"><AddrMark size={30}/>addr</Link>
-      <Link className={ui.side} href={COUNCILS} prefetch={false}>{SIDE}</Link>
-      <Link className={head.saved+" "+ui.back} href="/suburbs" prefetch={false}><ArrowLeft size={18} aria-hidden/><span>Public site</span></Link>
-    </header>
+    <SiteHeader active="Councils" search={search} side={<Link className={ui.side} href={COUNCILS} prefetch={false}>{SIDE}</Link>}/>
     {children}
   </div><SiteFooter/></>;
 }

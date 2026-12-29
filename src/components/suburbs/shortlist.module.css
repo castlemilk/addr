@@ -12,7 +12,7 @@
 .bar a:hover { text-decoration:underline;text-underline-offset:4px }
 .page :global(.su-section) { padding-block:clamp(38px,4.4vw,64px);scroll-margin-top:12px }
 .page :global(.su-section-title) h2 { font-size:clamp(30px,3.4vw,48px);letter-spacing:-.025em }
-.undo { position:fixed;bottom:24px;left:50%;z-index:8;display:flex;align-items:center;gap:8px;max-width:min(92vw,560px);padding:6px 8px 6px 20px;transform:translateX(-50%);border-radius:99px;background:var(--addr-action);color:var(--addr-on-action);font-size:15px }
+.undo { position:fixed;bottom:calc(var(--addr-bar,0px) + 24px);left:50%;z-index:8;display:flex;align-items:center;gap:8px;max-width:min(92vw,560px);padding:6px 8px 6px 20px;transform:translateX(-50%);border-radius:99px;background:var(--addr-action);color:var(--addr-on-action);font-size:15px }
 .undo span { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
 .undo button { flex:none;min-height:44px;padding:8px 16px;border-radius:99px;font-weight:600;text-decoration:underline;text-underline-offset:4px }
 .undo button:focus-visible { outline-color:currentColor;outline-offset:-4px }

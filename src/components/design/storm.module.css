@@ -1,6 +1,6 @@
 .study [inert] { opacity: .42; }
 .study > [role=status] {
-  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  position: fixed; bottom: calc(var(--addr-bar,0px) + 24px); left: 50%; transform: translateX(-50%);
   background: var(--addr-action); color: white; padding: 12px 20px; border-radius: 9px; font-size: 14px;
 }
 .back, .scrub button, .date button, .metric button { color: var(--accent); }

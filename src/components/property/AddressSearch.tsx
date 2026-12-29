@@ -1,30 +1,35 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { ArrowRight, Building2, Crosshair, Landmark, LoaderCircle, MapPin, RefreshCw, Search, X } from "lucide-react";
-import { geoClient } from "@/lib/connect-client";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { ArrowRight, Bookmark, Building2, Crosshair, House, Landmark, LoaderCircle, MapPin, RefreshCw, Search, X } from "lucide-react";
 import { briefUrl } from "@/lib/brief/model";
 import { communityAreas, communityMatches } from "@/lib/community/search";
 import { placeUrl, type PlaceChoice } from "@/lib/community/model";
-import { locationPath } from "@/lib/suburbs/types";
+import { codePath,locationPath } from "@/lib/suburbs/types";
 import { addressPartsForLookup, combineMatches, coordinateQuery, numberedAddress, pinPosition, type Location, type Match } from "@/lib/address-matches";
 import { count } from "@/lib/suburbs/format";
 import { addressLabel } from "@/lib/location-lookup";
 import { isDistrictAddress } from "@/lib/explorer/street";
 import { historyLink } from "@/lib/history/links";
 import type { AddressSelection } from "@/lib/geo-engine";
+import { forgetRecent, useRecent, type RecentPlace } from "@/lib/recent-places";
+import { useShortlist, type SavedItem } from "../suburbs/Saved";
+import Print from "../suburbs/Print";
 import PlaceThumbnail from "../community/PlaceThumbnail";
 import styles from "./AddressSearch.module.css";
 
-type Choice = Match & { place?: PlaceChoice };
+/** A place someone opened or saved before. It opens at the page it was on, without another lookup. */
+type Before = { path:string; kind:RecentPlace["kind"]; sal?:string; saved?:boolean };
+type Choice = Match & { place?: PlaceChoice; before?: Before };
 export type PropertyMode = "map" | "report" | "history";
 type SearchProps = {
   location?: Location | null;
   onSelect?: AddressSelection;
   destination?: "community" | "brief";
   propertyMode?: PropertyMode;
-  compact?: boolean;
+  /** In the menu of every page: addresses open their report, and suburbs, streets and councils their own page. */
+  header?: boolean;
   initialQuery?: string;
   initialMatches?: Choice[];
 };
@@ -63,6 +68,8 @@ async function lookup(term:string, location:Location | null | undefined, signal:
   if (!term || addressOnly) return {term,results:exact ?? [],failed:exact===null};
   if (exact?.length && (numbered || exact[0].locality || exact[0].stateArea || exact[0].council) && !exact[0].suggestion) return {term,results:exact};
   try {
+    // Every page carries this box, and few searches get this far. Load the client with the first one that does.
+    const {geoClient}=await import("@/lib/connect-client");
     const response = await geoClient.search({
       query:term, latitude:location?.lat, longitude:location?.lon, limit:15,
     }, { signal,timeoutMs:2200 });
@@ -82,6 +89,7 @@ async function lookup(term:string, location:Location | null | undefined, signal:
 }
 
 function resultUrl(result: Choice, brief:boolean, mode?:PropertyMode) {
+  if (result.before) return result.before.path;
   if (result.type==="address" && result.uuid) {
     if (mode==="report") return "/reports/"+encodeURIComponent(result.uuid);
     if (mode==="history") return historyLink(result);
@@ -102,6 +110,20 @@ function resultUrl(result: Choice, brief:boolean, mode?:PropertyMode) {
   return "/map?"+params;
 }
 
+const beforeIcons={address:MapPin,home:House,suburb:Building2,council:Landmark};
+const asChoice=(title:string,subtitle:string,before:Before,at:number):Choice=>({type:before.kind==="address" ? "address" : "place",id:-1-at,title,subtitle,lat:0,lon:0,before});
+/** Where someone has been, and then what they saved, without the page they are on or the same place twice. */
+function earlier(recent:RecentPlace[],saved:SavedItem[],here:string):Choice[] {
+  const been=recent.filter(place=>place.path!==here).slice(0,5),known=new Set(recent.map(place=>place.kind+place.id));
+  const kept=saved.filter(item=>(item.kind==="address" || item.kind==="suburb") && !known.has(item.kind+item.id)).slice(0,3);
+  return [...been.map((place,i)=>asChoice(place.title,place.detail,{path:place.path,kind:place.kind,sal:place.kind==="suburb" ? place.id : undefined},i)),
+    ...kept.map((item,i)=>{
+      const [title,...rest]=item.label.split(", "),suburb=item.kind==="suburb";
+      return asChoice(title,rest.join(", ") || (suburb ? "Suburb" : "Address"),{saved:true,kind:suburb ? "suburb" : "address",sal:suburb ? item.id : undefined,
+        path:suburb ? codePath(item.id) : "/reports/"+encodeURIComponent(item.id)},been.length+i);
+    })];
+}
+
 function Suggestion({ result, distances }: { result:Choice; distances:boolean }) {
   if (result.place) return <>
     <span className={styles.plan} aria-hidden><PlaceThumbnail place={result.place}/></span>
@@ -111,6 +133,14 @@ function Suggestion({ result, distances }: { result:Choice; distances:boolean })
     </span>
     <ArrowRight size={16} aria-hidden className={styles.arrow}/>
   </>;
+  if (result.before) {
+    const {kind,sal}=result.before,Icon=beforeIcons[kind];
+    return <>
+      <span className={styles.plan} aria-hidden>{sal ? <Print s={{salCode:sal,name:result.title}}/> : <Icon size={19}/>}</span>
+      <span className={styles.identity}><strong>{result.title}</strong><small>{result.subtitle}</small></span>
+      <ArrowRight size={16} aria-hidden className={styles.arrow}/>
+    </>;
+  }
   const { preview, title, distance_meters:distance } = result;
   const address=result.type==="address";
   const {street,locality}=addressPartsForLookup(title);
@@ -143,7 +173,7 @@ function Suggestion({ result, distances }: { result:Choice; distances:boolean })
   </>;
 }
 
-export default function AddressSearch({ location, onSelect, destination, propertyMode, compact, initialQuery = "", initialMatches }: SearchProps) {
+export default function AddressSearch({ location, onSelect, destination, propertyMode, header, initialQuery = "", initialMatches }: SearchProps) {
   const router = useRouter();
   const community=destination==="community",brief=destination==="brief";
   const input = useRef<HTMLInputElement>(null);
@@ -156,14 +186,17 @@ export default function AddressSearch({ location, onSelect, destination, propert
   const waitingForEnter = useRef(false);
   const term=query.trim();
   const current=term===search?.term ? search : undefined;
-  const addressOnly=propertyMode==="report" || propertyMode==="history";
+  const addressOnly=!header && (propertyMode==="report" || propertyMode==="history");
+  const recent=useRecent(),{items:saved}=useShortlist(),here=usePathname();
+  const before=!destination && !onSelect && !addressOnly ? earlier(recent,saved ?? [],here) : [];
+  const back=!term && before.length>0;
   // Keep the typed text and the register results when switching destinations.
   // A place, coordinate, or geocoder-only hit cannot identify a property report.
   const choices=(items:Choice[])=>addressOnly ? items.filter(item=>item.type==="address" && item.uuid) : items;
-  const results=choices(current?.results ?? []);
-  const busy=open && !current;
-  const expanded=open && (!!term || results.length>0 || !!current?.failed);
-  const hero=!onSelect && !compact;
+  const results=back ? before : choices(current?.results ?? []);
+  const busy=open && !current && !back;
+  const expanded=open && (!!term || results.length>0 || (!back && !!current?.failed));
+  const hero=!onSelect && !header;
   const Option=onSelect ? "div" : "a";
   const needsChoice=!!results[0]?.ambiguous || !!results[0]?.suggestion;
 
@@ -176,6 +209,7 @@ export default function AddressSearch({ location, onSelect, destination, propert
   function choose(result: Choice) {
     dismiss();
     input.current?.blur();
+    if (result.before) { router.push(result.before.path);return; }
     if (!onSelect || result.locality || result.stateArea || result.council) {
       setQuery(result.type==="address" ? addressLabel(result.title) : result.title);
       router.push(resultUrl(result,brief,propertyMode));
@@ -187,7 +221,7 @@ export default function AddressSearch({ location, onSelect, destination, propert
   }
 
   useEffect(()=>{
-    if (!open || (initialMatches && current?.results===initialMatches)) return;
+    if (!open || back || (initialMatches && current?.results===initialMatches)) return;
     const controller=new AbortController();
     const timer=window.setTimeout(async ()=>{
       try {
@@ -205,7 +239,7 @@ export default function AddressSearch({ location, onSelect, destination, propert
     return ()=>{ clearTimeout(timer);controller.abort(); };
     // Selection belongs to the request that began for this text and location.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[term,location,open,retry,destination,propertyMode]);
+  },[term,location,open,back,retry,destination,propertyMode]);
 
   useEffect(()=>{
     const target=community ? "#community" : "#search";
@@ -228,7 +262,7 @@ export default function AddressSearch({ location, onSelect, destination, propert
     setOpen(true);
     setActive(-1);
   }
-  const guidance=!term && addressOnly ? "Choose an example address"
+  const guidance=back ? null : !term && addressOnly ? "Choose an example address"
     : !term && brief ? "Explore a local brief"
     : !term && community ? "Browse communities"
     : !term ? (location ? "Nearby addresses" : "Explore a property")
@@ -236,8 +270,8 @@ export default function AddressSearch({ location, onSelect, destination, propert
     : results[0]?.ambiguous ? "Several records share this address. Choose a record."
     : results[0]?.suggestion ? "No exact match. Choose a similar result."
     : null;
-  return <form role="search" aria-label={brief ? "Local brief search" : community ? "Community search" : "Property search"} method="get" action={brief ? "/brief" : community ? "/#community" : !onSelect ? "/" : undefined}
-    className={`${styles.search} ${hero ? styles.hero : ""}`}
+  return <form role="search" aria-label={brief ? "Local brief search" : community ? "Community search" : header ? "Search addr" : "Property search"} method="get" action={brief ? "/brief" : community ? "/#community" : !onSelect ? "/" : undefined}
+    className={`${styles.search} ${hero ? styles.hero : header ? styles.inHeader : ""}`}
     onBlur={event=>{ if (!event.currentTarget.contains(event.relatedTarget)) dismiss(); }}
     onSubmit={event=>{
       event.preventDefault();
@@ -251,6 +285,7 @@ export default function AddressSearch({ location, onSelect, destination, propert
       }
       setOpen(true);
       if (active>=0 && results[active]) choose(results[active]);
+      else if (back) return;
       else if (current?.failed) { setRetry(value=>value+1);setSearch(undefined); }
       else if (!term) return;
       else if (results.length && !needsChoice) choose(results[0]);
@@ -263,7 +298,7 @@ export default function AddressSearch({ location, onSelect, destination, propert
         role="combobox" aria-label={brief ? "Find a local brief" : community ? "Find a community" : addressOnly ? "Find a property by address" : "Search for an address, suburb, council or coordinates"} aria-autocomplete="list"
         aria-expanded={expanded} aria-controls={expanded ? listId : undefined}
         aria-activedescendant={expanded && active>=0 && results[active] ? listId+"-"+active : undefined}
-        value={query} placeholder={brief ? "Address, suburb or postcode" : community ? "Suburb, postcode or street" : compact ? "Find another property" : addressOnly ? "Street address and suburb" : "Address, suburb or council"} onChange={event=>edit(event.target.value)}
+        value={query} placeholder={brief ? "Address, suburb or postcode" : community ? "Suburb, postcode or street" : addressOnly ? "Street address and suburb" : "Address, suburb or council"} onChange={event=>edit(event.target.value)}
         onFocus={()=>setOpen(true)} onClick={()=>setOpen(true)}
         onKeyDown={event=>{
           if (event.nativeEvent.isComposing) return;
@@ -289,13 +324,18 @@ export default function AddressSearch({ location, onSelect, destination, propert
         </span>
           : addressOnly && !results.length ? "No registered address found. Try a street number and suburb, or use the map for places."
           : current?.invalid ? "Enter valid latitude and longitude, in that order."
+          : back ? "Places you opened or saved. Use the arrow keys to choose."
           : results.length ? guidance ?? count(results.length,"result")+". Use the arrow keys to choose."
           : brief ? "No matching places. Try another suburb or postcode."
           : community ? "No matching communities. Try another suburb, postcode or street."
           : "No matches. Try a street, suburb, council or latitude and longitude."}
       </div>
-      <ul role="listbox" id={listId} aria-label={community ? "Matching communities" : "Matching addresses and places"} aria-busy={busy}>
-        {results.map((result,index)=><li role="presentation" key={result.type+"-"+(result.uuid ?? result.id)+"-"+(result.locality?.street??"")}>
+      {back && <div className={styles.past}><strong>{results[0].before?.saved ? <><Bookmark size={14} aria-hidden/>Saved</> : "Where you’ve been"}</strong>
+        {!results[0].before?.saved && <button type="button" onMouseDown={event=>event.preventDefault()} onClick={()=>{forgetRecent();setActive(-1);input.current?.focus();}}>Clear<span className="sr-only"> the places you opened</span></button>}</div>}
+      <ul role="listbox" id={listId} aria-label={community ? "Matching communities" : back ? "Places you opened or saved" : "Matching addresses and places"} aria-busy={busy}>
+        {results.map((result,index)=><Fragment key={result.type+"-"+(result.before?.path ?? result.uuid ?? result.id)+"-"+(result.locality?.street??"")}>
+          {back && index>0 && result.before?.saved && !results[index-1].before?.saved && <li role="presentation" className={styles.past}><strong><Bookmark size={14} aria-hidden/>Saved</strong></li>}
+          <li role="presentation">
           <Option role="option" id={listId+"-"+index} aria-selected={active===index}
             href={onSelect ? undefined : resultUrl(result,brief,propertyMode)} tabIndex={onSelect ? undefined : -1}
             onMouseDown={event=>event.preventDefault()} onClick={event=>{
@@ -305,8 +345,9 @@ export default function AddressSearch({ location, onSelect, destination, propert
             }}>
             <Suggestion result={result} distances={!!location}/>
           </Option>
-        </li>)}
+        </li></Fragment>)}
       </ul>
+      {back && results.some(result=>!result.before?.saved) && <p className={styles.kept}>Kept in this browser only.</p>}
     </div>}
   </form>;
 }

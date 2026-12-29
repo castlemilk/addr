@@ -198,7 +198,7 @@ export default function WeeklyDigest() {
     settings.groups.includes("projects") && weeks.find(w=>w.project)?.project;
   const scene=weeks[0]?.landscape;
   const broader=stories.filter(t=>t.scope.level==="council").length;
-  return <Shell active="Weekly digest"><main className={"su-width "+styles.page}>
+  return <Shell active="Weekly digest" search={pending || places.length>0}><main className={"su-width "+styles.page}>
     <nav className={styles.bar} aria-label="Digest navigation">
       <Link href="/brief" prefetch={false} className="su-text"><ArrowLeft size={16}/>Local brief</Link>
       {!!places.length && <button className="su-text" disabled={pending} type="button" onClick={reload}>

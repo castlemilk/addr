@@ -36,7 +36,7 @@ try {
     const aside = document.querySelector('aside[aria-label="Map sidebar"]');
     const nav = aside.querySelector('nav[aria-label="Main"]');
     const links = [...nav.querySelectorAll("a")].map(a => ({ text: a.textContent.trim(), href: a.getAttribute("href"), current: a.getAttribute("aria-current") }));
-    const mapLink = nav.querySelector('a[aria-current="page"]');
+    const mapLink = nav.querySelector('a[aria-current]');
     const mapRect = mapLink.getBoundingClientRect(), asideRect = aside.querySelector(".address-header").getBoundingClientRect();
     const h1s = [...document.querySelectorAll("h1")].map(h => ({ text: h.textContent.trim(), size: getComputedStyle(h).fontSize, weight: getComputedStyle(h).fontWeight }));
     const upper = [...aside.querySelectorAll("*")].filter(el => getComputedStyle(el).textTransform === "uppercase").map(el => el.textContent.trim().slice(0, 40));
@@ -64,8 +64,8 @@ try {
   });
   await page.screenshot({ path: `${outDir}/map-shell.png` });
 
-  assert.deepEqual(shell.links.map(l => l.text).filter(name => name !== "Homes"), ["Map", "Property", "Suburbs", "Find sites", "Community", "Local brief"], "the site menu over the map");
-  assert.deepEqual(shell.links.filter(l => l.current === "page").map(l => l.text), ["Map"], "aria-current on Map only");
+  assert.deepEqual(shell.links.map(l => l.text).filter(name => name !== "Homes"), ["Map", "Suburbs", "Councils", "Community"], "the site menu over the map");
+  assert.deepEqual(shell.links.filter(l => l.current).map(l => l.text), ["Map"], "aria-current on Map only");
   assert(shell.mapVisible, "the current Map link is visible inside the sidebar");
   assert(shell.navOverflow <= 0 && shell.hidden.length === 0, `every page is visible in one row at 1400px (overflow ${shell.navOverflow}px, hidden ${JSON.stringify(shell.hidden)})`);
   assert(shell.icons.theme && shell.icons.index, "theme toggle and Index are labelled icon buttons");

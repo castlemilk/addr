@@ -30,7 +30,7 @@ const useShown=k=>{const r=useRef(null);useEffect(()=>{const n=r.current,c=n&&n.
 export function SectionNav({label,links,current}){const {box,hand,to}=useSlide();useEffect(()=>{const n=box.current,c=n&&n.querySelector('[aria-current]');if(c&&n.scrollWidth>n.clientWidth)to(c.offsetLeft-n.offsetLeft-(n.clientWidth-c.offsetWidth)/2)},[current]);return <nav ref={box} {...hand} className="ad-sections" aria-label={label}>{links.map(([href,t])=><a key={href} href={href} aria-current={href===current?'true':undefined}>{t}</a>)}</nav>}
 
 /* ---------- Shell ---------- */
-const PLACES=[['Map','map'],['Suburbs','suburbs'],['Find sites','sites'],['Homes','homes'],['Community','community'],['Local brief','brief']];
+const PLACES=[['Map','map'],['Homes','homes'],['Suburbs','suburbs'],['Councils','councils'],['Community','community']];
 export function SiteHeader({current,hour,season,links=PLACES,saved,account,children}){const ref=useShown(current);return <header className="ad-head"><a className="ad-home" href="#" aria-label="addr home"><Logo hour={hour} season={season} size={38}/></a>
  <nav ref={ref} aria-label="Main">{links.map(([t,k])=><a key={k} href={'#'+k} aria-current={current===k?'page':undefined}>{t}</a>)}</nav>
  <div className="ad-tools">{children}<a className="ad-saved" href="#saved"><Icon name="save" size={19}/><span>Saved</span>{saved?<b>{saved}</b>:null}</a>{account?<RepoAvatar member={account} size={40}/>:<Button size="sm" tone="line">Sign in</Button>}</div></header>}

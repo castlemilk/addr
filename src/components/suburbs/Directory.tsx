@@ -136,7 +136,7 @@ export default function Directory({release}:{release:Release}) {
   const place=Object.hasOwn(stateNames,state) ? stateNames[state as keyof typeof stateNames] : undefined;
   const most=Math.max(0,...(matches?.results??[]).map(s=>Math.abs(s[field[measure]]??0)));
   const localities=place ? release.states[state] : release.geographicLocalities;
-  return <Shell><main className={"su-width su-home "+ui.page}>
+  return <Shell search={false}><main className={"su-width su-home "+ui.page}>
     <Masthead scene={place ? state : "AU"} title={place??"Every suburb in Australia"}
       text={<>{localities==null ? "Suburbs, towns and localities" : count(localities,"suburb, town and locality","suburbs, towns and localities")}, each with its own page.</>}
       trail={place ? [["Australia","/suburbs"]] : []}>

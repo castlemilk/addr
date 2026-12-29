@@ -10,6 +10,7 @@ import { returnToSearch,suburbUrl } from "@/lib/suburbs/links";
 import { councilPath,councilSlug } from "@/lib/council/links";
 import { publicSite } from "@/lib/public/mode";
 import { locationPath,stateNames,type Boundary,type Profile as ProfileData,type Suburb } from "@/lib/suburbs/types";
+import { useVisit } from "@/components/public/shell";
 import { Above,Discuss,ForSale,Ladder,Properties } from "@/components/public/held";
 import Reel from "../shell/Reel";
 import { Facts,Failure,Loading,Section,Shell,Sources,useQuery } from "./Common";
@@ -294,6 +295,7 @@ function Head({s,scene,council,from}:{s:Suburb;scene:string;council?:ProfileData
 }
 
 export default function Profile({s,scene}:{s:Suburb;scene:string}) {
+  useVisit({kind:"suburb",id:s.salCode,title:s.name,detail:"Suburb, "+s.state,path:locationPath(s)});
   const {params}=useQuery();
   const {data,pending,error,retry}=useEvidence<ProfileData>(suburbUrl("suburbProfile",s.salCode));
   return <Shell briefPlace={s.salCode}><main className={"su-width su-profile "+ui.page}>
