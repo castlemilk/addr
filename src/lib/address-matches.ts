@@ -15,6 +15,8 @@ export type PropertyPreview = {
 export type Match = SearchResultItem & {
   stateArea?: string;
   locality?: {sal:string; state:string; slug:string; street?:string};
+  /** Where a council's own page is. */
+  council?: string;
   uuid?: string;
   preview?: PropertyPreview;
   /** The same street label belongs to more than one official record. */
@@ -97,7 +99,7 @@ export function combineMatches(query: string, register: Match[], other: Match[])
     if (tokens.some(t=>!words.some(w=>similarTerm(t,w)))) continue;
     alternatives.push({ ...item,suggestion:true });
   }
-  const direct = !register[0]?.locality && !register[0]?.stateArea && !numbered && places.some(p=>p.title.toLowerCase()===query.trim().toLowerCase())
+  const direct = !register[0]?.locality && !register[0]?.stateArea && !register[0]?.council && !numbered && places.some(p=>p.title.toLowerCase()===query.trim().toLowerCase())
     ? [...places,...register] : [...register,...places];
   return (direct.length ? direct : alternatives).slice(0,15);
 }

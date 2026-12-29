@@ -4,7 +4,7 @@ import { GET as read } from "./route";
 export const dynamic="force-dynamic";
 
 // The national map only. Address pins and lot outlines belong to the property pages, which aren't public yet.
-const known=new Set(["version","part","context","q","bbox","state","postcode","measure","coverage","min","max"]);
+const known=new Set(["version","part","context","near","q","bbox","state","postcode","measure","coverage","min","max"]);
 
 export function GET(request:NextRequest) {
   if ([...request.nextUrl.searchParams.keys()].some(key=>!known.has(key))) {

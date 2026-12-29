@@ -5,14 +5,14 @@ import { useRouter } from "next/navigation";
 import { ArrowRight,LoaderCircle,RefreshCw,Search,X } from "lucide-react";
 import { updatesUrl } from "@/lib/community/model";
 import { briefUrl } from "@/lib/brief/model";
-import { searchUrl } from "@/lib/suburbs/links";
+import { nearUrl,searchUrl } from "@/lib/suburbs/links";
 import { count } from "@/lib/suburbs/format";
-import { locationPath,type Results,type Suburb } from "@/lib/suburbs/types";
+import { locationPath,type Near,type Results,type Suburb } from "@/lib/suburbs/types";
 import Print from "../suburbs/Print";
 import styles from "../property/AddressSearch.module.css";
 
 type Destination="suburb"|"brief"|"news"|"community";
-type Found={term:string;places:Suburb[];failed?:boolean};
+type Found={term:string;places:Suburb[];failed?:boolean;close?:boolean};
 const go=(s:Suburb,to:Destination)=>to==="brief" ? briefUrl(s.salCode) : to==="news" ? updatesUrl(s.salCode) : locationPath(s);
 
 /** Finds a suburb by name, state or postcode. The public site has no address list, so it never asks for a street or a number. */
@@ -23,7 +23,7 @@ export default function PlaceSearch({destination="suburb",initialQuery=""}:{dest
   const term=query.trim(),current=found?.term===term ? found : undefined,places=current?.places ?? [];
   const expanded=open && !!term;
   // The same name can be in two states. Someone has to pick.
-  const unsure=places.length>1 && places[0].name===places[1].name;
+  const unsure=!!current?.close || (places.length>1 && places[0].name===places[1].name);
 
   function choose(s:Suburb) {
     enter.current=false;setOpen(false);setActive(-1);setQuery(s.name+", "+s.state);
@@ -37,6 +37,11 @@ export default function PlaceSearch({destination="suburb",initialQuery=""}:{dest
       const {signal}=controller;
       const next:Found=await fetch(searchUrl(new URLSearchParams({q:term,limit:"8"})),{signal}).then(async r=>r.status===400 ? {term,places:[]} :
         r.ok ? {term,places:(await r.json() as Results).results} : {term,places:[],failed:true}).catch(()=>({term,places:[],failed:true}));
+      // Nothing has this name, so offer the ones spelt almost like it. Someone still has to choose.
+      if (!next.failed && !next.places.length) {
+        const near=await fetch(nearUrl(term),{signal}).then(async r=>r.ok ? (await r.json() as Near).suburbs : []).catch(()=>[]);
+        if (near.length) {next.places=near;next.close=true;enter.current=false;}
+      }
       if (signal.aborted) return;
       setFound(next);
       const [first,second]=next.places;
@@ -50,7 +55,7 @@ export default function PlaceSearch({destination="suburb",initialQuery=""}:{dest
   useEffect(()=>{ if (active>=0) document.getElementById(id+"-"+active)?.scrollIntoView({block:"nearest"}); },[active,id]);
 
   const say=!current ? "Searching…" : !places.length ? "No suburb matches. Try another name or a postcode." :
-    unsure ? "More than one place has this name. Choose by state or postcode." : count(places.length,"suburb")+" found. Use the arrow keys to choose.";
+    current.close ? "Nothing has that name. Did you mean:" : unsure ? "More than one place has this name. Choose by state or postcode." : count(places.length,"suburb")+" found. Use the arrow keys to choose.";
   return <form role="search" aria-label="Suburb search" method="get" action={destination==="brief" ? "/brief" : "/suburbs"} className={styles.search+" "+styles.hero}
     onBlur={event=>{if (!event.currentTarget.contains(event.relatedTarget)) {setOpen(false);setActive(-1);}}}
     onSubmit={event=>{

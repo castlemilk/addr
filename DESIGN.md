@@ -213,6 +213,8 @@ Australia's print leads, or the chosen state's. A row of state prints follows, t
 the list beside the map.
 
 - `Masthead` holds a place's print, name and actions on every place page. `Print` is the small version for lists. A locality without its own print shows its first letter on sky blue.
+- The first five answers to a search open under its box, with any council of that name. Enter opens the suburb once its name leaves no doubt. Two suburbs with one name stay a choice.
+- A name nothing matches gets the suburbs spelt almost like it, always as a question. `src/lib/suburbs/near.ts` holds the rule, and every search that finds suburbs uses it.
 - Bars in the list share one scale: the largest figure in view. A locality without a figure has no bar.
 - The page says how many localities have a figure for the chosen measure.
 
@@ -414,7 +416,8 @@ and `task verify:map-shell` to check them.
 Keep the home heading in Funnel Display, with its last phrase in the roof colour.
 Map, Property report and Photo history share one address field. Changing
 the destination keeps the typed query. A report or a comparison needs a
-record from the property register. Map also accepts places and coordinates.
+record from the property register. Map also accepts places, councils and
+coordinates.
 
 Keep the address, its suburb and the way back visible above the report.
 The short section names form a horizontal strip on phones. Compare the

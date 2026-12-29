@@ -124,6 +124,7 @@
 .su-compare { padding:20px;border:1px solid var(--edge);background:white;border-radius:12px;margin-bottom:18px }
 .su-picker { width:min(100%,376px);position:relative }
 .su-matches { display:grid;background:white;border:1px solid var(--edge);border-radius:8px;max-height:256px;overflow:auto;margin-top:4px;position:absolute;z-index:10;width:100%;box-shadow:0 8px 24px #1c1a4512 }
+.su-matches p { padding:10px 14px 4px;font-size:14px }
 .su-matches button { padding:12px 14px;text-align:left;display:flex;justify-content:space-between;border-bottom:1px solid var(--edge);font-size:14px }
 @media (max-width:1020px) {
   .su-width { width:94vw }

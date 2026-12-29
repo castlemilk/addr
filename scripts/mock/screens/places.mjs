@@ -20,6 +20,8 @@ export default [
   {name:"Front page",path:"/",state:"full",needs:release,text:["Mooroolbark"],seen:["Mooroolbark"]},
   {name:"Front page, search with matches",path:"/?q=mooroolbark",state:"full",needs:release,text:["Suburb · VIC · 3138"],reads:[has("/api/search?q=mooroolbark","MOOROOLBARK")],seen:["Suburb · VIC · 3138"]},
   {name:"Front page, a name in two states",path:"/?q=twinford",state:"partial",needs:release,text:["Suburb · VIC","Suburb · NSW"],seen:["Twinford"]},
+  {name:"Front page, a council by name",path:"/?q=maroondah",state:"full",needs:release,text:["Council · VIC · 14 suburbs"],reads:[has("/api/explore/search?q=city%20of%20maroondah","/council/vic/maroondah")],seen:["Council · VIC · 14 suburbs"]},
+  {name:"Front page, a suburb spelt one letter wrong",path:"/?q=moorolbark",state:"partial",needs:release,text:["Suburb · VIC · 3138"],reads:[has("/api/suburbs/map?near=moorolbark","Mooroolbark")],seen:["Choose a similar result","Suburb · VIC · 3138"]},
   {name:"Front page, search with nothing",path:"/?q=zzzznothing",state:"empty",needs:release,text:["zzzznothing"],reads:[has("/api/search?q=zzzznothing",'"results":[]')],seen:["Mooroolbark"]},
   {name:"Front page, choosing a community",path:"/?community=mooroolbark",state:"full",needs:release,text:["Mooroolbark"],seen:["Mooroolbark"]},
 
@@ -27,6 +29,8 @@ export default [
   list("Every suburb","","large",["Every suburb in Australia",total+" localities","1–25 of "+total],has(api+"?limit=25&measure=population","Extreme Highs",'"total":'+total),{text:[total+" suburbs, towns and localities"],
     act:[{press:"Filters",seen:"Coverage"},{press:'button[aria-label="Next page"]',seen:"26–50 of "+total},{press:"Compare",seen:"Choose a second suburb"}]}),
   list("Suburbs, last page","?offset="+Math.floor((total-1)/25)*25,"partial",["of "+total],has(api+"?limit=25&offset="+Math.floor((total-1)/25)*25,'"offset":'+Math.floor((total-1)/25)*25)),
+  list("Suburbs, a name spelt one letter wrong","?q=moorolbark","partial",["Did you mean","Mooroolbark, VIC"],has(api+"?q=moorolbark",'"total":0')),
+  list("Suburbs, a council's name","?q=maroondah","partial",["is a council in VIC"],has(api+"?q=maroondah",'"total":0')),
   list("Suburbs in one state","?state=VIC","large",["Victoria",inState("VIC")+" localities"],has(api+"?state=VIC&limit=25",'"total":'+inState("VIC")),{text:["Victoria",inState("VIC")+" suburbs, towns and localities"]}),
   list("Suburbs in a state with few readings","?state=NT&measure=income","partial",["Northern Territory","6 with data"],has(api+"?state=NT&measure=income",'"measured":6')),
   list("Suburbs by price","?measure=price","full",["$98,765,000","House median"],has(api+"?measure=price&limit=25","Extreme Highs")),

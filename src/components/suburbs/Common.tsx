@@ -11,9 +11,9 @@ import { publicSite } from "@/lib/public/mode";
 import { SiteFooter } from "@/components/public/shell";
 import SiteHeader,{ type Page } from "../shell/SiteHeader";
 import { useEvidence } from "@/lib/evidence-client";
-import { amend, searchUrl, type Patch } from "@/lib/suburbs/links";
+import { amend, nearUrl, searchUrl, type Patch } from "@/lib/suburbs/links";
 import { date, number } from "@/lib/suburbs/format";
-import { locationPath, type Release,type Results,type Suburb } from "@/lib/suburbs/types";
+import { locationPath, type Near,type Release,type Results,type Suburb } from "@/lib/suburbs/types";
 
 export function useQuery() {
   const params=useSearchParams();
@@ -43,8 +43,8 @@ export function Shell({children,active="Suburbs",tools,briefPlace}:{
 import { Loading,Failure } from "./MapNotice";
 export { Loading,Failure };
 
-export function SearchBox({value,label,onChange,placeholder,delay=240}:{
-  value:string;label:string;onChange:(v:string)=>void;placeholder:string;delay?:number;
+export function SearchBox({value,label,onChange,placeholder,delay=240,onEnter}:{
+  value:string;label:string;onChange:(v:string)=>void;placeholder:string;delay?:number;onEnter?:(v:string)=>void;
 }) {
   const [term,setTerm]=useState(value);
   const input=useRef<HTMLInputElement>(null);
@@ -54,7 +54,7 @@ export function SearchBox({value,label,onChange,placeholder,delay=240}:{
   if (value!==last) {setLast(value);if (value!==term.trim()) setTerm(value);}
   useEffect(()=>()=>clearTimeout(timer.current),[]);
   const submit=(v:string)=>{clearTimeout(timer.current);onChange(v.trim());};
-  return <form className="su-search" role="search" aria-label={label} onSubmit={e=>{e.preventDefault();submit(term);}}>
+  return <form className="su-search" role="search" aria-label={label} onSubmit={e=>{e.preventDefault();submit(term);onEnter?.(term.trim());}}>
     <Search size={17} aria-hidden/><input type="search" ref={input} aria-label={label} maxLength={128}
       value={term} placeholder={placeholder} autoComplete="off" onChange={e=>{
         const v=e.target.value;
@@ -109,12 +109,14 @@ export function PlacePicker({exclude,choose}:{exclude:string[];choose:(s:Suburb)
   const [term,setTerm]=useState("");
   const {data,pending,error,retry}=useEvidence<Results>(term ? searchUrl(new URLSearchParams({q:term,limit:"12"})) : undefined);
   const matches=data?.results.filter(s=>!exclude.includes(s.salCode));
+  const near=useEvidence<Near>(matches && !matches.length && !data?.results.length ? nearUrl(term) : undefined).data?.suburbs.filter(s=>!exclude.includes(s.salCode)) ?? [];
   return <div className="su-picker">
     <SearchBox value={term} label="Find a suburb to compare" placeholder="Add a suburb or postcode" onChange={setTerm}/>
     {pending && <Loading text="Searching…"/>}
     {error && <Failure message={error} retry={retry}/>}
-    {matches && (matches.length ? <div className="su-matches">
-      {matches.map(s=><button key={s.salCode} onClick={()=>{choose(s);setTerm("");}}>
+    {matches && (matches.length || near.length ? <div className="su-matches">
+      {!matches.length && <p>Did you mean:</p>}
+      {(matches.length ? matches : near).map(s=><button key={s.salCode} onClick={()=>{choose(s);setTerm("");}}>
         {s.name} · {s.state} {s.postcodes[0]} <ArrowRight size={16}/></button>)}
     </div> : <p>No other localities match.</p>)}
   </div>;

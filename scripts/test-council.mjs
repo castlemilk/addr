@@ -15,7 +15,7 @@ try {
   mkdirSync(path.join(folder,"releases"));
   writeFileSync(path.join(folder,"current.json"),JSON.stringify({active:version}));
   const db=new DatabaseSync(path.join(folder,"releases",version+".sqlite"));
-  db.exec(`PRAGMA user_version=1;CREATE TABLE manifest(document TEXT);CREATE TABLE locality(sal TEXT PRIMARY KEY,state TEXT,name TEXT,summary TEXT);
+  db.exec(`PRAGMA user_version=1;CREATE TABLE manifest(document TEXT);CREATE TABLE locality(sal TEXT PRIMARY KEY,state TEXT,name TEXT,summary TEXT,population REAL AS (json_extract(summary,'$.population')));
     CREATE TABLE profile(sal TEXT PRIMARY KEY,evidence TEXT);CREATE TABLE boundary(sal TEXT PRIMARY KEY,preview TEXT);CREATE TABLE council(code TEXT PRIMARY KEY,info TEXT);`);
   db.prepare("INSERT INTO manifest VALUES(?)").run(JSON.stringify({schema:1,createdAt:"2026-01-02T00:00:00Z",geographicLocalities:5,sourceEntries:0,linkedPairs:0,addresses:0,marketRows:0,coverage:{},states:{VIC:5},sources:[{id:"census"}]}));
   const areas={27001:["Northvale",40,"council"],27002:["O’Dell’s Reach",20,"council"],27003:["Emptyshire",5,"council"],29499:["No usual address",null,"pseudo"]};
@@ -38,7 +38,7 @@ try {
   add("20005","Elm",4,{council:[["27002",1]],zones:{conservation:100},fire:100,people:0,homes:0,area:2});
   db.close();
 
-  const {outputFiles}=await build({stdin:{resolveDir:process.cwd(),loader:"ts",contents:`export * from "./src/lib/council/read";export * from "./src/lib/council/model";export * from "./src/lib/council/lenses";export * from "./src/lib/council/links";export * from "./src/lib/council/paths";export * from "./src/lib/council/credits";export * from "./src/lib/council/hooks";export * from "./src/lib/council/overlap";`},
+  const {outputFiles}=await build({stdin:{resolveDir:process.cwd(),loader:"ts",contents:`export * from "./src/lib/council/read";export * from "./src/lib/suburbs/near";export * from "./src/lib/council/model";export * from "./src/lib/council/lenses";export * from "./src/lib/council/links";export * from "./src/lib/council/paths";export * from "./src/lib/council/credits";export * from "./src/lib/council/hooks";export * from "./src/lib/council/overlap";`},
     bundle:true,write:false,format:"cjs",platform:"node",packages:"external"});
   const loaded={exports:{}};
   new Function("module","exports","require",outputFiles[0].text)(loaded,loaded.exports,createRequire(path.resolve("package.json")));
@@ -49,6 +49,15 @@ try {
   assert.deepEqual(list.map(c=>[c.name,c.slug,c.suburbs,c.sharedWith]),[["Northvale","northvale",3,["20003"]],["O’Dell’s Reach","odells-reach",3,["20003"]]],"A council with no suburb, and places that aren't councils, stay out");
   assert.throws(()=>lib.council("vic","emptyshire"),error=>error.status===404);
   assert.throws(()=>lib.council("nsw","northvale"),error=>error.status===404);
+  // The same search that finds suburbs finds a council by its name, however someone writes it.
+  const named=text=>lib.councilMatches(text).map(c=>c.path+(c.exact ? " exact" : ""));
+  for (const text of ["northvale","Northvale Council","City of Northvale","northvale vic"]) assert.deepEqual(named(text),["/council/vic/northvale exact"],text);
+  assert.deepEqual(named("north"),["/council/vic/northvale"],"Part of a name isn't the whole of it");
+  assert.deepEqual([named("emptyshire"),named("northvale nsw"),named("no"),named("27 northvale"),named("orthvale")],[[],[],[],[],[]]);
+  process.env.ADDR_PUBLIC="1";assert.deepEqual(named("northvale"),[],"The public site has no council pages to offer");delete process.env.ADDR_PUBLIC;
+  // A suburb spelt almost right is offered. A short name, a number or a real name isn't guessed at.
+  const near=text=>lib.nearSuburbs(text).map(s=>s.name);
+  assert.deepEqual([near("ceder"),near("dogwod"),near("dogwood"),near("elmm"),near("elm"),near("dogwod nsw"),near("20001"),near("x".repeat(90))],[["Cedar"],["Dogwood"],[],["Elm"],[],[],[],[]]);
   const north=lib.council("vic","northvale"),reach=lib.council("VIC","odells-reach");
   assert.deepEqual(north.places.map(p=>[p.name,p.share]),[["Alder",1],["Birch",1],["Cedar",.6]],"A suburb with 3% of its people here is left out");
   assert.equal(north.council.website,"https://north.example/");

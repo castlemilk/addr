@@ -10,6 +10,9 @@ export type Address = Json<PlainMessage<API.SuburbAddress>>;
 export type Shape = MultiPolygon | Polygon;
 export type Boundary = {release:Release; salCode:string; geometry:Shape; bounds:number[]; preview:boolean; note:string};
 export type Results = {release:Release; results:Suburb[]; page:Json<PlainMessage<Page>>; measure:string; measured:number};
+export type CouncilMatch = {name:string; state:string; suburbs:number; path:string; code:string; exact:boolean};
+/** Suburbs spelt almost like a search, and councils with that name. */
+export type Near = {suburbs:Suburb[]; councils:CouncilMatch[]};
 export type Properties = Omit<Results,"results"|"measure"|"measured"> & {
   suburb:Suburb; results:Address[]; streets:{name:string; addresses:number}[];
   nearby?:{radiusM:number;sites:number;metrics:Profile['benchmarks']}|null;

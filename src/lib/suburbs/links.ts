@@ -49,6 +49,8 @@ export function suburbUrl(operation:"suburbProfile"|"suburbProperties"|"suburbBo
 export function searchUrl(params:URLSearchParams) {
   return withQuery(paths.suburbs,params);
 }
+/** Suburbs spelt almost like a search, and councils with that name. */
+export const nearUrl=(term:string)=>"/api/suburbs/map?"+new URLSearchParams({near:term});
 export function compareUrl(codes:string[],version?:string) {
   return withQuery(paths.compareSuburbs,amend(new URLSearchParams(),{codes:codes.join(","),version}));
 }
