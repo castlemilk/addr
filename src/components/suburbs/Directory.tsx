@@ -140,7 +140,7 @@ export default function Directory({release}:{release:Release}) {
     <Masthead scene={place ? state : "AU"} title={place??"Every suburb in Australia"}
       text={<>{localities==null ? "Suburbs, towns and localities" : count(localities,"suburb, town and locality","suburbs, towns and localities")}, each with its own page.</>}
       trail={place ? [["Australia","/suburbs"]] : []}>
-      <div className={ui.search}><SearchBox label="Search suburbs" value={params.get("q")??""} placeholder="Suburb, postcode or SAL code"
+      <div className={ui.search}><SearchBox label="Search suburbs" value={params.get("q")??""} placeholder="Suburb, postcode or council"
         onChange={q=>move({q,bbox:null})} onEnter={term=>enter(term,matches)}/>
         {q && <Quick matches={matches} near={near} link={link}/>}
         {q && <a className={ui.found} href="#list">{data.error ? "Search isn’t working. See more" : !matches ? "Searching…" :
