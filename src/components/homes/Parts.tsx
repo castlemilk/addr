@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect,type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Bath,BedDouble,Car } from "lucide-react";
@@ -47,9 +47,11 @@ export function Credit({source}:{source:Source}) {
 }
 
 /** Homes for sale beside something else. Shows nothing at all when there are none, so no page has an empty shelf. */
-export function ForSale({title,choose,limit=6,children}:{title:string;choose:(homes:Home[])=>Home[];limit?:number;children?:ReactNode}) {
-  const {data}=useHomes(),homes=data?.homes ? choose(data.homes) : [];
+export function ForSale({title,id,choose,limit=6,found,children}:{title:string;id?:string;choose:(homes:Home[])=>Home[];limit?:number;found?:(homes:number)=>void;children?:ReactNode}) {
+  const {data}=useHomes(),homes=data?.homes ? choose(data.homes) : [],count=data?.source ? homes.length : 0;
+  // A page with a menu lists this part only once it has something in it.
+  useEffect(()=>found?.(count),[found,count]);
   if (!homes.length || !data?.source) return null;
-  return <section className="su-section su-screen" aria-label={title}><div className="su-section-title"><h2>{title}</h2><Link className="su-text" href="/homes" prefetch={false}>All homes for sale</Link></div>
+  return <section className="su-section su-screen" id={id} aria-label={title}><div className="su-section-title"><h2>{title}</h2><Link className="su-text" href="/homes" prefetch={false}>All homes for sale</Link></div>
     {children}<div className={styles.cards}>{homes.slice(0,limit).map(home=><Card key={home.id} home={home}/>)}</div><Credit source={data.source}/></section>;
 }

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect,useState,type ReactNode } from "react";
+import { useEffect,useRef,useState,type ReactNode } from "react";
 import Link from "next/link";
 import BriefLink from "../brief/BriefLink";
-import { ArrowRight,ArrowUpRight,BookOpen,Check,MapPinned,Pill,School,ShoppingBasket,Stethoscope,Trees,Wifi,type LucideIcon } from "lucide-react";
+import { ArrowRight,ArrowUpRight,BookOpen,Check,Columns3,MapPinned,Pill,School,ShoppingBasket,Stethoscope,Trees,Wifi,type LucideIcon } from "lucide-react";
 import { useEvidence } from "@/lib/evidence-client";
 import { count,growth,money,number,percent,period,portion,unit,zone } from "@/lib/suburbs/format";
 import { returnToSearch,suburbUrl } from "@/lib/suburbs/links";
@@ -169,8 +169,8 @@ function Planning({data:{suburb:s,planning:p,council:c}}:{data:ProfileData}) {
         ]}/>
         {!!p?.planningInstruments?.length && <p className="su-meta">{p.planningInstruments.join(" · ")}</p>}
         <p className="su-meta">Confirm site-specific controls and approval requirements with the planning authority.</p>
-        {!publicSite && c?.kind==="council" && c.stateCode && <Link prefetch={false} className="su-text" href={councilPath({state:c.stateCode,slug:councilSlug(c.displayName)})+"?pick="+s.salCode}>
-          {c.displayName} through the council lenses <ArrowRight size={15}/></Link>}
+        {councilPage(c) && <Link prefetch={false} className="su-text" href={councilPage(c)+"?pick="+s.salCode}>
+          {c?.displayName} through the council lenses <ArrowRight size={15}/></Link>}
       </div>
     </div>
   </Section>;
@@ -191,12 +191,13 @@ function Places({title,places,codes,toggle}:{title:string;places:Suburb[];codes:
 }
 
 const every=[["population","People"],["homes","Homes"],["market","Prices"],["lifestyle","Day to day"],["environment","Land and nature"],
-  ["planning","Planning"],["properties","Addresses"],["compare","Compare"]] as const;
+  ["planning","Planning"],["properties","Addresses"],["for-sale","For sale"],["compare","Compare"]] as const;
 const sections=every.filter(([id])=>id!=="properties" || !publicSite);
 
 /** The section that crosses the upper third of the window. */
-function useSectionInView() {
+function useSectionInView(homes:number) {
   const [current,setCurrent]=useState("");
+  // Homes for sale join the page once they are read, so the watch starts again with them.
   useEffect(()=>{
     const watch=new IntersectionObserver(entries=>{
       for (const entry of entries) {
@@ -209,7 +210,7 @@ function useSectionInView() {
       if (element) watch.observe(element);
     }
     return ()=>watch.disconnect();
-  },[]);
+  },[homes]);
   return current;
 }
 
@@ -222,13 +223,20 @@ function Body({data}:{data:ProfileData}) {
   const setCodes=(next:string[])=>change({compare:next.length>1 ? next.join(",") : null});
   const toggle=(sal:string)=>setCodes(toggleCode(codes,sal));
   const from=params.get("from")??"";
-  const current=useSectionInView();
+  const [homes,setHomes]=useState(0),menu=useRef<HTMLElement>(null);
+  const current=useSectionInView(homes);
+  useEffect(()=>{
+    // The menu slides sideways on a phone. Keep the part being read in sight, without moving the page.
+    const bar=menu.current,here=bar?.querySelector<HTMLElement>("[aria-current]");
+    if (bar && here && (here.offsetLeft<bar.scrollLeft+12 || here.offsetLeft+here.offsetWidth>bar.scrollLeft+bar.clientWidth-16))
+      bar.scrollLeft=here.offsetLeft-(bar.clientWidth-here.offsetWidth)/2;
+  },[current]);
   useEffect(()=>{
     const id=window.location.hash.slice(1);
     if (sections.some(([section])=>section===id)) document.getElementById(id)?.scrollIntoView();
   },[s.salCode]);
   return <>
-    <nav className={"su-nav "+ui.jump} aria-label="Suburb profile">{sections.map(([id,name])=>
+    <nav className={"su-nav "+ui.jump} aria-label="Suburb profile" ref={menu}>{sections.filter(([id])=>id!=="for-sale" || homes>0).map(([id,name])=>
       <a key={id} href={"#"+id} aria-current={current===id ? "true" : undefined}>{name}</a>)}</nav>
     <Ladder sal={s.salCode}/>
     <People data={data}/><Homes data={data}/>
@@ -238,7 +246,7 @@ function Body({data}:{data:ProfileData}) {
     <Above sal={s.salCode}/>
     <Planning data={data}/>
     <Properties profile={data} boundary={detail}/>
-    <ForSale title={"For sale in "+s.name} choose={homes=>homes.filter(h=>h.place?.sal===s.salCode)}/>
+    <ForSale id="for-sale" found={setHomes} title={"For sale in "+s.name} choose={homes=>homes.filter(h=>h.place?.sal===s.salCode)}/>
     <Section id="compare" title="Beside its neighbours">
       <div className={"su-overview "+ui.overview}>
         <div className="su-overview-map"><LocalMap s={s} boundary={detail} version={version} neighbours={neighbours}/></div>
@@ -266,12 +274,19 @@ function Body({data}:{data:ProfileData}) {
   </>;
 }
 
-function Head({s,scene,council,from}:{s:Suburb;scene:string;council?:string;from:string|null}) {
-  const facts=[council,s.areaKm2!=null && unit(s.areaKm2," km²",2),s.postcodes[0] && "Postcode "+s.postcodes[0],"ABS locality "+s.salCode].filter(Boolean);
-  return <Masthead scene={scene} sal={s.salCode} title={s.name} text={facts.join(" · ")} trail={[
+/** Opens the comparison further down, ready for a second name. */
+function openCompare() {
+  requestAnimationFrame(()=>document.querySelector<HTMLInputElement>("#compare .su-picker input")?.focus({preventScroll:true}));
+}
+const councilPage=(c?:ProfileData["council"])=>!publicSite && c?.kind==="council" && c.stateCode ? councilPath({state:c.stateCode,slug:councilSlug(c.displayName)}) : undefined;
+
+function Head({s,scene,council,from}:{s:Suburb;scene:string;council?:ProfileData["council"];from:string|null}) {
+  const facts=[s.areaKm2!=null && unit(s.areaKm2," km²",2),s.postcodes[0] && "Postcode "+s.postcodes[0],"ABS locality "+s.salCode].filter(Boolean),page=councilPage(council);
+  return <Masthead scene={scene} sal={s.salCode} title={s.name} text={<>{council && <>{page ? <Link className={ui.council} href={page} prefetch={false}>{council.displayName}{/\b(?:council|city|shire)\b/i.test(council.displayName) ? "" : " council"}</Link> : council.displayName} · </>}{facts.join(" · ")}</>} trail={[
     ["Suburbs",returnToSearch(from)],[stateNames[s.state as keyof typeof stateNames]??s.state,"/suburbs?state="+s.state]]}>
     <div className="su-actions">
       <SaveButton primary item={{id:s.salCode,kind:"suburb",label:s.name+", "+s.state}}/>
+      <a className="su-button" href="#compare" onClick={openCompare}><Columns3 size={16} aria-hidden/>Compare</a>
       <BriefLink place={s.salCode}/>
       <Discuss includeUpdates place={s.salCode} label="Discuss suburb"/>
     </div>
@@ -282,7 +297,7 @@ export default function Profile({s,scene}:{s:Suburb;scene:string}) {
   const {params}=useQuery();
   const {data,pending,error,retry}=useEvidence<ProfileData>(suburbUrl("suburbProfile",s.salCode));
   return <Shell briefPlace={s.salCode}><main className={"su-width su-profile "+ui.page}>
-    <Head s={s} scene={scene} council={data?.council?.displayName} from={params.get("from")}/>
+    <Head s={s} scene={scene} council={data?.council} from={params.get("from")}/>
     {pending && <Loading text={"Opening "+s.name+"…"}/>}
     {error && <Failure message={error} retry={retry}/>}
     {data && <Body key={data.suburb.salCode} data={data}/>}

@@ -38,8 +38,8 @@
 
 .places { display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:26px 18px }
 .places li { position:relative }
-.places a>span { width:100%;height:142px;margin-bottom:12px;border-radius:18px }
-.places a { display:block }
+.places li>a:first-child>span { width:100%;height:142px;margin-bottom:12px;border-radius:18px }
+.places li>a:first-child { display:block }
 .places strong { display:block;padding-right:36px;font:600 19px/1.25 var(--font-funnel-display),system-ui,sans-serif }
 .places small,.searches small { color:var(--addr-soft);font-size:14px }
 .places a:hover strong,.searches a:hover strong { text-decoration:underline;text-underline-offset:4px }
@@ -57,7 +57,7 @@
   .homes li>button { grid-column:3 }
   .bar button { padding-inline:16px }
   .places { grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px }
-  .places a>span { height:104px }
+  .places li>a:first-child>span { height:104px }
   .places li>button { top:109px }
   .roof { height:96px }
 }

@@ -72,6 +72,8 @@ export const field = {
 } as const;
 export const isSal = (sal:string)=>/^[1-8]\d{4}$/.test(sal);
 export const isVersion = (version:string)=>/^[a-f0-9]{64}$/.test(version);
+/** A suburb's page by its ABS code, for a saved place or a picture that knows no more than that. It leads to the page's own address. */
+export const codePath = (sal:string)=>"/suburbs/"+states[Number(sal[0])-1].toLowerCase()+"/"+sal;
 export const locationPath = (s:Pick<Suburb,"state"|"slug">)=>"/suburbs/"+s.state.toLowerCase()+"/"+s.slug;
 export type MapRow = [sal:string,name:string,slug:string,value:number|null,lon:number,lat:number];
 export type MapPart = [sal:string, rings:number[][]][];

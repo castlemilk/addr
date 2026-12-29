@@ -20,7 +20,7 @@ const render=(saved,data=compared)=>{
 };
 
 const none=render([]);
-for (const text of ["Saved in this browser only.","Open a property report and choose Save property","Save a suburb or street in Local brief","Use Save search in Suburbs or Find sites"]) assert(none.includes(text),"Says "+text);
+for (const text of ["Saved in this browser only.","Open a property report and choose Save property","Choose Save suburb on a suburb’s page","Use Save search in Suburbs or Find sites"]) assert(none.includes(text),"Says "+text);
 assert(!none.includes("Weekly digest</a></nav>") && !none.includes("Side by side"));
 
 const full=render([home(1),home(2),home(3),home(4),home(5),{kind:"suburb",id:"20682",label:"Croydon VIC"},{kind:"street",id:"29998:EXAMPLE STREET",label:"Example Street, Filltown VIC"},
@@ -28,7 +28,7 @@ const full=render([home(1),home(2),home(3),home(4),home(5),{kind:"suburb",id:"20
 for (const text of ["Weekly digest","Find properties","Local brief","Explore suburbs","Side by side","Indicative range","$500,000 – $600,000","Unavailable","Addresses at pin","A dash means unknown.","6, mostly unchecked","Population · from 1000"])
   assert(full.includes(text),"Keeps "+text);
 for (const label of [home(1).label,"Croydon VIC","Mooroolbark sites · from 700 m²"]) assert(full.includes('aria-label="Remove '+label+'"'),"Can remove "+label);
-for (const href of ["/reports/"+uuid(1),"/brief?place=20682","/suburbs?q=fill&amp;state=VIC","/explore?view=sites&amp;minLotM2=700"]) assert(full.includes('href="'+href+'"'),"Links to "+href);
+for (const href of ["/reports/"+uuid(1),"/suburbs/vic/20682","/brief?place=20682","/brief?place=29998%3AEXAMPLE+STREET","/suburbs?q=fill&amp;state=VIC","/explore?view=sites&amp;minLotM2=700"]) assert(full.includes('href="'+href+'"'),"Links to "+href);
 assert.equal(full.match(/type="checkbox"[^>]*checked/g).length,4,"Four homes fit side by side");
 const row=label=>full.split("<tr>").find(part=>part.includes(">"+label+"<"));
 assert(row("Lot area").includes("width:100%") && row("Lot area").includes("width:50%"),"Each row has its own scale");

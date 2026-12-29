@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { landscapeSrc } from "@/lib/community/landscapes";
-import { morePlaces,places,placeSearch } from "@/lib/landing-places";
+import { morePlaces,places,placePage } from "@/lib/landing-places";
 import { number } from "@/lib/suburbs/format";
 import { stateNames } from "@/lib/suburbs/types";
 import Reel from "../shell/Reel";
@@ -18,7 +18,7 @@ export default function Suburbs({coverage}:{coverage?:Coverage}) {
       <p>People, homes, prices, land and what the council is up to.</p></div>
       <Link href="/suburbs" prefetch={false}>Browse Australia <ArrowRight size={18} aria-hidden/></Link></div>
     <Reel label="Suburbs" noun="suburbs here" width={290} strip={all.map(p=><span key={p.sal} className={styles.mini}>{print(p.sal,"80px")}</span>)}>
-      {all.map(({sal,name,state})=><Link key={sal} className={styles.suburb} href={placeSearch(sal)} prefetch={false}>
+      {all.map(({sal,name,state})=><Link key={sal} className={styles.suburb} href={placePage(sal)} prefetch={false}>
         {print(sal,"300px")}<strong>{name}</strong><small>{stateNames[state]}</small></Link>)}
     </Reel>
     {coverage && <dl className={styles.reach}>
