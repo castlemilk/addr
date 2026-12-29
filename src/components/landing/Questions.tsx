@@ -3,7 +3,7 @@
 import { useState,type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight,CloudRain,House,Images,Mountain,ScanSearch,Scale,Sun,TreePine,type LucideIcon } from "lucide-react";
-import { downhill,profileDrop } from "@/lib/elevation";
+import { profileDrop,towards } from "@/lib/elevation";
 import { historyLink } from "@/lib/history/links";
 import { SAMPLE_ADDRESS } from "@/lib/explorer/street";
 import closeups from "@/lib/scan/closeups.json";
@@ -49,7 +49,7 @@ function questions(slope?:SampleSlope):Question[] {
     {id:"rain",icon:CloudRain,ask:"How much rain lands on it?",answer:"10 mm fills "+number(plan*10/200)+" bathtubs",href:part("rain"),from:"Roof outline times rain. A bathtub is 200 litres here",
       text:"Pick a bar to change the rain. The report shares it out between the faces, and replays real storms.",show:<Rain/>},
     {id:"slope",icon:Mountain,ask:"How steep is the block?",href:part("ground"),from:slope ? "Vicmap contours from the 1970s and 80s" : "Vicmap contours, in the report",
-      answer:slope ? unit(slope.grade,"%")+", down to the "+downhill(slope.bearing) : "The ground as one line across the lot",
+      answer:slope ? unit(slope.grade,"%")+", down to the "+towards(slope.bearing) : "The ground as one line across the lot",
       text:slope && drop!=null ? "It "+(drop>0 ? "falls" : "rises")+" "+unit(Math.abs(drop)," m")+" from the street. Heights are stretched so the fall shows." : "Slide along it to read the height at any point.",
       show:slope?.street && <Line street={slope.street}/>},
     {id:"trees",icon:TreePine,ask:"How much shade is there?",answer:closeups.find(c=>c.number==="27")!.trees+" trees in a photo 67 m across",href:part("trees"),from:"addr’s close-up scans, mostly unchecked",

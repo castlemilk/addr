@@ -185,6 +185,7 @@ const page=html(Homes);
 assert.equal([...page.matchAll(/<h1[\s>]/g)].length,1);
 assert.match(text(page),/Homes with sun at 3 pm/);
 assert.equal([...page.matchAll(/<article/g)].length,3);
+assert.match(page,/aria-expanded="false"[^>]*>(?:<svg.*?<\/svg>)?Narrow it down</,"On a phone the filters open from a button");
 assert.match(text(page),/Listings from Test source.*Shown with permission/);
 assert.match(html(ForSale,{title:"For sale nearby",choose:h=>h.slice(0,1)}),/For sale nearby/);
 const full={home:{...rows[0],property:"vicmap-addr-1",place:{name:"Testville",state:"VIC",sal:"29999",path:"/suburbs/vic/testville"},text:"Sunny yard <script>",photos:[{file:"a.png",alt:"Front"}],opens:[{date:"2027-01-16",from:"11:00",to:"11:30"}],agent:{name:"Nobody",link:"https://example.test/ask"}},

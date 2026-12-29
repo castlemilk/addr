@@ -190,6 +190,8 @@
   .intro :global(.su-crumb) { margin-bottom:22px }
   .intro :global(.su-actions) { gap:8px }
   .roof { max-height:340px }
+  /* The answers are what a phone is opened for, so the drawing leaves room for them. */
+  .turning .roof { max-height:220px }
   .report :global(.su-chart) text { font-size:24px }
   .nav { margin-block:12px 16px }
   .nav a { padding-inline:13px }

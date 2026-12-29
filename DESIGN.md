@@ -168,6 +168,7 @@ water study beside it where one is [installed](docs/design/site-explorer.md#opti
 The list follows the sun. Its order, its bars and its words all use the hour at the top of the page. The
 [format and the rules](docs/design/homes-for-sale.md) are in their own guide.
 
+- On a phone the filters wait behind one button, so the first home isn’t two screens down. The order stays in sight.
 - addr ships with no homes and never invents one. With none to show, `/homes` says so and every link to it stays hidden.
 - "Sun" is the share of the block's open ground in direct sun, trees counted. It is addr's own model, not the seller's words.
 - A home with no reading is never ranked or filtered as if it had one. The page counts those apart.
@@ -424,7 +425,10 @@ record from the property register. Map also accepts places, councils and
 coordinates.
 
 Keep the address, its suburb and the way back visible above the report.
-The short section names form a horizontal strip on phones. Compare the
+The short section names form a horizontal strip on phones. The short
+answers lead with what people come for: land, value, flood and planning.
+Planning controls are named in words before their code, and no flood
+control never reads as no flooding. Compare the
 address with nearby sites and the suburb on one scale per measure. Keep
 the counts and units visible. Leave gaps in official price series intact.
 Suburb medians and estimates for this address have separate headings.
