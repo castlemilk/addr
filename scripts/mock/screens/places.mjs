@@ -49,6 +49,7 @@ export default [
   // A suburb's own page.
   suburb("mooroolbark","Suburb with everything known","full",["is the median house price","Work and study","Maroondah through the council lenses","installed addresses"],["vegetationPercent","observed_listings"],
     {reads:[has(api+"/"+own,"Mooroolbark","vegetationPercent","observed_listings"),has(api+"/"+own+"/boundary","Polygon"),has(api+"/"+own+"/properties?limit=30","MOCKINGBIRD PARADE")],act:[{press:"Sources and coverage",seen:"Mock source, made up"}]}),
+  suburb("mooroolbark","Suburb, opened by its ABS code","full",["Maroondah council","For sale in Mooroolbark"],[],{path:"/suburbs/vic/"+sal("mooroolbark")}),
   suburb("mooroolbark","Suburb with an address chosen","full",["27 Mockingbird Parade","Property report","Analyse property"],[],{path:at("mooroolbark")+"?selected="+sample+"#properties",reads:[has(api+"/"+own+"/properties?limit=30&locate=true&selected="+sample,'"selected"',"MOCKINGBIRD PARADE")]}),
   suburb("mooroolbark","Suburb with one street chosen","partial",["Discuss Placeholder Avenue"],[],{path:at("mooroolbark")+"?street=PLACEHOLDER+AVENUE#properties",reads:[has(api+"/"+own+"/properties?street=PLACEHOLDER%20AVENUE","PLACEHOLDER AVENUE")]}),
   suburb("mooroolbark","Suburb, address search with nothing","empty",["No matching addresses"],[],{path:at("mooroolbark")+"?q=zzzznothing#properties",reads:[has(api+"/"+own+"/properties?q=zzzznothing",'"total":0')]}),

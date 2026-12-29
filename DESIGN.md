@@ -132,6 +132,8 @@ The suburb's own print runs edge to edge, with its name and main actions on sun 
 picture says it is an AI illustration and opens the whole of it, with its source. Links to each section stay at the
 top of the window. People, homes and prices come before land, planning and addresses.
 
+- The council's name under the title leads to its page, Compare opens the comparison ready for a second name, and the menu lists homes for sale once there are some. The menu follows the reader, so the current part is in sight on a phone.
+- A suburb also opens by its ABS code, `/suburbs/vic/21755`, and moves to its own address. Saved places and the front page's prints use that.
 - Give a `Section` a `tone` to colour the full width of the page behind it. Pale and white take turns, and sky is for the one that shows the scan.
 - A heading says what the figures show, like "Most are separate houses". `portion` in `format.ts` picks the words, and gives the plain figure when no words are close enough.
 - `Towers` stands a count on each square of the scan. It uses the light of half past three on 15 January, like the mark.
@@ -215,6 +217,7 @@ the list beside the map.
 - `Masthead` holds a place's print, name and actions on every place page. `Print` is the small version for lists. A locality without its own print shows its first letter on sky blue.
 - Bars in the list share one scale: the largest figure in view. A locality without a figure has no bar.
 - The page says how many localities have a figure for the chosen measure.
+- Suburbs picked to compare bring a bar with them, so the comparison is one press away from anywhere in the list.
 
 ### Council view
 
@@ -262,6 +265,7 @@ browser, and the page says so first. Three tabs hold the lists, and the address 
 - Up to four homes sit side by side. Each measure has its own scale, starting at zero. An unknown measure is a dash with no bar.
 - A home with a measured roof is drawn from its own model. One without shows a plain house icon.
 - Solar marks have no bar, because most are unchecked.
+- A saved suburb opens its page, with its local brief beside it, as a home does. A saved street opens its brief.
 - Suburbs show their own print. A street uses its suburb's.
 
 ### Find sites
