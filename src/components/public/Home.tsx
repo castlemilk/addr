@@ -62,7 +62,7 @@ function News({news}:{news:Front["news"]}) {
 export default function Home({front:{suburbs,priced,facts,news},initialQuery}:{front:Front;initialQuery?:string}) {
   const [spot,visit]=useState(0),place=places[spot],read=facts[place.sal];
   return <div className={platform.platform+" "+daylightFonts}>
-    <SiteHeader/>
+    <SiteHeader search={false}/>
     <main>
       <section id="search" className={front.hero}>
         <div className={front.view}>

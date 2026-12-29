@@ -10,7 +10,7 @@ const storage=()=>{
 globalThis.sessionStorage=storage();
 globalThis.localStorage=storage();
 globalThis.window={dispatchEvent(){},addEventListener(){},removeEventListener(){}};
-const react={useState:value=>[value,()=>{}],useSyncExternalStore:(_,read)=>read()};
+const react={useState:value=>[value,()=>{}],useEffect:run=>{run();},useSyncExternalStore:(_,read)=>read()};
 async function load(contents) {
   const {outputFiles:[file]}=await build({stdin:{contents,resolveDir:process.cwd(),loader:"ts"},bundle:true,write:false,format:"cjs",platform:"node",jsx:"automatic",
     external:["react","react/jsx-runtime","lucide-react"],logLevel:"error"});
@@ -19,6 +19,7 @@ async function load(contents) {
   return bundle.exports;
 }
 const {unfinishedPost,keepPost,forgetPosts}=await load('export * from "./src/lib/community/unfinished"');
+const {remember,useVisit:visit,useRecent:recentPlaces,forgetRecent}=await load('export * from "./src/lib/recent-places"');
 const {useShortlist:savedList}=await load('export { useShortlist } from "./src/components/suburbs/Saved"');
 
 // Unfinished posts
@@ -71,4 +72,33 @@ localStorage.setItem(key,"[{");
 localStorage.full=true;
 savedList().toggle(suburb("20009"));
 assert.equal(localStorage.getItem(key),"[{","with no room for the copy, the list isn't saved over");
-console.log("Verified unfinished posts, undo and damaged saved lists.");
+// The last places opened
+localStorage.full=false;
+localStorage.map.clear();
+const visited="addr:private:recent:1",place=(kind,id,path,title="Place "+id)=>({kind,id,title,detail:"VIC",path});
+assert.deepEqual(recentPlaces(),[],"nothing until a place is opened");
+remember(place("suburb","1","/suburbs/vic/one"));
+remember(place("address","a","/map?address=1"));
+remember(place("council","vic/two","/council/vic/two"));
+assert.deepEqual(recentPlaces().map(p=>p.id),["vic/two","a","1"],"the newest comes first");
+visit(place("address","a","/reports/a"));
+assert.deepEqual(recentPlaces().map(p=>p.path),["/reports/a","/council/vic/two","/suburbs/vic/one"],"one place stands there once, at the page it was last open on");
+visit(undefined);
+for (let n=2;n<12;n++) remember(place("suburb",String(n),"/suburbs/vic/s"+n));
+assert.equal(recentPlaces().length,8,"and the list stays short");
+for (const bad of [place("suburb","x","https://elsewhere.example/suburbs/"),place("suburb","x","//elsewhere.example"),place("elsewhere","x","/suburbs/vic/x"),place("suburb","x","/suburbs/vic/x","")]) {
+  remember(bad);
+  assert(!recentPlaces().some(p=>p.id==="x"),"only addr's own pages");
+}
+localStorage.setItem(visited,JSON.stringify([place("suburb","x","javascript:alert(1)"),null,place("suburb","9","/suburbs/vic/s9")]));
+assert.deepEqual(recentPlaces().map(p=>p.id),["9"],"and none that was put there some other way");
+localStorage.setItem(visited,"[{");
+assert.deepEqual(recentPlaces().map(p=>p.id),["9"].slice(1),"a damaged list is an empty one");
+localStorage.map.clear();
+remember(place("suburb","1","/suburbs/vic/one"));
+forgetRecent();
+assert.deepEqual([recentPlaces(),localStorage.getItem(visited)],[[],null],"Clear leaves nothing behind");
+localStorage.full=true;
+remember(place("suburb","1","/suburbs/vic/one"));
+
+console.log("Verified unfinished posts, undo, damaged saved lists and the last places opened.");

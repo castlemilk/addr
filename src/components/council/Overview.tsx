@@ -4,9 +4,10 @@ import Link from "next/link";
 import { ArrowRight,ArrowUpRight } from "lucide-react";
 import { hooks } from "@/lib/council/hooks";
 import { lensOf } from "@/lib/council/lenses";
-import { COUNCILS,keyOf,readCouncils } from "@/lib/council/links";
+import { councilPath,COUNCILS,keyOf,readCouncils } from "@/lib/council/links";
 import { counted,findings,total,type Detail,type Finding } from "@/lib/council/model";
 import { lensPath } from "@/lib/council/paths";
+import { useVisit } from "@/lib/recent-places";
 import { count,number } from "@/lib/suburbs/format";
 import { useQuery } from "../suburbs/Common";
 import Credits from "./Credits";
@@ -27,6 +28,7 @@ function Card({f,href}:{f:Finding;href:string}) {
 export default function Overview({detail}:{detail:Detail}) {
   const {council:c,places,outline,found}=detail,{params}=useQuery(),others=readCouncils(params.get("with")).filter(key=>key!==keyOf(c));
   const all=total(places),shared=places.filter(p=>p.also.length).length,list=findings(places),open=(lens:string)=>lensPath(c,lens,{others});
+  useVisit({kind:"council",id:keyOf(c),title:c.name,detail:"Council, "+c.state,path:councilPath(c)});
   return <Frame><main className={ui.page}>
     <Tabs active="analyse" keys={[keyOf(c),...others]}/>
     <header className={ui.head}>

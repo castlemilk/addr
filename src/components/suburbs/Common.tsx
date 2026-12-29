@@ -4,7 +4,6 @@ import { Children, type ReactNode, useCallback, useEffect, useRef, useState } fr
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
-import { briefUrl } from "@/lib/brief/model";
 import { daylightFonts } from "@/lib/daylight-fonts";
 import WeeklyAlert from "../brief/WeeklyAlert";
 import { publicSite } from "@/lib/public/mode";
@@ -30,12 +29,11 @@ export function useQuery() {
   return {params,change};
 }
 
-export function Shell({children,active="Suburbs",tools,briefPlace}:{
-  children:ReactNode;active?:string;tools?:ReactNode;briefPlace?:string;
+export function Shell({children,active="Suburbs",tools,briefPlace,search}:{
+  children:ReactNode;active?:Page;tools?:ReactNode;briefPlace?:string;/** False on a page that is itself a search. */search?:boolean;
 }) {
-  const here=(active==="Weekly digest" && !publicSite ? "Local brief" : active) as Page;
   return <><div className={(active==="Community"?"su su-community ":active==="Property"?"su su-property ":"su ")+daylightFonts}>
-    <SiteHeader active={here} tools={tools} brief={briefPlace ? briefUrl(briefPlace) : undefined}/>
+    <SiteHeader active={active} tools={tools} place={briefPlace} search={search}/>
     {active!=="Weekly digest" && <WeeklyAlert/>}
     {children}
   </div><SiteFooter/></>;

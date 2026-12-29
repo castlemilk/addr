@@ -5,8 +5,9 @@ import { ArrowLeft,ArrowRight,Check,X } from "lucide-react";
 import { groupOf,groups,lenses,lower,MISSING,ZONE,zones,type Measure } from "@/lib/council/lenses";
 import { nothing } from "@/lib/council/credits";
 import { hook } from "@/lib/council/hooks";
-import { keyOf } from "@/lib/council/links";
+import { councilPath,keyOf } from "@/lib/council/links";
 import { analysePath,lensPath } from "@/lib/council/paths";
+import { useVisit } from "@/lib/recent-places";
 import { about,counted,noun,keep,measured,SMALLEST,split,toggle,total,type Detail,type Place } from "@/lib/council/model";
 import { count,number } from "@/lib/suburbs/format";
 import CouncilMap,{ reading } from "./CouncilMap";
@@ -62,6 +63,7 @@ export default function Lenses({detail,lens:id}:{detail:Detail;lens:string}) {
   const shown=keep(places,filters),visible=new Set(shown.map(p=>p.sal));
   const all=total(places),sum=total(shown),chosen=places.find(p=>p.sal===pick),shared=detail.places.filter(p=>p.also.length).length;
   const others=view.others.filter(key=>key!==keyOf(c)),seen=shown.length ? shown : places;
+  useVisit({kind:"council",id:keyOf(c),title:c.name,detail:"Council, "+c.state,path:councilPath(c)});
   return <Frame><main className={ui.page}>
     <Tabs active="analyse" keys={[keyOf(c),...others]} by={by.id}/>
     <header className={ui.head} data-step>

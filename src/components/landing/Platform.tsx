@@ -127,7 +127,7 @@ export default function Platform({ street, nearby, slope, coverage, homes, initi
 
   return (
     <div className={`${styles.platform} ${daylightFonts}`}>
-      <SiteHeader property="/?open=report#search"/>
+      <SiteHeader search={false}/>
       <main>
         <section id="search" className={front.hero} data-mode={mode}>
           {mode!=="history" && <div className={front.view}>

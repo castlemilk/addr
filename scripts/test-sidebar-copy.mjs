@@ -220,7 +220,7 @@ assert.match(checkPanel({data:{fieldwork:"connected",readings:[check]},selected:
 let plain = text(html);
 assert(/<nav[^>]*aria-label="Main"/.test(html), 'the site menu in the map header');
 const currentLinks = [...html.matchAll(/<a ([^>]*aria-current="page"[^>]*)>([^<]*)<\/a>/g)].map(m => m[2]);
-assert.deepEqual(currentLinks, ['Map'], 'Map is the only current page');
+assert.deepEqual(currentLinks, ['Property map'], 'The map is the only current page');
 assert(html.includes('aria-label="addr home"') && !plain.includes('GeoAU Offline'), 'the nav carries the wordmark');
 assert(html.includes('aria-label="Switch to dark map"') && html.includes('aria-label="Manage offline index"'), 'theme and index are labelled icon buttons');
 assert.equal(count(html, /<h1[\s>]/g), 1, 'exactly one h1: the address');

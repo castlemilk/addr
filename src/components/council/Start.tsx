@@ -26,7 +26,7 @@ const plain=(text:string)=>text.normalize("NFKD").replace(/[^\x00-\x7F]|'/g,"").
 /** The first screen: two things to do, then which council. The list only opens once someone asks for it. */
 export default function Start({active,list,example}:{active:Half;list:Listed[];example:Glance[]}) {
   const zone=measures.get(ZONE)!,compare=active==="compare",[first]=example;
-  return <Frame><main className={head.page}>
+  return <Frame search={false}><main className={head.page}>
     <div className={ui.top}>
       <h1>Analyse your council, or compare it</h1>
       <nav className={ui.choices} aria-label="Analyse or compare">

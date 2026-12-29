@@ -66,7 +66,7 @@ Name parts by what they answer: Size and shape, How it's changed, Around it. The
 
 The one header for every public page.
 
-The parts are the product: Map, Suburbs, Find sites, Homes, Community and Local brief. Signed-out visitors see Sign in, and members see their animal. Pass the page's `hour` so the mark's shadow moves with it. On a phone the parts move to a second row.
+The parts are the product: Map, Homes, Suburbs, Councils and Community, beside one search. Find sites sits under Map, and the local brief under Community. Signed-out visitors see Sign in, and members see their animal. Pass the page's `hour` so the mark's shadow moves with it. On a phone the parts move to a second row here. In addr they are a bar along the bottom, and the search takes that row.
 
 ### SceneFooter
 

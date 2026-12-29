@@ -62,7 +62,7 @@ const state={evidence:{},count:0};
 const stubs={
   "next/link":{__esModule:true,default:({href,children,prefetch,...rest})=>React.createElement("a",{href,...rest},children)},
   "next/image":{__esModule:true,default:({src,alt})=>React.createElement("img",{src,alt})},
-  "next/navigation":{useSearchParams:()=>new URLSearchParams(),notFound(){throw new Error("not found");}},
+  "next/navigation":{useSearchParams:()=>new URLSearchParams(),useRouter:()=>({}),usePathname:()=>"/homes",notFound(){throw new Error("not found");}},
   "lucide-react":new Proxy({},{get:(_,name)=>name==="__esModule" ? true : ()=>React.createElement("svg")}),
   [path.join(root,"src/lib/daylight-fonts")]:{daylightFonts:""},
   [path.join(root,"src/lib/sites/client")]:{useEvidence:url=>({pending:false,retry(){},...state.evidence[url]})},

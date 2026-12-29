@@ -62,7 +62,7 @@ export default function News({place,scene,trail}:{place:Place;scene:string;trail
   const filter=(patch:Record<string,string|null>)=>change({offset:null,...patch});
   const filtered=["q","kind","scope"].some(key=>params.get(key));
   const from=(item:Entry)=>data?.sources.find(source=>source.id===item.source);
-  return <Shell active="News" briefPlace={suburb ? place.key : undefined}><main className={"su-width "+styles.page}>
+  return <Shell active="News" briefPlace={suburb ? place.key : undefined} search={false}><main className={"su-width "+styles.page}>
     <div className={styles.tools}><div className={styles.title}><Newspaper size={24} aria-hidden/>News</div><PlaceSearch destination="news"/></div>
     <Masthead id="news-title" scene={scene} sal={suburb ? place.key : undefined} title={local ? "News for "+place.label : "News across Australia"}
       text="Notices, rules and housing figures from the people who publish them. Every item links to the original."

@@ -7,8 +7,8 @@ import BriefLink from "../brief/BriefLink";
 import Discuss from "../community/Discuss";
 import { updatesUrl } from "@/lib/community/model";
 import { useSearchParams } from "next/navigation";
+import { useVisit } from "@/lib/recent-places";
 import { ArrowRight,Box,ChartNoAxesCombined,CloudRain,Download,Images,LandPlot,MapPin,Mountain,Plug,Newspaper,Printer,ScanSearch,Search,Scan,Sun,TreePine,Ruler,Waves,type LucideIcon } from "lucide-react";
-import AddressSearch from "../property/AddressSearch";
 import { ForSale } from "../homes/Parts";
 import { near } from "@/lib/homes/client";
 import { historyLink } from "@/lib/history/links";
@@ -269,13 +269,9 @@ function Body({p}:{p:Property}) {
 
 export default function Report({uuid}:{uuid:string}) {
   const {data,error,pending,retry}=useEvidence<Property>(propertyPath("property",uuid));
-  const lookup=<>
-    <div className={ui.lookup}><AddressSearch key={uuid} compact propertyMode="report"/></div>
-    <Link className={ui.find} href="/?open=report#search" aria-label="Find another property" title="Find another property">
-      <Search size={19} aria-hidden/>
-    </Link>
-  </>;
-  return <Shell active="Property" tools={lookup} briefPlace={data?.address?.uuid}>{data?.address ? <Body p={data} key={data.address.uuid}/> :
+  const name=data?.address ? addressParts(data.address.name) : undefined;
+  useVisit(name && {kind:"address",id:uuid,title:name.street,detail:name.place,path:"/reports/"+uuid});
+  return <Shell active="Property" briefPlace={data?.address?.uuid}>{data?.address ? <Body p={data} key={data.address.uuid}/> :
     <main className="su-width"><Back href="/suburbs">Browse suburbs</Back>
       {pending && <Loading text="Opening property report…"/>}{error && <><Failure message={error} retry={retry}/><BriefLink place={uuid}/></>}</main>}</Shell>;
 }

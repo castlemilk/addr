@@ -11,7 +11,7 @@
   --map-button-ink: var(--addr-on-action);
   width: 100%;
   height: 100vh;
-  height: 100dvh;
+  height: calc(100dvh - var(--addr-bar, 0px));
   color: var(--map-ink);
   background: var(--map-ground);
   display: grid;
@@ -259,7 +259,7 @@
 @media (max-width: 760px) {
   .address-app { grid-template: "head" auto "search" auto "map" minmax(0, 1fr) "panel" auto / minmax(0, 1fr); }
   .address-search { padding: 9px 12px; border-right: 0; }
-  .address-panel { border-top: 1px solid var(--map-line); border-right: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .address-panel { border-top: 1px solid var(--map-line); border-right: 0; }
   .address-handle { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 13px 16px; background: var(--map-paper); text-align: left; color: var(--map-ink); }
   .address-handle > span { min-width: 0; }
   .address-handle strong, .address-handle small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
