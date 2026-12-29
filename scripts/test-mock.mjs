@@ -87,6 +87,32 @@ try {
     assert.equal((await join([rest,rest],whole)).repeats,false,"Two plain pieces are only plain");
   } finally { rmSync(whole,{force:true}); }
 
+  // A screen that is wrong is opened once more by itself, and only stays wrong if it is wrong again. When most are wrong there is no second look.
+  const {looks}=await import("./mock/lib/looks.mjs"),log=console.log;
+  let open=0,most=0;
+  const seen=[],look=async ({name,wrong})=>{most=Math.max(most,++open);seen.push(name+(open>1 ? "" : " alone"));await new Promise(done=>setTimeout(done,5));open--;return {name,faults:seen.filter(s=>s.startsWith(name)).length<=wrong ? ["slow"] : []};};
+  console.log=()=>{};
+  try {
+    const all=await looks([{name:"a",wrong:0},{name:"b",wrong:1},{name:"c",wrong:2},{name:"d",wrong:0}],look);
+    assert.equal(most,3);
+    assert.deepEqual(seen.slice(4),["b alone","c alone"]);
+    assert.deepEqual(Object.fromEntries(all.map(r=>[r.name,[r.faults,r.first]])),{a:[[],undefined],b:[[],["slow"]],c:[["slow"],["slow"]],d:[[],undefined]});
+    let times=0;
+    await looks(Array.from({length:41},()=>({})),async ()=>{times++;return {faults:["broken"]};});
+    assert.equal(times,41);
+  } finally { console.log=log; }
+
+  // What a rig sends back is small: bundles of a few MB, with the wrong ones whole and nothing twice.
+  const shots=path.join(work,"shots"),sent=path.join(work,"sent"),noise=async (file,height)=>sharp({create:{width:90,height,channels:3,background:"#fff",noise:{type:"gaussian",mean:128,sigma:60}},limitInputPixels:false}).png().toFile(path.join(shots,file));
+  mkdirSync(shots,{recursive:true});
+  await noise("one.png",300);await noise("two.png",70001);writeFileSync(path.join(shots,"three.png"),"not a picture");
+  const list=(file,...faults)=>({name:file,file,faults}),kept=(name,results,...rest)=>{writeFileSync(path.join(shots,"results.json"),JSON.stringify(results));return execFileSync(process.execPath,["scripts/mock/keep.mjs",name,shots,sent,...rest],{encoding:"utf8"});};
+  assert.match(kept("first",[list("one.png")]),/Kept 1 results, 0 wrong, and 1 pictures in 1 bundles/);
+  assert.match(kept("all",[list("one.png","bad"),list("two.png"),list("three.png"),{name:"none",faults:["no picture"]}],"first"),/No picture kept for three\.png[^]*Kept 4 results, 2 wrong, and 1 pictures in 1 bundles/);
+  const held=bundle=>execFileSync("tar",["-tf",path.join(sent,bundle)],{encoding:"utf8"}).trim();
+  assert.deepEqual([held("first-pictures-01.tar"),held("all-pictures-01.tar"),readdirSync(path.join(sent,"all-wrong"))],["one.jpg","two.jpg",["one.jpg"]]);
+  assert.equal((await sharp(path.join(sent,"all-wrong/one.jpg")).metadata()).width,90);
+
   // What a phone does differently is still a list of words and presses.
   const {screens}=await import("./mock/check.mjs");
   for (const {name,phone} of await screens()) for (const key of Object.keys(phone ?? {})) assert(["seen","act"].includes(key) && Array.isArray(phone[key]),name);
@@ -106,4 +132,5 @@ assert.match(readFileSync(".dockerignore","utf8"),/^\.mock$/m);
 const run=readFileSync("deploy/cuttlefish/mock-browser.yaml","utf8");
 assert.deepEqual(run.match(/^ *(?:- )?kind: .*$/gm).map(line=>line.trim()),["kind: Workflow","- kind: manual"]);
 assert.doesNotMatch(run,/secretRef|\$\{\{/);
+assert.match(run,/^ *sh deploy\/cuttlefish\/mock-browser\.sh$/m);
 console.log("mock environment tests passed");

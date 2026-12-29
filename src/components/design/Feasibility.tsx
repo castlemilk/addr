@@ -12,7 +12,7 @@ export default function Feasibility({proposal,envelope,budget,setBudget,stored,s
     <div>
       <h2>Project feasibility</h2>
       <p>{proposal ? unit(proposal.areaM2," m²")+" footprint" : "Draw a footprint in Proposal to calculate a scenario."}
-        {" · "}{stale ? "Recheck planning controls" : unit(envelope.remainingM2," m²")+" inside selected setbacks and exclusions"}</p>
+        {proposal ? " · " : " "}{stale ? "Recheck planning controls" : unit(envelope.remainingM2," m²")+" inside selected setbacks and exclusions"}</p>
       {(envelope.proposalOutsideM2??0)>0 && <p role="alert">{unit(envelope.proposalOutsideM2," m²")} of the footprint lies outside your envelope. Figures use the full footprint.</p>}
       <p>Storeys repeat the footprint at each level. Enter total land costs and add fees, financing, tax and other costs to your own assumptions. Contingency applies to construction only.</p>
       <p>Screening only. Site capacity, floor area and approvals need separate verification. These inputs stay in this browser and are excluded from shared links and exported site reports.</p>

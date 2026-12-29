@@ -19,7 +19,7 @@ Every page carries a yellow "Mock data, all made up" mark. The front page of wha
 | `task mock` | Starts the property service, Fieldwork and the site. `-- --build` runs the production build, which uses far less memory when you open many pages. |
 | `task mock:seed -- scenes` | Makes one kind of data again, and everything after it, because later data is worked out from earlier data. |
 | `task mock:check -- council` | Asks for each screen and everything it reads, with no browser. Without words it checks all of them, in about 20 seconds. Starts addr first if it isn't running. |
-| `task mock:browser -- --only council --size phone --states empty,error` | Opens screens in Chrome, waits for the words they should show, presses what the list says, and fails on a page error, a page wider than the window or a request to another computer. Pictures and `results.json` go to `.mock/pictures`. Set `CHROME_PATH` if Chrome isn't in its usual place. |
+| `task mock:browser -- --only council --size phone --states empty,error` | Opens screens in Chrome, waits for the words they should show, presses what the list says, and fails on a page error, a page wider than the window or a request to another computer. It opens a wrong screen a second time by itself, and only what is wrong both times counts. `first` in the results says what was wrong the first time. Pictures and `results.json` go to `.mock/pictures`. Set `CHROME_PATH` if Chrome isn't in its usual place. |
 | `task mock:test -- --quick` | Leaves out Python and the public build. |
 | `task mock:reset -- --all` | Removes the whole copy. |
 | `node scripts/mock/cli.mjs run -- <command>` | Runs any of addr's scripts inside the copy, on its data. |
@@ -28,7 +28,9 @@ Every page carries a yellow "Mock data, all made up" mark. The front page of wha
 
 [`deploy/cuttlefish/mock-browser.yaml`](../deploy/cuttlefish/mock-browser.yaml) runs `task mock:browser` on main in a Linux container on a Cuttlefish rig: the council screens first, then all of them. Someone has to start it by hand. Give it no other trigger, because this repo is public.
 
-It needs a Cuttlefish project for addr with this workflow in it, and no secrets. addr's repo doesn't have to be linked to the project, because the job downloads the public copy. The run keeps `council-results.json` and `all-results.json`, a folder with the pictures of the screens that are wrong, and every picture in a `.tar`. It ends as failed when any screen is wrong.
+It needs a Cuttlefish project for addr with this workflow in it, and no secrets. addr's repo doesn't have to be linked to the project, because the job downloads the public copy. The steps are in [`mock-browser.sh`](../deploy/cuttlefish/mock-browser.sh), which the job reads from main, so a change to them only has to be merged.
+
+The run keeps `council-results.json` and `all-results.json`, a folder with the pictures of the screens that are wrong, and every picture at two thirds of its size in `.tar` bundles of about 6 MB. A rig has two minutes to send each file. It ends as failed when any screen is wrong.
 
 Ports are 3108, 8185 and 18338. Change them with `MOCK_WEB_PORT`, `MOCK_GEO_PORT` and `MOCK_FIELDWORK_PORT`. The real services keep 3008, 8085 and 8095, so both can run at once.
 
