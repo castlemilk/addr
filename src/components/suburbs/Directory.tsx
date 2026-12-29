@@ -123,7 +123,11 @@ export default function Directory({release}:{release:Release}) {
       </div>
     </Masthead>
     <States state={state} counts={release.states} choose={go}/>
-    {compare && <Compare version={release.version} codes={codes} change={setCodes} from={from}/>}
+    {codes.length>0 && !compare && <div className={ui.chosen} role="region" aria-label="Suburbs to compare">
+      <span role="status">{count(codes.length,"suburb")} chosen{codes.length<2 && ". Add another"}</span>
+      <button type="button" disabled={codes.length<2} onClick={()=>{setCompare(true);requestAnimationFrame(()=>document.getElementById("comparison")?.scrollIntoView({block:"start"}));}}>Compare</button>
+      <button type="button" onClick={()=>setCodes([])}>Clear</button></div>}
+    {compare && <div id="comparison"><Compare version={release.version} codes={codes} change={setCodes} from={from}/></div>}
     <div className={"su-tools "+ui.tools}>
       <label className="su-control"><span>State</span>
         <select aria-label="State" value={state} onChange={e=>go(e.target.value)}>

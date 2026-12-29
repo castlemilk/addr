@@ -27,6 +27,13 @@
 .discovery :global(.su-chosen)>span { height:104px;margin-bottom:12px;border-radius:10px }
 .discovery :global(.su-chosen) :global(.su-icon) { z-index:1;top:20px;right:20px;background:#ffffffe0 }
 .known { max-width:420px }
+/* Suburbs are chosen all down the list and the map, so the way to the comparison comes along. */
+.chosen { position:fixed;bottom:24px;left:50%;z-index:8;display:flex;align-items:center;gap:4px;max-width:94vw;padding:6px 8px 6px 22px;transform:translateX(-50%);border-radius:99px;background:var(--addr-action);color:var(--addr-on-action);font-weight:600 }
+.chosen span { margin-right:10px;white-space:nowrap }
+.chosen button { flex:none;min-height:44px;padding:8px 18px;border-radius:99px;font-weight:600 }
+.chosen button:not(:disabled):first-of-type { background:var(--addr-sun);color:var(--addr-on-sun) }
+.chosen button:disabled { opacity:.6 }
+.chosen button:focus-visible { outline-color:currentColor;outline-offset:-4px }
 
 @media (max-width:1020px) {
   .states { display:flex;overflow-x:auto;scrollbar-width:none }

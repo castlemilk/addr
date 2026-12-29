@@ -36,7 +36,7 @@ import ReadSuburb,{ type Homes } from "./ReadSuburb";
 import SunHours from "./SunHours";
 import Suburbs,{ type Coverage } from "./Suburbs";
 import { landscapeSrc } from "@/lib/community/landscapes";
-import { places,placeSearch } from "@/lib/landing-places";
+import { places,placePage } from "@/lib/landing-places";
 import { stateNames } from "@/lib/suburbs/types";
 import front from "./front.module.css";
 import styles from "./platform.module.css";
@@ -132,7 +132,7 @@ export default function Platform({ street, nearby, slope, coverage, homes, initi
         <section id="search" className={front.hero} data-mode={mode}>
           {mode!=="history" && <div className={front.view}>
             <Image key={place.sal} src={landscapeSrc(place.sal)} alt={"Illustration of "+place.name+", "+stateNames[place.state]} fill sizes="100vw" preload={spot===0}/>
-            <p>Illustration, not a photo of {place.name}. <Link href={placeSearch(place.sal)} prefetch={false}>See the suburb</Link></p>
+            <p>Illustration, not a photo of {place.name}. <Link href={placePage(place.sal)} prefetch={false}>See the suburb</Link></p>
           </div>}
           <div className={front.say}>
             <WeeklyAlert/>

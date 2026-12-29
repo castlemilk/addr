@@ -38,6 +38,10 @@ assert(none.includes("No matching localities") && none.includes("Reset search") 
 // A saved search is still saved after the map moves, and a state that isn't one is no filter.
 globalThis.pageSaved=[{id:"search:q=fill",kind:"search",label:"fill",query:"q=fill&map=-37,145,8"}];
 assert(render("q=fill&map=-36,144,9").includes(">Saved<") && render("q=filltown&map=-37,145,8").includes(">Save search<"),"Moving the map doesn’t make another search");
+// The way to the comparison follows the list, and waits for a second suburb.
+const bar=html=>/<div [^>]*aria-label="Suburbs to compare">.*?<\/div>/.exec(html)?.[0] ?? "";
+assert(!bar(full) && bar(victoria).includes("1 suburb chosen. Add another") && /<button type="button" disabled="">Compare/.test(bar(victoria)),"One suburb can’t be compared yet");
+assert(bar(render("compare=20682,29997")).includes("2 suburbs chosen<") && !bar(render("compare=20682,29997")).includes("disabled"),"Two can");
 globalThis.pageSaved=undefined;
 const asked=[];globalThis.pageQuery="state=ZZ";
 assert(show({release},url=>{asked.push(url);return url.includes("/map") ? undefined : list;}).includes("Every suburb in Australia") && !asked.some(url=>/state=/.test(url)));

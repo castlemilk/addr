@@ -46,4 +46,11 @@ for (const [n,words] of [[96,"Nearly all"],[80,"Most"],[53,"More than half"],[50
   assert(render({...gaps,suburb:place("29995","Shareton"),census:{pct_rented:n}}).includes(words+" rent"),n+" reads as "+words);
 assert(full.includes('aria-label="Compare Nextby"'),"Each neighbour can join the comparison");
 assert(/41%<\/strong> with a mortgage/.test(full) && /4%<\/strong> other or not stated/.test(full),"Shares add up to the whole");
+// The ways on from the top: its council, and a second suburb to set beside it.
+const top=full.slice(0,full.indexOf('aria-label="Suburb profile"'));
+assert(top.includes(">Fill Council · 10 km²") && top.includes('href="#compare"'),"The council’s name isn’t doubled, and Compare is at the top");
+const ruled=render({...gaps,suburb:place("29998","Filltown"),council:{displayName:"Northvale",share:1,lga:"x",kind:"council",stateCode:"VIC"}});
+assert(/<a [^>]*href="\/council\/vic\/northvale"[^>]*>Northvale council<\/a>/.test(ruled.slice(0,ruled.indexOf('aria-label="Suburb profile"'))),"The council’s name leads to its page");
+assert(ruled.includes('href="/council/vic/northvale?pick=29998"'),"The planning part still opens the council with this suburb picked");
+assert(!full.includes('href="#for-sale"'),"No menu entry for homes until there are some");
 console.log("Verified the suburb page: every section, every measure, and gaps that read as gaps.");

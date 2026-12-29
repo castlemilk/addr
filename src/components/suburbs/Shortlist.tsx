@@ -15,6 +15,7 @@ import type { Valuation } from "@/lib/suburbs/types";
 import { useReportRoof,type Property } from "./ReportEvidence";
 import { Failure,Loading,Section,Shell } from "./Common";
 import { briefUrl } from "@/lib/brief/model";
+import { codePath } from "@/lib/suburbs/types";
 import { isPlace,useShortlist,type SavedItem } from "./Saved";
 import Print from "./Print";
 import RoofDrawing from "./RoofDrawing";
@@ -88,6 +89,7 @@ function CompareProperties({ids}:{ids:string[]}) {
 function link(item:SavedItem) {
   const params=new URLSearchParams(item.query);
   if (item.kind==="address") return "/reports/"+item.id;
+  if (item.kind==="suburb") return codePath(item.id);
   if (isPlace(item)) return briefUrl(item.id);
   if (item.kind==="site") return "/explore?view=sites&"+selectionFilters(params);
   return withQuery("/suburbs",subset(params,overviewKeys));
@@ -157,7 +159,8 @@ export default function Shortlist() {
       {places.length ? <ul className={ui.places}>{places.map(item=><li key={item.id}>
         <Link prefetch={false} href={link(item)}><Print s={{salCode:item.id.split(":")[0],name:item.label}}/>
           <strong>{item.label}</strong><small>{item.kind==="street" ? "Street" : "Suburb"}</small></Link>{drop(item)}
-      </li>)}</ul> : <p>Save a suburb or street in Local brief to check for changes here.</p>}
+        {item.kind==="suburb" && <BriefLink place={item.id} className="su-text su-brief-link"/>}
+      </li>)}</ul> : <p>Choose Save suburb on a suburb’s page, or save a street in Local brief, to keep it here.</p>}
     </Section></div>
     <div role="tabpanel" id="searches" aria-labelledby="tab-searches" hidden={tab!=="searches"}><Section title="Searches" action={<Link className="su-button" href="/suburbs">Explore suburbs</Link>}>
       {searches.length ? <ul className={ui.searches}>{searches.map(item=>{

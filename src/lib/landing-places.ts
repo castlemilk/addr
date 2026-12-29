@@ -1,4 +1,4 @@
-import type { states } from "./suburbs/types";
+import { codePath,type states } from "./suburbs/types";
 
 type Place={sal:string;name:string;state:(typeof states)[number]};
 
@@ -15,5 +15,5 @@ export const morePlaces:Place[]=[
   {sal:"21165",name:"Heathmont",state:"VIC"},{sal:"22174",name:"Ringwood",state:"VIC"},{sal:"13297",name:"Pyrmont",state:"NSW"},
   {sal:"22685",name:"Wantirna",state:"VIC"},{sal:"22757",name:"West Melbourne",state:"VIC"},{sal:"22176",name:"Ringwood North",state:"VIC"},
 ];
-// The locality code finds one place, even where a name is shared between states.
-export const placeSearch=(sal:string)=>"/suburbs?"+new URLSearchParams({q:sal});
+// The locality code leads to one place, even where a name is shared between states.
+export const placePage=codePath;

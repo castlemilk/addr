@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowRight,ArrowUpRight,CalendarDays,Newspaper } from "lucide-react";
 import { landscapeSrc } from "@/lib/community/landscapes";
 import { daylightFonts } from "@/lib/daylight-fonts";
-import { morePlaces,places,placeSearch } from "@/lib/landing-places";
+import { morePlaces,places,placePage } from "@/lib/landing-places";
 import type { Facts,Front } from "@/lib/public/front";
 import { money,number,period,portion,unit } from "@/lib/suburbs/format";
 import { stateNames } from "@/lib/suburbs/types";
@@ -67,7 +67,7 @@ export default function Home({front:{suburbs,priced,facts,news},initialQuery}:{f
       <section id="search" className={front.hero}>
         <div className={front.view}>
           <Image key={place.sal} src={landscapeSrc(place.sal)} alt={"Illustration of "+place.name+", "+stateNames[place.state]} fill sizes="100vw" preload={spot===0}/>
-          <p>Illustration, not a photo of {place.name}. <Link href={read?.path ?? placeSearch(place.sal)} prefetch={false}>See the suburb</Link></p>
+          <p>Illustration, not a photo of {place.name}. <Link href={read?.path ?? placePage(place.sal)} prefetch={false}>See the suburb</Link></p>
         </div>
         <div className={front.say}>
           <WeeklyAlert/>
@@ -83,7 +83,7 @@ export default function Home({front:{suburbs,priced,facts,news},initialQuery}:{f
           <p>{priced ? number(priced)+" have official house prices, in Victoria and South Australia. " : ""}Where there’s no record, the page says so.</p></div>
           <Link href="/suburbs" prefetch={false}>Browse Australia <ArrowRight size={18} aria-hidden/></Link></div>
         <Reel label="Suburbs" noun="suburbs here" width={290} strip={all.map(p=><span key={p.sal} className={front.mini}>{print(p.sal,"80px")}</span>)}>
-          {all.map(({sal,name,state})=><Link key={sal} className={front.suburb} href={facts[sal]?.path ?? placeSearch(sal)} prefetch={false}>
+          {all.map(({sal,name,state})=><Link key={sal} className={front.suburb} href={facts[sal]?.path ?? placePage(sal)} prefetch={false}>
             {print(sal,"300px")}<strong>{name}</strong><small>{stateNames[state]}</small></Link>)}
         </Reel>
       </section>
