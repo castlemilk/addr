@@ -13,7 +13,12 @@ export const dynamic="force-dynamic";
 type Context={params:Promise<{state:string;slug:string}>};
 const find=cache((state:string,slug:string)=>{
   try {return isSal(slug) ? suburbByCode(snapshot().db,slug) : suburbBySlug(state,slug);}
-  catch (error) {if (error instanceof EvidenceError && error.status===404) notFound();}
+  catch (error) {
+    if (!(error instanceof EvidenceError && error.status===404)) return;
+    // A saved place or a print can name a suburb this release leaves out. The list says so and has the rest.
+    if (isSal(slug)) redirect("/suburbs?q="+slug);
+    notFound();
+  }
 });
 
 export async function generateMetadata({params}:Context) {
