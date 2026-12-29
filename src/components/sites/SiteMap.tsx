@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Images, Scan, Crosshair, Focus, Minus, MousePointer2, Plus, SquareDashed, Pentagon, X, Check, Undo2 } from "lucide-react";
 import { clipPaths, contains, district, fit, fitSites, hitMatchPin, maxScale, paintDistrict, screen, showMatchPins, streetPins, world, type Theme, type View, type XY } from "@/lib/sites/map";
 import { blockScales, blockSummary, excess, type BlockMetric } from "@/lib/sites/heat";
@@ -14,6 +14,9 @@ import { drainageSummary } from "./DrainageFilters";
 import PhotoPoints from "./PhotoPoints";
 import { SelectedDetail } from "./SiteSketch";
 import styles from "./sites.module.css";
+
+// The drawing tools stand at the middle of the foot of the map. A label this near them would lie over them.
+const DRAW={across:190,above:86};
 
 type Tool="pan"|"box"|"polygon";
 type Props={
@@ -275,6 +278,8 @@ export default function SiteMap({data,roof,detail,selection,filtering,selected,p
   const marker=readout ?? (selectedSite && anchor && !inspecting && !(reviews && showPoints) ? {
     text:linked ? addressParts(linked.name).street : selectedSite.label,
     at:!mark ? screen(view,size,[(selectedSite.box.left+selectedSite.box.right)/2,selectedSite.box.top]) : anchor} : undefined);
+  // A label stands above its mark. Where it would lie over the drawing tools it stands above them too, on a longer stem.
+  const lift=marker && Math.abs(marker.at[0]-size.width/2)<DRAW.across ? Math.max(0,marker.at[1]-22+DRAW.above-size.height) : 0;
   const outline=area.map(p=>screen(view,size,p));
 
   return <div className={styles.map}>
@@ -338,7 +343,7 @@ export default function SiteMap({data,roof,detail,selection,filtering,selected,p
       {tool==="pan" && area.length>0 && <button aria-label="Clear area" title="Clear area" onClick={()=>changeArea(null,null)}><X/></button>}
     </div>
     {marker && tool==="pan" && marker.at[0]>0 && marker.at[1]>0 && marker.at[0]<size.width && marker.at[1]<size.height &&
-      <div className={styles.pin} data-map-reading={readout?.sample} style={{left:Math.min(size.width-96,Math.max(96,marker.at[0])),top:Math.max(75,marker.at[1])}}>{marker.text}
+      <div className={styles.pin} data-map-reading={readout?.sample} style={{left:Math.min(size.width-96,Math.max(96,marker.at[0])),top:Math.max(75,marker.at[1]-lift),"--lift":lift+"px"} as CSSProperties}>{marker.text}
         {!readout && heat && pinBlock && <span className={styles.pinHeat}>{heatMetric==="trees" ?
           "Block trees "+format(pinBlock.treePercent,"%") : "Block "+excess(pinBlock.excessC)}</span>}
       </div>}

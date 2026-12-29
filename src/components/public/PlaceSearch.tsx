@@ -6,6 +6,7 @@ import { ArrowRight,LoaderCircle,RefreshCw,Search,X } from "lucide-react";
 import { updatesUrl } from "@/lib/community/model";
 import { briefUrl } from "@/lib/brief/model";
 import { nearUrl,searchUrl } from "@/lib/suburbs/links";
+import { makeRoomBelow } from "@/lib/room-below";
 import { count } from "@/lib/suburbs/format";
 import { locationPath,type Near,type Results,type Suburb } from "@/lib/suburbs/types";
 import Print from "../suburbs/Print";
@@ -52,6 +53,7 @@ export default function PlaceSearch({destination="suburb",initialQuery="",header
     // A choice belongs to the text it was made from.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[term,open,again]);
+  useEffect(()=>{ if (expanded && !header && input.current===document.activeElement) makeRoomBelow(input.current?.form); },[expanded,header]);
   useEffect(()=>{ if (active>=0) document.getElementById(id+"-"+active)?.scrollIntoView({block:"nearest"}); },[active,id]);
 
   const say=!current ? "Searching…" : !places.length ? "No suburb matches. Try another name or a postcode." :

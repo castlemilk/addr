@@ -1,6 +1,7 @@
 // Opens every screen in scripts/mock/screens in Chrome at laptop and phone width, on the running mock environment.
 // For each it waits for the words it should show, presses what the list says to press, and fails on an error in the
-// page, a page wider than the window, or a request that tried to leave this computer. It saves a picture of each.
+// page, a page wider than the window, or a request that tried to leave this computer. It saves a picture of each, one of the window
+// after its presses, and on a phone one of the window at the foot of the page, where the menu bar could cover something.
 //   node scripts/mock/browser.mjs [--only words] [--size laptop|phone] [--states full,empty,…]
 import assert from "node:assert/strict";
 import { existsSync,mkdirSync,writeFileSync } from "node:fs";
@@ -80,6 +81,11 @@ async function open({size,view,screen:{phone,...screen}}) {
     });
     if (blank) faults.push("leaves the street in the footer blank");
     faults.push(...await picture(page,path.join(out,file),view).catch(error=>["has no whole picture: "+String(error.message).slice(0,120)]));
+    const more=[],alsoAs=async part=>{const name=file.replace(/\.png$/,"-"+part+".png");await page.screenshot({path:path.join(out,name)}).then(()=>more.push(name),error=>faults.push("has no picture "+part+": "+String(error.message).slice(0,120)));};
+    if (size==="phone" && await page.evaluate(()=>{scrollTo({top:document.documentElement.scrollHeight,behavior:"instant"});return scrollY>0;})) {
+      await new Promise(done=>setTimeout(done,150));await alsoAs("foot");
+      await page.evaluate(()=>scrollTo({top:0,behavior:"instant"}));
+    }
     for (const {press,seen} of screen.act ?? []) {
       const target=/\[|^[.#]/.test(press) ? await page.waitForSelector(press,{timeout:8000}).catch(()=>null) : (await page.evaluateHandle(words=>{
         const clean=t=>(t ?? "").replace(/\s+/g," ").trim().toLowerCase(),all=[...document.querySelectorAll("button,a,summary,label,[role=button],[role=tab],[role=radio]")].filter(e=>e.getClientRects().length);
@@ -90,7 +96,8 @@ async function open({size,view,screen:{phone,...screen}}) {
       await target.click().catch(()=>target.evaluate(e=>e.click()));
       if (seen && !await shows(seen)) faults.push("doesn’t show “"+seen+"” after “"+press+"”");
     }
-    result={name:screen.name,path:screen.path,size,file,faults:[...new Set(faults)]};
+    if (screen.act?.length) await alsoAs("pressed");
+    result={name:screen.name,path:screen.path,size,file,...(more.length && {more}),faults:[...new Set(faults)]};
   } catch (error) { result={name:screen.name,path:screen.path,size,faults:[...faults,String(error.message).slice(0,200)]}; }
   finally { await context.close().catch(()=>{}); }
   console.log((result.faults.length ? "✗ " : "✓ ")+size+"  "+screen.name+result.faults.map(f=>"\n    "+f).join(""));

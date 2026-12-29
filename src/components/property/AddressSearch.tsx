@@ -14,6 +14,7 @@ import { isDistrictAddress } from "@/lib/explorer/street";
 import { historyLink } from "@/lib/history/links";
 import type { AddressSelection } from "@/lib/geo-engine";
 import { forgetRecent, useRecent, type RecentPlace } from "@/lib/recent-places";
+import { makeRoomBelow } from "@/lib/room-below";
 import { useShortlist, type SavedItem } from "../suburbs/Saved";
 import Print from "../suburbs/Print";
 import PlaceThumbnail from "../community/PlaceThumbnail";
@@ -246,11 +247,11 @@ export default function AddressSearch({ location, onSelect, destination, propert
     if (initialQuery && (!window.location.hash || window.location.hash===target)) input.current?.focus();
   },[initialQuery,community]);
   useEffect(()=>{
-    if (community && expanded && input.current===document.activeElement) {
-      // The community field is often at the bottom edge of the first screen.
-      input.current?.form?.scrollIntoView({block:"nearest"});
-    }
-  },[community,expanded]);
+    if (header || !expanded || input.current!==document.activeElement) return;
+    // The community field is often at the bottom edge of the first screen.
+    if (community) input.current?.form?.scrollIntoView({block:"nearest"});
+    makeRoomBelow(input.current?.form);
+  },[community,header,expanded]);
   useEffect(()=>{
     if (active>=0) document.getElementById(listId+"-"+active)?.scrollIntoView({block:"nearest"});
   },[active,listId]);

@@ -25,10 +25,10 @@ const rows=(place?:string):Record<string,[page:Page,text:string,href:string][]>=
 });
 
 /** The top of every public page: the search, one menu, and the way to what someone saved. On a phone the menu is a bar along the
- * bottom, so every entry is in sight. A page that is itself a search leaves this one out, so nobody has to choose between two.
+ * bottom, so every entry is in sight. A page that is itself a search leaves this one out, so nobody has to choose between two, and one whose search acts on its own map puts it here.
  * Homes joins the menu once there is one to show. */
 export default function SiteHeader({active="",tools,place,search=true,side}:{
-  active?:Page;tools?:ReactNode;place?:string;search?:boolean;side?:ReactNode;
+  active?:Page;tools?:ReactNode;place?:string;search?:ReactNode;side?:ReactNode;
 }) {
   const homes=useHomeCount();
   const links:Item[]=publicSite ? menu.map(([name,href])=>[name,name==="Local brief" && place ? briefUrl(place) : href]) : [["Map","/map"],
@@ -37,7 +37,7 @@ export default function SiteHeader({active="",tools,place,search=true,side}:{
   return <header className={"su-head "+styles.head}>
     <Link className={styles.brand} href="/" aria-label="addr home"><AddrMark size={30}/>addr</Link>
     {side}
-    {search && <div className={styles.search}><Lookup header propertyMode="report"/></div>}
+    {search && <div className={styles.search}>{search===true ? <Lookup header propertyMode="report"/> : search}</div>}
     <nav className={styles.nav} aria-label="Main">{links.map(([name,href])=>{
       const Icon=icons[name];
       return <Link key={name} href={href} prefetch={false} aria-current={here===name ? (row ? "true" : "page") : undefined}><Icon size={22} aria-hidden/>{name}</Link>;

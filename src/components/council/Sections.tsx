@@ -11,6 +11,7 @@ import { count,date,number } from "@/lib/suburbs/format";
 import Credits from "./Credits";
 import { reading } from "./CouncilMap";
 import type { View } from "./useLens";
+import Wide from "./Wide";
 import ui from "./sections.module.css";
 
 export function Part({title,note,action,tone,id,children}:{title:string;note?:ReactNode;action?:ReactNode;tone?:boolean;id?:string;children:ReactNode}) {
@@ -20,7 +21,7 @@ export function Part({title,note,action,tone,id,children}:{title:string;note?:Re
 const FIRST=12;
 export function Table({view,shown,detail}:{view:View;shown:Place[];detail:Detail}) {
   const {by,filters,lens}=view,[chosen,setSort]=useState("name"),[every,setEvery]=useState(false);
-  const columns=[...new Set([by,...lens.measures.filter(m=>m.id!==ZONE),...filters.flatMap(f=>measures.get(f.id) ?? [])])];
+  const others=[...new Set([...lens.measures.filter(m=>m.id!==ZONE),...filters.flatMap(f=>measures.get(f.id) ?? [])])].filter(m=>m!==by),columns=[by,...others];
   // A column goes when its filter does, and its order with it.
   const sort=chosen==="people" || columns.some(m=>m.id===chosen) ? chosen : "name",order=measures.get(sort),rows=[...shown];
   if (sort==="people") rows.sort((a,b)=>(b.people ?? -1)-(a.people ?? -1));
@@ -37,10 +38,10 @@ export function Table({view,shown,detail}:{view:View;shown:Place[];detail:Detail
     action={<div className={ui.tools}><label className={ui.choose}><span>Order</span><select value={sort} onChange={event=>setSort(event.target.value)}><option value="name">Name</option><option value="people">People</option>
       {columns.filter(m=>m.id!==ZONE).map(m=><option key={m.id} value={m.id}>{m.label}</option>)}</select></label>
       <button type="button" className={ui.save} disabled={!shown.length} onClick={save}><Download size={17} aria-hidden/>Spreadsheet</button></div>}>
-    {rows.length ? <><div className={ui.scroll} tabIndex={0} role="region" aria-label="Suburbs in view"><table className={ui.list}>
-      <thead><tr><th scope="col">Suburb</th><th scope="col">People</th><th scope="col">Homes</th>{columns.map(m=><th key={m.id} scope="col" data-on={m===by}>{m.label}</th>)}</tr></thead>
-      <tbody>{(every ? rows : rows.slice(0,FIRST)).map(p=><tr key={p.sal}><th scope="row"><Link href={p.path} prefetch={false}>{p.name}</Link>{p.also.length>0 && <small>{Math.round(p.share*100)}% here</small>}</th>
-        <td>{number(p.people)}</td><td>{number(p.homes)}</td>{columns.map(m=><td key={m.id} data-none={m.id!==ZONE && p.figures[m.id]==null} data-on={m===by}>{reading(m,p)}</td>)}</tr>)}</tbody></table></div>
+    {rows.length ? <><Wide label="Suburbs in view"><table className={ui.list}>
+      <thead><tr><th scope="col">Suburb</th><th scope="col" data-on>{by.label}</th><th scope="col">People</th><th scope="col">Homes</th>{others.map(m=><th key={m.id} scope="col">{m.label}</th>)}</tr></thead>
+      <tbody>{(every ? rows : rows.slice(0,FIRST)).map(p=>{const cell=(m:Measure)=><td key={m.id} data-none={m.id!==ZONE && p.figures[m.id]==null} data-on={m===by}>{reading(m,p)}</td>;return <tr key={p.sal}><th scope="row"><Link href={p.path} prefetch={false}>{p.name}</Link>{p.also.length>0 && <small>{Math.round(p.share*100)}% here</small>}</th>
+        {cell(by)}<td>{number(p.people)}</td><td>{number(p.homes)}</td>{others.map(cell)}</tr>;})}</tbody></table></Wide>
       {rows.length>FIRST && <button type="button" className={ui.more} aria-expanded={every} onClick={()=>setEvery(!every)}>{every ? "Show fewer" : "Show all "+rows.length}</button>}</> :
       <p className={ui.none}>No suburb matches the filters above.</p>}
     <Credits of={[...columns.map(m=>m.id),"people"]} found={[detail.found]}/>

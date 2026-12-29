@@ -51,7 +51,8 @@ const screens=[
   // Homes for sale
   {name:"Homes for sale",path:"/homes",state:"large",needs:"data/listings",text:["Homes","Opening homes for sale"],reads:[{path:"/api/homes",status:200,has:["mock-example","mock-home-32","Mock listings, made up"]},{path:"/api/homes?count=1",status:200,has:["48"]}],
     seen:["Homes with sun at 3 pm","48 homes","Narrow it down","No photo supplied","Contact agent","Listings from","Mock listings, made up"],
-    act:[{press:"Price",seen:"48 homes"},{press:"Land over 1,000 m²",seen:"No homes match all of that"}]},
+    act:[{press:"Price",seen:"48 homes"},{press:"Land over 1,000 m²",seen:"No homes match all of that"}],
+    phone:{act:[{press:"Price",seen:"48 homes"},{press:"Narrow it down",seen:"Land over 1,000 m²"},{press:"Land over 1,000 m²",seen:"No homes match all of that"}]}},
   forSale("everything known","mock-example","full",["27 Mockingbird Parade","$890,000 to $970,000","Ask Mock Realty","The day at this home","What the ad says, checked","addr’s reading agrees","addr’s reading differs","Partly","addr can’t tell","When you can look","In the seller’s words","For sale nearby"],["sun-filled backyard","\"winter\":["]),
   forSale("no price","mock-no-price","partial",["Contact agent","Sold by Sample Homes","No open time given"],["Contact agent"]),
   forSale("no photo","mock-no-photo","partial",["Offers over $612,000"],["\"photos\":[]"]),
