@@ -1,15 +1,16 @@
 "use client";
 
-import { Fragment,useRef,useState } from "react";
+import { Fragment,useEffect,useRef,useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { publicSite } from "@/lib/public/mode";
 import { Discuss } from "@/components/public/held";
-import { ArrowDown, ArrowRight, Check, ChevronRight, MapPinned, Plus, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, ChevronRight, Landmark, MapPinned, Plus, SlidersHorizontal, X } from "lucide-react";
 import { useEvidence } from "@/lib/evidence-client";
 import { context,count,metric,number,period } from "@/lib/suburbs/format";
-import { amend,overviewKeys,searchKeys,searchUrl,suburbPath,subset,type Patch } from "@/lib/suburbs/links";
-import { field,measures,publicMeasures,stateNames,states,type MapRow,type Measure,type Release,type Results,type Suburb } from "@/lib/suburbs/types";
+import { amend,nearUrl,overviewKeys,searchKeys,searchUrl,suburbPath,subset,type Patch } from "@/lib/suburbs/links";
+import { field,measures,publicMeasures,stateNames,states,type MapRow,type Measure,type Near,type Release,type Results,type Suburb } from "@/lib/suburbs/types";
 import { landscapeSrc } from "@/lib/community/landscapes";
 import Atlas from "./Atlas";
 import { Failure,Loading,Pages,SearchBox,Section,Shell,Sources,useQuery } from "./Common";
@@ -62,6 +63,20 @@ function Row({s,measure,most,selected,link,toggle,disabled,show}:{s:Suburb;measu
   </li>;
 }
 
+/** The first few answers right under the box, so a search doesn’t end with a scroll to the list. */
+function Quick({matches,near,link}:{matches?:Results;near?:Near;link:(s:Suburb)=>string}) {
+  const found=matches?.results.slice(0,5) ?? [],close=matches && !found.length ? near?.suburbs ?? [] : [],councils=near?.councils ?? [];
+  if (!found.length && !close.length && !councils.length) return null;
+  const row=(s:Suburb)=><li key={s.salCode}><Link prefetch={false} href={link(s)}><Print s={s}/><span><strong>{s.name}</strong><small>{[s.state,s.postcodes[0]].filter(Boolean).join(" ")}</small></span><ArrowRight size={16} aria-hidden/></Link></li>;
+  // Keeps the box in use while a row is pressed, because the rows close once it isn’t.
+  return <div className={ui.quick} onMouseDown={event=>event.preventDefault()}>
+    {close.length>0 && <p>Nothing has that name. Did you mean:</p>}
+    <ul aria-label="Quick matches">{[...found,...close].map(row)}{councils.map(c=><li key={c.path}><Link prefetch={false} href={c.path}>
+      <Landmark size={22} aria-hidden/><span><strong>{c.name}</strong><small>Council, {c.state}</small></span><ArrowRight size={16} aria-hidden/></Link></li>)}</ul>
+    {matches && matches.page.total>found.length && found.length>0 && <a href="#list">All {number(matches.page.total)} matches<ArrowDown size={16} aria-hidden/></a>}
+  </div>;
+}
+
 /** Each state by its own print, with how many localities it has. */
 function States({state,counts,choose}:{state:string;counts:Release["states"];choose:(state:string)=>void}) {
   return <div className={ui.states} role="group" aria-label="Choose a state">{["",...states].map(code=>{
@@ -97,7 +112,21 @@ export default function Directory({release}:{release:Release}) {
     list.current?.scrollTo(0,0);
   };
   const choose=(v:MapRow)=>change({pick:v[0]});
-  const matches=data.data;
+  const matches=data.data,q=params.get("q") ?? "";
+  const near=useEvidence<Near>(q.length>2 && !/\d/.test(q) ? nearUrl(q) : undefined).data;
+  // Enter opens the suburb once its name leaves no doubt. Two suburbs with one name stay a choice.
+  const router=useRouter(),entered=useRef("");
+  const enter=(term:string,list?:Results)=>{
+    entered.current=term;
+    if (!term || !list || term!==q) return;
+    entered.current="";
+    const [first,second]=list.results,same=(s?:Suburb)=>s?.name.toLowerCase()===term.toLowerCase();
+    if (first && (list.page.total===1 || (same(first) && !same(second)))) router.push(link(first));
+    else if (!first && !near?.suburbs.length && near?.councils.length===1) router.push(near.councils[0].path);
+  };
+  const latest=useRef(enter);
+  useEffect(()=>{latest.current=enter;});
+  useEffect(()=>{if (entered.current) latest.current(entered.current,matches);},[matches,near]);
   const saved=amend(subset(params,overviewKeys),{offset:null,pick:null,compare:null});
   // Moving the map isn’t a new search, though a saved one opens where the map was.
   const savedId="search:"+amend(new URLSearchParams(saved),{map:null});
@@ -112,8 +141,9 @@ export default function Directory({release}:{release:Release}) {
       text={<>{localities==null ? "Suburbs, towns and localities" : count(localities,"suburb, town and locality","suburbs, towns and localities")}, each with its own page.</>}
       trail={place ? [["Australia","/suburbs"]] : []}>
       <div className={ui.search}><SearchBox label="Search suburbs" value={params.get("q")??""} placeholder="Suburb, postcode or SAL code"
-        onChange={q=>move({q,bbox:null})}/>
-        {params.get("q") && <a className={ui.found} href="#list">{data.error ? "Search isn’t working. See more" : !matches ? "Searching…" :
+        onChange={q=>move({q,bbox:null})} onEnter={term=>enter(term,matches)}/>
+        {q && <Quick matches={matches} near={near} link={link}/>}
+        {q && <a className={ui.found} href="#list">{data.error ? "Search isn’t working. See more" : !matches ? "Searching…" :
           matches.page.total ? count(matches.page.total,"match","matches")+". See the list" : "No matches. Change the search"}<ArrowDown size={16} aria-hidden/></a>}</div>
       <div className="su-actions">
         <button className="su-button su-primary" aria-expanded={compare} onClick={()=>setCompare(!compare)}>
@@ -140,7 +170,10 @@ export default function Directory({release}:{release:Release}) {
         {data.pending && <Loading text="Finding suburbs…"/>}
         {data.error && <Failure message={data.error} retry={data.retry}/>}
         {matches && !matches.results.length && <div className="su-blank"><h3>No matching localities</h3>
-          <p>Try a different name, a wider area or fewer filters.</p><Link className="su-button" href="/suburbs">Reset search</Link></div>}
+          {near?.suburbs.length || near?.councils.length ? <ul className={ui.meant}>
+            {near.suburbs.map(s=><li key={s.salCode}>Did you mean <Link prefetch={false} href={link(s)}>{s.name}, {s.state}</Link>?</li>)}
+            {near.councils.map(c=><li key={c.path}><Link prefetch={false} href={c.path}>{c.name}</Link> is a council in {c.state}.</li>)}</ul> :
+            <p>Try a different name, a wider area or fewer filters.</p>}<Link className="su-button" href="/suburbs">Reset search</Link></div>}
         <ul ref={list}>{matches?.results.map(s=><Row key={s.salCode} s={s} link={link(s)} measure={measure} most={most}
           selected={codes.includes(s.salCode)} toggle={()=>setCodes(toggleCode(codes,s.salCode))}
           show={highlight} disabled={codes.length===6}/>)}</ul>

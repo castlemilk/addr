@@ -4,6 +4,9 @@
   width:100vw;margin:0 calc(50% - 50vw);
 }
 .masthead.masthead { position:relative;isolation:isolate;display:flex;align-items:flex-start;min-height:clamp(420px,36vw,560px);padding:0;overflow:hidden;background:var(--addr-sky) }
+/* Quick matches from the search in here open over whatever follows. */
+.masthead.masthead:focus-within { z-index:9;overflow:visible }
+.masthead:focus-within .view { overflow:hidden }
 /* The print starts right under the menu. */
 :global(.su.su) main:has(>.masthead.masthead) { padding-top:0 }
 .view { position:absolute;z-index:-1;inset:0 }

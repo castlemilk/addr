@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Building2, Crosshair, LoaderCircle, MapPin, RefreshCw, Search, X } from "lucide-react";
+import { ArrowRight, Building2, Crosshair, Landmark, LoaderCircle, MapPin, RefreshCw, Search, X } from "lucide-react";
 import { geoClient } from "@/lib/connect-client";
 import { briefUrl } from "@/lib/brief/model";
 import { communityAreas, communityMatches } from "@/lib/community/search";
@@ -61,7 +61,7 @@ async function lookup(term:string, location:Location | null | undefined, signal:
   // External place suggestions have no register identity. In the report and
   // photo pickers, surface a register outage with a retry instead of a false miss.
   if (!term || addressOnly) return {term,results:exact ?? [],failed:exact===null};
-  if (exact?.length && (numbered || exact[0].locality || exact[0].stateArea)) return {term,results:exact};
+  if (exact?.length && (numbered || exact[0].locality || exact[0].stateArea || exact[0].council) && !exact[0].suggestion) return {term,results:exact};
   try {
     const response = await geoClient.search({
       query:term, latitude:location?.lat, longitude:location?.lon, limit:15,
@@ -87,6 +87,7 @@ function resultUrl(result: Choice, brief:boolean, mode?:PropertyMode) {
     if (mode==="history") return historyLink(result);
   }
   if (result.place) return brief ? briefUrl(result.place.key) : placeUrl(result.place.key);
+  if (result.council) return result.council;
   if (result.stateArea) return "/suburbs?"+new URLSearchParams({state:result.stateArea});
   if (result.locality) {
     const {street}=result.locality;
@@ -113,7 +114,7 @@ function Suggestion({ result, distances }: { result:Choice; distances:boolean })
   const { preview, title, distance_meters:distance } = result;
   const address=result.type==="address";
   const {street,locality}=addressPartsForLookup(title);
-  const Icon = address ? MapPin : result.id===0 ? Crosshair : Building2;
+  const Icon = address ? MapPin : result.council ? Landmark : result.id===0 ? Crosshair : Building2;
   const detail:string[]=[];
   const position=preview?.pinCheck;
   const compare=position && (result.ambiguous || position.relation==="outside");
@@ -175,7 +176,7 @@ export default function AddressSearch({ location, onSelect, destination, propert
   function choose(result: Choice) {
     dismiss();
     input.current?.blur();
-    if (!onSelect || result.locality || result.stateArea) {
+    if (!onSelect || result.locality || result.stateArea || result.council) {
       setQuery(result.type==="address" ? addressLabel(result.title) : result.title);
       router.push(resultUrl(result,brief,propertyMode));
       return;
@@ -259,10 +260,10 @@ export default function AddressSearch({ location, onSelect, destination, propert
     <div className={styles.field}>
       <Search size={hero ? 21 : 18} aria-hidden/>
       <input ref={input} name={community ? "community" : !onSelect ? "q" : undefined} type="text" autoComplete="off" spellCheck={false} enterKeyHint="search" maxLength={128}
-        role="combobox" aria-label={brief ? "Find a local brief" : community ? "Find a community" : addressOnly ? "Find a property by address" : "Search for an address, place or coordinates"} aria-autocomplete="list"
+        role="combobox" aria-label={brief ? "Find a local brief" : community ? "Find a community" : addressOnly ? "Find a property by address" : "Search for an address, suburb, council or coordinates"} aria-autocomplete="list"
         aria-expanded={expanded} aria-controls={expanded ? listId : undefined}
         aria-activedescendant={expanded && active>=0 && results[active] ? listId+"-"+active : undefined}
-        value={query} placeholder={brief ? "Address, suburb or postcode" : community ? "Suburb, postcode or street" : compact ? "Find another property" : addressOnly ? "Street address and suburb" : "Address, place or coordinates"} onChange={event=>edit(event.target.value)}
+        value={query} placeholder={brief ? "Address, suburb or postcode" : community ? "Suburb, postcode or street" : compact ? "Find another property" : addressOnly ? "Street address and suburb" : "Address, suburb or council"} onChange={event=>edit(event.target.value)}
         onFocus={()=>setOpen(true)} onClick={()=>setOpen(true)}
         onKeyDown={event=>{
           if (event.nativeEvent.isComposing) return;
@@ -291,7 +292,7 @@ export default function AddressSearch({ location, onSelect, destination, propert
           : results.length ? guidance ?? count(results.length,"result")+". Use the arrow keys to choose."
           : brief ? "No matching places. Try another suburb or postcode."
           : community ? "No matching communities. Try another suburb, postcode or street."
-          : "No matches. Try a street, suburb or latitude and longitude."}
+          : "No matches. Try a street, suburb, council or latitude and longitude."}
       </div>
       <ul role="listbox" id={listId} aria-label={community ? "Matching communities" : "Matching addresses and places"} aria-busy={busy}>
         {results.map((result,index)=><li role="presentation" key={result.type+"-"+(result.uuid ?? result.id)+"-"+(result.locality?.street??"")}>

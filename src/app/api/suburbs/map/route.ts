@@ -3,8 +3,9 @@ import { type NextRequest, NextResponse } from "next/server";
 import { EvidenceError } from "@/lib/explorer/evidence-error";
 import { parcels,pins } from "@/lib/suburbs/addresses";
 import { bad,snapshot } from "@/lib/suburbs/database";
+import { councilMatches,nearSuburbs } from "@/lib/suburbs/near";
 import { mapSelection } from "@/lib/suburbs/search";
-import { isSal,isVersion,states } from "@/lib/suburbs/types";
+import { isSal,isVersion,states,type Near } from "@/lib/suburbs/types";
 
 export const dynamic="force-dynamic";
 
@@ -14,6 +15,12 @@ export function GET(request:NextRequest) {
   try {
     const query=request.nextUrl.searchParams;
     const get=(key:string)=>query.get(key)??undefined;
+    // What a name could mean besides the suburbs that match it. It draws nothing, so it needs no pinned release.
+    const near=get("near");
+    if (near!=null) {
+      if (near.length>128) bad("Use a shorter name.");
+      return NextResponse.json({suburbs:nearSuburbs(near),councils:councilMatches(near)} satisfies Near,{headers:{"Cache-Control":"private, no-store"}});
+    }
     const version=get("version");
     if (!version || !isVersion(version)) bad("Pin the current suburb release.");
     const {db}=snapshot(version);

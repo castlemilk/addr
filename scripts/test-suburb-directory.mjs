@@ -12,9 +12,9 @@ const release={version:"a".repeat(64),createdAt:"2026-01-01T00:00:00Z",geographi
 const results=[suburb("20682","Filltown",{population:4000,addresses:12,price:600000,period:"2025-12-31",frequency:"A",growth:-4}),
   suburb("29997","Halfway",{population:1000}),suburb("29999","Gapton")];
 const list={release,results,measure:"population",measured:3,page:{limit:25,offset:0,total:4,nextOffset:null}};
-const render=(query="",data=list)=>{
+const render=(query="",data=list,near={suburbs:[],councils:[]})=>{
   globalThis.pageQuery=query;
-  return show({release},url=>url.includes("/map") ? undefined : data);
+  return show({release},url=>url.includes("near=") ? near : url.includes("/map") ? undefined : data);
 };
 
 const full=render();
@@ -35,6 +35,14 @@ assert(render("q=fill").includes('href="#list">4 matches. See the list') && rend
 assert(!full.includes('href="#list"'),"No link without a search");
 const none=render("q=zzz",{...list,results:[],measured:0,page:{...list.page,total:0}});
 assert(none.includes("No matching localities") && none.includes("Reset search") && none.includes("No matches. Change the search") && none.includes("No localities to count."),"An empty search says so");
+// The first answers are links right under the box, so nobody has to scroll to a list to open one.
+const quick=html=>/<ul aria-label="Quick matches">.*?<\/ul>/.exec(html)?.[0] ?? "";
+assert(/href="\/suburbs\/vic\/filltown[^"]*"/.test(quick(render("q=fill"))) && render("q=fill").includes("All 4 matches") && !quick(full),"A search answers under its box");
+assert(!quick(none),"No box of answers when there are none");
+// A name spelt one letter wrong, and a council, are both offered instead of a dead end.
+const guess=render("q=filtown",{...list,results:[],measured:0,page:{...list.page,total:0}},{suburbs:[suburb("20682","Filltown")],councils:[{name:"Northvale",state:"VIC",suburbs:4,path:"/council/vic/northvale",code:"1",exact:true}]});
+assert(guess.includes("Did you mean:") && guess.includes("Filltown, VIC</a>?") && quick(guess).includes('href="/council/vic/northvale"') && guess.includes("is a council in VIC"),"A near miss is offered");
+assert(!render("q=fill",list,{suburbs:[suburb("20683","Hilltown")],councils:[]}).includes("Hilltown"),"A guess never sits beside a real match");
 // A saved search is still saved after the map moves, and a state that isn't one is no filter.
 globalThis.pageSaved=[{id:"search:q=fill",kind:"search",label:"fill",query:"q=fill&map=-37,145,8"}];
 assert(render("q=fill&map=-36,144,9").includes(">Saved<") && render("q=filltown&map=-37,145,8").includes(">Save search<"),"Moving the map doesn’t make another search");

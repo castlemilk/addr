@@ -5,6 +5,22 @@
 .search :global(.su-search) { min-height:56px;padding-inline:18px;border-radius:99px }
 .search input { font-size:17px }
 .found { display:none }
+/* The first answers open under the box while someone is in it, over the picture. */
+.search { position:relative }
+.quick { display:none;position:absolute;z-index:9;top:calc(100% + 6px);left:0;width:100%;overflow:hidden;border:1px solid var(--addr-line);border-radius:18px;background:#fff;color:var(--addr-ink) }
+.search:focus-within>.quick { display:block }
+.search.search:focus-within>.found { display:none }
+.quick>p { padding:14px 18px 6px;font-size:15px }
+.quick li a { display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:58px;padding:7px 18px 7px 12px }
+.quick li a>:first-child { justify-self:center }
+.quick li a>span:first-child { width:52px;height:42px;border-radius:10px;font-size:20px }
+.quick li+li { border-top:1px solid var(--addr-line) }
+.quick li a:hover,.quick li a:focus-visible { background:var(--addr-tint) }
+.quick strong { display:block;font-size:16px;font-weight:600 }
+.quick small { color:var(--addr-soft);font-size:14px }
+.quick>a { display:flex;align-items:center;gap:6px;min-height:44px;padding-inline:18px;border-top:1px solid var(--addr-line);font-weight:600 }
+.meant { display:grid;gap:8px }
+.meant a { font-weight:600;text-decoration:underline;text-underline-offset:4px }
 
 .states { display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:10px;margin-block:18px 24px }
 .states button { display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:6px;padding:6px 6px 9px;border-radius:16px;text-align:left }
