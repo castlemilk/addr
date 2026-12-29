@@ -33,4 +33,4 @@
 .table td i { display:block;height:6px;min-width:2px;border-radius:0 4px 4px 0;background:var(--addr-building-edge) }
 .table.table tr[data-on=true]>* { background:#fff6c9 }
 @media (max-width:1020px) { .maps.maps { grid-template-columns:repeat(2,minmax(0,1fr)) } }
-@media (max-width:760px) { .add { padding:16px } .maps.maps { grid-template-columns:minmax(0,1fr) } .map { height:220px } .table.table { min-width:calc(116px + 104px*var(--councils)) } .table.table :is(th,td) { min-width:104px;padding:9px 8px;font-size:14px } .table.table thead th { font-size:14px;overflow-wrap:break-word } .table.table tr>:first-child { width:116px;min-width:116px } }
+@media (max-width:760px) { .add { padding:16px } .maps.maps { grid-template-columns:minmax(0,1fr) } .map { height:220px } .table.table { min-width:calc(116px + 92px*var(--councils)) } .table.table :is(th,td) { min-width:92px;padding:9px 8px;font-size:14px } .table.table thead th { font-size:14px;overflow-wrap:break-word } .table.table tr>:first-child { width:116px;min-width:116px } }
