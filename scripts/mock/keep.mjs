@@ -10,15 +10,17 @@ import sharp from "sharp";
 const BUNDLE=6e6;
 /** A JPEG holds 65,535 pixels down, and the longest page is taller on a phone. */
 const TALLEST=60000;
+/** The page, and the window after its presses and at its foot. */
+const files=({file,more=[]})=>[file,...more];
 const [name,from,keep,kept]=process.argv.slice(2),read=file=>JSON.parse(readFileSync(file,"utf8"));
-const results=read(path.join(from,"results.json")),before=new Set(kept ? read(path.join(keep,kept+"-results.json")).map(r=>r.file) : []);
+const results=read(path.join(from,"results.json")),before=new Set(kept ? read(path.join(keep,kept+"-results.json")).flatMap(files) : []);
 const small=mkdtempSync(path.join(tmpdir(),"addr-pictures-")),wrong=path.join(keep,name+"-wrong");
 mkdirSync(keep,{recursive:true});
 copyFileSync(path.join(from,"results.json"),path.join(keep,name+"-results.json"));
 const bundles=[];
 let size=0,pictures=0;
 try {
-  for (const {file,faults} of results) {
+  for (const {file,faults} of results.flatMap(r=>files(r).map(file=>({file,faults:r.faults})))) {
     const source=file && path.join(from,file);
     if (!source || !existsSync(source)) continue;
     const to=file.replace(/png$/,"jpg"),picture=(width,quality)=>sharp(source,{limitInputPixels:false}).resize({width,height:TALLEST,fit:"inside",withoutEnlargement:true}).jpeg({quality,mozjpeg:true});

@@ -112,6 +112,9 @@ try {
   const held=bundle=>execFileSync("tar",["-tf",path.join(sent,bundle)],{encoding:"utf8"}).trim();
   assert.deepEqual([held("first-pictures-01.tar"),held("all-pictures-01.tar"),readdirSync(path.join(sent,"all-wrong"))],["one.jpg","two.jpg",["one.jpg"]]);
   assert.equal((await sharp(path.join(sent,"all-wrong/one.jpg")).metadata()).width,90);
+  await noise("one-pressed.png",80);
+  assert.match(kept("more",[{...list("one.png"),more:["one-pressed.png"]}]),/Kept 1 results, 0 wrong, and 2 pictures in 1 bundles/);
+  assert.match(kept("again",[{...list("one.png"),more:["one-pressed.png"]},list("two.png")],"more"),/and 1 pictures in 1 bundles/);
 
   // What a phone does differently is still a list of words and presses.
   const {screens}=await import("./mock/check.mjs");
