@@ -206,6 +206,8 @@ try {
   // Step two, one lens.
   const view=await page("src/components/council/Lenses.tsx"),render=(query,detail=north,lens="land")=>{globalThis.pageQuery=query;return view({detail,lens},()=>undefined).replaceAll("&amp;","&");};
   const full=render("");
+  // The table opens on what the page is about, so a phone shows it without sliding.
+  assert.match(render("",north,"land"),/<th scope="col">Suburb<\/th><th scope="col" data-on="true">[^<]+<\/th><th scope="col">People<\/th>/);
   for (const text of ["<h1>Land type</h1>","Northvale overview","What is the land zoned for?","Where two things overlap","3 suburbs in view",'href="/suburbs/vic/alder"',"60% here",'href="/council/vic/northvale/land" aria-current="page"','href="/council/vic/northvale/people"',
     'href="/council/compare?with=vic/northvale&by=zone"',"Vicmap Planning zones"]) assert(full.includes(text),"A lens shows "+text);
   for (const text of ["next door","What each lens can see","What stands out"]) assert(!full.includes(text),"A lens leaves out "+text);

@@ -229,6 +229,8 @@ function Body({data}:{data:ProfileData}) {
   useEffect(()=>{
     // The menu slides sideways on a phone. Keep the part being read in sight, without moving the page.
     const bar=menu.current,here=bar?.querySelector<HTMLElement>("[aria-current]");
+    // Back above the first part, the menu starts from its first link again.
+    if (bar && !here && (document.getElementById(sections[0][0])?.getBoundingClientRect().top ?? 0)>0) bar.scrollLeft=0;
     if (bar && here && (here.offsetLeft<bar.scrollLeft+12 || here.offsetLeft+here.offsetWidth>bar.scrollLeft+bar.clientWidth-16))
       bar.scrollLeft=here.offsetLeft-(bar.clientWidth-here.offsetWidth)/2;
   },[current]);

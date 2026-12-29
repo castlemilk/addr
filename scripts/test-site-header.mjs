@@ -42,6 +42,8 @@ for (const [query,here] of [["",[]],["view=area",[]],["view=sites",["Map"]]]) {
   const html=explorer({},()=>undefined);
   assert.deepEqual(menu(html).filter(link=>link.here).map(link=>link.name),here,"Explorer at "+(query || "start"));
   assert.equal(html.match(/role="search"/g)?.length,1,"One address search at "+(query || "start"));
+  // Find sites searches from the menu's own place, beside the name, as every other page does.
+  if (query==="view=sites") assert(html.indexOf('role="search"')<html.indexOf('aria-label="Main"'),"Find sites keeps its search before the menu");
 }
 globalThis.pageQuery="";
 for (const [name,html] of Object.entries(show)) {
@@ -52,6 +54,20 @@ for (const [name,html] of Object.entries(show)) {
 assert(show.missing.includes("Nothing at this address") && show.missing.includes('href="/#search"'));
 assert(show.fault.includes("Try again") && !show.fault.includes("private words"),"A fault keeps its details to itself");
 for (const html of [show.missing,show.fault]) for (const [,src] of html.matchAll(/<img src="([^"]+)"/g)) assert(existsSync("public"+src),src+" ships with the app");
+
+// A search that stands low on a phone moves up when its list opens, or the list would open behind that bar.
+const {makeRoomBelow}=await import("../src/lib/room-below.ts"),moved=[];
+const low=(top,phone=true)=>{
+  moved.length=0;
+  globalThis.window={innerHeight:844,matchMedia:()=>({matches:phone}),scrollBy:(x,y)=>moved.push(y)};
+  makeRoomBelow({getBoundingClientRect:()=>({top,bottom:top+64})});
+  delete globalThis.window;
+  return moved[0];
+};
+assert.equal(low(690),678,"A search just above the bar goes to the top");
+assert.equal(low(120),undefined,"One with room under it stays where it is");
+assert.equal(low(690,false),undefined,"A laptop has no bar");
+assert.equal(low(12),undefined,"One already at the top has nowhere to go");
 
 // On a phone the menu is a bar along the bottom. Whatever else floats there, and the map, make room for it.
 const css=readFileSync("src/components/shell/SiteHeader.module.css","utf8");

@@ -46,5 +46,5 @@
 }
 @media (max-width: 650px) {
   .workbench-header { padding: 0 12px; gap: 10px; flex-wrap: wrap; }
-  .workbench-header .review-header-actions { width: 100%; padding-bottom: 10px; }
+  .workbench-header .review-header-actions { width: 100%; padding-bottom: 10px; flex-wrap: wrap; }
 }

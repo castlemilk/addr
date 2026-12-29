@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus,X } from "lucide-react";
@@ -18,6 +19,7 @@ import Frame from "./Frame";
 import { LensRow,Measures } from "./LensTiles";
 import { bands,Beside,Key,Part,Stack } from "./Sections";
 import Tabs from "./Tabs";
+import Wide from "./Wide";
 import head from "./council.module.css";
 import ui from "./comparison.module.css";
 
@@ -64,10 +66,10 @@ export default function Comparison({councils,near,choices}:{councils:Glance[];ne
     </Part>}
     <Beside by={by} council={mine} near={near} tone={others.length>0}/>
     {others.length>0 && <Part title="Every figure" note="People, homes and services show the suburb in the middle: half the council’s people live in suburbs at or above it, and half at or below. Land and overlays show the share of all the land.">
-      <div className={ui.scroll} tabIndex={0} role="region" aria-label="Every figure"><table className={ui.table} style={{minWidth:130+116*councils.length}}>
+      <Wide label="Every figure"><table className={ui.table} style={{"--councils":councils.length} as CSSProperties}>
         <thead><tr><th scope="col">Measure</th>{councils.map(c=><th key={c.code} scope="col">{c.name}</th>)}</tr></thead>
         {lenses.map(l=><tbody key={l.id}><tr><th scope="rowgroup" colSpan={councils.length+1}>{l.name}</th></tr>{l.measures.filter(m=>m.id!==ZONE).map(m=><Row key={m.id} m={m} councils={councils} on={m===by}/>)}</tbody>)}
-      </table></div>
+      </table></Wide>
       <Credits of={[...measures.keys()]} found={found}/>
     </Part>}
   </main></Frame>;

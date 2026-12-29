@@ -1,0 +1,3 @@
+.wide { overflow-x:auto;scrollbar-width:thin }
+.wide[data-more=true] { -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),#0003);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),#0003) }
+@media print { .wide[data-more=true] { -webkit-mask-image:none;mask-image:none } }
