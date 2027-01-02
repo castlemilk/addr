@@ -162,8 +162,9 @@ export default function Explorer() {
         <ChartNoAxesCombined size={16} aria-hidden/><span>Compare sites</span></Link>
     </>}/>
     {area && <div className="ex-header"><div className="ex-bounds"><Link className="ex-section" href="/explore">Explorer</Link><nav aria-label="Explore">{ways}</nav></div></div>}
-    {!sites && !area && <AddressTop at={history ? "photos" : "tools"} id={profile.get("address")!} uuid={profile.get("addressUuid") ?? undefined} origin={params.get("origin")} map={map}>{ways}</AddressTop>}
+    {!sites && !area && <AddressTop at={history ? "photos" : "tools"} id={profile.get("address")!} uuid={profile.get("addressUuid") ?? undefined} origin={params.get("origin")} map={map}/>}
     <main className={sites ? "ex-district" : "ex-bounds"}>
+      {!sites && !area && <nav className="ex-ways" aria-label="Across the district">{ways}</nav>}
       {sites ? <SitesView/> : design ? <DesignView key={profile.toString()} addressKey={profile.get("addressUuid") || profile.get("address")!}/>
         : area ? <AreaView key={metric+"-"+params.get("suburb")} metric={metric} onSelection={setPicked}
         suburb={params.get("suburb") ?? "MOOROOLBARK"}/>

@@ -243,10 +243,10 @@ try {
   await ready(target+'[aria-pressed="true"]');
   await choose(".su-selected a","Analyse property");
   await changed("addressUuid",local);
-  await ready(".ex-suburb");
+  await ready(".address-top nav");
   await visible("27 Cambridge Road");
   await shot("explorer");
-  await choose(".ex-suburb a","Mooroolbark");
+  await choose(".address-top a","Mooroolbark");
   await changed("selected",local);await changed("street","CAMBRIDGE ROAD");await changed("map",position);
   await visible("9.73% slope");
   await choose(".su-selected a","Property report");

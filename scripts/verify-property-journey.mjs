@@ -28,7 +28,7 @@ const search = 'input[role="combobox"]';
 const studio = 'dialog.studio[open]';
 const waitForMap = () => page.waitForFunction(mapReady);
 const activeId = async () => new URL(page.url()).searchParams.get("address");
-const addressText = async () => page.$eval('[aria-label="Selected address"] h1', el => el.title || el.textContent);
+const addressText = async () => page.$eval('.address-top h1, [aria-label="Selected address"] h1', el => el.title || el.textContent);
 const button = label => `button[aria-label="${label}"]`;
 
 // Inspect the actual PNG offered by the snapshot button without writing a download.

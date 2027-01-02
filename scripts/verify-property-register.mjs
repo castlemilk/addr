@@ -100,7 +100,7 @@ try {
   const heading = (value) =>
     page.waitForFunction(
       (t) => {
-        const heading = document.querySelector('[aria-label="Selected address"] h1');
+        const heading = document.querySelector('.address-top h1, [aria-label="Selected address"] h1');
         return heading && (heading.title || heading.textContent) === t;
       },
       { timeout: 35000 },
@@ -181,7 +181,7 @@ try {
           style: Boolean(map?.getStyle()),
           layer: Boolean(map?.getLayer('selected-property-lines')),
           roles: data?.features?.map((f) => f.properties.role),
-          heading: document.querySelector('[aria-label="Selected address"] h1')?.textContent,
+          heading: document.querySelector('.address-top h1, [aria-label="Selected address"] h1')?.textContent,
         };
       }),
       errors,

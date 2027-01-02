@@ -103,7 +103,7 @@ export async function verifyStationWind({tab,base,go,wait,shown,action,click,rea
   await tab.focus('input[role="combobox"]');
   await tab.keyboard.sendCharacter("27 Cambridge Road");
   await byName('form[role="search"] [role="option"]',"27 CAMBRIDGE ROAD",true);
-  await shown("h1","27 Cambridge Road");
+  await shown(".address-top h1","27 Cambridge Road");
   await wait(station(948720)+"[aria-pressed=true]");
   await shown(from(45),"5%");
   assert.equal(params().get("windHour"),"9");

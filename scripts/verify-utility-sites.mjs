@@ -156,7 +156,7 @@ export async function verifyUtilitySites({tab,base,go,wait,shown,action,click,re
     await shown("main","Show whole site");
   };
   await verifyRecord(1,"5232819");
-  await shown("main h1","6-10 Kipling Avenue");
+  await shown(".address-top h1","6-10 Kipling Avenue");
   await shown(rec,"3.26 m inside");
   await shot("lines-focused");
   const scale=()=>tab.$eval("main canvas",c=>{

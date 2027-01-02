@@ -185,7 +185,7 @@ export async function verifyHydroMap({tab,base,get,go,wait,shown,click,read,shot
   await tab.waitForFunction(()=>Array.from(document.querySelectorAll('form[role="search"] [role="option"]'))
     .some(o=>o.textContent.toUpperCase().includes("32 SHELDON AVENUE")));
   await tab.keyboard.press("Enter");
-  await tab.waitForFunction(()=>document.querySelector(".property-title h1")?.textContent.toUpperCase()==="32 SHELDON AVENUE");
+  await tab.waitForFunction(()=>document.querySelector(".address-top h1, .property-title h1")?.textContent.toUpperCase()==="32 SHELDON AVENUE");
   await settle();
   assert.equal(params().get("addressUuid"),"vicmap-addr-50998190");
   assert.equal(params().get("hydroUfi"),null);

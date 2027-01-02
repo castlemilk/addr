@@ -73,9 +73,9 @@ const action='.gs-panel header a';
 async function inspectExplorer() {
   await page.setViewport({width:1440,height:992});
   await go("/explore?address=28374");
-  await has(".ex-title h1","34 Kipling");
+  await has(".address-top h1","34 Kipling");
   await search("27 Cambridge");
-  await has(".ex-title h1","27 Cambridge Road");
+  await has(".address-top h1","27 Cambridge Road");
   await query("addressUuid",uuid);
   assert.equal(requests.length,0);
   await button(".ex-tabs button","Street & runoff");
@@ -340,7 +340,7 @@ async function partialAndMissing() {
   await click(runoff);
   await has(".gs-flow h3","7,000 L");
   await search("34 Kipling");
-  await has(".ex-title h1","34 Kipling");
+  await has(".address-top h1","34 Kipling");
   assert(!await page.$(".gs-map,.gs-flow,.gs-plan"));
   assert.equal(params().has("groundVersion"),false);
   assert.equal(params().has("runoff"),false);

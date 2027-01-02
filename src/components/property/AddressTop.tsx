@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { Bookmark,BookmarkCheck,ChevronLeft } from "lucide-react";
 import { addressTabs,type AddressTab } from "@/lib/address-links";
@@ -17,9 +16,9 @@ type Top={address:Known;locality?:Place};
 
 /** The same top on the report, the map, the street, the photos and the tools of one address, so moving between them is one
  * press and the address never goes. A page that already holds the address passes it. The rest read only its name. */
-export default function AddressTop({at,uuid,id,known,suburb,origin,map,slim=false,children}:{
+export default function AddressTop({at,uuid,id,known,suburb,origin,map,slim=false}:{
   at:AddressTab;uuid?:string;id?:number|string;known?:Known;suburb?:Place;origin?:string|null;
-  /** Where the map opens, when it should open with a layer on. */map?:string;/** Over a map, which needs the room. */slim?:boolean;children?:ReactNode;
+  /** Where the map opens, when it should open with a layer on. */map?:string;/** Over a map, which needs the room. */slim?:boolean;
 }) {
   const ask=new URLSearchParams({...(id!=null && {address:String(id)}),...(uuid && {addressUuid:uuid})});
   const read=useEvidence<Top>(known && suburb || (id==null && !uuid && !known) ? undefined : "/api/address/top?"+(known ? new URLSearchParams({address:String(known.id),addressUuid:known.uuid}) : ask));
@@ -37,7 +36,6 @@ export default function AddressTop({at,uuid,id,known,suburb,origin,map,slim=fals
         onClick={()=>toggle({kind:"address",id:address.uuid,label:street+", "+where})}>
         {saved ? <BookmarkCheck size={19} aria-hidden/> : <Bookmark size={19} aria-hidden/>}<span>{saved ? "Saved" : "Save property"}</span></button>}
       {error && <p role="alert">{error}</p>}
-      {children && <div className={ui.more}>{children}</div>}
     </div>
     {key && <nav className={ui.tabs} aria-label="This address">{addressTabs({id:number,uuid:key},origin).map(({tab,name,href})=>
       <Link key={tab} href={tab==="map" && map ? map : href} prefetch={false} aria-current={tab===at ? "page" : undefined}>{name}</Link>)}</nav>}

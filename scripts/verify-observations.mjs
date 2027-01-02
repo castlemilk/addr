@@ -22,7 +22,7 @@ export async function verifyObservations({page,open,frame,read,contains,click,sh
   const desktop = {width:1440,height:960,isMobile:false,hasTouch:false};
   await page.setViewport(desktop);
   await open(28374);
-  await contains("34 Kipling Avenue","main h1");
+  await contains("34 Kipling Avenue",".address-top h1");
   const first = await design(28374);
   const attempts = [];
   const monitor = req=>{

@@ -271,7 +271,7 @@ try{
   await page.focus(search);
   await page.keyboard.sendCharacter("27 Cambridge Road");
   await page.keyboard.press("Enter");
-  await page.waitForFunction(()=>document.querySelector(".property-title h1")?.textContent.includes("27 CAMBRIDGE ROAD"));
+  await page.waitForFunction(()=>document.querySelector(".address-top h1, .property-title h1")?.textContent.includes("27 Cambridge Road"));
   await clear();
   assert(!params().has("pinDistance"));
   assert(!await page.$(check));

@@ -411,6 +411,10 @@
 .explorer .ex-title h2 { font:600 clamp(25px,2.5vw,36px)/1.14 var(--display);letter-spacing:-.025em }
 .ex-title p:empty { display:none }
 .ex-title p { display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;font-size:15px }
+.ex-ways :is(a,button):hover { text-decoration:underline;text-underline-offset:3px }
 .ex-discuss,.local-brief-link { display:inline-flex;align-items:center;gap:6px;min-height:32px;color:var(--accent);font-weight:550 }
-.address-top :is(.ex-text,button:not([title])) { display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid var(--addr-ink);border-radius:99px;color:var(--addr-ink);font-size:14px;font-weight:600 }
-.address-top :is(.ex-text,button:not([title])):hover { background:var(--addr-page);text-decoration:none }
+/* From one address to the rest of the district, on one quiet line. */
+.ex-ways { display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 22px;padding-top:10px }
+.ex-ways :is(a,button) { display:inline-flex;align-items:center;gap:7px;min-height:40px;color:var(--accent);font-size:14px;font-weight:600 }
+.ex-ways+* .ex-title,.ex-ways+.ex-title { margin-top:4px }
+@media(min-width:761px) { .ex-title h2 { white-space:nowrap } }
