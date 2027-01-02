@@ -79,7 +79,7 @@ With the [optional utility snapshot](site-design.md#run-and-check-locally), choo
 
 ## Compare dated photos
 
-From [home search](http://127.0.0.1:3008/#search), enter **19 Cambridge Road, Mooroolbark**. Search opens the address on its **Report** tab. The report shows the two dated photos beside the lot plan when a verified pair is available. Drag the divider there, then choose **Compare aerial images**. The **Photos** tab at the top of the address opens the same viewer. **Report**, **Map**, **Street**, **Photos** and **Tools** sit at the top of every address page.
+From [home search](http://127.0.0.1:3008/?open=report#search), select **Property report** and enter **19 Cambridge Road, Mooroolbark**. The report shows the two dated photos beside the lot plan when a verified pair is available. Drag the divider there, then choose **Compare aerial images**. The **Photo history** shortcut in the section bar goes straight to the same viewer. The map and Explorer also link to the report for the selected address.
 
 Use **Split** to move the divider or **Side by side** to pan and zoom the two photos together. On a narrow screen **Pair** stacks the dates. Select a date for a single photo. Focus the divider and use the arrow keys to move it by one percentage point, or hold Shift for ten. **Full screen** keeps the address, date selection and review controls in view. Choose **Sources** to check the credit for each date. Escape closes the credits first, then returns to the same spot on the page.
 
