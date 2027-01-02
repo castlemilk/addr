@@ -1,0 +1,21 @@
+.short { padding-block:clamp(22px,3vw,48px) clamp(44px,5vw,76px) }
+.short h2 { font-size:clamp(28px,3vw,42px) }
+.short>p { max-width:52ch }
+.answers { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 clamp(20px,3vw,40px);margin-top:clamp(24px,3vw,40px) }
+.answers a { display:grid;grid-template-columns:24px minmax(0,1fr);gap:2px 14px;height:100%;padding:16px 0 18px;border-top:2px solid var(--addr-ink) }
+.answers svg { grid-row:span 3;margin-top:2px }
+.answers strong { font:600 19px/1.3 var(--font-funnel-display),system-ui,sans-serif }
+.answers span { font-size:15px;line-height:1.4 }
+.answers small { display:flex;align-items:center;gap:9px;margin-top:3px;color:var(--addr-soft);font-size:14px }
+/* A solid line is a record. A broken one is addr's own estimate. */
+.answers small::before { content:"";flex:none;width:26px;border-top:2.6px solid var(--addr-ink) }
+.answers small[data-estimate=true]::before { border-top-style:dashed }
+.answers a:hover strong { text-decoration:underline;text-underline-offset:4px }
+.answers li[data-missing=true] span { color:var(--addr-soft) }
+
+@media(max-width:930px) { .answers { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media(max-width:560px) {
+  .short>p { font-size:15px }
+  .answers { grid-template-columns:minmax(0,1fr);margin-top:16px }
+  .answers a { padding-block:12px 13px }
+}

@@ -8,7 +8,7 @@ import Discuss from "../community/Discuss";
 import { updatesUrl } from "@/lib/community/model";
 import { useSearchParams } from "next/navigation";
 import { useVisit } from "@/lib/recent-places";
-import { ArrowRight,Box,ChartNoAxesCombined,CloudRain,Download,Images,LandPlot,MapPin,Mountain,Plug,Newspaper,Printer,ScanSearch,Search,Scan,Sun,TreePine,Ruler,Waves,type LucideIcon } from "lucide-react";
+import { ArrowRight,Box,ChartNoAxesCombined,CloudRain,Download,Images,LandPlot,MapPin,Mountain,Plug,Newspaper,Printer,ScanSearch,Search,Scan,Sun,TreePine,Ruler,Waves } from "lucide-react";
 import { ForSale } from "../homes/Parts";
 import { near } from "@/lib/homes/client";
 import { historyLink } from "@/lib/history/links";
@@ -27,6 +27,7 @@ import type { Design } from "@/lib/design/types";
 import { locationPath,type Profile,type Properties,type Valuation } from "@/lib/suburbs/types";
 import { count,date,money,number,percent,streetLabel,unit } from "@/lib/suburbs/format";
 import { profileKeys,returnToSuburb,suburbUrl,subset } from "@/lib/suburbs/links";
+import Answers,{ type Answer } from "./Answers";
 import Plan from "../explorer/Plan";
 import { Back,Facts,Failure,Loading,Section,Shell,Sources } from "./Common";
 import { SaveButton } from "./Saved";
@@ -86,18 +87,7 @@ function Inspection({address,data,pending}:{address:NonNullable<Property["addres
   </div>;
 }
 
-type Answer={id:string;icon:LucideIcon;name:string;text?:string|null;pending?:boolean;from:string;estimate?:boolean};
-
-/** One line per part of the report. A part with nothing to say still has its place. */
-function Answers({rows}:{rows:Answer[]}) {
-  const words=["No","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve"],known=rows.filter(r=>r.text).length;
-  return <div className={"su-screen "+ui.short}>
-    <h2>{known ? words[known]+(known===1 ? " thing" : " things")+" to know about it" : "What addr looks for"}</h2>
-    <p>The short answer first. Open one for the drawings, the sources and what’s still unknown.</p>
-    <ul className={ui.answers} aria-label="The short answers">{rows.map(({id,icon:Icon,name,text,pending,from,estimate})=>
-      <li key={id+name} data-missing={!text}><a href={"#"+id}><Icon size={22} aria-hidden/><strong>{name}</strong>
-        <span>{text || (pending ? "Checking…" : "Not available")}</span>{text && <small data-estimate={estimate}>{from}</small>}</a></li>)}</ul></div>;
-}
+const words=["No","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve"];
 
 /** The register writes names in capitals. The words come first, because few people know a code. */
 export function controlName({code,name}:{code:string;name:string}) {
@@ -166,7 +156,8 @@ function Body({p}:{p:Property}) {
     {id:"services",icon:Plug,name:"Services",from:"Service area maps",text:providers.length>0 && new Intl.ListFormat("en-AU").format(providers)+"."},
     {id:"history",icon:Images,name:"Photo history",from:"Dated aerial photos",pending:detail.pending,text:packet?.panel && history && percent(history.coveragePercent)+" of the lot is on both dates."},
     {id:profile.data ? "benchmarks" : "land",icon:Search,name:"Nearby",from:"Mapped lots",pending:sites.pending,text:nearbyLot!=null && "The middle lot within 500 m is "+unit(nearbyLot," m²")+"."},
-  ].map(row=>({...row,text:row.text || undefined}));
+  ];
+  const told=answers.filter(r=>r.text).length;
   return <main className={"su-width su-profile su-report "+ui.report} ref={report}>
     <header className={"su-title "+ui.masthead} data-roof={!!mesh}>
       <div className={ui.intro}>
@@ -203,7 +194,8 @@ function Body({p}:{p:Property}) {
         <Figure value={percent(p.metrics?.canopy)} label="under tree crowns" note="addr’s tree scan"/>
       </div>
     </div>
-    <Answers rows={answers}/>
+    <Answers rows={answers} title={told ? words[told]+(told===1 ? " thing" : " things")+" to know about it" : "What addr looks for"}
+      note="The short answer first. Open one for the drawings, the sources and what’s still unknown."/>
     <Section title="From above" tone="tint"><div className={ui.gallery}>
       <Inspection address={address} data={detail.data} pending={detail.pending}/>
       {detail.pending ? <div className={ui.checking} role="status">

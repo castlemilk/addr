@@ -9,12 +9,12 @@ import { framing } from "../community/PlaceThumbnail";
 import ui from "./masthead.module.css";
 
 /** A place's print across the whole page, with its name and main actions on sun yellow in the corner. */
-export default function Masthead({scene,sal,id,title,text,trail=[],path,className="",children}:{
-  scene:string;sal?:string;id?:string;title:string;text:ReactNode;trail?:[name:string,href:string][];path?:ReactNode;className?:string;children?:ReactNode;
+export default function Masthead({scene,sal,id,title,text,trail=[],path,className="",short,children}:{
+  scene:string;sal?:string;id?:string;title:string;text:ReactNode;trail?:[name:string,href:string][];path?:ReactNode;className?:string;/** A lower picture on a phone, so what follows is in sight. */short?:boolean;children?:ReactNode;
 }) {
   const [broken,setBroken]=useState<string>(),[whole,show]=useState(false),print=useId();
   const failed=broken===scene,plate=failed ? originalLandscape : scene,note=printNotes[plate];
-  return <><header className={"su-masthead "+ui.masthead+" "+className} aria-labelledby={id} data-long={title.length>14}>
+  return <><header className={"su-masthead "+ui.masthead+" "+className} aria-labelledby={id} data-long={title.length>14} data-short={short}>
     <span className={ui.view} data-scene={plate} aria-hidden>
       <Image key={plate} alt="" src={landscapeSrc(plate)} fill style={sal && sal!==scene && !failed ? framing(scene,Number(sal)) : undefined}
         unoptimized loading="eager" fetchPriority="high"

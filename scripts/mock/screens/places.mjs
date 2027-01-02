@@ -51,7 +51,7 @@ export default [
   {name:"Suburb that isn't one",path:"/suburbs/vic/not-a-place",status:404,state:"error",needs:release,text:["Locality unavailable"],seen:["Locality unavailable"]},
 
   // A suburb's own page.
-  suburb("mooroolbark","Suburb with everything known","full",["is the median house price","Work and study","Maroondah through the council lenses","installed addresses"],["vegetationPercent","observed_listings"],
+  suburb("mooroolbark","Suburb with everything known","full",["Mooroolbark in short","Go on from here","Its suburbs, side by side","is the median house price","Work and study","Maroondah through the council lenses","installed addresses"],["vegetationPercent","observed_listings"],
     {reads:[has(api+"/"+own,"Mooroolbark","vegetationPercent","observed_listings"),has(api+"/"+own+"/boundary","Polygon"),has(api+"/"+own+"/properties?limit=30","MOCKINGBIRD PARADE")],act:[{press:"Sources and coverage",seen:"Mock source, made up"}]}),
   suburb("mooroolbark","Suburb, opened by its ABS code","full",["Maroondah council","For sale in Mooroolbark"],[],{path:"/suburbs/vic/"+sal("mooroolbark")}),
   list("Suburb, a code this release leaves out","/vic/21165","empty",["No matching localities"],has(api+"?q=21165",'"total":0')),
@@ -63,7 +63,7 @@ export default [
   suburb("mooroolbark","Suburb, address search with nothing","empty",["No matching addresses"],[],{path:at("mooroolbark")+"?q=zzzznothing#properties",reads:[has(api+"/"+own+"/properties?q=zzzznothing",'"total":0')]}),
   suburb("mooroolbark","Suburb, an address that isn't in it","error",["Clear selected address"],[],{path:at("mooroolbark")+"?selected=00000000-0000-4000-8000-000000000000#properties",reads:[fails(api+"/"+own+"/properties?selected=00000000-0000-4000-8000-000000000000",404)]}),
   suburb("mooroolbark","Suburb beside five others","full",["Compare suburbs","cover different dates"],[],{path:at("mooroolbark")+"?compare="+["mooroolbark","nothing","high","low","twinToo","postcodes"].map(sal).join(",")+"#compare",reads:[has("/api/v1/compare/suburbs?codes="+["mooroolbark","nothing","high","low","twinToo","postcodes"].map(sal).join(","),"Extreme Highs","House prices are missing or cover different dates")]}),
-  suburb("nothing","Suburb with nothing known","empty",["Not available","No eligible official house price series","Tenure is unavailable","No postcode association available"]),
+  suburb("nothing","Suburb with nothing known","empty",["in short","Not available","No eligible official house price series","Tenure is unavailable","No postcode association available"]),
   suburb("noPrice","Suburb with no price","partial",["No eligible official house price series is available for No Price Yet."]),
   suburb("gaps","Suburb with gaps in its price history","partial",["All 5 observations","-1.54% in one year"],["-1.54"]),
   suburb("oneYear","Suburb with one year of prices","partial",["1 observation","Prior year unavailable"]),
