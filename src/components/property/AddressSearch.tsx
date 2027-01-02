@@ -31,6 +31,8 @@ type SearchProps = {
   propertyMode?: PropertyMode;
   /** In the menu of every page: addresses open their report, and suburbs, streets and councils their own page. */
   header?: boolean;
+  /** Suburbs, streets and councils too, where the mode would otherwise leave only addresses. */
+  places?: boolean;
   initialQuery?: string;
   initialMatches?: Choice[];
 };
@@ -174,7 +176,7 @@ function Suggestion({ result, distances }: { result:Choice; distances:boolean })
   </>;
 }
 
-export default function AddressSearch({ location, onSelect, destination, propertyMode, header, initialQuery = "", initialMatches }: SearchProps) {
+export default function AddressSearch({ location, onSelect, destination, propertyMode, header, places, initialQuery = "", initialMatches }: SearchProps) {
   const router = useRouter();
   const community=destination==="community",brief=destination==="brief";
   const input = useRef<HTMLInputElement>(null);
@@ -187,7 +189,7 @@ export default function AddressSearch({ location, onSelect, destination, propert
   const waitingForEnter = useRef(false);
   const term=query.trim();
   const current=term===search?.term ? search : undefined;
-  const addressOnly=!header && (propertyMode==="report" || propertyMode==="history");
+  const addressOnly=!header && !places && (propertyMode==="report" || propertyMode==="history");
   const recent=useRecent(),{items:saved}=useShortlist(),here=usePathname();
   const before=!destination && !onSelect && !addressOnly ? earlier(recent,saved ?? [],here) : [];
   const back=!term && before.length>0;

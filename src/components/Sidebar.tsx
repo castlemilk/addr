@@ -6,8 +6,6 @@ import Discuss from "./community/Discuss";
 import {
   ChevronDown,
   ArrowRight,
-  FileText,
-  Images,
   ScanLine,
   MapPin,
   Building2,
@@ -42,6 +40,8 @@ import { recordQuery } from "@/lib/records/client";
 import { FIELDWORK_URL } from "@/lib/fieldwork-url";
 import { useVisit } from "@/lib/recent-places";
 import AddressSearch from "@/components/property/AddressSearch";
+import AddressTop from "@/components/property/AddressTop";
+import type { AddressDetails } from "@/lib/location-lookup";
 import PinAddresses from "@/components/property/PinAddresses";
 import GroundProfile from "./property/GroundProfile";
 import PropertyHighlights, { propertyMetrics } from "@/components/property/PropertyHighlights";
@@ -50,7 +50,6 @@ import { canopyView, FLOOD_LAYERS, type PropertyLayer } from "@/lib/property-lay
 import type { Assessment } from "@/lib/sites/types";
 import { addressPartsForLookup, sameAddressLabel } from "@/lib/address-matches";
 import { sitesLink, DISTRICT, designLink, explorerLink, isDistrictAddress } from "@/lib/explorer/street";
-import { historyLink } from "@/lib/history/links";
 import { GroundMapControls } from "./ground/GroundView";
 import { foldedGround, type MapGround } from "./ground/useGround";
 import LayerGroup from "./property/LayerGroup";
@@ -82,6 +81,8 @@ interface SidebarProps {
   isLoadingReverse: boolean;
   onSelectCoordinates: AddressSelection;
   propertyMapping?: PropertyMapping | null;
+  /** The suburb the chosen address is filed under. */
+  filed?: AddressDetails["locality"];
   comparison?: Assessment;
   water?: MapWater;
   marks?: MapMarks;
@@ -207,6 +208,7 @@ export default function Sidebar({
   selectedLocation,
   reverseResult,
   propertyMapping,
+  filed,
   selectedRoof,
   mappingIssue,
   sharedPin,
@@ -455,7 +457,7 @@ export default function Sidebar({
     : null;
   // A place someone picked, not each point the map looked up on the way.
   useVisit(propertyLink && address && explicitlySelected ? {kind:"address",id:address.uuid,title:street,detail:locality,
-    path:"/map?"+new URLSearchParams({address:String(address.id),addressUuid:address.uuid,lat:String(address.lat),lon:String(address.lon)})} : undefined);
+    path:"/reports/"+address.uuid} : undefined);
   const areaQuery = new URLSearchParams({ view:"area", suburb:district ? DISTRICT : address?.suburb?.toUpperCase() || "ALL",
     metric:elevationVisible ? "grade" : streetVisible ? "strip" : "lot" });
   if (address && verifiedAddress) {
@@ -497,11 +499,12 @@ export default function Sidebar({
         <AddressSearch key={quickSearch?.version} initialQuery={quickSearch?.query}
           onSelect={onSelectCoordinates} location={selectedLocation} />
       </div>
+      {address && verifiedAddress && <AddressTop slim at="map" known={address} suburb={filed} uuid={address.uuid}/>}
       <div className="address-panel" data-expanded={expanded}>
         <button type="button" className="address-handle" aria-expanded={expanded} aria-controls="property-panel"
           onClick={() => setExpanded(open => !open)}>
           <span>
-            <strong>{expanded ? "Back to map" : street || (isLoadingReverse ? "Finding address…" : sharedPin ? "Choose an address" : "Selected point")}</strong>
+            <strong>{expanded ? "Back to map" : address && verifiedAddress ? "Layers and details" : street || (isLoadingReverse ? "Finding address…" : sharedPin ? "Choose an address" : "Selected point")}</strong>
             {!expanded && <small title={selectionSummary || undefined}>
               {surroundings?.selected?.relation==="nearby" && feature?.distanceLine ? <>
                 <span className="handle-gap">{gapFor(surroundings.selected)}</span>
@@ -525,17 +528,10 @@ export default function Sidebar({
               </p>
             ) : (
               <>
-                {address ? (
-                  <div className="property-title">
-                    <div aria-live="polite" aria-atomic="true">
-                    <h1 title={address.full_address} className="address-name">
-                      {street}
-                    </h1>
-                    <p className={`mt-0.5 text-xs ${muted}`}>
-                      {locality}
-                    </p>
-                    </div>
-                    {propertyLink && <LocationCopy key={propertyLink} value={propertyLink} link />}
+                {address ? (!verifiedAddress &&
+                  <div>
+                    <h1 title={address.full_address} className="address-name">{street}</h1>
+                    <p className={`mt-0.5 text-xs ${muted}`}>{locality}</p>
                   </div>
                 ) : sharedPin ? (
                   <PinAddresses pin={sharedPin} onSelect={option => onSelectCoordinates(
@@ -575,11 +571,7 @@ export default function Sidebar({
                 { uuid: address.uuid, name: address.full_address, atPin: true })}>
               Choose from {addressCountAtPin} addresses at this point <ArrowRight size={14} aria-hidden/>
             </button>}
-            {/* What to open next. None of this waits on a later read, so it can sit above the layer toggles. */}
-            {address?.uuid && verifiedAddress && <nav className="address-next" aria-label="Open this property">
-              <Link prefetch={false} href={"/reports/"+encodeURIComponent(address.uuid)}><FileText size={19} aria-hidden/>Property report</Link>
-              <Link prefetch={false} href={historyLink(address)}><Images size={19} aria-hidden/>Photo history</Link>
-            </nav>}
+            {propertyLink && <div className="address-link"><LocationCopy key={propertyLink} value={propertyLink} link /></div>}
             <div className="address-actions">
               {district && address ? <Link prefetch={false} href={`/mooroolbark/map?pfi=${address.id}`} className={quietButton}>
                 <Layers size={15} aria-hidden />District map

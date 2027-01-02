@@ -74,8 +74,8 @@ const screens=[
   // The 3D map
   {name:"Map: the example home, with a CRM record",path:map(example),state:"full",needs:"data/australia_geo.db, data/australia_tiles.mbtiles, public/address-roofs.json",text:["Map layers","Address CRM"],
     reads:[...address(example),{path:"/api/nearby?lat="+example.point[1]+"&lon="+example.point[0]+"&radius=500&limit=60",status:200,has:["Mock"]},{path:"/address-roofs.json",status:200,has:["27 MOCKINGBIRD PARADE","rooflines"]},{path:"/api/homes?count=1",status:200,has:["48"]}],
-    seen:["27 MOCKINGBIRD PARADE","Property report","Nearby places"],act:[{press:"Address CRM",seen:"Address metadata"}],
-    phone:{seen:["27 MOCKINGBIRD PARADE"],act:[{press:".address-handle",seen:"Nearby places"},{press:"Address CRM",seen:"Address metadata"}]}},
+    seen:["27 Mockingbird Parade","Photos","Tools","Nearby places"],act:[{press:"Address CRM",seen:"Address metadata"}],
+    phone:{seen:["27 Mockingbird Parade","Layers and details"],act:[{press:".address-handle",seen:"Nearby places"},{press:"Address CRM",seen:"Address metadata"}]}},
   {name:"Map: the CRM record, full",path:map(example,"&crm=1"),state:"full",needs:"data/australia_geo.db",text:["Address CRM"],reads:address(example),seen:["Address metadata","two crowns, one with a gap","roof-box proposal","Mock letterbox","Pipeline observation for review."]},
   {name:"Map: a CRM record too long for its boxes",path:map(plain[8],"&crm=1"),state:"long",needs:"data/australia_geo.db",reads:address(plain[8]),seen:["Address metadata","a label that goes on for a good deal longer","Mock place 14"]},
   {name:"Map: a corrected roof",path:map(plain[2],"&crm=1"),state:"full",needs:"data/australia_geo.db",reads:[...address(plain[2]),{path:"/address-roofs.json",status:200,has:["\"boundary_source\":\"crm\"","terracotta"]}],seen:["moved to the eaves"]},

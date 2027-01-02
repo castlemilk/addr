@@ -61,7 +61,7 @@ try {
   await visible("18.26%","[data-site]");
   await shot("pair","[data-site] details[open]");
   await choose("[data-site] a","Site design");
-  await visible("27 Cambridge Road","main h1");
+  await visible("27 Cambridge Road",".address-top h1");
   await choose("main button","Try 6 × 4 m");
   await visible("24 m² footprint",project);
   const values=[2,2,distinctive,2500,35000,10,700000];

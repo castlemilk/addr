@@ -41,7 +41,7 @@ const shot=async (name,fullPage=false)=>{
   console.log(name);
 };
 const query=key=>new URL(page.url()).searchParams.get(key);
-const title=street=>page.waitForFunction(name=>document.querySelector("main h1")?.textContent===name,{},street);
+const title=street=>page.waitForFunction(name=>document.querySelector(".address-top h1")?.textContent===name,{},street);
 const open=async (mode,address)=>{
   await click('[data-example="'+mode+'"]');
   await title(address);

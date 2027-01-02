@@ -180,7 +180,7 @@ try {
   await page.setRequestInterception(false);
   page.off("request",intercept);
   await click("Retry");
-  await contains("34 Kipling Avenue","main h1");
+  await contains("34 Kipling Avenue",".address-top h1");
   await waitForRoof();
   await click("Services");
   if (local) {
@@ -386,7 +386,7 @@ try {
   await page.waitForSelector('[role="option"]');
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await contains("27 Cambridge Road","main h1");
+  await contains("27 Cambridge Road",".address-top h1");
   assert.equal(new URL(page.url()).searchParams.get("view"),"design");
   assert.equal((await api()).proposal,undefined);
   await waitForRoof();
@@ -445,7 +445,7 @@ try {
   await setValue("Rainfall",0);
   close((await api()).rain.grossL,0);
   await page.select('select[aria-label="Site design examples"]',"75914ea4-2c14-4153-b3d2-a95f299d002a");
-  await contains("18 Kipling Avenue","main h1");
+  await contains("18 Kipling Avenue",".address-top h1");
   await contains("No complete terrain grid");
   assert.ok(await page.evaluate(()=>[...document.querySelectorAll("main button")].some(b=>b.innerText==="3D" && b.disabled)));
   await click("Rain");
@@ -484,7 +484,7 @@ try {
   assert.equal(await page.$("main canvas"),null);
   await shot("unsupported");
   await click("Open 34 Kipling Avenue","main a");
-  await contains("34 Kipling Avenue","main h1");
+  await contains("34 Kipling Avenue",".address-top h1");
   await page.goBack({waitUntil:"domcontentloaded"});
   await contains("Site design unavailable");
   await page.goForward({waitUntil:"domcontentloaded"});
@@ -499,7 +499,7 @@ try {
     assert.equal((await api()).uuid,twin.uuid);
     await click("Clear");
     await open(28374);
-    await contains("34 Kipling Avenue","main h1");
+    await contains("34 Kipling Avenue",".address-top h1");
     assert.equal((await api()).proposal,undefined);
     console.log("Checked verified address aliases");
   }
@@ -532,7 +532,7 @@ try {
   await page.goto(origin+"/explore?address=28374",{waitUntil:"domcontentloaded"});
   const link = label=>click(label,"main a");
   await link("Site design");
-  await contains("34 Kipling Avenue","main h1");
+  await contains("34 Kipling Avenue",".address-top h1");
   await click("Try 6 × 4 m");
   await contains("24 m² footprint");
   const saved = await currentSketch();

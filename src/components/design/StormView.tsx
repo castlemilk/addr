@@ -131,7 +131,7 @@ function Study({data,frame,event,roof,proposal,patch,waiting,queryFor,apply,rain
       document.getElementById("hour-weather")?.scrollIntoView({block:"start"});
     }
   },[weather.pending]);
-  const {street,place}=addressParts(record.name);
+  const {street}=addressParts(record.name);
   const file=`addr-${rain.addressPfi}-${rain.gauge}-${rain.date}`;
   function choose(date=rain.date,gauge=rain.gauge,hour=through,flow=showFlow) {
     changeQuery({rainDate:date,gauge,through:String(hour),rainVersion:rain.version,creek:flow ? "flow" : null},true);
@@ -141,8 +141,8 @@ function Study({data,frame,event,roof,proposal,patch,waiting,queryFor,apply,rain
     <header className={base.heading}>
       <div>
         <button className={styles.back} onClick={close}><ArrowLeft size={15} aria-hidden/>Site design</button>
-        <h1>Recorded rain</h1>
-        <p>{street} · {place} <span className={styles.area}>· {format(data.lotM2,"m²",0)}</span></p>
+        <h2>Recorded rain</h2>
+        <p>{format(data.lotM2,"m²",0)} of land</p>
       </div>
       <div className={base.row}>
         <button disabled={waiting} onClick={()=>download(gaugeCsv(rain,data,event,steps),file+".csv","text/csv;charset=utf-8")}>

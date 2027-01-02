@@ -12,6 +12,8 @@ export function addressLabel(value: string) {
 
 export interface AddressDetails {
   address: Address;
+  /** The suburb it is filed under, when the suburb snapshot is installed. */
+  locality?: Pick<import("./suburbs/types").Suburb, "salCode" | "state" | "slug" | "name">;
   pin: { count: number; options: Pick<Address, "id" | "uuid" | "full_address">[] };
   mapping: PropertyMapping | null;
   mappingIssue?: string;

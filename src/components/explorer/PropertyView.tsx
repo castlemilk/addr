@@ -8,10 +8,8 @@ import { GroundPanel } from "../ground/GroundView";
 import { useGround } from "../ground/useGround";
 import { clearGround, enabled, groundChanges, groundOptions } from "@/lib/ground/view";
 import type { GroundQuery } from "@/lib/ground/types";
-import { returnToSuburb } from "@/lib/suburbs/links";
 import { useRoofPlan } from "@/lib/sites/client";
-import { ArrowUpRight, Box, Boxes, DraftingCompass, ChartNoAxesCombined, Check, Copy, Download, House, Images, LandPlot, MapPinned, Mountain, Route, ScanLine, Search, Trees, TreePine, Waves } from "lucide-react";
-import { historyLink } from "@/lib/history/links";
+import { ArrowUpRight, Box, Boxes, DraftingCompass, ChartNoAxesCombined, Check, Copy, Download, House, LandPlot, MapPinned, Mountain, Route, ScanLine, Search, Trees, TreePine, Waves } from "lucide-react";
 import { addressParts, changeQuery, comparisonFor, defaultItem, filterLayer, format, mapLink, metricLayer, nice, resetFilters, saveGeometry, saveItems } from "@/lib/explorer/display";
 import { activeProfile, ELEVATION_SOURCE } from "@/lib/elevation";
 import { colour } from "@/lib/explorer/plan";
@@ -184,7 +182,7 @@ export default function PropertyView({ data,layer,selection,pending }: { data:Pr
   const sample=probe?.key===profileKey ? Math.min(probe.sample,last) : Math.round(last/2);
   const drains=!pending && layer==="overview" ? data.stormwater : undefined;
   const official = address.uuid.startsWith("vicmap-addr-");
-  const { street,place }=addressParts(address.full_address);
+  const { street }=addressParts(address.full_address);
   const go = (next:Layer,nearby=false) => {
     setHover(undefined);
     changeQuery({...clearGround,groundView:null,layer:next,item:null,metric:null,markUfi:null,nearby:nearby ? "1" : null});
@@ -211,22 +209,11 @@ export default function PropertyView({ data,layer,selection,pending }: { data:Pr
     {params.get("record") === "1" && <RecordDialog key={address.uuid} uuid={address.uuid}
       initial={params.get("recordField") || params.get("recordFeature") ? undefined : showGround ? "runoff" : layer}
       field={params.get("recordField") || undefined} feature={params.get("recordFeature") || undefined}/>}
-    {data.locality && <nav className="ex-suburb" aria-label="Property location">
-      <Link href="/suburbs">Suburbs</Link><span>/</span>
-      <Link href={"/suburbs?state="+data.locality.state}>{data.locality.state}</Link><span>/</span>
-      <Link prefetch={false} href={returnToSuburb(data.locality,address.uuid,params.get("origin"))}>{data.locality.name}</Link>
-      <Discuss place={address.uuid} label="Discuss property" variant="ex-discuss" includeBrief/>
-      <Link prefetch={false} href={"/reports/"+address.uuid+(params.has("origin") ? "?"+new URLSearchParams({origin:params.get("origin")!}) : "")}>
-        Property report <ArrowUpRight size={14}/></Link>
-    </nav>}
     <div className="ex-title">
-      <div><h1>{street}</h1>
-        <p>{place || [nice(address.suburb??""),address.state,address.postcode].join(" ")}
-          {data.pinCount>1 && " · Shared location"}
-          {official && <> · <Link href={"/mooroolbark/map?pfi="+address.id}>Vicmap {address.id}</Link></>}
-          {data.items.some(i=>i.group==="lot") && <ViewLink className="ex-photo-link" href={historyLink(address,params.get("origin"))}>
-            <Images size={16} aria-hidden/>Photo history <ArrowUpRight size={14} aria-hidden/>
-          </ViewLink>}
+      <div><h2>Measured here</h2>
+        <p>{data.pinCount>1 && <span>Shared location</span>}
+          {official && <Link href={"/mooroolbark/map?pfi="+address.id}>Vicmap {address.id}</Link>}
+          {data.locality && <Discuss place={address.uuid} label="Discuss property" variant="ex-discuss" includeBrief/>}
           {pending && <span className="ex-status" role="status">Loading photo details…</span>}
         </p>
       </div>

@@ -21,7 +21,10 @@ const render=(more={})=>show({...props,...more},()=>undefined);
 
 const light=render();
 const at=text=>{const i=light.indexOf(text);assert(i>0,"Keeps "+text);return i;};
-assert(at("Property report") < at("Show on the map") && at("Photo history") < at("Show on the map") && at("Inspect in Deep 3D Studio") < at("Show on the map"),"The ways into a property come first");
+const tabs=light.slice(at('aria-label="This address"'),light.indexOf("</nav>",at('aria-label="This address"')));
+assert(at('aria-label="This address"') < at("Show on the map") && at("Inspect in Deep 3D Studio") < at("Show on the map"),"The ways into a property come first");
+for (const [name,href] of [["Report","/reports/"+uuid],["Map","/map?"],["Street","/reports/"+uuid+"/street"],["Photos","/explore?"],["Tools","/explore?"]]) assert(new RegExp('href="'+href.replace("?","\\?")+'[^>]*>'+name+"<").test(tabs),"Its tabs hold "+name);
+assert(/aria-current="page"[^>]*>Map</.test(tabs) && at("1 Example Street")<at('aria-label="This address"'),"The address stands over its tabs, and Map is the one open");
 for (const text of ["Address CRM","Explore property data","Property outlines","Lot boundary","Buildings","Lot area","Map layers","Places","Address points","Nearby addresses","Nearby places (1)","Mooroolbark coverage","Melbourne CBD","Compare area","G-NAF Rooftop Address, 4.2 m from the address point","Fieldwork","Manage offline index","Copy coordinates","Property mapping and sources"]) at(text);
 assert.equal(light.match(/<h1/g).length,1);
 assert(light.includes('href="/reports/'+uuid+'"') && light.includes("Switch to dark map") && render({isDarkMode:true}).includes("Switch to light map"));
@@ -34,7 +37,7 @@ assert(/^<summary>[^]*?Ground<span>None on<[^]*?Elevation[^]*?8\.4% slope/.test(
 assert(css("map").includes(".layer-group:not(:has(> div > *)) { display: none; }"),"A group with nothing in it stays away");
 
 const point=render({reverseResult:{...result,address:null,nearby_addresses:[]},propertyMapping:null,verifiedAddress:false});
-assert(point.includes("No registered address point within 300 m of the pin.") && !point.includes("Property report") && !point.includes("Show on the map"));
+assert(point.includes("No registered address point within 300 m of the pin.") && !point.includes("This address") && !point.includes("Show on the map"));
 assert(/<button[^>]*disabled[^>]*>[^]{0,900}?Address CRM/.test(point),"No address, no record to edit");
 
 // Dark map turns the shared palette, so the panel must not carry colours of its own.

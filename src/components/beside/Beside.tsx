@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { addressParts } from "@/lib/explorer/display";
 import { SAMPLE_ADDRESS } from "@/lib/explorer/street";
@@ -16,8 +17,9 @@ import { suburbUrl } from "@/lib/suburbs/links";
 import { ENOUGH_LOTS,isOwn,lotsOf,oddness,placeAmong,streetMeasures,verdict,type StreetKey } from "@/lib/suburbs/street";
 import { locationPath,type Properties,type Valuation } from "@/lib/suburbs/types";
 import Discuss from "../community/Discuss";
+import AddressTop from "../property/AddressTop";
 import FloodMaps from "../sites/FloodMaps";
-import { Back,Failure,Loading,Shell } from "../suburbs/Common";
+import { Failure,Loading,Shell } from "../suburbs/Common";
 import type { Property } from "../suburbs/ReportEvidence";
 import { Spread } from "../views/Charts";
 import Pick from "../views/Pick";
@@ -124,14 +126,15 @@ export default function Beside({uuid}:{uuid:string}) {
   const first=useEvidence<Properties>(suburb && version && address ? suburbUrl("suburbProperties",suburb.salCode,new URLSearchParams({version,selected:address.uuid,limit:"1"})) : undefined);
   const selected=first.data?.selected;
   const street=useEvidence<Properties>(suburb && version && selected ? suburbUrl("suburbProperties",suburb.salCode,new URLSearchParams({version,street:selected.street,limit:String(LIMIT)})) : undefined);
+  const origin=useSearchParams().get("origin");
   const reads=[home,value,first,street],broken=reads.find(r=>r.error),pending=reads.some(r=>r.pending);
   const line=address ? streetLabel(addressParts(address.name).street) : "This home";
   const name=selected ? streetLabel(selected.street) : "its street";
   const rungs:Rung[]=address ? [["/suburbs","Australia","Every suburb"],...(suburb ? [[locationPath(suburb),suburb.name,"One suburb"] as Rung] : []),
     ["/reports/"+address.uuid+"/street",selected ? name : "Its street",street.data ? count(street.data.page.total,"address","addresses") : "The street"],["/reports/"+address.uuid,line,"One home"]] : [];
   return <Shell active="Property" briefPlace={address?.uuid}><main className="su-width">
-    <Back href={"/reports/"+uuid}>Property report</Back>
-    <header className={views.title}><h1>{line} beside {name}</h1>
+    <AddressTop at="street" uuid={uuid} known={address ? {id:address.id,uuid:address.uuid,full_address:address.name} : undefined} suburb={suburb} origin={origin}/>
+    <header className={views.title}><h2>{line} beside {name}</h2>
       <p>A figure means more next to its neighbours. Here’s what’s ordinary about this home, and what isn’t.</p></header>
     {rungs.length>0 && <Rungs steps={rungs} at={rungs.length-2}/>}
     {pending && !broken && <Loading text="Reading the street…"/>}

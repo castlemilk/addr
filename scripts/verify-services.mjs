@@ -26,7 +26,7 @@ export async function verifyServices({page,open,frame,read,contains,click,shot,d
   const {utilities} = await design(starboard);
   await page.setViewport({width:1440,height:960});
   await open(28374);
-  await contains("34 Kipling Avenue","main h1");
+  await contains("34 Kipling Avenue",".address-top h1");
   await click("Services");
   if (!utilities.available) {
     for (const key of ["records","observations","sources"]) assert.deepEqual(utilities[key],[]);
@@ -70,7 +70,7 @@ export async function verifyServices({page,open,frame,read,contains,click,shot,d
     await contains("No features within 30 m",community);
     await select('select[aria-label="Site design examples"]',starboard);
   } else await open(starboard);
-  await contains("1 Starboard Close","main h1");
+  await contains("1 Starboard Close",".address-top h1");
   await click("Services");
   await contains("1 record inside the lot");
   assert.equal(await checked(),0);
@@ -110,7 +110,7 @@ export async function verifyServices({page,open,frame,read,contains,click,shot,d
     assert.equal(await page.$(credit),null);
     if (available("osm_drains")) {
       await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
-      await contains("1 Starboard Close","main h1");
+      await contains("1 Starboard Close",".address-top h1");
       await page.waitForSelector('button[aria-label="Inspect drains"]',{visible:true});
       await page.tap('button[aria-label="Inspect drains"]');
       await contains("way/1366114273");
@@ -127,7 +127,7 @@ export async function verifyServices({page,open,frame,read,contains,click,shot,d
   if (available("osm_drain_covers")) {
     await page.setViewport({width:320,height:725,isMobile:true,hasTouch:true});
     await open("vicmap-addr-203620396");
-    await contains("383 Hull Road","main h1");
+    await contains("383 Hull Road",".address-top h1");
     await contains("0 records inside the lot");
     await page.tap('button[aria-label="Inspect drain covers"]');
     await contains("node/11266822295");
@@ -141,7 +141,7 @@ export async function verifyServices({page,open,frame,read,contains,click,shot,d
   ]) {
     await page.setViewport({width,height:width>700 ? 900 : 834,isMobile:width<=700,hasTouch:width<=700});
     await open("vicmap-addr-"+address+"&tool=services");
-    if (address==="420854224") await contains("448A Hull Road","main h1");
+    if (address==="420854224") await contains("448A Hull Road",".address-top h1");
     await contains("1 sewer record to review",flagged);
     await contains("1 inside",flagged);
     await click("Inspect",flagged+" button");
@@ -167,7 +167,7 @@ export async function verifyServices({page,open,frame,read,contains,click,shot,d
     }
   }
   await open("vicmap-addr-50998767&tool=services");
-  await contains("29 Shakespeare Avenue","main h1");
+  await contains("29 Shakespeare Avenue",".address-top h1");
   await contains("2 sewer records to review",flagged);
   await contains("2 nearby",flagged);
   assert.doesNotMatch(await read(flagged),/inside|edge/);
@@ -191,7 +191,7 @@ export async function verifyServices({page,open,frame,read,contains,click,shot,d
   await open("28434&tool=services");
   const incomplete=(await design(28434)).utilities.records.find(r=>r.levelCheck?.terrainStatus==="unavailable");
   assert(incomplete);
-  await contains("18 Kipling Avenue","main h1");
+  await contains("18 Kipling Avenue",".address-top h1");
   await select(inspector,incomplete.layer+"/"+incomplete.sourceId);
   await contains("Historical ground is incomplete",levels);
   await shot("level-no-ground");

@@ -38,17 +38,18 @@ export default function Platform({ slope, coverage, initialQuery, initialMatches
   slope?:SampleSlope; initialQuery?:string; initialMatches?:Match[];
 }) {
   const open=useSearchParams().get("open");
-  const mode=open==="report" || open==="history" ? open : "map";
+  // An address opens on its report, and its map and photos are tabs there. Someone who wants those first can still say so.
+  const mode=open==="map" || open==="history" ? open : "report";
   const [index,select]=useState(0);
   const [spot,visit]=useState(0);
   const place=places[spot];
   const site=historyExamples[index];
   const example=mode==="history" ? {url:historyLink(site),label:"Compare photos of "+site.name}
-    : mode==="report" ? {url:"/reports/"+site.uuid,label:"Read the report for "+site.name}
-    : {url:sample,label:"Try 27 Cambridge Road, Mooroolbark"};
+    : mode==="map" ? {url:sample,label:"See 27 Cambridge Road on the map"}
+    : {url:"/reports/"+SAMPLE_ADDRESS.uuid,label:"Try 27 Cambridge Road, Mooroolbark"};
   const changeMode=(next:PropertyMode)=>{
     const url=new URL(window.location.href);
-    if (next==="map") url.searchParams.delete("open");
+    if (next==="report") url.searchParams.delete("open");
     else url.searchParams.set("open",next);
     window.history.replaceState(null,"",url);
   };
@@ -72,12 +73,12 @@ export default function Platform({ slope, coverage, initialQuery, initialMatches
           </div>}
           <div className={front.say}>
             <WeeklyAlert/>
-            <h1>{mode==="history" ? "See what changed on one block" : mode==="report" ? "Read up on any address" : "What’s it like in "+place.name+"?"}</h1>
+            <h1>{mode==="history" ? "See what changed on one block" : mode==="map" ? "See any address on the map" : "What’s it like in "+place.name+"?"}</h1>
             <p>{mode==="history" ? "Compare dated aerial photos of the same lot. Coverage varies by address." :
-              mode==="report" ? "Check land size, buildings, planning and nearby sales evidence for an Australian property." :
+              mode==="map" ? "Open its lot, roof, trees and slope on the map, with the neighbours around it." :
               "Look up any address, street or suburb in Australia. See its light, its land and its neighbours before you go."}</p>
             <PropertyModes mode={mode} choose={changeMode}/>
-            <AddressSearch key={initialQuery} propertyMode={mode} initialQuery={initialQuery} initialMatches={initialMatches} />
+            <AddressSearch key={initialQuery} places={mode!=="history"} propertyMode={mode} initialQuery={initialQuery} initialMatches={initialMatches} />
             <Link className={styles.example} href={example.url} prefetch={false}>
               <span>{example.label}</span><ArrowUpRight size={15} aria-hidden />
             </Link>

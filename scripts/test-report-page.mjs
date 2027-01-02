@@ -62,7 +62,7 @@ assert(full.includes("hours</strong> of daylight in the middle of June") && full
 assert(empty.includes("of daylight in the middle of June") && !empty.includes("looks at the sun"),"Daylight needs only the pin");
 assert(full.includes("The lines of the roof") && full.includes("Hips"),"A measured roof shows its lines");
 for (const id of [...sections,"value","benchmarks"]) assert(full.includes('id="'+id+'"') && (id==="history" || full.includes('href="#'+id+'"')),id+" is on the page and in its links");
-for (const text of ["600 m² of land, and a roof of 80 m² in 4 faces.","Save property","Download","Print","Local brief","Discuss property","Open in Explorer","Filltown properties","Turn the roof left",
+for (const text of ["600 m² of land, and a roof of 80 m² in 4 faces.","Save property","Download","Print","Local brief","Discuss property","Turn the roof left",
   "600 m², 15% built on.","Slopes 4.2%, down to the north.","60.1 m² of the sloping roof gets four hours of sun or more on 15 July.","10 mm of rain puts 800 L on it.",
   "No flood planning control is mapped on the lot. That doesn’t rule out flooding.","General residential (GRZ1), Design control (DDO8).","Land area","Building coverage","Frontage","Mapped buildings","Possible pool","Test a footprint","outside the mapped buildings",
   "Slope","Ground relief","Mean elevation","Lowest ground","Down 1.5 m from one end to the other","Survey marks nearby","Not recorded","Inspect slope",
@@ -72,6 +72,12 @@ for (const text of ["600 m² of land, and a roof of 80 m² in 4 faces.","Save pr
   "GRZ1 · General residential","99.94%","Lot in flood planning controls","Locality mapped as bushfire prone","Example Water","3 nearby pipe records",
   "Valuation unavailable","No authorised comparable transactions","Example method","Filltown house medians","Within 500 m","Fence height","Saved comparisons","Sources and coverage"])
   assert(full.includes(text),"Keeps "+text);
+// One top for the address: back to its suburb, its name once, and its other pages a press away. Then the answers.
+const top=full.slice(full.indexOf('<header class="address-top'),full.indexOf('aria-label="The short answers"'));
+assert(/<a [^>]*href="\/suburbs\/vic\/filltown\?selected=[^"]*#properties"[^>]*>(?:(?!<\/a>)[^])*Filltown<\/a>/.test(top) && full.match(/<h1/g).length===1);
+const tabs=[...top.slice(top.indexOf('aria-label="This address"')).matchAll(/<a [^>]*?href="([^"]+)"[^>]*>([A-Z][a-z]+)<\/a>/g)].map(([,href,name])=>name+" "+href.replaceAll("&amp;","&").replaceAll(uuid,"ID"));
+assert.deepEqual(tabs,["Report /reports/ID","Map /map?address=1&addressUuid=ID","Street /reports/ID/street","Photos /explore?address=1&addressUuid=ID&view=history","Tools /explore?address=1&addressUuid=ID"]);
+assert(top.length<9000 && !top.includes("Download") && full.indexOf("Download")>full.indexOf('aria-label="The short answers"'),"Nothing stands between the tabs and the answers");
 // The answers people come for most are the first ones, and a control on the lot says how much of it.
 const asked=[...full.slice(full.indexOf('aria-label="The short answers"')).matchAll(/<strong>([^<]+)<\/strong><span>/g)].slice(0,4).map(m=>m[1]);
 assert.deepEqual(asked,["Land","Value","Flood","Planning"]);

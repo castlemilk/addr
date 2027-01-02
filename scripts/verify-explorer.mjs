@@ -45,7 +45,7 @@ const selectLayer = async name=>{
 };
 async function property(title) {
   await page.waitForFunction(title=>document.querySelector(".ex-board") &&
-    document.querySelector(".ex-title h1")?.textContent.includes(title) && !document.querySelector(".ex-status"),{},title);
+    document.querySelector(".address-top h1")?.textContent.includes(title) && !document.querySelector(".ex-status"),{},title);
   assert.equal(await count("main [role=alert]"),0);
 }
 async function addressInput(value) {
@@ -212,10 +212,10 @@ try {
   assert.equal(await page.$eval(term,e=>e.value),"32 Sheldon");
   assert.equal(await count(".ex-result"),1);
   assert.match(await page.$eval(".ex-result",link=>link.href),/vicmap-addr-50998190/);
-  await click(".ex-header nav button");
+  await click(".ex-ways button");
   await property("32 Sheldon Avenue");
-  const districtMap = new URL(await page.$eval('.ex-header nav a[href^="/map"]',a=>a.href));
-  const siteLink = new URL(await page.$eval('.ex-header nav .ex-site-link',a=>a.href));
+  const districtMap = new URL(await page.$eval('.address-top nav a[href^="/map"]',a=>a.href));
+  const siteLink = new URL(await page.$eval('.ex-ways .ex-site-link',a=>a.href));
   assert.equal(siteLink.searchParams.get("view"),"sites");
   assert.equal(siteLink.searchParams.get("site"),"vicmap-addr-50998190");
   assert.equal(districtMap.pathname,"/map");
@@ -278,7 +278,7 @@ try {
   await shot("map-2d");
   await click('.maplibregl-popup-content a[href*="/explore?"]');
   await property("27 Cambridge Road");
-  await click('.ex-header nav a[href^="/map"]');
+  await click('.address-top nav a[href^="/map"]');
   await waitMap(true);
   assert(await page.$eval('input[name="nature_strip"]',el=>el.checked));
   await page.reload({waitUntil:"domcontentloaded"});
@@ -292,9 +292,9 @@ try {
   // example address or a district record silently replace that selection.
   await click('.property-explore a[href*="view=design"]');
   await shown('main canvas[aria-label^="Interactive site"]');
-  assert.match(await text("main h1"),/27 Cambridge Road/);
+  assert.match(await text(".address-top h1"),/27 Cambridge Road/);
   assert.equal(new URL(page.url()).searchParams.get("addressUuid"),uuid);
-  await click('.ex-header nav a[href^="/map"]');
+  await click('.address-top nav a[href^="/map"]');
   await waitMap(false);
   assert.equal(new URL(page.url()).searchParams.get("addressUuid"),uuid);
   console.log("Passed map to site design and back on the selected record.");
@@ -329,7 +329,7 @@ try {
   for (const start of ["map","home"]) {
     if (start==="home") await visit("/");
     await addressInput("32 Sheldon");
-    await page.waitForFunction(()=>document.querySelector(".property-title h1")?.innerText.toUpperCase()==="32 SHELDON AVENUE"
+    await page.waitForFunction(()=>document.querySelector(".address-top h1")?.innerText.toUpperCase()==="32 SHELDON AVENUE"
       && document.querySelector(".property-estimates")?.textContent.includes("155.9 m²"));
     assert.equal(new URL(page.url()).pathname,"/map");
     assert.equal(new URL(page.url()).searchParams.get("addressUuid"),"vicmap-addr-50998190");

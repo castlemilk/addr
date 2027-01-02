@@ -4,9 +4,9 @@ import type { PropertyMode } from "../property/AddressSearch";
 import ui from "./platform.module.css";
 
 const options = [
+  { mode: "report", text: "Report", icon: FileText },
   { mode: "map", text: "Map", icon: Map },
-  { mode: "report", text: "Property report", icon: FileText },
-  { mode: "history", text: "Photo history", icon: Images },
+  { mode: "history", text: "Photos", icon: Images },
 ] as const;
 
 // Gamma's ElasticSegment with labelled icons, roving focus and a shorter

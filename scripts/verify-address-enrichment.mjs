@@ -22,8 +22,8 @@ const section = () => page.evaluate(() => {
 });
 try {
   await page.goto(`${base}/?lat=${point.lat}&lon=${point.lon}`, { waitUntil: 'networkidle2', timeout: 120000 });
-  await page.waitForFunction(() => /<h1/.test(document.querySelector('section[aria-label="Selected address"]')?.innerHTML || ''), { timeout: 60000 });
-  const heading = await page.evaluate(() => document.querySelector('section[aria-label="Selected address"] h1')?.textContent || '');
+  await page.waitForFunction(() => document.querySelector('.address-top h1, [aria-label="Selected address"] h1'), { timeout: 60000 });
+  const heading = await page.evaluate(() => document.querySelector('.address-top h1, [aria-label="Selected address"] h1')?.textContent || '');
   assert(heading && doc.full_address && doc.full_address.toUpperCase().startsWith(heading.split(',')[0].toUpperCase()), `the pin resolves the enriched address (sidebar: ${heading}; document: ${doc.full_address})`);
   await page.waitForSelector('section[aria-label="Property structures"]', { timeout: 30000 });
   const scanRow = 'section[aria-label="Property structures"] summary';

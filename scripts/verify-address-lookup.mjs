@@ -45,7 +45,7 @@ const waitOption=async value=>page.waitForFunction((selector,value)=>
   Array.from(document.querySelectorAll(selector)).some(o=>o.textContent.toLowerCase().includes(value.toLowerCase())),{},options,value);
 const status=async value=>page.waitForFunction(value=>document.querySelector('form[role="search"] [role="status"]')?.textContent.includes(value),{},value);
 const heading=async title=>page.waitForFunction(title=>
-  document.querySelector(".property-title h1")?.textContent.toUpperCase()===title,{},title);
+  document.querySelector(".address-top h1, .property-title h1")?.textContent.toUpperCase()===title,{},title);
 const property=async (title,id)=>{
   await heading(title);
   await page.waitForFunction(id=>{
@@ -246,7 +246,7 @@ try {
 } catch (error) {
   console.error(page.url(),errors,await page.evaluate(()=>({
     status:document.querySelector("form[role=search] [role=status]")?.innerText,
-    title:document.querySelector(".property-title h1")?.textContent,
+    title:document.querySelector(".address-top h1, .property-title h1")?.textContent,
     selected:window.__addrMap?.getLayer("real-roof-3d")?.implementation?.selected?.address,
     first:document.querySelector("[role=option]")?.innerText,
   })).catch(()=>null));

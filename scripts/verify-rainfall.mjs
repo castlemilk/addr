@@ -16,7 +16,7 @@ export async function verifyRainfall({page,origin,shot,read,contains,click,downl
   const gauge='[aria-label="Gauge day ending"]';
   await page.setViewport({width:1440,height:930});
   await load("rain");
-  await contains("34 Kipling Avenue","main h1");
+  await contains("34 Kipling Avenue",".address-top h1");
   // The only drafts in this isolated browser are from earlier test cases.
   await page.evaluate(()=>{
     for (const k of Object.keys(localStorage)) if (k.startsWith("addr.design.v1.")) localStorage.removeItem(k);

@@ -162,7 +162,7 @@ export async function verifyHistory({page,output,base,wait,frame,read,click,text
   await shot("history-side");
   const expand='button[aria-label="Full screen"]';
   const checkSources=async(record,shotName)=>{
-    const address=await page.$eval(".ex-title h1",e=>e.textContent);
+    const address=await page.$eval(".address-top h1",e=>e.textContent);
     assert.ok(address && (await read("dialog[open]")).includes(address));
     await click("dialog summary");
     await wait("dialog details[open] time");
@@ -355,7 +355,7 @@ async function propertyJourney({page,base,wait,click,textClick,top,shot,query}) 
   await page.focus(input);
   await page.keyboard.sendCharacter(term);
   await wait(lookup+'[href*="addressUuid='+uuid+'"]');
-  await textClick("#search [role=radio]","Property report");
+  await textClick("#search [role=radio]","Report");
   assert.equal(query("open"),"report");
   assert.equal(await page.$eval(input,e=>e.value),term);
   await click(input);

@@ -10,7 +10,6 @@
   padding-bottom:30px;
 }
 .view :global(.ex-title) { margin:24px 0 22px; }
-.view :global(.ex-title) h1 { font-size:42px;font-family:var(--display);letter-spacing:-.02em;font-weight:650;line-height:1.1 }
 .view :global(.ex-title) p { display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:7px;font-size:15px }
 .view :global(.ex-title) p span { display:inline-flex;align-items:center;gap:10px;font-weight:600;color:var(--accent) }
 .view :global(.ex-title) p span::before { content:"";width:4px;height:4px;border-radius:50%;background:var(--addr-edge);margin-left:4px }
@@ -353,7 +352,6 @@
 }
 @media (min-width:901px) and (max-height:820px) {
   .view :global(.ex-title) { margin:14px 0 }
-  .view :global(.ex-title) h1 { font-size:34px }
   .coverage,.flags { padding-block:17px }
   .details { padding-inline:20px }
   .spots button { min-height:52px }
@@ -364,7 +362,6 @@
   .board { gap:15px }
   .details { padding-inline:18px }
   .coverage,.flags { padding-block:18px }
-  .view :global(.ex-title) h1 { font-size:35px }
   .view :global(.ex-actions) { gap:7px }
   .view :global(.ex-btn) { padding-inline:12px }
   .examples>div { grid-template-columns:1fr 1fr }
@@ -379,7 +376,6 @@
 }
 @media(max-width:660px) {
   .view :global(.ex-title) { margin:17px 2px 14px;gap:12px }
-  .view :global(.ex-title) h1 { font-size:30px }
   .view :global(.ex-title) p { font-size:14px;margin-top:5px }
   .view :global(.ex-actions) { gap:6px;width:100% }
   .view :global(.ex-actions) :global(.ex-btn) { flex:auto;gap:6px;font-size:13px;padding-inline:6px }

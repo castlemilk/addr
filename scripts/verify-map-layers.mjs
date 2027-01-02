@@ -208,7 +208,7 @@ async function inspect(target, title, districtOnly = false) {
     await page.waitForFunction(pin=>{
       const url=new URL(location.href);
       return url.searchParams.get("addressUuid")===pin.uuid &&
-        document.querySelector(".property-title h1")?.title===pin.name;
+        document.querySelector(".address-top h1, .property-title h1")?.title===pin.name;
     },{},point.pin);
     assert(!await page.$(".analysis-action"));
     console.log("Selected district roof",point.pin.name,point.pin.uuid);
@@ -388,7 +388,7 @@ try {
   const cambridge='.custom-address-marker[data-uuid="32db808e-1bd3-454c-a020-8512ee05b6e5"]:not([inert])';
   await page.waitForSelector(cambridge,{visible:true});
   assert.equal(new URL(page.url()).searchParams.get("addressUuid"),uuid);
-  assert.match(await page.$eval(".property-title h1",el=>el.innerText),/32 SHELDON/);
+  assert.match(await page.$eval(".address-top h1, .property-title h1",el=>el.innerText),/32 SHELDON/);
   await page.click('button[aria-label="Centre on selected property"]');
   await page.waitForSelector('.custom-address-marker[data-number="30"]:not([inert])',{visible:true});
   await ready();

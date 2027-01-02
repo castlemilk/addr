@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, Download, FileText, Images, Map, MapPin, ScanSearch, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, Download, Images, Map, ScanSearch, X } from "lucide-react";
 import { addressParts, changeQuery, download, featureCollection, format } from "@/lib/explorer/display";
 import { explorerLink } from "@/lib/explorer/street";
 import { historyExamples, historyLink } from "@/lib/history/links";
@@ -181,12 +181,11 @@ function Review({history,panel,address}:{history:History;panel:NonNullable<Histo
 
 export default function PhotoHistory({data,packet,pending}:{data:PropertyData;packet?:HistoryPacket;pending:boolean}) {
   const {address}=data;
-  const {street,place}=addressParts(address.full_address);
+  const {street}=addressParts(address.full_address);
   const params=useSearchParams();
   const origin=params.get("origin");
   const suffix=origin ? new URLSearchParams({origin}).toString() : "";
   const property=explorerLink(address)+(suffix ? "&"+suffix : "");
-  const report="/reports/"+address.uuid+(suffix ? "?"+suffix : "");
   const [copied,setCopied]=useState("");
   const copy=async()=>{
     try { await navigator.clipboard.writeText(location.href);setCopied("Copied"); }
@@ -197,12 +196,9 @@ export default function PhotoHistory({data,packet,pending}:{data:PropertyData;pa
   return <div className={ui.view}>
     <div className="ex-title">
       <div>
-        <h1>{street}</h1>
-        <p><MapPin size={15} aria-hidden/>{place}<span>Photo history</span></p>
+        <h2>Photo history</h2>
       </div>
       <div className="ex-actions">
-        <Link className="ex-btn" href={property}><ArrowLeft size={16}/>Property</Link>
-        <Link className="ex-btn" href={report} prefetch={false}><FileText size={16}/>Report</Link>
         <button type="button" className="ex-btn" onClick={copy}>
           {copied==="Copied" ? <Check size={16}/> : <Copy size={16}/>}{copied || "Copy link"}
         </button>

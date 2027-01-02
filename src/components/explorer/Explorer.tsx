@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import { ChartNoAxesCombined, Map as MapIcon } from "lucide-react";
 import { daylightFonts } from "@/lib/daylight-fonts";
 import SiteHeader from "../shell/SiteHeader";
+import AddressTop from "../property/AddressTop";
 import AddressSearch from "../property/AddressSearch";
 import { changeQuery, comparisonFor, comparisonLink, metricLayer, resetFilters } from "@/lib/explorer/display";
 import { LAYERS, METRICS, type AreaRow, type Layer, type Metric, type PropertyData } from "@/lib/explorer/types";
@@ -100,7 +101,7 @@ function Property({ query,layer,selection,onArea }: { query:string; layer:Layer;
     {data && history ? <PhotoHistory key={data.address.uuid} data={data} packet={data.dates} pending={pending}/>
       : data && scenarios ? <ScenarioView key={data.address.uuid} data={data} packet={data.scenarios} pending={pending}/>
       : data ? <PropertyView key={data.address.uuid} data={data} layer={layer} selection={selection} pending={pending}/>
-      : pending && <div className="ex-busy" role="status"><h1>Opening the property…</h1><div/><section/></div>}
+      : pending && <div className="ex-busy" role="status"><h2>Opening the property…</h2><div/><section/></div>}
   </>;
 }
 
@@ -139,34 +140,31 @@ export default function Explorer() {
             view:design ? "design" : scenarios ? "scenarios" : history ? "history" : null,suburb:null,metric:null,layer:scenarios || design || history ? null : targetLayer,item:null,cover:null });
           window.scrollTo(0,0);
         }}/>;
+  const ways=!sites && <>
+    {returnTheme ? <Link className="ex-text" href={"/explore?view=sites&theme="+returnTheme+"&panel=results&"+selectionFilters(params)}>
+      {returnTheme==="drainage" ? "Drainage results" : returnTheme==="photos" ? "Photo results" : returnTheme==="utilities" ? "Service results" : "Sewer results"}</Link> :
+      <Link className="ex-text ex-site-link" href={sitesLink(currentSite)}>Show in Find sites</Link>}
+    {area ? <button type="button" disabled={!picked} onClick={()=>{
+      if (picked) router.push(comparisonLink(picked,metric));
+    }}>Open site</button> : <button type="button" onClick={() => changeQuery({
+      ...resetFilters, view:"area", metric:scenarios ? params.get("scenario")==="heat" ? "canopy" : params.get("scenario")==="wind" ? "grade" : "planningOverlap"
+        : params.has("metric") && metricLayer(metric)===layer ? metric : comparisonFor[layer],
+      suburb:official ? DISTRICT : locality,
+    })}>
+      <ChartNoAxesCombined size={16} aria-hidden/>Compare sites
+    </button>}
+    {area && <Link href={map} className="ex-btn ex-map-link" aria-label="Map"><MapIcon size={17} aria-hidden/><span>Map</span></Link>}
+  </>;
   return <div className={daylightFonts+(sites ? " explorer ex-sites" : history ? " explorer ex-history" :
     area || design || scenarios ? " explorer" : " explorer ex-property")}>
-    <SiteHeader active={sites ? "Find sites" : "Property"} search={sites && search} tools={sites && <>
+    <SiteHeader active={sites ? "Find sites" : "Property"} search={search} tools={sites && <>
       <Link className="ex-btn ex-compare-sites" href="/explore?view=area&suburb=MOOROOLBARK-VICMAP" aria-label="Compare sites">
         <ChartNoAxesCombined size={16} aria-hidden/><span>Compare sites</span></Link>
     </>}/>
-    {!sites && <div className="ex-header">
-      <div className="ex-bounds">
-        <Link className="ex-section" href="/explore">{design ? "Site design" : "Explorer"}</Link>
-        <div className="ex-search">{search}</div>
-        <nav aria-label="Explore">
-          {returnTheme ? <Link className="ex-text" href={"/explore?view=sites&theme="+returnTheme+"&panel=results&"+selectionFilters(params)}>
-            {returnTheme==="drainage" ? "Drainage results" : returnTheme==="photos" ? "Photo results" : returnTheme==="utilities" ? "Service results" : "Sewer results"}</Link> :
-            <Link className="ex-text ex-site-link" href={sitesLink(currentSite)}>Show in Find sites</Link>}
-          {area ? <button type="button" disabled={!picked} onClick={()=>{
-            if (picked) router.push(comparisonLink(picked,metric));
-          }}>Open site</button> : <button type="button" onClick={() => changeQuery({
-            ...resetFilters, view:"area", metric:scenarios ? params.get("scenario")==="heat" ? "canopy" : params.get("scenario")==="wind" ? "grade" : "planningOverlap"
-              : params.has("metric") && metricLayer(metric)===layer ? metric : comparisonFor[layer],
-            suburb:official ? DISTRICT : locality,
-          })}>
-            <ChartNoAxesCombined size={16} aria-hidden/>Compare sites
-          </button>}
-          <Link href={map} className="ex-btn ex-map-link" aria-label="Map"><MapIcon size={17} aria-hidden/><span>Map</span></Link>
-        </nav>
-      </div>
-    </div>}
+    {area && <div className="ex-header"><div className="ex-bounds"><Link className="ex-section" href="/explore">Explorer</Link><nav aria-label="Explore">{ways}</nav></div></div>}
+    {!sites && !area && <AddressTop at={history ? "photos" : "tools"} id={profile.get("address")!} uuid={profile.get("addressUuid") ?? undefined} origin={params.get("origin")} map={map}/>}
     <main className={sites ? "ex-district" : "ex-bounds"}>
+      {!sites && !area && <nav className="ex-ways" aria-label="Across the district">{ways}</nav>}
       {sites ? <SitesView/> : design ? <DesignView key={profile.toString()} addressKey={profile.get("addressUuid") || profile.get("address")!}/>
         : area ? <AreaView key={metric+"-"+params.get("suburb")} metric={metric} onSelection={setPicked}
         suburb={params.get("suburb") ?? "MOOROOLBARK"}/>

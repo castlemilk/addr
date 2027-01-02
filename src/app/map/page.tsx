@@ -397,6 +397,7 @@ export default function PropertyMap() {
         drawing={Boolean(crmDraw || crmEdit)}
         selectedLocation={selectedLocation}
         reverseResult={reverseResult}
+        filed={details?.locality}
         propertyMapping={reverseResult?.address ? details?.mapping ?? null : null}
         comparison={comparison}
         water={water}

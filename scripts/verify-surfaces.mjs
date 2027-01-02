@@ -6,7 +6,7 @@ import { verifyDesignCells } from "./verify-design-cells.mjs";
 export async function verifySurfaces({checkReport,page,open,frame,read,contains,click,shot,api,get,captureView,setValue,download,drag,siteCanvas,close}) {
   await page.setViewport({width:1440,height:960,isMobile:false,hasTouch:false});
   await open(28374);
-  await contains("34 Kipling Avenue","main h1");
+  await contains("34 Kipling Avenue",".address-top h1");
   if ((await api()).proposal) {
     await click("Proposal");
     await click("Clear");
@@ -166,12 +166,12 @@ export async function verifySurfaces({checkReport,page,open,frame,read,contains,
   }
   await click("Remove area");
   await page.reload({waitUntil:"domcontentloaded"});
-  await contains("34 Kipling Avenue","main h1");
+  await contains("34 Kipling Avenue",".address-top h1");
   assert.equal(await outline(),null);
   assert.equal((await api()).rain.surface,undefined);
   await page.setViewport({width:1440,height:960,isMobile:false,hasTouch:false});
   await open("28434&tool=rain");
-  await contains("18 Kipling Avenue","main h1");
+  await contains("18 Kipling Avenue",".address-top h1");
   await contains("Only volumes are available");
   await click("Try 24 m²");
   await contains("480 L held");
@@ -182,7 +182,7 @@ export async function verifySurfaces({checkReport,page,open,frame,read,contains,
   await shot("surface-volume");
   await checkReport("volumes",2,/Only volumes are available/);
   await open("vicmap-addr-424921909&tool=rain");
-  await contains("1 Starboard Close","main h1");
+  await contains("1 Starboard Close",".address-top h1");
   await click("Try 24 m²");
   await contains("Building coverage is unknown.");
   const unknown = (await api()).rain;
