@@ -167,6 +167,7 @@
   .report .masthead { grid-template-columns:minmax(0,1fr);gap:22px;padding:18px 16px }
   .intro :global(.su-crumb) { margin-bottom:22px }
   .intro :global(.su-actions) { gap:8px }
+  .intro .more { gap:2px 22px }
   .roof { max-height:340px }
   /* The answers are what a phone is opened for, so the drawing leaves room for them. */
   .turning .roof { max-height:220px }
@@ -229,6 +230,6 @@
 .lines dd { text-align:right;font-weight:600 }
 .printed { display:none }
 @media print { .printed { display:inline } }
-.hours { display:grid;gap:18px;margin-top:clamp(36px,4vw,56px) }
+.hours { display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:clamp(36px,4vw,56px) }
 .hours p { margin-block:10px 16px }
 .rungs { margin-top:20px }

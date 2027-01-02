@@ -42,7 +42,7 @@ export function Body({detail}:{detail:HomeDetail}) {
       <h1>{home.street}</h1><p>{home.suburb} {home.state} {home.postcode}. {home.kind}.</p></div>
       <div className={styles.offer}><strong>{home.price}</strong><Rooms home={home}/>
         <p>{home.status==="under-offer" ? "Under offer" : home.opens.length ? "Open "+openText(home.opens[0]) : "No open time given"}</p>
-        {home.agent.link ? <a className="su-button su-primary" href={home.agent.link} target="_blank" rel="noopener noreferrer nofollow">Ask {home.agent.name} <ArrowUpRight size={16} aria-hidden/></a> : <p>Sold by {home.agent.name}</p>}
+        {home.agent.link ? <a className="su-button su-primary su-long" href={home.agent.link} target="_blank" rel="noopener noreferrer nofollow">Ask {home.agent.name} <ArrowUpRight size={16} aria-hidden/></a> : <p>Sold by {home.agent.name}</p>}
         {property && <SaveButton item={{kind:"address",id:property,label:home.street+", "+home.suburb}}/>}</div></header>
     {home.photos.length>0 && <div className={styles.gallery} data-count={Math.min(3,home.photos.length)}>{home.photos.slice(0,3).map(photo=><figure key={photo.file}><Shot photo={photo} sizes="(max-width:760px) 92vw, 60vw"/></figure>)}</div>}
     <Day key={home.id} detail={detail}/>
@@ -57,7 +57,7 @@ export function Body({detail}:{detail:HomeDetail}) {
       {home.photos.length>3 && <div className={styles.more}>{home.photos.slice(3).map(photo=><figure key={photo.file}><Shot photo={photo} sizes="(max-width:760px) 46vw, 300px"/></figure>)}</div>}</Section>}
     {home.opens.length>1 && <Section id="open" title="When you can look"><ul>{home.opens.map(o=><li key={o.date+o.from}>{openText(o)}</li>)}</ul></Section>}
     {(property || place) && <Section id="people" title="Ask the people who live there"><p>Neighbours know what a map can’t show, like noise, parking and which side stays cool.</p>
-      <div className={"su-actions "+styles.after}>{property && <Discuss place={property} label="Discuss this home"/>}{place && <Discuss place={place.sal} label={"Discuss "+place.name}/>}</div></Section>}
+      <div className={"su-actions "+styles.after}>{property && <Discuss place={property} label="Discuss this home"/>}{place && <Discuss variant="su-button su-long" place={place.sal} label={"Discuss "+place.name}/>}</div></Section>}
     <ForSale title="For sale nearby" limit={3} choose={homes=>homes.filter(h=>h.id!==home.id && near(home.at,h.at)<=2000).sort((a,b)=>near(home.at,a.at)-near(home.at,b.at))}><p className="su-meta">Within {number(2)} km, nearest first.</p></ForSale>
     <Credit source={source}/></>;
 }
