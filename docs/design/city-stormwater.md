@@ -6,7 +6,7 @@ For Mooroolbark, [compare two records for 2 Newman Road](#compare-the-address-pi
 
 ## Explore a pin
 
-With both Vicmap extracts and the City files installed, open [Stormwater on the home page](/?example=drains#nearby). The small plan uses the same geometry as Explorer. The circle there shows the drainage radius. The road and parcel layer has its own wider radius. **Explore records** opens the interactive plan. **Open 3D map** enables both groups of layers.
+With both Vicmap extracts and the City files installed, open [Stormwater on the page of everything addr does](/everything?example=drains#nearby). The small plan uses the same geometry as Explorer. The circle there shows the drainage radius. The road and parcel layer has its own wider radius. **Explore records** opens the interactive plan. **Open 3D map** enables both groups of layers.
 
 1. At Footscray Road, **Overview** opens the north-up plan. The dashed circle marks the 60 m drainage search. Yellow dots are pits, blue lines are pipes. Select a feature or use **Map pits and pipes** to inspect the source record. The distance line stops at the nearest point on the feature.
 2. In **Parcels and roads**, switch **Parcels**, **Road casements** and **Roads and paths** independently. The 120 m search returns ten parcels, four road casements and 20 transport lines. Some are outside the visible plan. Use the record list or **Open map** to inspect them. Parcel PFI `456015688` contains this pin.

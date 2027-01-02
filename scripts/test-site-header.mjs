@@ -29,9 +29,9 @@ assert(menu(header({active:"Homes"},()=>undefined)).some(link=>link.name==="Home
 assert(/<a[^>]*href="\/reports"[^>]*aria-current="page"/.test(header({active:"Saved"},()=>undefined)));
 
 const show={
-  front:(await page("src/components/landing/Platform.tsx"))({street:{illustrated:true,background:"M0 0H10V10H0Z",context:"M0 0H10V10H0Z",
-    sites:[{name:"1 Example Street",area:120,lot:"M0 0H10V10H0Z",roof:"M0 0H10V10H0Z",trees:[]}]},nearby:[]},()=>undefined),
-  everything:(await page("src/components/everything/Everything.tsx"))({},()=>undefined),
+  front:(await page("src/components/landing/Platform.tsx"))({},()=>undefined),
+  everything:(await page("src/components/everything/Everything.tsx"))({shown:{street:{illustrated:true,background:"M0 0H10V10H0Z",context:"M0 0H10V10H0Z",
+    sites:[{name:"1 Example Street",area:120,lot:"M0 0H10V10H0Z",roof:"M0 0H10V10H0Z",trees:[]}]},nearby:[]}},()=>undefined),
   missing:(await page("src/app/not-found.tsx"))({},()=>undefined),
   fault:(await page("src/app/error.tsx"))({error:new Error("private words"),reset(){}},()=>undefined),
 };

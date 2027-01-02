@@ -33,16 +33,16 @@ select an address, inspect its site in 3D, and use Fieldwork to review evidence.
 - Try [Mooroolbark → Cambridge Road](http://127.0.0.1:3008/suburbs/vic/mooroolbark?street=CAMBRIDGE+ROAD#properties).
   Choose 27, open its report and save it for [comparison](http://127.0.0.1:3008/reports).
   Use **Screen development sites** to test a project in the installed district.
-- The [landing page](http://localhost:3008/) lets visitors compare two layers over
+- [Everything addr does](http://localhost:3008/everything) lists each feature with a link, then lets visitors compare two layers over
   an [illustrated site](docs/design/addr-illustrations.md). With the [local data installed](docs/design/city-stormwater.md#rebuild-and-verify),
-  **Examples** opens a [registered site](http://127.0.0.1:3008/?example=parcels#nearby),
-  [two pins for one address](http://127.0.0.1:3008/?example=pins#nearby) or
-  [council drains](http://127.0.0.1:3008/?example=drains#nearby). Follow each plan into Explorer or 3D.
+  **Examples** opens a [registered site](http://127.0.0.1:3008/everything?example=parcels#nearby),
+  [two pins for one address](http://127.0.0.1:3008/everything?example=pins#nearby) or
+  [council drains](http://127.0.0.1:3008/everything?example=drains#nearby). Follow each plan into Explorer or 3D.
 - [Search for 2 Newman Road](http://127.0.0.1:3008/?q=2+Newman+Road). The initial results show both source records, even before the page scripts load.
   In [Nearby](http://127.0.0.1:3008/explore?address=28826&addressUuid=60aa7490-c2a0-4154-ab05-732cedc0a658&nearby=1),
   choose **Shared** to inspect the four records found around both pins, follow one into 3D or download the filtered GeoJSON.
   See [pin checks in HTTP, Connect and MCP](docs/design/property-api.md#check-an-address-pin).
-- Open [property scenarios](http://localhost:3008/#scenarios) to change a water
+- Open [property scenarios](http://localhost:3008/everything#scenarios) to change a water
   level, compare tree shade or turn the wind on three Mooroolbark sites.
   The simulations explore geometry. They cannot forecast weather or flood risk.
 - Compare [neighbourhood heat and tree cover](http://127.0.0.1:3008/explore?view=sites&theme=heat&focus=site&site=vicmap-addr-50999467) with shade at an address. In [Wind at 28 Central Avenue](http://127.0.0.1:3008/explore?view=scenarios&scenario=wind&address=28756&bearing=45), choose a bearing from three stations and see how trees and terrain screen the site. [Install and check both optional archives](docs/design/heat-and-wind.md#install-and-verify) with `task map:heat` and `task map:wind`.

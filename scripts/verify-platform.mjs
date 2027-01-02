@@ -37,8 +37,7 @@ try {
     // Wait for the client bundles before sending a single, non-replayed hover.
     await page.goto(base, { waitUntil: "networkidle0" });
     const click = selector => mobile ? page.tap(selector) : page.click(selector);
-    await page.waitForSelector(scan);
-    await page.evaluate(async () => {
+    const ready = () => page.evaluate(async () => {
       await document.fonts.ready;
       // Decode all screenshots' assets up front, including lazy images far below the fold.
       await Promise.all([...document.images].map(el => {
@@ -46,6 +45,7 @@ try {
         return el.decode();
       }));
     });
+    await ready();
     await shot(width+"-hero");
     assert.equal(await page.$(".maplibregl-canvas"), null);
     const community = '#community [role=combobox]';
@@ -63,7 +63,14 @@ try {
     assert.equal(await page.$eval('#community [aria-selected=true]', el => el.getAttribute("href")), "/community");
     await page.keyboard.press("Escape");
     await page.waitForSelector('#community [role=listbox]', { hidden:true });
-    await page.evaluate(() => window.scrollTo({top:0, behavior:"instant"}));
+    await click('footer [href="#search"]');
+    await waitForFrame();
+    assert.equal(await page.evaluate(() => document.activeElement.matches('input[role="combobox"]')),true);
+    // An old link to a part that has moved still opens it.
+    await page.goto(new URL("/#layers", base).href, { waitUntil: "networkidle0" });
+    await page.waitForSelector(scan);
+    assert.equal(new URL(page.url()).pathname + new URL(page.url()).hash, "/everything#layers");
+    await ready();
     await page.focus(scan);
     await page.keyboard.press("Home");
     assert.equal(await read(scan), "0");
@@ -152,9 +159,6 @@ try {
     await page.waitForSelector('#layers [data-overlay="trees"]');
     assert.equal(await read("#layer-inspection select"), "buildings");
     assert.equal(await page.$$eval("#layer-inspection [data-overlay]", nodes => nodes.length), 2);
-    await click('footer [href="#search"]');
-    await waitForFrame();
-    assert.equal(await page.evaluate(() => document.activeElement.matches('input[role="combobox"]')),true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   }
   assert.deepEqual(errors, []);

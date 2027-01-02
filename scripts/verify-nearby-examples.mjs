@@ -42,7 +42,7 @@ async function follow(kind,uuid){
   const {surroundings:s,stormwater:d,pinCheck:c}=record;
   assert.equal(record.address.uuid,uuid);
   const total=s.parcels+s.casements+s.lines;
-  const link="/?example="+kind+"#nearby";
+  const link="/everything?example="+kind+"#nearby";
   await open(link);
   await active(kind);
   await text("#nearby",record.address.name.split(",")[0].toLowerCase().replace(/\b\w/g,v=>v.toUpperCase()));
@@ -112,7 +112,7 @@ try {
   await page.goto(base,{waitUntil:"networkidle2"});
   await wait('form[role="search"] input');
   if(process.argv.includes("--no-layers")){
-    assert(!await page.$('#nearby, a[href="#nearby"]'));
+    await open("/everything");
     await wait("#layers");
     await shot("no-layers");
     await open("/?example=drains#nearby");
@@ -123,7 +123,7 @@ try {
   }else{
     // The native GET works before hydration, including a shared address query.
     await page.setJavaScriptEnabled(false);
-    await open("/?q=Cambridge#nearby");
+    await open("/everything?q=Cambridge#nearby");
     await active("parcels");
     await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),click(choice("drains"))]);
     await active("drains");
@@ -133,9 +133,8 @@ try {
     assert.equal(shared.searchParams.get("example"),"drains");
     await shot("native");
     await page.setJavaScriptEnabled(true);
-    await open("/");
-    await click('nav button[aria-controls="features"]');
-    await click('nav a[href="#nearby"]');
+    await open("/everything");
+    await click('#tour a[href="#nearby"]');
     await active("parcels");
     await page.focus(choice("pins"));
     await page.keyboard.press("Space");
@@ -146,7 +145,7 @@ try {
     const markers={};
     for(const [kind,uuid] of Object.entries(cases))markers[kind]=await follow(kind,uuid);
     await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
-    await page.goto(new URL("/?example=unknown#nearby",base).href,{waitUntil:"networkidle2"});
+    await page.goto(new URL("/everything?example=unknown#nearby",base).href,{waitUntil:"networkidle2"});
     await active("parcels");
     for(const width of [390,320]){
       await page.setViewport({width,height:width===320 ? 712 : 844,isMobile:true,hasTouch:true});

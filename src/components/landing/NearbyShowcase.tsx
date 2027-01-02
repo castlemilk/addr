@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, Box, MapPin } from "lucide-react";
 import type { NearbyExample } from "@/lib/nearby-examples";
@@ -68,13 +69,13 @@ export default function NearbyShowcase({examples}:{examples:NearbyExample[]}) {
   }
   const notice=unavailable && <p className={platform.bounds+" "+styles.notice} role="status">
     The {unavailable} example is unavailable with the data installed here.{" "}
-    {example ? <>Showing {tabs[example.kind]}.</> : <a href="#search">Find an address <ArrowRight size={16} aria-hidden/></a>}
+    {example ? <>Showing {tabs[example.kind]}.</> : <Link href="/#search" prefetch={false}>Find an address <ArrowRight size={16} aria-hidden/></Link>}
   </p>;
   if(!example)return <section id="nearby" className={styles.section}>{notice}</section>;
   return <section id="nearby" className={styles.section} aria-labelledby="nearby-title" data-example-kind={example.kind}>
     {notice}
     <div className={platform.bounds+" "+styles.grid}>
-      {examples.length>1 && <form className={styles.tabs} method="get" action="/#nearby" aria-label="Nearby examples">
+      {examples.length>1 && <form className={styles.tabs} method="get" action="/everything#nearby" aria-label="Nearby examples">
         {params.get("q") && <input type="hidden" name="q" value={params.get("q") ?? ""}/>}
         {examples.map(e=><button key={e.kind} type="submit" name="example" value={e.kind} aria-pressed={example.kind===e.kind}
           data-nearby-choice={e.kind} onClick={event=>{event.preventDefault();select(e.kind);}}>{tabs[e.kind]}</button>)}
