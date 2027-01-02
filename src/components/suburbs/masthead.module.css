@@ -45,6 +45,10 @@
   .view { position:relative;inset:auto;width:100%;height:240px }
   .say { align-self:stretch;min-width:0;max-width:none;padding:18px 16px 26px;border-radius:0 }
   .masthead .credit { top:190px;right:16px;bottom:auto }
+  .masthead[data-short=true] .view { height:150px }
+  .masthead.masthead[data-short=true] .credit { top:100px }
+  .masthead[data-short=true] .say { padding-block:12px 18px }
+  .masthead[data-short=true] .say :global(.su-actions) { margin-top:14px;gap:8px }
   .long { display:none }
   .short { display:inline }
   .masthead .say h1 { max-width:none }

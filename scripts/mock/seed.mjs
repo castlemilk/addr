@@ -21,13 +21,13 @@ const read=()=>existsSync(state) ? JSON.parse(readFileSync(state,"utf8")) : {don
 
 export async function seed({only,again=false,say=console.log}={}) {
   const saved=read(),names=only?.filter(name=>!name.startsWith("--")) ?? [];
-  // Dates run back from the day the data was made, so it is made again once it is a week old.
-  const old=!(Date.now()-saved.made<7*864e5);
+  // Dates run back from the day the data was made, so it is made again once it is a day old, before homes drop off the list and the week moves on.
+  const old=again || !(Date.now()-saved.made<864e5);
   const shared=world.sha([readFileSync(new URL("world.mjs",import.meta.url),"utf8"),text(new URL("lib/",import.meta.url)),
     ...readdirSync(list).filter(file=>file.endsWith(".py")).sort().map(file=>readFileSync(new URL(file,list),"utf8"))].join("\n"));
   const unknown=names.filter(name=>!builders().some(file=>called(file)===name));
   if (unknown.length) throw Error("No mock data is called "+unknown.join(", ")+". There is "+builders().map(called).join(", ")+".");
-  let rest=again || old; // Later data is worked out from earlier data, so everything after a change is made again.
+  let rest=old; // Later data is worked out from earlier data, so everything after a change is made again.
   for (const file of builders()) {
     const mark=world.sha(shared+readFileSync(new URL(file,list),"utf8"));
     rest||=names.includes(called(file)) || saved.done[file]!==mark;

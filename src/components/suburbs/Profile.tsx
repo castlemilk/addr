@@ -2,10 +2,9 @@
 
 import { useEffect,useRef,useState,type ReactNode } from "react";
 import Link from "next/link";
-import BriefLink from "../brief/BriefLink";
 import { ArrowRight,ArrowUpRight,BookOpen,Check,Columns3,MapPinned,Pill,School,ShoppingBasket,Stethoscope,Trees,Wifi,type LucideIcon } from "lucide-react";
 import { useEvidence } from "@/lib/evidence-client";
-import { count,growth,money,number,percent,period,portion,unit,zone } from "@/lib/suburbs/format";
+import { councilName,count,growth,money,number,percent,period,portion,unit,zone } from "@/lib/suburbs/format";
 import { returnToSearch,suburbUrl } from "@/lib/suburbs/links";
 import { councilPath,councilSlug } from "@/lib/council/links";
 import { publicSite } from "@/lib/public/mode";
@@ -20,6 +19,7 @@ import Market from "./Market";
 import Masthead from "./Masthead";
 import Print from "./Print";
 import { SaveButton } from "./Saved";
+import { InShort,Onward } from "./Short";
 import { Bars,Figure,Share,known,type Value } from "./Figures";
 import shared from "./figures.module.css";
 import ui from "./profile.module.css";
@@ -239,6 +239,7 @@ function Body({data}:{data:ProfileData}) {
     if (sections.some(([section])=>section===id)) document.getElementById(id)?.scrollIntoView();
   },[s.salCode]);
   return <>
+    <InShort data={data}/><Onward data={data} homes={homes} council={councilPage(data.council)}/>
     <nav className={"su-nav "+ui.jump} aria-label="Suburb profile" ref={menu}>{sections.filter(([id])=>id!=="for-sale" || homes>0).map(([id,name])=>
       <a key={id} href={"#"+id} aria-current={current===id ? "true" : undefined}>{name}</a>)}</nav>
     <Ladder sal={s.salCode}/>
@@ -256,7 +257,7 @@ function Body({data}:{data:ProfileData}) {
         <div className="su-context">
           <p>{s.zone ? zone(s.zone)+" is the largest mapped zone." : "Zone mix is unavailable."}
             {data.census.pct_separate_house!=null && " Separate houses account for "+percent(data.census.pct_separate_house)+" of dwellings."}</p>
-          <p>{s.postcodes.length ? "Approximate postal areas · "+s.postcodes.join(", ") : "No postcode association available"}</p>
+          <p>{s.postcodes.length ? "Approximate postal areas · "+s.postcodes.join(", ") : "No postcode association available"} · ABS locality {s.salCode}</p>
           {!publicSite && <p className="su-coverage">{s.addresses ? "Partial property register" : "Suburb profile only · no installed addresses"}</p>}
         </div>
       </div>
@@ -284,14 +285,13 @@ function openCompare() {
 const councilPage=(c?:ProfileData["council"])=>!publicSite && c?.kind==="council" && c.stateCode ? councilPath({state:c.stateCode,slug:councilSlug(c.displayName)}) : undefined;
 
 function Head({s,scene,council,from}:{s:Suburb;scene:string;council?:ProfileData["council"];from:string|null}) {
-  const facts=[s.areaKm2!=null && unit(s.areaKm2," km²",2),s.postcodes[0] && "Postcode "+s.postcodes[0],"ABS locality "+s.salCode].filter(Boolean),page=councilPage(council);
-  return <Masthead scene={scene} sal={s.salCode} title={s.name} text={<>{council && <>{page ? <Link className={ui.council} href={page} prefetch={false}>{council.displayName}{/\b(?:council|city|shire)\b/i.test(council.displayName) ? "" : " council"}</Link> : council.displayName} · </>}{facts.join(" · ")}</>} trail={[
+  const facts=[s.areaKm2!=null && unit(s.areaKm2," km²",2),s.postcodes[0] && "Postcode "+s.postcodes[0]].filter(Boolean),page=councilPage(council);
+  return <Masthead short scene={scene} sal={s.salCode} title={s.name} text={<>{council && <>{page ? <Link className={ui.council} href={page} prefetch={false}>{councilName(council.displayName)}</Link> : council.displayName} · </>}{facts.join(" · ")}</>} trail={[
     ["Suburbs",returnToSearch(from)],[stateNames[s.state as keyof typeof stateNames]??s.state,"/suburbs?state="+s.state]]}>
     <div className="su-actions">
-      <SaveButton primary item={{id:s.salCode,kind:"suburb",label:s.name+", "+s.state}}/>
+      <SaveButton primary short item={{id:s.salCode,kind:"suburb",label:s.name+", "+s.state}}/>
       <a className="su-button" href="#compare" onClick={openCompare}><Columns3 size={16} aria-hidden/>Compare</a>
-      <BriefLink place={s.salCode}/>
-      <Discuss includeUpdates place={s.salCode} label="Discuss suburb"/>
+      <Discuss place={s.salCode} label="Discuss suburb" text="Discuss"/>
     </div>
   </Masthead>;
 }

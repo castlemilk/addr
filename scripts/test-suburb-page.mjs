@@ -49,6 +49,20 @@ assert(/41%<\/strong> with a mortgage/.test(full) && /4%<\/strong> other or not 
 // The ways on from the top: its council, and a second suburb to set beside it.
 const top=full.slice(0,full.indexOf('aria-label="Suburb profile"'));
 assert(top.includes(">Fill Council · 10 km²") && top.includes('href="#compare"'),"The council’s name isn’t doubled, and Compare is at the top");
+// The answers come first, each leading to its part, and a gap keeps its line.
+const said=html=>[...html.slice(html.indexOf('aria-label="The short answers"'),html.indexOf('id="onward"')).matchAll(/href="#([a-z]+)">.*?<strong>([^<]+)<\/strong><span>([^<]*)<\/span>/g)].map(m=>m.slice(1).join("|"));
+assert.deepEqual(said(full),["market|Prices|$600,000 is the median house. Up 1.5% in a year.","population|People|5,000 people. The median age is 41.",
+  "homes|Homes|90% are separate houses and 20% of homes are rented.","lifestyle|Getting to things|The nearest supermarket is 1 km away and the nearest train station 2 km.",
+  "environment|Flood and fire|4% is in flood planning areas and 6% is bushfire prone.","planning|Planning|Mostly low-density residential land."]);
+assert(said(empty).length===6 && said(empty).every(row=>row.endsWith("|Not available")),"With nothing known, each answer says so");
+const hazard=extra=>said(render({...gaps,suburb:place("29994","Dryton",extra)}))[4].split("|")[2];
+assert.equal(hazard({floodPercent:0,bushfirePercent:0}),"No flood planning areas or bushfire prone land mapped here. That doesn’t rule out flooding.");
+assert.equal(hazard({floodPercent:0,bushfirePercent:.4}),"None is in flood planning areas and 0.4% is bushfire prone.");
+assert.equal(hazard({bushfirePercent:0}),"No bushfire prone land mapped here. That doesn’t rule out fire.");
+const onward=top.slice(top.indexOf('id="onward"'));
+for (const href of ["/community?place=29998","/brief","#properties","#compare"]) assert(onward.includes('href="'+href),"Goes on to "+href);
+assert(onward.includes("What’s changing") && onward.includes("Nextby") && !onward.includes("for sale"),"Every way on is listed, and homes only once there are some");
+assert(!empty.slice(0,empty.indexOf('aria-label="Suburb profile"')).includes("Next door"),"No way next door without a neighbour");
 const ruled=render({...gaps,suburb:place("29998","Filltown"),council:{displayName:"Northvale",share:1,lga:"x",kind:"council",stateCode:"VIC"}});
 assert(/<a [^>]*href="\/council\/vic\/northvale"[^>]*>Northvale council<\/a>/.test(ruled.slice(0,ruled.indexOf('aria-label="Suburb profile"'))),"The council’s name leads to its page");
 assert(ruled.includes('href="/council/vic/northvale?pick=29998"'),"The planning part still opens the council with this suburb picked");
