@@ -17,7 +17,9 @@ const updates=(name,query,state,read,seen)=>({name,path:"/community?view=updates
 
 export default [
   // The front page.
-  {name:"Front page",path:"/",state:"full",needs:release,text:["Mooroolbark"],seen:["Mooroolbark"]},
+  {name:"Front page",path:"/",state:"full",needs:release,text:["Mooroolbark","Ask one address anything","For councils","What people are talking about","Everything addr does"],seen:["Mooroolbark","For councils","Everything addr does"]},
+  {name:"Front page, an old link to a part that moved",path:"/#layers",state:"full",needs:release,text:["Mooroolbark"],seen:["Look under the picture","Try it here"]},
+  {name:"Front page, an old link to a sample",path:"/?example=pins#nearby",state:"full",needs:release,text:["Everything addr does"],seen:["Try it here"]},
   {name:"Front page, search with matches",path:"/?q=mooroolbark",state:"full",needs:release,text:["Suburb · VIC · 3138"],reads:[has("/api/search?q=mooroolbark","MOOROOLBARK")],seen:["Suburb · VIC · 3138"]},
   {name:"Front page, a name in two states",path:"/?q=twinford",state:"partial",needs:release,text:["Suburb · VIC","Suburb · NSW"],seen:["Twinford"]},
   {name:"Front page, a council by name",path:"/?q=maroondah",state:"full",needs:release,text:["Council · VIC · 14 suburbs"],reads:[has("/api/explore/search?q=city%20of%20maroondah","/council/vic/maroondah")],seen:["Council · VIC · 14 suburbs"]},

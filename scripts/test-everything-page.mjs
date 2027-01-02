@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { existsSync,readdirSync,readFileSync } from "node:fs";
 import { page } from "./render-page.mjs";
 
-const show=await page("src/components/everything/Everything.tsx"),html=show({});
+const show=await page("src/components/everything/Everything.tsx"),html=show({shown:{street:{illustrated:true,background:"M0 0H1V1Z",context:"M0 0H1V1Z",sites:[{name:"1 Example Street",area:120,lot:"M0 0H1V1Z",roof:"M0 0H1V1Z",trees:[]}]},nearby:[]}});
 const source=["src/components/suburbs","src/components/landing","src/components/sites","src/components/council"].flatMap(dir=>readdirSync(dir).filter(f=>f.endsWith(".tsx")).map(f=>readFileSync(dir+"/"+f,"utf8"))).join("");
-const main=html.slice(html.indexOf("<main"),html.indexOf("</main>"));
+const main=html.slice(html.indexOf("<main"),html.indexOf('id="tour"'));
 const links=[...main.matchAll(/href="(\/[^"]*)"/g)].map(([,href])=>new URL(href.replaceAll("&amp;","&"),"https://addr.example"));
 assert(links.length>75);
 for (const {pathname,hash} of links) {

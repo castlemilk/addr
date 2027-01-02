@@ -198,6 +198,7 @@ try {
   await wait(search);
   assert.equal(await page.$$(".maplibregl-canvas").then(nodes => nodes.length), 0, "no map on the landing page");
   await shot("landing");
+  await page.goto(new URL("/everything", base).href, { waitUntil: "networkidle2" });
   await click('a[data-layer="trees"]');
   const picker = '#layers [aria-controls="layer-inspection"]';
   await page.waitForFunction(() => document.querySelector('#layers [aria-pressed="true"]')?.textContent === "Trees");

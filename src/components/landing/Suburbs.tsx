@@ -21,11 +21,15 @@ export default function Suburbs({coverage}:{coverage?:Coverage}) {
       {all.map(({sal,name,state})=><Link key={sal} className={styles.suburb} href={placePage(sal)} prefetch={false}>
         {print(sal,"300px")}<strong>{name}</strong><small>{stateNames[state]}</small></Link>)}
     </Reel>
-    {coverage && <dl className={styles.reach}>
+  </section>;
+}
+
+/** How much of Australia addr has so far, from the installed snapshot. */
+export function Reach({coverage}:{coverage:Coverage}) {
+  return <dl className={styles.reach}>
       <div><dt>suburbs with a profile</dt><dd>{number(coverage.localities)}</dd></div>
       {coverage.priced>0 && <div><dt>with official house prices</dt><dd>{number(coverage.priced)}</dd></div>}
       <div><dt>with addresses to browse</dt><dd>{number(coverage.installed)}</dd></div>
       <div><dt>addresses</dt><dd>{number(coverage.addresses)}</dd></div>
-    </dl>}
-  </section>;
+    </dl>;
 }

@@ -102,7 +102,7 @@ const screens=[
   {name:"Map: a link with a broken point",path:"/map?lat=900&lon=1",state:"error",needs:"",seen:["This link contains invalid map coordinates."]},
 
   // Everything else
-  {name:"Everything addr does",path:"/everything",state:"full",needs:"",text:["Everything addr does","things to try","Search any address, street or suburb"],reads:[{path:"/api/homes?count=1",status:200,has:["48"]}],seen:["Find a feature","Homes in order of their sun, hour by hour"]},
+  {name:"Everything addr does",path:"/everything",state:"full",needs:"",text:["Everything addr does","things to try","Search any address, street or suburb","Try it here","Move the sun and see who gets it","Start with a question"],reads:[{path:"/api/homes?count=1",status:200,has:["48"]}],seen:["Find a feature","Homes in order of their sun, hour by hour"]},
   {name:"Page not found",path:"/nothing-here",status:404,state:"error",needs:"",text:["Nothing at this address","Browse suburbs"],seen:["Nothing at this address"]},
 ];
 export default screens;
