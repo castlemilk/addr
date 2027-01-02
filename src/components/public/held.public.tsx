@@ -9,6 +9,7 @@ export { default as AddressSearch } from "./PlaceSearch";
 export const Discuss=({place,variant="su-button"}:Parameters<typeof Held.Discuss>[0])=>
   <Link className={variant} prefetch={false} href={updatesUrl(place)}><Newspaper size={16}/>News</Link>;
 
+export const usePosts:typeof Held.usePosts=()=>undefined;
 const nothing=()=>null;
 export const ForSale:(props:Parameters<typeof Held.ForSale>[0])=>null=nothing;
 export const Properties:(props:Parameters<typeof Held.Properties>[0])=>null=nothing;

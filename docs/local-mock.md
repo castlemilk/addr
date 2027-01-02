@@ -51,7 +51,7 @@ Three places in the app know about it: `MockNotice` draws the mark, `mapTiles` s
 
 [`world.mjs`](../scripts/mock/world.mjs) describes one made-up place, and every kind of data is made from it, so a home on the map is the same home in its report, in the community and in Fieldwork. The suburb is called Mooroolbark because some of addr's pages are written for it. Its streets, homes, people and figures are invented. So are the other suburbs' figures: four neighbouring councils keep their real names because the council page and `/everything` open on them.
 
-Most of it goes through addr's own importers, so the formats and checks are the real ones. It is the same on every run, with dates counted back from the day it was made. Data older than a week is made again at the next start.
+Most of it goes through addr's own importers, so the formats and checks are the real ones. It is the same on every run, with dates counted back from the day it was made. Data older than a day is made again at the next start, which takes about half a minute.
 
 The private flood study and utility records are left out on purpose, so their screens show what they say when those are missing.
 

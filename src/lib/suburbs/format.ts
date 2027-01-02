@@ -47,3 +47,6 @@ export function title(text:string) {
 export function streetLabel(text:string) {
   return title(text).replace(/(\d)[a-z]\b/g,s=>s.toUpperCase());
 }
+
+/** "Maroondah council", and "Monash City Council" as it is. */
+export const councilName=(name:string)=>/\b(?:council|city|shire)\b/i.test(name) ? name : name+" council";

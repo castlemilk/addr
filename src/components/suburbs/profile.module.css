@@ -71,3 +71,16 @@
 @media (prefers-reduced-motion:reduce) {
   .place a>span img { transition:none }
 }
+
+/* The ways on from a suburb. Each is a whole row to press. */
+.onward { padding-bottom:clamp(30px,4vw,60px) }
+.onward h2 { margin-bottom:18px;font-size:clamp(24px,2.4vw,34px) }
+.onward ul { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 clamp(20px,3vw,40px) }
+.onward a { display:grid;grid-template-columns:58px minmax(0,1fr) 20px;align-items:center;gap:0 14px;height:100%;padding:10px 0;border-top:1px solid var(--addr-line) }
+.onward svg:first-child { grid-row:span 2;box-sizing:content-box;padding:11px 18px;border-radius:0 14px 14px 14px;background:var(--addr-sky);color:var(--addr-ink) }
+.onward strong { align-self:end;font-size:16px;font-weight:600;line-height:1.3 }
+.onward span { grid-column:2;grid-row:2;align-self:start;color:var(--addr-soft);font-size:15px;line-height:1.35 }
+.onward svg:last-child { grid-column:3;grid-row:1/3 }
+.onward a:hover strong { text-decoration:underline;text-underline-offset:4px }
+@media(max-width:1130px) { .onward ul { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media(max-width:700px) { .onward ul { grid-template-columns:minmax(0,1fr) } }
