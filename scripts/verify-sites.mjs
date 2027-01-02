@@ -19,6 +19,7 @@ import { verifyRoofSun } from "./verify-roof-sun.mjs";
 import { browserDownloads } from "./browser-downloads.mjs";
 import puppeteer from "puppeteer-core";
 import { graphicsArgs } from "./browser-graphics.mjs";
+import { studyExpected } from "./study-expected.mjs";
 
 const base=process.env.APP_URL||"http://127.0.0.1:3008";
 const timeout=Number(process.env.ADDR_VERIFY_TIMEOUT_MS)||90000;
@@ -181,7 +182,9 @@ async function checkControlSearch({planning,release}) {
 try {
   const reference=await get("/properties/28345/assessment");
   const study=!!reference.release.study;
-  const count=study?26:16;
+  // Study readings are private, so their expected values come from a local file.
+  const reviewed=study ? studyExpected(reference.release.study) : null;
+  const count=study ? reviewed.worked : 16;
   const filter="flood="+(study?"either":"planning")+"&strip=estimated&minGrade=10&canopyBelow=10";
   const expected=await get("/sites?"+filter+"&overview=ids&limit=50");
   assert.equal(expected.results.length,count);
@@ -194,9 +197,7 @@ try {
   await shown("main","10,352 addresses");
   if (study) {
     await wait(studyShape);
-    await shown(site,"207.3 m²");
-    await shown(site,"202.6 m²");
-    await shown(site,"220.6 m²");
+    for (const area of reviewed.site) await shown(site,area);
     await byName(site+" label","1% AEP study");
     assert.equal(await tab.$(studyShape),null);
     assert(await tab.$(plan));
@@ -298,9 +299,9 @@ try {
   await wait('button[aria-label="Next results"]');
   if (count>20) {
     await tool("Next results");
-    await shown("aside","21–26 of 26");
+    await shown("aside",`21–${Math.min(40,count)} of ${count}`);
     await tool("Previous results");
-    await shown("aside","1–20 of 26");
+    await shown("aside","1–20 of "+count);
   }
   await shot("matches");
   await action("Export");

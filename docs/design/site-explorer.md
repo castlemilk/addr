@@ -210,9 +210,17 @@ task property:analysis -- --study-dir "$STUDY_DIR"
 ADDR_LOCAL_FLOOD_STUDY=1 task serve:properties SERVER_PORT=18091
 ```
 
-This produces `analysis-local.sqlite`. The flag selects it explicitly. The service refuses a non-loopback bind with this flag. It has no authentication, so the website passes on a property read only when the browser asking is on the same computer ([src/lib/local](../../src/lib/local/here.ts)). Suburb reads and address search have no study in them and still open from other devices. Redistribution rights for this study are unconfirmed. Keep the snapshot, its derivatives and study-enabled downloads local. Areas and counts measured from it are derivatives too, so leave them out of these docs.
+This produces `analysis-local.sqlite`. The flag selects it explicitly. The service refuses a non-loopback bind with this flag. It has no authentication, so the website passes on a property read only when the browser asking is on the same computer ([src/lib/local](../../src/lib/local/here.ts)). Suburb reads and address search have no study in them and still open from other devices. Redistribution rights for this study are unconfirmed. Keep the snapshot, its derivatives and study-enabled downloads local. Areas and counts measured from it are derivatives too, so leave them out of these docs and out of the check scripts.
 
 With the study running, a Mooroolbark home's street page sets the two maps side by side, at `/reports/<address>/street#flood`: one block on each map, then how many blocks are on one map, both or neither. It never merges them. Another device can't open it, or any other property read: the website answers those with 403. The page also checks its own address, so a copy that reached one some other way would still leave the study out. A public server won't start with the study on it ([public site](../public-site.md#what-stops-a-launch)).
+
+The checks compare this build with values in `data/property-register/flood-study-expected.json`, which Git ignores. They fail if the study is installed and the file is missing, incomplete or from another study release. With the private build and the app running, record it once:
+
+```sh
+ADDR_PROPERTY_API_URL=http://127.0.0.1:3008 scripts/ml/.venv/bin/python -m scripts.ml.study_expected --record
+```
+
+This copies what the build reports now, so compare it with a reviewed source before you rely on it. Add `--replace` after reviewing a new study release.
 
 Set `ADDR_PROPERTY_PORT=18091` when building or starting the development app with that separate property service. With a matching browser app running, `task verify:sites WEB_PORT=3008` checks site measurements and dissolved totals against GEOS, compares proposal overlaps and water balances on 80 varied sites, then exercises Chrome. `task verify:properties WEB_PORT=3008` also checks Protobuf, Connect, JSON, read-only MCP and the scenarios. Run against each installed release in turn.
 
