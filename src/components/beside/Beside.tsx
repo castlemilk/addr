@@ -145,6 +145,6 @@ export default function Beside({uuid}:{uuid:string}) {
     {suburb?.salCode===SCANNED && /^CAMBRIDGE (?:RD|ROAD)$/i.test(selected?.street ?? "") && <Closeups uuid={address!.uuid}/>}
     {address && suburb?.salCode===SCANNED && <FloodMaps key={"flood-"+address.uuid} uuid={address.uuid} street={selected?.street}/>}
     {suburb && selected && <section className={views.band}><h2>Ask the people who live there</h2>
-      <div className="su-actions"><Discuss includeUpdates place={streetKey(suburb.salCode,selected.street)} label={"Discuss "+name}/></div></section>}
+      <div className="su-actions"><Discuss includeUpdates variant="su-button su-long" place={streetKey(suburb.salCode,selected.street)} label={"Discuss "+name}/></div></section>}
   </main></Shell>;
 }

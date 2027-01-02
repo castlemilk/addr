@@ -36,7 +36,8 @@
 .empty { margin-block:clamp(24px,5vw,72px);padding:clamp(28px,5vw,64px);max-width:860px }
 .empty p { font-size:17px;max-width:60ch }
 
-.head { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px 56px;align-items:end;padding-bottom:30px }
+/* A long price or agent's name takes more lines, never the address's room. */
+.head { display:grid;grid-template-columns:minmax(0,1fr) fit-content(44%);gap:24px 56px;align-items:end;padding-bottom:30px }
 .head h1 { margin-block:12px 8px }
 .offer { display:grid;gap:10px;justify-items:start;min-width:260px }
 .offer>strong { font:600 clamp(32px,3.2vw,44px)/1 var(--font-funnel-display),system-ui,sans-serif;letter-spacing:-.035em }
@@ -75,7 +76,7 @@
   .filters[data-open=false]>:not(.narrow,.order) { display:none }
 }
 @media(max-width:760px) {
-  .row,.head { grid-template-columns:minmax(0,1fr) }
+  .row,.head,.offer { grid-template-columns:minmax(0,1fr) }
   .gallery figure:first-child { grid-column:1/-1;grid-row:auto;border-radius:18px 18px 0 0 }
   .gallery { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .gallery figure { min-height:130px;border-radius:0 }

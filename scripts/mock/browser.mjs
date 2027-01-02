@@ -59,7 +59,15 @@ async function open({size,view,screen:{phone,...screen}}) {
     },{timeout:20000,polling:200},plain(word)).then(()=>true,()=>false);
     for (const word of screen.seen ?? []) if (!await shows(word)) faults.push("doesn’t show “"+word+"”");
     await page.evaluate(()=>document.fonts.ready.then(()=>null));
-    const spill=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
+    // A phone zooms out to fit what is too wide, and its window grows with it, so the page is measured against the width asked for.
+    const spill=await page.evaluate(width=>{
+      if (!document.querySelector("meta[name=viewport]")) return 0;
+      const bar=document.body.appendChild(document.createElement("div"));
+      bar.style.cssText="position:fixed;left:0;right:0;height:0;visibility:hidden";
+      const wide=Math.round(Math.max(bar.getBoundingClientRect().width,innerWidth,document.documentElement.scrollWidth));
+      bar.remove();
+      return wide-width;
+    },view.width);
     if (spill>1) faults.push("is "+spill+" px wider than the window");
     // Some of a long page is only drawn once it is near. Go down it and back before the picture.
     await page.evaluate(async ()=>{

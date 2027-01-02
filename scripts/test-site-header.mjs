@@ -79,3 +79,8 @@ for (const file of ["src/components/suburbs/directory.module.css","src/component
 const icon=readFileSync("src/app/icon.svg","utf8"),mark=readFileSync("src/components/shell/AddrMark.tsx","utf8");
 for (const colour of ["#ffe682","#ffd21f","#f2a900","#ffc400"]) assert(icon.includes(colour) && mark.includes(colour));
 console.log("Verified the shared menu, its rows and its search, the not-found and fault pages, and the tab icon.");
+
+// Reports give every button the colour of the words around it, more strongly than one class can, and that is dark on this one.
+const top=readFileSync("src/components/property/addresstop.module.css","utf8");
+assert(/\.top\.top \.save \{[^}]*color:var\(--addr-on-action\)/.test(top),"The Save button's words show on every page about an address");
+assert(!/,\s*\/\*/.test(top),"No rule runs on into the next one");
