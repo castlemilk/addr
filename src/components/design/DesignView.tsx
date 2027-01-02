@@ -425,9 +425,9 @@ function Workspace({data}:{data:DesignDetail}) {
   return <section className={styles.design}>
     <header className={styles.heading}>
       <div>
-        <Link href={explorerLink(chosen)}><ArrowLeft size={14}/>Property</Link>
-        <h1>{street}</h1>
-        <p>{place} · {format(site.lotM2,"m²",0)}{site.gradePercent!=null && " · "+format(site.gradePercent,"%",2)+" grade"}</p>
+        <Link href={explorerLink(chosen)}><ArrowLeft size={14}/>What’s measured</Link>
+        <h2>Site design</h2>
+        <p>{format(site.lotM2,"m²",0)}{site.gradePercent!=null && " · "+format(site.gradePercent,"%",2)+" grade"}</p>
       </div>
       <div className={styles.row}>
         <Examples panel={panel} levels={utilities.available && utilities.sources.some(s=>s.layer==="yvw_sewer_pipes" && s.available)} community={utilities.sources.some(s=>s.community && s.available)}/>
@@ -583,5 +583,5 @@ export default function DesignView({addressKey}:{addressKey:string}) {
     <div className={styles.row}><button onClick={result.retry}><RotateCcw size={15}/>Retry</button>
       <Link href={designLink(examples[0])}>Open 34 Kipling Avenue</Link></div>
   </section>;
-  return <div className="ex-busy" role="status"><h1>Reading site evidence…</h1><div/><section/></div>;
+  return <div className="ex-busy" role="status"><h2>Reading site evidence…</h2><div/><section/></div>;
 }

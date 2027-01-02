@@ -15,7 +15,7 @@
   color: var(--map-ink);
   background: var(--map-ground);
   display: grid;
-  grid-template: "head head" auto "search map" auto "panel map" minmax(0, 1fr) / clamp(370px, 32vw, 462px) minmax(0, 1fr);
+  grid-template: "head head" auto "search map" auto "top map" auto "panel map" minmax(0, 1fr) / clamp(370px, 32vw, 462px) minmax(0, 1fr);
   overflow: hidden;
 }
 .address-app :where(button, summary, label:has(input)) { cursor: pointer; }
@@ -55,14 +55,9 @@
 .address-content h1 { overflow-wrap: anywhere; }
 .address-content h1 + p { color: var(--map-secondary); font-size: 14px; }
 .address-content .address-name { font: 600 26px/1.15 var(--font-funnel-display), system-ui, sans-serif; letter-spacing: -.022em; color: var(--map-ink); text-wrap: balance; }
-.address-next { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
-.address-next a {
-  display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 8px 14px; border-radius: 14px;
-  background: var(--addr-sky); color: var(--map-ink); font-size: 14px; font-weight: 600; line-height: 1.2;
-}
-.address-next a:first-child { background: var(--addr-sun); color: var(--addr-on-sun); }
-.address-next a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.address-next svg { flex: none; }
+/* Which address this is, and its other pages. Over a phone's map it keeps the tabs while the details are open. */
+.address-sidebar > .address-top { grid-area: top; z-index: 4; min-width: 0; border-right: 1px solid var(--map-line); }
+.address-link { display: flex; justify-content: flex-end; }
 .address-group { margin: 20px 0 2px; font-size: 17px; font-weight: 600; }
 /* A group whose layers don't reach this address has nothing to open, and with none left the heading goes too. */
 .layer-group:not(:has(> div > *)) { display: none; }
@@ -112,7 +107,7 @@
 }
 .pin-addresses ul svg { flex: none; color: var(--map-accent); }
 .pin-addresses small { display: block; font-size: 12px; font-weight: 400; color: var(--map-secondary); }
-.property-title, .property-coordinates {
+.property-coordinates {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
@@ -257,7 +252,7 @@
   .address-header .su-head { padding: 6px 14px 4px; }
 }
 @media (max-width: 760px) {
-  .address-app { grid-template: "head" auto "search" auto "map" minmax(0, 1fr) "panel" auto / minmax(0, 1fr); }
+  .address-app { grid-template: "head" auto "search" auto "top" auto "map" minmax(0, 1fr) "panel" auto / minmax(0, 1fr); }
   .address-search { padding: 9px 12px; border-right: 0; }
   .address-panel { border-top: 1px solid var(--map-line); border-right: 0; }
   .address-handle { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 13px 16px; background: var(--map-paper); text-align: left; color: var(--map-ink); }
@@ -274,7 +269,8 @@
   .address-panel[data-expanded="false"] .address-content, .address-index { display: none; }
   .address-panel[data-expanded="true"] { height: min(56dvh, 540px); }
   .address-content { padding: 10px 12px; }
-  .address-drawing .address-panel, .address-drawing .address-search { display: none; }
+  .address-drawing .address-panel, .address-drawing .address-search, .address-drawing .address-top { display: none; }
+  .address-app:has(.address-panel[data-expanded="true"]) .address-top > div { display: none; }
 }
 @media (max-width: 420px) {
   .address-actions button { font-size: 12px; line-height: 1.3; }

@@ -14,7 +14,7 @@ const shop=extra(3),large=extra(17),cut=at(21,pretend),missed=at(24,example),her
 
 // One home, on one of the explorer's tabs.
 const property=(label,h,more,state,seen,has=[],rest={})=>({name:"Property: "+label,path:"/explore?"+query(h)+more,state,needs:data,text:["Councils"],
-  reads:[{path:"/api/explore?"+query(h)+(rest.with ?? ""),status:rest.status ?? 200,has:has.length ? has : [h.uuid]}],seen,...(rest.act && {act:rest.act})});
+  reads:[{path:"/api/explore?"+query(h)+(rest.with ?? ""),status:rest.status ?? 200,has:has.length ? has : [h.uuid]},...(rest.status ? [] : [{path:"/api/address/top?"+query(h),status:200,has:[h.uuid,"full_address"]}])],seen,...(rest.act && {act:rest.act})});
 const past=(label,h,state,seen,has)=>property("photo history, "+label,h,"&view=history",state,seen,has,{with:"&history=1"});
 const what=(label,h,more,state,seen,has=["\"scenarios\":{"])=>property("scenario, "+label,h,"&view=scenarios&scenario="+more,state,seen,has,{with:"&scenarios=1"});
 const area=(label,params,state,seen,has,status=200)=>({name:"Compare: "+label,path:"/explore?view=area&"+params,state,needs:data,text:["Councils"],
@@ -36,7 +36,7 @@ const home="/properties/"+ours.uuid;
 export default [
   // One home on every tab
   {name:"Property: the example home",path:"/explore",state:"full",needs:data,text:["Opening the property"],reads:[{path:"/api/explore?"+query(ours),status:200,has:["\"primary\"","\"strip\"","\"contour\"","\"solar_panel\"","\"tree\""]}],
-    seen:["27 Mockingbird Parade","Nature strip","Property record"],act:[{press:"Elevation",seen:"m AHD"},{press:"Trees",seen:"crowns overlap the lot"},{press:"Scenarios",seen:"Property scenarios"}]},
+    seen:["27 Mockingbird Parade","Nature strip","Property record"],act:[{press:"Elevation",seen:"m AHD"},{press:"Trees",seen:"crowns overlap the lot"},{press:"Scenarios",seen:"Flood, shade and wind"}]},
   property("overview",ours,"&layer=overview","full",["27 Mockingbird Parade","site area","Compare this property"],["Mock Power West","\"surveyMarks\"","\"stormwater\""]),
   property("nature strip with its surface",ours,"&layer=street&cover=1","full",["estimated strip","Green cover","Dark or obscured"],["\"grid\":"]),
   property("nature strip with no width",at(9,mockingbird),"&layer=street","partial",["mapped frontage"],["\"strip\":null"]),
@@ -72,7 +72,7 @@ export default [
   // Two photos of one lot
   past("nothing changed",ours,"full",["Photo coverage","No large differences flagged"],["\"coveragePercent\":100","\"spots\":[]"]),
   past("changes to check",at(5,mockingbird),"full",["Photo coverage","Start review"],["\"kind\":\"roof\"","\"kind\":\"canopy\""]),
-  past("half the lot in both photos",at(3,mockingbird),"partial",["Partial coverage."],["\"coveragePercent\""]),
+  past("half the lot in both photos",at(3,mockingbird),"partial",["3 Mockingbird Parade","Photo history","Partial coverage."],["\"coveragePercent\""]),
   past("no pair of photos",kind("long"),"empty",["No two verified photo dates overlap this lot"],["No two verified photo dates overlap this lot"]),
   past("no lot to compare",noLot,"empty",["Select a site with a single mapped lot"],["Select a site with a single mapped lot"]),
   // Scenarios
@@ -171,7 +171,7 @@ export default [
   {name:"How a roof is measured: the second home",path:"/measured?home=24",state:"full",needs:"nothing",text:["Opening the measured roof"],seen:["When it doesn’t go smoothly"]},
   // Reports
   {name:"Saved homes and searches",path:"/reports",state:"empty",needs:"nothing",text:["Saved in this browser only."],seen:["Saved in this browser only.","Homes 0"]},
-  report("the example home",ours,"full",["27 Mockingbird Parade"],["\"roof\":{"]),
+  report("the example home",ours,"full",["27 Mockingbird Parade","What to know about it","Street","Photos","Tools"],["\"roof\":{"]),
   report("one of twelve units",units,"partial",["One of 12 registered addresses"],["\"pinCount\":12"]),
   report("a vacant lot",empty,"partial",["10 Sample Street"]),
   report("no lot matched",noLot,"partial",["3 Placeholder Avenue"],["no_named_property"]),

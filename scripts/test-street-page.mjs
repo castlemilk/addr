@@ -14,6 +14,7 @@ const read=results=>url=>url.includes("/valuation") ? {evidence:{suburb,release}
 
 const full=show({uuid:id(3)},read(list));
 assert(full.includes("3 Example Street beside Example Street"));
+assert(/<h1[^>]*>3 Example Street</.test(full) && /aria-current="page"[^>]*>Street</.test(full),"The same top as its report, with Street open");
 assert(full.includes("The biggest of 6 measured lots"),"The home’s place is said in words, and a shared lot counts once");
 assert(full.includes("6 lots") && full.indexOf(">1 Example Street<")<full.indexOf(">11 Example Street<"),"Lots stand in street order");
 assert(full.includes("Not available"),"A measure this home doesn’t have reads as a gap");

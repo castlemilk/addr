@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Box, Check, Copy, Download, Map as MapIcon, RotateCcw, Trees } from "lucide-react";
 import { downhill } from "@/lib/elevation";
-import { addressParts, changeQuery, csv, download, format, mapLink } from "@/lib/explorer/display";
+import { changeQuery, csv, download, format, mapLink } from "@/lib/explorer/display";
 import { designLink, districtIdentity, sitesLink, explorerLink, LICENCE } from "@/lib/explorer/street";
 import type { PropertyData } from "@/lib/explorer/types";
 import { propertyPath } from "@/lib/property-links";
@@ -172,7 +172,6 @@ function Method({report}:{report:ScenarioReport}) {
 
 export default function ScenarioView({data,packet,pending}:{data:PropertyData;packet?:Packet;pending:boolean}) {
   const {address}=data;
-  const {street,place}=addressParts(address.full_address);
   const params=useSearchParams();
   const mode=SCENARIOS.find(s=>params.get("scenario")===s) ?? "flood";
   const {input,invalid}=useMemo(()=>readInput(params,mode),[params,mode]);
@@ -211,9 +210,9 @@ export default function ScenarioView({data,packet,pending}:{data:PropertyData;pa
   const detail=explorerLink(address,mode==="heat" ? "trees" : "elevation");
   return <div className={styles.view}>
     <div className="ex-title">
-      <div><h1>{street}</h1><p>{place} · Property scenarios</p></div>
+      <div><h2>Flood, shade and wind</h2></div>
       <div className="ex-actions">
-        <Link href={detail} className="ex-btn"><ArrowLeft size={15}/>Property</Link>
+        <Link href={detail} className="ex-btn"><ArrowLeft size={15}/>What’s measured</Link>
         <button type="button" className="ex-btn" onClick={copy}>{copied ? <Check size={16}/> : <Copy size={15}/>}{copied || "Copy link"}</button>
         <Link href={mapLink(data,hasRoof,false,!!data.elevation)} className="ex-btn ex-primary">{hasRoof ? <><Box size={16}/>3D Studio</> : <><MapIcon size={16}/>View map</>}</Link>
       </div>

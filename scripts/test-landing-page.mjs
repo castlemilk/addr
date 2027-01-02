@@ -30,7 +30,7 @@ for (const [id,name] of tour) {
 assert.equal(movedTo("#nearby","?q=x&example=pins"),"/everything?example=pins#nearby");
 for (const stays of ["","#search","#suburbs","#community","#questions"]) assert.equal(movedTo(stays),undefined);
 for (const href of ["/everything","/council","/council/compare","/suburbs"]) assert(plain.includes('href="'+href+'"'),"The front page leads to "+href);
-for (const text of ["What’s it like in Mooroolbark?","Illustration, not a photo of Mooroolbark.","Property report","Photo history","Ask one address anything",
+for (const text of ["What’s it like in Mooroolbark?","Illustration, not a photo of Mooroolbark.","Report","Photos","Ask one address anything",
   "A page for every suburb","Find your community","What people are talking about","Try 27 Cambridge Road","Everything addr does"]) assert(plain.includes(text),"Keeps "+text);
 for (const text of ["Look under the picture","Start with a question","addr tells you when it doesn’t know","Catch a missed corner"]) assert(rest.includes(text),"Keeps "+text);
 assert(!(plain+rest).includes("addresses to browse"),"No counts without the snapshot");
@@ -57,7 +57,10 @@ const read=works({homes:{houses:95.4,mortgage:46.2,outright:31.8,rented:20.4}});
 for (const text of ["nearly all homes are separate houses","nearly half are still being paid off","2021 Census","owned outright"]) assert(read.includes(text),"Reads "+text);
 assert(works({homes:{houses:65.7,mortgage:34.6,outright:23.7,rented:36.4}}).includes("more than half of homes are separate houses"));
 
-assert(render("open=report").includes("Read up on any address") && render("open=report").includes("Read the report for"));
+// An address opens on its report first. The map and the photos can still be asked for, and an old ?open=report link is the front page.
+assert(plain.includes('href="/reports/32db808e-1bd3-454c-a020-8512ee05b6e5"') && /aria-checked="true"[^>]*>(?:(?!<\/button>)[^])*Report<\/button>/.test(plain) && plain.includes("Address, suburb or council"));
+assert.equal(render("open=report"),plain);
+assert(render("open=map").includes("See any address on the map") && render("open=map").includes('href="/map?address=29790'));
 const photos=render("open=history");
 assert(photos.includes("See what changed on one block") && photos.includes("Compare photos of") && !photos.includes("Change the place"),"Photo history swaps the print for the archive");
 console.log("Verified the landing page: every section, links into the report, shipped pictures, and counts only from the snapshot.");

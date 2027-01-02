@@ -20,7 +20,7 @@
 }
 .design a, .row a { display: inline-flex; }
 .design a:hover, .row a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.design .heading h1 { margin: 6px 0; font-size: clamp(32px, 3.5vw, 46px); line-height: 1.09; }
+.design .heading h2 { margin: 6px 0; font: 600 clamp(25px, 2.5vw, 36px)/1.14 var(--font-funnel-display), system-ui, sans-serif; letter-spacing: -.025em; }
 .heading p, .summary { font-size: 14px; color: var(--muted); }
 .row { flex-wrap: wrap; gap: 8px; }
 .row button, .actions button, .examples select, .options summary, .record select {
@@ -382,7 +382,7 @@
   .measure input[type=number] { font-size: 16px; }
   .measure input[type=range] { height: 26px; }
   .heading { align-items: flex-start; gap: 10px; flex-direction: column; position: relative; margin: 0 0 14px; }
-  .design .heading h1 { font-size: 31px; margin-top: 14px; }
+  .design .heading h2 { margin-top: 12px; }
   .heading p { font-size: 12px; }
   .examples { position: absolute; right: 0; top: -4px; }
   .examples select { min-height: 30px; width: 106px; font-size: 12px; padding-left: 10px; }

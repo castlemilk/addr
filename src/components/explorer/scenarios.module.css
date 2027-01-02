@@ -1,6 +1,5 @@
 .view { font-variant-numeric:tabular-nums; }
 .view :global(.ex-title) { margin-top:34px; margin-bottom:25px; }
-.view :global(.ex-title) h1 { font-size:clamp(34px,3.7vw,51px); }
 .view :global(.ex-title) p { margin-top:6px; font-size:16px; }
 .nav,.nav nav,.nav > div,.nav button,.nav a,.legend,.ramp,.key,.legend output,.kicker,.kicker button,.checks,.checks label,.trees,.method a { display:flex; align-items:center; }
 .nav { margin-bottom:18px; justify-content:space-between; gap:14px; }
@@ -96,12 +95,10 @@
   .preview,.landing .preview { aspect-ratio:auto; min-height:142px; }
   .preview>svg { display:none; }
   .preview span { background:color-mix(in srgb,var(--addr-action) 92%,transparent); padding:4px 9px; top:0; left:0; border-bottom-right-radius:8px; }
-  .view :global(.ex-title) h1 { font-size:34px; }
 }
 @media(max-width:660px) {
   .view :global(.ex-title) { margin:19px 0 15px; gap:12px; flex-direction:column; align-items:flex-start; }
   .view :global(.ex-title) p { font-size:14px; }
-  .view :global(.ex-title) h1 { font-size:31px; }
   .view :global(.ex-actions) { gap:6px; width:100%; }
   .view :global(.ex-actions) :global(.ex-btn) { flex:auto; font-size:12px; min-height:36px; padding-inline:6px; gap:5px; }
   .nav nav { width:100%; }

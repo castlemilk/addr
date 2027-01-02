@@ -1,13 +1,11 @@
-import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
-import {ArrowUpRight,Images} from "lucide-react";
 import ui from "./report.module.css";
 
 const sections=[["overview","Overview"],["land","Land"],["ground","Ground"],["roof","Roof and sun"],["light","Daylight"],["rain","Rain"],["trees","Trees and street"],
   ["services","Planning and flood"],["value","Value"],["benchmarks","Nearby"],["observations","Records"]] as const;
 
-export default function ReportNav({photos,hasValue,hasBenchmarks,ready}:{
-  photos?:string;hasValue:boolean;hasBenchmarks:boolean;ready:boolean;
+export default function ReportNav({hasValue,hasBenchmarks,ready}:{
+  hasValue:boolean;hasBenchmarks:boolean;ready:boolean;
 }) {
   const bar=useRef<HTMLElement>(null);
   const restored=useRef(false);
@@ -45,7 +43,7 @@ export default function ReportNav({photos,hasValue,hasBenchmarks,ready}:{
       observer.disconnect();
       window.removeEventListener("scroll",update);
     };
-  },[photos,hasValue,hasBenchmarks]);
+  },[hasValue,hasBenchmarks]);
   useEffect(()=>{
     const nav=bar.current;
     const item=nav?.querySelector<HTMLAnchorElement>('[aria-current="location"]');
@@ -53,12 +51,9 @@ export default function ReportNav({photos,hasValue,hasBenchmarks,ready}:{
     // Scroll only the tab strip. Moving the page here would fight the reader.
     if (item.offsetLeft<nav.scrollLeft+12 || item.offsetLeft+item.offsetWidth>nav.scrollLeft+nav.clientWidth-16)
       nav.scrollLeft=item.offsetLeft-(nav.clientWidth-item.offsetWidth)/2;
-  },[active,photos]);
+  },[active]);
   return <nav className={ui.nav} aria-label="Report sections" ref={bar}>
     {sections.filter(([id])=>(id!=="value" || hasValue) && (id!=="benchmarks" || hasBenchmarks))
       .map(([id,name])=><a key={id} href={"#"+id} aria-current={active===id ? "location" : undefined}>{name}</a>)}
-    {photos && <Link className={ui.shortcut} href={photos} prefetch={false}>
-      <Images size={16} aria-hidden/>Photo history<ArrowUpRight size={15} aria-hidden/>
-    </Link>}
   </nav>;
 }

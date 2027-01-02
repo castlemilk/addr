@@ -8,7 +8,7 @@ import Discuss from "../community/Discuss";
 import { updatesUrl } from "@/lib/community/model";
 import { useSearchParams } from "next/navigation";
 import { useVisit } from "@/lib/recent-places";
-import { ArrowRight,Box,ChartNoAxesCombined,CloudRain,Download,Images,LandPlot,MapPin,Mountain,Plug,Newspaper,Printer,ScanSearch,Search,Scan,Sun,TreePine,Ruler,Waves } from "lucide-react";
+import { ArrowRight,Box,ChartNoAxesCombined,CloudRain,Download,Images,LandPlot,Mountain,Plug,Newspaper,Printer,ScanSearch,Search,Scan,Sun,TreePine,Ruler,Waves } from "lucide-react";
 import { ForSale } from "../homes/Parts";
 import { near } from "@/lib/homes/client";
 import { historyLink } from "@/lib/history/links";
@@ -26,11 +26,11 @@ import type { PropertyData } from "@/lib/explorer/types";
 import type { Design } from "@/lib/design/types";
 import { locationPath,type Profile,type Properties,type Valuation } from "@/lib/suburbs/types";
 import { count,date,money,number,percent,streetLabel,unit } from "@/lib/suburbs/format";
-import { profileKeys,returnToSuburb,suburbUrl,subset } from "@/lib/suburbs/links";
+import { profileKeys,suburbUrl,subset } from "@/lib/suburbs/links";
+import AddressTop from "../property/AddressTop";
 import Answers,{ type Answer } from "./Answers";
 import Plan from "../explorer/Plan";
-import { Back,Facts,Failure,Loading,Section,Shell,Sources } from "./Common";
-import { SaveButton } from "./Saved";
+import { Facts,Failure,Loading,Section,Shell,Sources } from "./Common";
 import { Figure,Share } from "./Figures";
 import { Benchmarks,GreenEvidence,RainEvidence,RoofEvidence,SiteEvidence,ValueEvidence,useReportRoof,type Property } from "./ReportEvidence";
 import GroundEvidence from "./ReportGround";
@@ -87,8 +87,6 @@ function Inspection({address,data,pending}:{address:NonNullable<Property["addres
   </div>;
 }
 
-const words=["No","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve"];
-
 /** The register writes names in capitals. The words come first, because few people know a code. */
 export function controlName({code,name}:{code:string;name:string}) {
   const words=name.replace(/\s*[-–]\s*schedule\b.*$/i,"").trim().toLowerCase();
@@ -109,7 +107,7 @@ function Body({p}:{p:Property}) {
   const origin=subset(new URLSearchParams(useSearchParams().get("origin")??""),profileKeys).toString();
   const target=explorerLink(address)+(origin ? "&"+new URLSearchParams({origin}) : "");
   const report=useRef<HTMLElement>(null);
-  const {street,place}=addressParts(address.name);
+  const {street}=addressParts(address.name);
   // Load the comparison and the map against the same lot. The public property
   // response carries no image URLs and needn't measure the archive a second time.
   const detail=useEvidence<PropertyData & {dates?:HistoryPacket}>("/api/explore?"+
@@ -157,36 +155,33 @@ function Body({p}:{p:Property}) {
     {id:"history",icon:Images,name:"Photo history",from:"Dated aerial photos",pending:detail.pending,text:packet?.panel && history && percent(history.coveragePercent)+" of the lot is on both dates."},
     {id:profile.data ? "benchmarks" : "land",icon:Search,name:"Nearby",from:"Mapped lots",pending:sites.pending,text:nearbyLot!=null && "The middle lot within 500 m is "+unit(nearbyLot," m²")+"."},
   ];
-  const told=answers.filter(r=>r.text).length;
+  const told=answers.some(r=>r.text);
   return <main className={"su-width su-profile su-report "+ui.report} ref={report}>
-    <header className={"su-title "+ui.masthead} data-roof={!!mesh}>
-      <div className={ui.intro}>
-        <div className="su-crumb">{s && <><Back href={returnToSuburb(s,uuid,origin)}>{s.name} properties</Back>
-          <Link prefetch={false} href={"/reports/"+uuid+"/street"}>Its street</Link></>}</div>
-        <h1>{street}</h1>
-        <p><MapPin size={16} aria-hidden/>{place} <span>Property report</span></p>
-        <p className={ui.lead}>{summary(p,planM2,estimated?.catchment.facets.length)}</p>
-        <div className="su-actions">
-          <SaveButton primary item={{kind:"address",id:uuid,label:street+", "+place}}/>
-          <button className={"su-button su-download"} disabled={pending || !!expired} onClick={()=>{if (report.current) exportReport(report.current,uuid);}}><Download size={16}/>Download</button>
-          {s && <Discuss place={uuid} label="Discuss property"/>}
-        </div>
-        <div className={"su-actions "+ui.more}>
-          <button className="su-text" disabled={pending || !!expired} onClick={()=>window.print()}><Printer size={16}/>Print</button>
-          {s && <><BriefLink place={uuid} className="su-text"/><Link className="su-text" prefetch={false} href={updatesUrl(uuid)}><Newspaper size={16}/>Updates</Link></>}
-          <Link className="su-text" prefetch={false} href={target}><Box size={16}/>Open in Explorer</Link>
-        </div>
-      </div>
-      {mesh && <TurningRoof model={mesh} name={street}/>}
-    </header>
-    <div className={"su-screen "+ui.rungs}><Rungs at={s ? 3 : 0} steps={[...(s ? [["/suburbs","Australia","Every suburb"],[locationPath(s),s.name,"One suburb"],
-      ["/reports/"+address.uuid+"/street","Its street","Beside the neighbours"]] as Rung[] : []),["/reports/"+address.uuid,street,"One home"],
-      ["/measured","A roof up close","How one gets measured"]]}/></div>
-    <ReportNav ready={!pending} photos={packet?.panel ? photos : undefined} hasValue={!!value.data} hasBenchmarks={!!profile.data}/>
+    <AddressTop at="report" known={{id:address.id,uuid,full_address:address.name}} suburb={s} origin={origin}/>
     {expired?.error ? <Failure message={expired.error}/> :
       !!unavailable.length && <p className="su-note" role="alert">Some evidence is unavailable. Only the sections that loaded are included.
       <button className="su-text" onClick={()=>unavailable.forEach(r=>r.retry())}>Try again</button></p>}
     {p.warnings.map(w=><p className="su-note" key={w}>{w}</p>)}
+    <Answers rows={answers} title={told ? "What to know about it" : "What addr looks for"}
+      note="The short answer first. Press one for the drawings, the sources and what’s still unknown."/>
+    <section className={"su-title "+ui.masthead} data-roof={!!mesh} aria-label="This property">
+      <div className={ui.intro}>
+        <p className={ui.lead}>{summary(p,planM2,estimated?.catchment.facets.length)}</p>
+        <div className="su-actions">
+          <button className={"su-button su-download"} disabled={pending || !!expired} onClick={()=>{if (report.current) exportReport(report.current,uuid);}}><Download size={16}/>Download</button>
+          <button className="su-button" disabled={pending || !!expired} onClick={()=>window.print()}><Printer size={16}/>Print</button>
+          {s && <Discuss place={uuid} label="Discuss property"/>}
+        </div>
+        {s && <div className={"su-actions "+ui.more}>
+          <BriefLink place={uuid} className="su-text"/><Link className="su-text" prefetch={false} href={updatesUrl(uuid)}><Newspaper size={16}/>Updates</Link>
+        </div>}
+      </div>
+      {mesh && <TurningRoof model={mesh} name={street}/>}
+    </section>
+    <div className={"su-screen "+ui.rungs}><Rungs at={s ? 3 : 0} steps={[...(s ? [["/suburbs","Australia","Every suburb"],[locationPath(s),s.name,"One suburb"],
+      ["/reports/"+address.uuid+"/street","Its street","Beside the neighbours"]] as Rung[] : []),["/reports/"+address.uuid,street,"One home"],
+      ["/measured","A roof up close","How one gets measured"]]}/></div>
+    <ReportNav ready={!pending} hasValue={!!value.data} hasBenchmarks={!!profile.data}/>
     <div id="overview" className={ui.opening}>
       <div className={shared.figures} data-lead>
         <Figure value={unit(p.metrics?.lot," m²")} label={p.metrics?.lot==null ? "land area" : "of land"} note={p.pinCount>1 ? "Shared by "+number(p.pinCount)+" addresses" : "Mapped lot outline"}/>
@@ -194,8 +189,6 @@ function Body({p}:{p:Property}) {
         <Figure value={percent(p.metrics?.canopy)} label="under tree crowns" note="addr’s tree scan"/>
       </div>
     </div>
-    <Answers rows={answers} title={told ? words[told]+(told===1 ? " thing" : " things")+" to know about it" : "What addr looks for"}
-      note="The short answer first. Open one for the drawings, the sources and what’s still unknown."/>
     <Section title="From above" tone="tint"><div className={ui.gallery}>
       <Inspection address={address} data={detail.data} pending={detail.pending}/>
       {detail.pending ? <div className={ui.checking} role="status">
@@ -264,6 +257,6 @@ export default function Report({uuid}:{uuid:string}) {
   const name=data?.address ? addressParts(data.address.name) : undefined;
   useVisit(name && {kind:"address",id:uuid,title:name.street,detail:name.place,path:"/reports/"+uuid});
   return <Shell active="Property" briefPlace={data?.address?.uuid}>{data?.address ? <Body p={data} key={data.address.uuid}/> :
-    <main className="su-width"><Back href="/suburbs">Browse suburbs</Back>
+    <main className={"su-width su-report "+ui.report}><AddressTop at="report" uuid={uuid}/>
       {pending && <Loading text="Opening property report…"/>}{error && <><Failure message={error} retry={retry}/><BriefLink place={uuid}/></>}</main>}</Shell>;
 }

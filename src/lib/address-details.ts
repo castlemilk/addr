@@ -8,6 +8,17 @@ import { surveyMarksAt } from "./survey-marks";
 import { compareDistrictPin, districtFile, districtPin, localConflict, mooroolbarkForLocal, officialAddress } from "./mooroolbark";
 import { isDistrictAddress } from "./explorer/street";
 import { readAddressSceneRoof } from "./address-scene-roof";
+import { suburbForAddress } from "./suburbs/database";
+
+/** The suburb an address is filed under, for the way back to it. The register can run without the suburb snapshot. */
+export function localityOf(uuid: string) {
+  try {
+    const s = suburbForAddress(uuid);
+    return s ? { salCode: s.salCode, state: s.state, slug: s.slug, name: s.name } : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 async function compareLocalPin(address:Address,mapping:PropertyMapping,context:PinContext) {
   const {pinCheck,surfaceKey,propertyIds}=mapping;
@@ -39,7 +50,7 @@ async function compareLocalPin(address:Address,mapping:PropertyMapping,context:P
 export async function addressDetails(address: Address, allUnits = false, official = false): Promise<AddressDetails> {
   const pin = official ? districtPin(address, allUnits) : addressesAtPin(address, allUnits);
   const [areas,drains,context]=await Promise.all([serviceAreasAt(address),stormwaterAt(address),surroundingsAt(address)]);
-  const common={address,pin,serviceAreas:areas?.summary,stormwater:drains?.summary,surroundings:context?.summary};
+  const common={address,locality:localityOf(address.uuid),pin,serviceAreas:areas?.summary,stormwater:drains?.summary,surroundings:context?.summary};
   let mapping;
   try {
     mapping = propertyMapping(address,official ? districtFile : undefined);

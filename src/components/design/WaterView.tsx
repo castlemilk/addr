@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, ChevronDown, Download, LocateFixed, MapPin, RotateCcw, Waves } from "lucide-react";
-import { addressParts, changeQuery, download, format, waterName as title } from "@/lib/explorer/display";
+import { changeQuery, download, format, waterName as title } from "@/lib/explorer/display";
 import { designLink, districtIdentity, sitesLink } from "@/lib/explorer/street";
 import { selectionFilters } from "@/lib/sites/types";
 import { selectedAddress, useEvidence } from "@/lib/sites/client";
@@ -293,7 +293,6 @@ export default function WaterView({data,frame,close,browseRain}:Props&{close:()=
   const limit=params.get(hydro?"maxHydroDistanceM":"maxWaterDistanceM");
   const version=params.get("hydroVersion")??data.hydroVersion;
   const {record}=selectedAddress(data.assessment);
-  const {street,place}=addressParts(record.name);
   const request=new URLSearchParams({waterContext:hydro?"hydro":"map",snapshot:data.snapshot});
   if (hydro && version!=null) request.set("hydroVersion",version);
   const query=useEvidence<Design>(hydro || (!data.water && data.utilities.available) ?
@@ -305,8 +304,8 @@ export default function WaterView({data,frame,close,browseRain}:Props&{close:()=
     <header className={base.heading}>
       <div>
         <button className={styles.back} onClick={close}><ArrowLeft size={15} aria-hidden/>Site design</button>
-        <h1>{street}</h1>
-        <p>{heading} · {place} · {area(data.lotM2)}</p>
+        <h2>{heading}</h2>
+        <p>{area(data.lotM2)} of land</p>
       </div>
       <div className={base.row}>
       {!hydro && data.hydroVersion && <button onClick={()=>changeQuery({tool:"hydro"})}>Vicmap Hydro <ArrowUpRight size={14}/></button>}
