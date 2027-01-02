@@ -3,6 +3,10 @@
 .find input:focus-visible { outline:3px solid var(--addr-sun);outline-offset:2px;border-color:var(--addr-ink) }
 .groups { columns:3 300px;column-gap:clamp(28px,4vw,64px);padding-block:12px clamp(48px,6vw,88px) }
 .groups section { break-inside:avoid;padding-bottom:34px }
-.groups h2 { font-size:23px;margin-bottom:8px }
+.groups.groups h2 { font-size:23px;margin-bottom:8px }
 .groups a { display:block;padding:9px 0;border-top:1px solid var(--addr-line);color:var(--addr-ink) }
 .groups a:hover { text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px }
+/* The list and the working parts share one page, so the list gives up its own full height. */
+.top.top,.list.list { min-height:0 }
+.list.list { padding-bottom:clamp(40px,5vw,76px) }
+.list p a { display:inline;text-decoration:underline;text-underline-offset:4px;color:var(--addr-ink);font-weight:600 }

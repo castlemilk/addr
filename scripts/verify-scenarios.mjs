@@ -64,7 +64,7 @@ async function parity() {
 }
 try {
   await page.setViewport({width:1350,height:890});
-  await page.goto(base,{waitUntil:"networkidle2"});
+  await page.goto(new URL("/everything",base).href,{waitUntil:"networkidle2"});
   await wait("#scenarios");
   await page.$eval("#scenarios",e=>e.scrollIntoView({block:"center",behavior:"instant"}));
   await shot("landing");

@@ -33,15 +33,16 @@ const { default: SiteFooter } = load('src/components/shell/SiteFooter.tsx', {
 });
 
 const html = renderToStaticMarkup(React.createElement(SiteFooter));
-const landing = ['Platform', 'StudioShowcase', 'ScenarioShowcase'].map(name => `src/components/landing/${name}.tsx`)
-  .filter(existsSync).map(file => readFileSync(file, 'utf8')).join('\n');
+const parts = names => names.map(name => `src/components/landing/${name}.tsx`)
+  .map(file => readFileSync(file, 'utf8')).join('\n');
+const sections = { '/': parts(['Platform']), '/everything': parts(['Tour', 'StudioShowcase']) };
 const links = [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(m => m[1].replaceAll('&amp;', '&'));
 assert.equal(new Set(links).size, links.length, 'no link appears twice');
 for (const href of links.filter(href => href.startsWith('/'))) {
   const { pathname, hash } = new URL(href, 'https://addr.example');
   const route = pathname === '/' ? '' : pathname.replace(/^\/suburbs\/[a-z]+\/[^/]+/, '/suburbs/[state]/[slug]');
   assert(existsSync(`src/app${route}/page.tsx`), `${href} has a page`);
-  if (hash) assert(landing.includes(`id="${hash.slice(1)}"`), `${href} has a section on the home page`);
+  if (hash) assert(sections[pathname].includes(`id="${hash.slice(1)}"`), `${href} has a section there`);
 }
 for (const href of ['/suburbs', '/community', '/map', '/explore?view=area', '/#search']) assert(links.includes(href), `${href} stays in the footer`);
 assert(!/data-prefetch="(?!false)/.test(html.replace(/<a [^>]*aria-label="addr home"[^>]*>/, '')), 'the footer prefetches nothing');

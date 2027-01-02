@@ -23,7 +23,7 @@ The feature list exports the filtered rows as CSV or WGS84 GeoJSON. The comparis
 
 Try [2 Newman Road](/?q=2+Newman+Road) or [Unit 18 at 66–74 Brice Avenue](/?q=18%2F66-74+Brice+Ave). If several records match, search shows how each measured pin relates to its registered outline. Numbered searches on the home page use a shareable `?q=` URL. The first page includes the result links with their source UUIDs, so you can open a record before the browser scripts load. Two identical site outlines can have different search centres. Small offsets may come from map precision.
 
-On the home page, **Examples** uses the [installed parcel, road and stormwater records](city-stormwater.md#explore-a-pin). Choose [Parcels](/?example=parcels#nearby), [Address pins](/?example=pins#nearby) or [Stormwater](/?example=drains#nearby). **Explore records** opens the plan for that address. **Open 3D map** turns on the corresponding layers. You can share the example URL or return to it with Back. An example needs its checked sources to appear.
+On [`/everything`](/everything#nearby), **Examples** uses the [installed parcel, road and stormwater records](city-stormwater.md#explore-a-pin). Choose [Parcels](/everything?example=parcels#nearby), [Address pins](/everything?example=pins#nearby) or [Stormwater](/everything?example=drains#nearby). **Explore records** opens the plan for that address. **Open 3D map** turns on the corresponding layers. You can share the example URL or return to it with Back. An example needs its checked sources to appear.
 
 ## Check a reading in Fieldwork
 

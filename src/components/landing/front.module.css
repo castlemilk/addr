@@ -121,3 +121,29 @@
   .view img { animation:none }
   .track button>span,.suburb img { transition:none }
 }
+
+/* What to do with a council, in two presses, over the questions its lenses ask. */
+.councils { background:var(--addr-sky);color:var(--addr-ink) }
+.councils>div { width:min(1376px,100% - 2 * var(--margin));margin-inline:auto;padding-block:clamp(48px,5vw,84px) }
+.councils p { margin-top:10px;font-size:clamp(16px,1.25vw,19px) }
+.two { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:clamp(22px,2.4vw,34px) }
+.two a { display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;padding:clamp(18px,2vw,28px);border-radius:0 28px 28px 28px;background:var(--addr-page);color:var(--addr-ink) }
+.two a:hover { text-decoration:none;box-shadow:0 0 0 3px var(--addr-ink) }
+.two strong { display:block;font:600 clamp(20px,1.7vw,26px)/1.2 var(--font-funnel-display),system-ui,sans-serif }
+.two small { display:block;margin-top:5px;color:var(--addr-soft);font-size:15px;line-height:1.4 }
+.councils ul { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 clamp(16px,2.4vw,36px);margin-top:clamp(24px,2.6vw,38px) }
+.councils li { padding-block:12px;border-top:1px solid color-mix(in srgb,var(--addr-ink) 28%,transparent);font-size:15px;line-height:1.35 }
+.councils li strong { display:block;font-weight:600 }
+
+/* The way to everything that isn't on the front page. */
+.rest { width:min(1376px,100% - 2 * var(--margin));margin-inline:auto;padding-block:clamp(36px,4vw,64px) }
+.rest a { font:600 clamp(24px,2.3vw,36px)/1.15 var(--font-funnel-display),system-ui,sans-serif;text-decoration:underline;text-underline-offset:6px }
+.rest p { max-width:56ch;margin-top:10px;color:var(--addr-soft);font-size:clamp(16px,1.25vw,19px) }
+
+.tour { width:min(1376px,100% - 2 * var(--margin));margin-inline:auto;padding-block:clamp(40px,4.5vw,72px);border-top:3px solid var(--addr-ink) }
+.tour p { margin-top:10px;color:var(--addr-soft);font-size:clamp(16px,1.25vw,19px) }
+.tour ul { display:flex;flex-wrap:wrap;gap:10px;margin-top:22px }
+.tour a { min-height:44px;padding:9px 18px;border-radius:0 14px 14px 14px;background:var(--addr-tint);color:var(--addr-ink);font-weight:600 }
+@media(max-width:860px) { .councils ul { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media(max-width:640px) { .two { grid-template-columns:minmax(0,1fr) } }
+@media(max-width:760px) { .questions,.suburbs { padding-block:44px } }
