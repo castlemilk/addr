@@ -206,7 +206,8 @@ assert(quiet.includes('alt="Photo 4"') && text(quiet).includes("More photos") &&
 const {useHomeCount}=app("lib/homes/client.ts");
 assert.equal(html(()=>React.createElement("i",null,useHomeCount())),"<i>0</i>");
 assert(!html(app("components/shell/SiteFooter.tsx").default).includes('"/homes"'),"the footer hides the link");
-assert(!html(app("components/everything/Everything.tsx").default).includes('"/homes"'),"so does the feature list");
+const sample={street:{illustrated:true,background:"M0 0H1V1Z",context:"M0 0H1V1Z",sites:[{name:"1 Example Street",area:120,lot:"M0 0H1V1Z",roof:"M0 0H1V1Z",trees:[]}]},nearby:[]};
+assert(!html(app("components/everything/Everything.tsx").default,{shown:sample}).includes('"/homes"'),"so does the feature list");
 
 // No listing, real or invented, belongs in the repository.
 assert(!existsSync(path.join(root,"public/listings")) && readdirSync(path.join(root,"src/lib/homes")).every(f=>f.endsWith(".ts")));
